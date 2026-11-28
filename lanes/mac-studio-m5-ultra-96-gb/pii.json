@@ -1,9 +1,48 @@
 {
  "candidates": [
   {
+   "candidate": "hf-pii:openai/privacy-filter",
+   "decided_at": "2026-11-28T20:55:06Z",
+   "detail": "pii: won the holdout (verdict 28223); confirmed on 1036 dev case(s): 321 gained against 110 lost, p=0.000",
+   "exam": {
+    "about": "",
+    "candidate": "hf-pii/privacy-filter",
+    "cases": 1039,
+    "first_s": 6.203,
+    "median_s": 5.01,
+    "metrics": {
+     "pii_f1": 0.9022,
+     "pii_precision": 0.9013,
+     "pii_recall": 0.9031
+    },
+    "model": "hf-pii/privacy-filter",
+    "not_run": "",
+    "pass_rate": 0.844,
+    "passed": 877,
+    "peak_gb": 4.01,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-11-28T20:54:58Z",
+    "served_as": "",
+    "source": "",
+    "total": 1039,
+    "ttft_median_s": null,
+    "ttft_p95_s": null
+   },
+   "outcome": "measured",
+   "proposal": "openai/privacy-filter",
+   "reason": "candidate",
+   "receipt_key": "hf-pii/privacy-filter",
+   "run_id": 1581,
+   "serves": true,
+   "status": "adopted",
+   "tier": "adopt",
+   "until": ""
+  },
+  {
    "candidate": "hf-pii:LH-Tech-AI/Shield-82M",
-   "decided_at": "2026-11-05T05:34:03Z",
-   "detail": "pii: lane too small, needs 349 holdout cases: 166 cannot show +0.10 per cell at power 0.8 at any repeat up to 16, so about 610 more pii cases are needed before a null says anything about hf-pii/Shield",
+   "decided_at": "2026-11-28T17:56:49Z",
+   "detail": "retracted: cases:pii>1165 is met here",
    "exam": {
     "about": "82M params",
     "candidate": "hf-pii/Shield-82M",
@@ -29,54 +68,15 @@
     "ttft_median_s": null,
     "ttft_p95_s": null
    },
-   "outcome": "declined",
+   "outcome": "screened",
    "proposal": "LH-Tech-AI/Shield-82M",
-   "reason": "limit",
+   "reason": "reopened",
    "receipt_key": "hf-pii/Shield-82M",
-   "run_id": 710,
+   "run_id": null,
    "serves": false,
-   "status": "rejected",
-   "tier": "adopt",
-   "until": "cases:pii>1165"
-  },
-  {
-   "candidate": "hf-pii:openai/privacy-filter",
-   "decided_at": "2026-11-09T02:42:56Z",
-   "detail": "pii: lane too small, needs 349 holdout cases: 166 cannot show +0.10 per cell at power 0.8 at any repeat up to 16, so about 610 more pii cases are needed before a null says anything about hf-pii/privac",
-   "exam": {
-    "about": "",
-    "candidate": "hf-pii/privacy-filter",
-    "cases": 556,
-    "first_s": 13.555,
-    "median_s": 3.92,
-    "metrics": {
-     "pii_f1": 0.89,
-     "pii_precision": 0.9101,
-     "pii_recall": 0.8708
-    },
-    "model": "hf-pii/privacy-filter",
-    "not_run": "",
-    "pass_rate": 0.831,
-    "passed": 462,
-    "peak_gb": 4.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-09T02:42:54Z",
-    "served_as": "",
-    "source": "",
-    "total": 556,
-    "ttft_median_s": null,
-    "ttft_p95_s": null
-   },
-   "outcome": "declined",
-   "proposal": "openai/privacy-filter",
-   "reason": "limit",
-   "receipt_key": "hf-pii/privacy-filter",
-   "run_id": 766,
-   "serves": false,
-   "status": "rejected",
-   "tier": "adopt",
-   "until": "cases:pii>1165"
+   "status": "screened",
+   "tier": "screen",
+   "until": ""
   },
   {
    "candidate": "pii-regex",
@@ -85,25 +85,25 @@
    "exam": {
     "about": "",
     "candidate": "pii-regex/patterns",
-    "cases": 1456,
-    "first_s": 0.034,
-    "median_s": 0.032,
+    "cases": 1039,
+    "first_s": 0.031,
+    "median_s": 0.03,
     "metrics": {
-     "pii_f1": 0.7222,
-     "pii_precision": 0.9981,
-     "pii_recall": 0.5658
+     "pii_f1": 0.7152,
+     "pii_precision": 0.9973,
+     "pii_recall": 0.5575
     },
     "model": "pii-regex/patterns",
     "not_run": "",
-    "pass_rate": 0.654,
-    "passed": 952,
+    "pass_rate": 0.64,
+    "passed": 665,
     "peak_gb": 0.01,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-11-28T16:12:41Z",
+    "run_at": "2026-11-28T20:54:58Z",
     "served_as": "",
     "source": "",
-    "total": 1456,
+    "total": 1039,
     "ttft_median_s": null,
     "ttft_p95_s": null
    },
@@ -118,7 +118,7 @@
    "until": ""
   }
  ],
- "cursor": 1794192176457972,
+ "cursor": 1795899306481210,
  "events": [
   {
    "at": "2026-10-07T15:26:32Z",
@@ -224,9 +224,181 @@
    "reason": "limit",
    "run_id": 766,
    "tier": "adopt"
+  },
+  {
+   "at": "2026-11-28T17:56:49Z",
+   "candidate": "LH-Tech-AI/Shield-82M",
+   "chosen": null,
+   "detail": "retracted: cases:pii>1165 is met here",
+   "how": "",
+   "id": 1795888609556455,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "screened",
+   "reason": "reopened",
+   "run_id": null,
+   "tier": "screen"
+  },
+  {
+   "at": "2026-11-28T17:56:49Z",
+   "candidate": "openai/privacy-filter",
+   "chosen": null,
+   "detail": "retracted: cases:pii>1165 is met here",
+   "how": "",
+   "id": 1795888609755178,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "screened",
+   "reason": "reopened",
+   "run_id": null,
+   "tier": "screen"
+  },
+  {
+   "at": "2026-11-28T19:19:14Z",
+   "candidate": "hf-pii:openai/privacy-filter",
+   "chosen": null,
+   "detail": "pii: held for confirmation: no case outside the holdout ran, so the incumbent serves until a night run of the dev cases confirms it (beats pii-regex/patterns on the lane's metric, 113 gained against 4",
+   "how": "",
+   "id": 1795893554012248,
+   "incumbent": "",
+   "kind": "verdict",
+   "knob": "",
+   "outcome": "declined",
+   "reason": "limit",
+   "run_id": 1577,
+   "tier": "adopt"
+  },
+  {
+   "at": "2026-11-28T20:55:06Z",
+   "candidate": "hf-pii:openai/privacy-filter",
+   "chosen": null,
+   "detail": "pii: won the holdout (verdict 28223); confirmed on 1036 dev case(s): 321 gained against 110 lost, p=0.000",
+   "how": "measured",
+   "id": 1795899306481210,
+   "incumbent": "pii-regex",
+   "kind": "adoption",
+   "knob": "",
+   "outcome": "measured",
+   "reason": "candidate",
+   "run_id": 1581,
+   "tier": "adopt"
   }
  ],
  "exams": [
+  {
+   "cases": 1039,
+   "differs": [],
+   "first_run_at": "2026-11-28T20:54:58Z",
+   "repeat": 1,
+   "rows": [
+    {
+     "about": "",
+     "candidate": "hf-pii/privacy-filter",
+     "first_s": 6.203,
+     "median_s": 5.01,
+     "metrics": {
+      "pii_f1": 0.9022,
+      "pii_precision": 0.9013,
+      "pii_recall": 0.9031
+     },
+     "model": "hf-pii/privacy-filter",
+     "not_run": "",
+     "pass_rate": 0.844,
+     "passed": 877,
+     "peak_gb": 4.01,
+     "reference": false,
+     "run_at": "2026-11-28T20:54:58Z",
+     "served_as": "",
+     "source": "",
+     "total": 1039,
+     "ttft_median_s": null,
+     "ttft_p95_s": null
+    },
+    {
+     "about": "",
+     "candidate": "pii-regex/patterns",
+     "first_s": 0.031,
+     "median_s": 0.03,
+     "metrics": {
+      "pii_f1": 0.7152,
+      "pii_precision": 0.9973,
+      "pii_recall": 0.5575
+     },
+     "model": "pii-regex/patterns",
+     "not_run": "",
+     "pass_rate": 0.64,
+     "passed": 665,
+     "peak_gb": 0.01,
+     "reference": false,
+     "run_at": "2026-11-28T20:54:58Z",
+     "served_as": "",
+     "source": "",
+     "total": 1039,
+     "ttft_median_s": null,
+     "ttft_p95_s": null
+    }
+   ],
+   "run_at": "2026-11-28T20:54:58Z",
+   "runs": 1
+  },
+  {
+   "cases": 417,
+   "differs": [],
+   "first_run_at": "2026-11-28T19:19:09Z",
+   "repeat": 1,
+   "rows": [
+    {
+     "about": "",
+     "candidate": "hf-pii/privacy-filter",
+     "first_s": 14.222,
+     "median_s": 5.671,
+     "metrics": {
+      "pii_f1": 0.9136,
+      "pii_precision": 0.9076,
+      "pii_recall": 0.9197
+     },
+     "model": "hf-pii/privacy-filter",
+     "not_run": "",
+     "pass_rate": 0.859,
+     "passed": 358,
+     "peak_gb": 4.0,
+     "reference": false,
+     "run_at": "2026-11-28T19:19:09Z",
+     "served_as": "",
+     "source": "",
+     "total": 417,
+     "ttft_median_s": null,
+     "ttft_p95_s": null
+    },
+    {
+     "about": "",
+     "candidate": "pii-regex/patterns",
+     "first_s": 0.03,
+     "median_s": 0.035,
+     "metrics": {
+      "pii_f1": 0.7403,
+      "pii_precision": 1.0,
+      "pii_recall": 0.5876
+     },
+     "model": "pii-regex/patterns",
+     "not_run": "",
+     "pass_rate": 0.688,
+     "passed": 287,
+     "peak_gb": 0.01,
+     "reference": false,
+     "run_at": "2026-11-28T19:19:09Z",
+     "served_as": "",
+     "source": "",
+     "total": 417,
+     "ttft_median_s": null,
+     "ttft_p95_s": null
+    }
+   ],
+   "run_at": "2026-11-28T19:19:09Z",
+   "runs": 1
+  },
   {
    "cases": 1456,
    "differs": [],
@@ -429,7 +601,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-11-28T16:14:50Z",
+ "generated_at": "2026-11-28T23:10:03Z",
  "knobs": [],
  "lane": {
   "cases": 1456,
@@ -444,23 +616,23 @@
  },
  "schema_version": 2,
  "served": {
-  "adopted": false,
-  "adopted_at": "",
-  "adopted_how": "",
-  "incumbent": "",
-  "measured_at": "2026-11-28T16:12:41Z",
-  "median_s": 0.032,
+  "adopted": true,
+  "adopted_at": "2026-11-28T20:55:06Z",
+  "adopted_how": "measured",
+  "incumbent": "pii-regex",
+  "measured_at": "2026-11-28T20:54:58Z",
+  "median_s": 5.01,
   "metrics": {
-   "pii_f1": 0.7222,
-   "pii_precision": 0.9981,
-   "pii_recall": 0.5658
+   "pii_f1": 0.9022,
+   "pii_precision": 0.9013,
+   "pii_recall": 0.9031
   },
   "not_run": "",
   "parked": "",
   "parked_until": "",
-  "pass_rate": 0.654,
-  "serves": "pii-regex",
-  "serves_model": "pii-regex",
+  "pass_rate": 0.844,
+  "serves": "hf-pii:openai/privacy-filter",
+  "serves_model": "hf-pii:openai/privacy-filter",
   "stale": false
  },
  "since": 0
