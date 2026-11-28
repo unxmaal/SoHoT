@@ -449,7 +449,7 @@
   },
   {
    "candidate": "tts:OpenMOSS-Team/MOSS-TTS-Nano-100M",
-   "decided_at": "2026-11-28T16:14:14Z",
+   "decided_at": "2026-11-28T18:32:59Z",
    "detail": "tts lane closed to challengers: power 0.71 at -0.03 wer is under lane_gate_power 0.80, needs 55 more holdout cases (298 in all, 243 here); the pass/fail sign test needed 1735; soh lane-gate open tts overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -464,7 +464,7 @@
   },
   {
    "candidate": "tts:nvidia/magpie_tts_multilingual_357m",
-   "decided_at": "2026-11-28T16:14:14Z",
+   "decided_at": "2026-11-28T18:32:59Z",
    "detail": "tts lane closed to challengers: power 0.71 at -0.03 wer is under lane_gate_power 0.80, needs 55 more holdout cases (298 in all, 243 here); the pass/fail sign test needed 1735; soh lane-gate open tts overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -479,7 +479,7 @@
   },
   {
    "candidate": "tts:owensong/Inflect-Nano-v1",
-   "decided_at": "2026-11-28T16:14:14Z",
+   "decided_at": "2026-11-28T18:32:59Z",
    "detail": "tts lane closed to challengers: power 0.71 at -0.03 wer is under lane_gate_power 0.80, needs 55 more holdout cases (298 in all, 243 here); the pass/fail sign test needed 1735; soh lane-gate open tts overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -1496,7 +1496,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-11-28T16:14:54Z",
+ "generated_at": "2026-11-28T23:10:05Z",
  "knobs": [],
  "lane": {
   "cases": 810,
