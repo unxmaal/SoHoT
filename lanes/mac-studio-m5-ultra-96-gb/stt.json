@@ -166,40 +166,40 @@
   },
   {
    "candidate": "stt:mlx-community/Qwen3-ASR-0.6B-8bit",
-   "decided_at": "2026-10-19T21:06:57Z",
-   "detail": "stt: re-decided (#1049): lane too small, needs 228 holdout cases: 133 cannot show +0.20 per cell at power 0.8 at any repeat up to 16, so about 317 more stt cases are needed before a null says anything about mlx-community/Qwen3-ASR-0.6B-8bit; stt: underpowered: power 0.31 < 0.8 to detect +0.20 per cell at alpha 0.05 over 133 effective cells, so this null is not evidence of no difference (does not beat the incumbent on the lane's metric); s",
+   "decided_at": "2026-11-28T23:09:35Z",
+   "detail": "stt: better on the metric, but 36 lost against 28 gained (mean wer down 0.0005) is p=0.88, so the difference is not established; no gain of +0.02 or more wer at power 0.8; comparison 8 on this holdout",
    "exam": {
     "about": "0.6B params, 8bit",
     "candidate": "Qwen3-ASR-0.6B-8bit",
-    "cases": 480,
-    "first_s": 0.127,
-    "median_s": 0.131,
+    "cases": 413,
+    "first_s": 1.633,
+    "median_s": 0.141,
     "metrics": {
-     "wer": 0.0258
+     "wer": 0.0272
     },
     "model": "Qwen3-ASR-0.6B-8bit",
     "not_run": "",
-    "pass_rate": 0.794,
-    "passed": 381,
+    "pass_rate": 0.961,
+    "passed": 397,
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-10-19T15:43:59Z",
+    "run_at": "2026-11-28T23:09:31Z",
     "served_as": "",
     "source": "",
-    "total": 480,
+    "total": 413,
     "ttft_median_s": null,
     "ttft_p95_s": null
    },
    "outcome": "declined",
    "proposal": "mlx-community/Qwen3-ASR-0.6B-8bit",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "Qwen3-ASR-0.6B-8bit",
-   "run_id": 496,
+   "run_id": 1608,
    "serves": false,
    "status": "rejected",
    "tier": "adopt",
-   "until": "cases:stt>796"
+   "until": ""
   },
   {
    "candidate": "stt:mlx-community/S1-mini-MLX-4bit",
@@ -285,77 +285,77 @@
   },
   {
    "candidate": "stt:mlx-community/whisper-large-v3-mlx",
-   "decided_at": "2026-10-19T22:58:04Z",
-   "detail": "stt: lane too small, needs 261 holdout cases: 133 cannot show +0.20 per cell at power 0.8 at any repeat up to 16, so about 427 more stt cases are needed before a null says anything about whisper-large",
+   "decided_at": "2026-11-28T23:05:31Z",
+   "detail": "stt: does not beat the incumbent on wer: the paired error rises by 0.0041 (31 cases lost, 29 gained); no gain of +0.02 or more wer at power 0.8; comparison 7 on this holdout, alpha 0.05/2 = 0.0250; de",
    "exam": {
     "about": "",
     "candidate": "whisper-large-v3-mlx",
-    "cases": 480,
-    "first_s": 3.803,
-    "median_s": 0.235,
+    "cases": 413,
+    "first_s": 6.926,
+    "median_s": 0.25,
     "metrics": {
-     "wer": 0.0262
+     "wer": 0.0433
     },
     "model": "whisper-large-v3-mlx",
     "not_run": "",
-    "pass_rate": 0.8,
-    "passed": 384,
+    "pass_rate": 0.961,
+    "passed": 397,
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-10-26T03:25:57Z",
+    "run_at": "2026-11-28T23:05:28Z",
     "served_as": "",
     "source": "",
-    "total": 480,
+    "total": 413,
     "ttft_median_s": null,
     "ttft_p95_s": null
    },
    "outcome": "declined",
    "proposal": "mlx-community/whisper-large-v3-mlx",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "whisper-large-v3-mlx",
-   "run_id": 515,
+   "run_id": 1607,
    "serves": false,
    "status": "rejected",
    "tier": "adopt",
-   "until": "cases:stt>906"
+   "until": ""
   },
   {
    "candidate": "stt:mlx-community/whisper-large-v3-mlx,backend=whisper",
-   "decided_at": "2026-10-19T22:58:04Z",
-   "detail": "stt: lane too small, needs 261 holdout cases: 133 cannot show +0.20 per cell at power 0.8 at any repeat up to 16, so about 427 more stt cases are needed before a null says anything about whisper-large",
+   "decided_at": "2026-11-28T23:05:31Z",
+   "detail": "stt: does not beat the incumbent on wer: the paired error rises by 0.0041 (31 cases lost, 29 gained); no gain of +0.02 or more wer at power 0.8; comparison 7 on this holdout, alpha 0.05/2 = 0.0250; de",
    "exam": {
     "about": "",
     "candidate": "whisper-large-v3-mlx",
-    "cases": 480,
-    "first_s": 3.803,
-    "median_s": 0.235,
+    "cases": 413,
+    "first_s": 6.926,
+    "median_s": 0.25,
     "metrics": {
-     "wer": 0.0262
+     "wer": 0.0433
     },
     "model": "whisper-large-v3-mlx",
     "not_run": "",
-    "pass_rate": 0.8,
-    "passed": 384,
+    "pass_rate": 0.961,
+    "passed": 397,
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-10-26T03:25:57Z",
+    "run_at": "2026-11-28T23:05:28Z",
     "served_as": "",
     "source": "",
-    "total": 480,
+    "total": 413,
     "ttft_median_s": null,
     "ttft_p95_s": null
    },
    "outcome": "declined",
    "proposal": "mlx-community/whisper-large-v3-mlx",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "whisper-large-v3-mlx",
-   "run_id": 515,
+   "run_id": 1607,
    "serves": false,
    "status": "rejected",
    "tier": "adopt",
-   "until": "cases:stt>906"
+   "until": ""
   },
   {
    "candidate": "stt:mlx-community/whisper-tiny",
@@ -566,8 +566,8 @@
     "about": "0.6B params",
     "candidate": "parakeet-tdt-0.6b-v2",
     "cases": 413,
-    "first_s": 0.164,
-    "median_s": 0.089,
+    "first_s": 0.112,
+    "median_s": 0.077,
     "metrics": {
      "wer": 0.0251
     },
@@ -578,7 +578,7 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-11-28T11:22:54Z",
+    "run_at": "2026-11-28T23:09:31Z",
     "served_as": "",
     "source": "",
     "total": 413,
@@ -626,7 +626,7 @@
    "until": ""
   }
  ],
- "cursor": 1795864977660958,
+ "cursor": 1795907375114432,
  "events": [
   {
    "at": "2026-09-08T02:00:21Z",
@@ -1497,6 +1497,66 @@
    "reason": "candidate",
    "run_id": 1545,
    "tier": "adopt"
+  },
+  {
+   "at": "2026-11-28T17:56:49Z",
+   "candidate": "mlx-community/whisper-large-v3-mlx",
+   "chosen": null,
+   "detail": "retracted: cases:stt>906 is met here",
+   "how": "",
+   "id": 1795888609541899,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "screened",
+   "reason": "reopened",
+   "run_id": null,
+   "tier": "screen"
+  },
+  {
+   "at": "2026-11-28T17:56:49Z",
+   "candidate": "mlx-community/Qwen3-ASR-0.6B-8bit",
+   "chosen": null,
+   "detail": "retracted: cases:stt>796 is met here",
+   "how": "",
+   "id": 1795888609849624,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "screened",
+   "reason": "reopened",
+   "run_id": null,
+   "tier": "screen"
+  },
+  {
+   "at": "2026-11-28T23:05:31Z",
+   "candidate": "stt:mlx-community/whisper-large-v3-mlx,backend=whisper",
+   "chosen": null,
+   "detail": "stt: does not beat the incumbent on wer: the paired error rises by 0.0041 (31 cases lost, 29 gained); no gain of +0.02 or more wer at power 0.8; comparison 7 on this holdout, alpha 0.05/2 = 0.0250; de",
+   "how": "",
+   "id": 1795907131180685,
+   "incumbent": "",
+   "kind": "verdict",
+   "knob": "",
+   "outcome": "declined",
+   "reason": "candidate",
+   "run_id": 1607,
+   "tier": "adopt"
+  },
+  {
+   "at": "2026-11-28T23:09:35Z",
+   "candidate": "stt:mlx-community/Qwen3-ASR-0.6B-8bit",
+   "chosen": null,
+   "detail": "stt: better on the metric, but 36 lost against 28 gained (mean wer down 0.0005) is p=0.88, so the difference is not established; no gain of +0.02 or more wer at power 0.8; comparison 8 on this holdout",
+   "how": "",
+   "id": 1795907375114432,
+   "incumbent": "",
+   "kind": "verdict",
+   "knob": "",
+   "outcome": "declined",
+   "reason": "candidate",
+   "run_id": 1608,
+   "tier": "adopt"
   }
  ],
  "exams": [
@@ -1509,8 +1569,8 @@
     {
      "about": "0.6B params",
      "candidate": "parakeet-tdt-0.6b-v2",
-     "first_s": 0.164,
-     "median_s": 0.089,
+     "first_s": 0.112,
+     "median_s": 0.077,
      "metrics": {
       "wer": 0.0251
      },
@@ -1520,7 +1580,28 @@
      "passed": 398,
      "peak_gb": 0.0,
      "reference": false,
-     "run_at": "2026-11-28T11:22:54Z",
+     "run_at": "2026-11-28T23:09:31Z",
+     "served_as": "",
+     "source": "",
+     "total": 413,
+     "ttft_median_s": null,
+     "ttft_p95_s": null
+    },
+    {
+     "about": "0.6B params, 8bit",
+     "candidate": "Qwen3-ASR-0.6B-8bit",
+     "first_s": 1.633,
+     "median_s": 0.141,
+     "metrics": {
+      "wer": 0.0272
+     },
+     "model": "Qwen3-ASR-0.6B-8bit",
+     "not_run": "",
+     "pass_rate": 0.961,
+     "passed": 397,
+     "peak_gb": 0.0,
+     "reference": false,
+     "run_at": "2026-11-28T23:09:31Z",
      "served_as": "",
      "source": "",
      "total": 413,
@@ -1550,6 +1631,27 @@
     },
     {
      "about": "",
+     "candidate": "whisper-large-v3-mlx",
+     "first_s": 6.926,
+     "median_s": 0.25,
+     "metrics": {
+      "wer": 0.0433
+     },
+     "model": "whisper-large-v3-mlx",
+     "not_run": "",
+     "pass_rate": 0.961,
+     "passed": 397,
+     "peak_gb": 0.0,
+     "reference": false,
+     "run_at": "2026-11-28T23:05:28Z",
+     "served_as": "",
+     "source": "",
+     "total": 413,
+     "ttft_median_s": null,
+     "ttft_p95_s": null
+    },
+    {
+     "about": "",
      "candidate": "whisper-tiny",
      "first_s": 3.946,
      "median_s": 0.067,
@@ -1570,8 +1672,8 @@
      "ttft_p95_s": null
     }
    ],
-   "run_at": "2026-11-28T11:22:54Z",
-   "runs": 2
+   "run_at": "2026-11-28T23:09:31Z",
+   "runs": 4
   },
   {
    "cases": 480,
@@ -1876,7 +1978,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-11-28T11:23:23Z",
+ "generated_at": "2026-11-28T23:10:05Z",
  "knobs": [],
  "lane": {
   "cases": 1420,
@@ -1895,8 +1997,8 @@
   "adopted_at": "",
   "adopted_how": "",
   "incumbent": "",
-  "measured_at": "2026-11-28T11:22:54Z",
-  "median_s": 0.089,
+  "measured_at": "2026-11-28T23:09:31Z",
+  "median_s": 0.077,
   "metrics": {
    "wer": 0.0251
   },
