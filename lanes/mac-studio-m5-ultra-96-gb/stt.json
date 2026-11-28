@@ -1,6 +1,21 @@
 {
  "candidates": [
   {
+   "candidate": "stt:Aayush9029/s1-mini-mlx-8bit",
+   "decided_at": "2026-11-28T23:24:47Z",
+   "detail": "the installed runtime could not load it: 1089-134686-0001: stt failed: HTTP 500: {\"detail\":\"Failed to load model 'Aayush9029/s1-mini-mlx-8bit': Cannot find an appropriate cached snapshot folder for the specified revision on the local disk and outgoing traffic has been disabled. To enable repo look-ups and downloads online, set 'HF_HUB_OFFL",
+   "exam": null,
+   "outcome": "declined",
+   "proposal": "Aayush9029/s1-mini-mlx-8bit",
+   "reason": "runtime",
+   "receipt_key": "s1-mini-mlx-8bit",
+   "run_id": 1610,
+   "serves": false,
+   "status": "rejected",
+   "tier": "screen",
+   "until": "version:mlx-audio>0.5.3"
+  },
+  {
    "candidate": "stt:Edge0/Audio8-ASR-Infinite",
    "decided_at": "2026-10-23T03:34:34Z",
    "detail": "needs its own runner: the stock loader could not assemble it: 1089-134686-0001: stt failed: HTTP 500: {\"detail\":\"Failed to load model 'Edge0/Audio8-ASR-Infinite': Could not determine model type for Edge0/Audio8-ASR-Infinite\"}; 1188-133604-0000: stt failed: HTTP 500: {\"detail\":\"Failed to load model 'Edge0/Audio8-ASR-Infinite': Could not determine model type for",
@@ -626,7 +641,7 @@
    "until": ""
   }
  ],
- "cursor": 1795907375114432,
+ "cursor": 1795908287461189,
  "events": [
   {
    "at": "2026-09-08T02:00:21Z",
@@ -1557,6 +1572,21 @@
    "reason": "candidate",
    "run_id": 1608,
    "tier": "adopt"
+  },
+  {
+   "at": "2026-11-28T23:24:47Z",
+   "candidate": "stt:Aayush9029/s1-mini-mlx-8bit",
+   "chosen": null,
+   "detail": "the installed runtime could not load it: 1089-134686-0001: stt failed: HTTP 500: {\"detail\":\"Failed to load model 'Aayush9029/s1-mini-mlx-8bit': Cannot find an appropriate cached snapshot folder for the specified revision on the local disk and outgoing traffic has been disabled. To enable repo look-ups and downloads online, set 'HF_HUB_OFFL",
+   "how": "",
+   "id": 1795908287461189,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "declined",
+   "reason": "runtime",
+   "run_id": 1610,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -1978,7 +2008,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-11-28T23:10:05Z",
+ "generated_at": "2026-11-28T23:28:49Z",
  "knobs": [],
  "lane": {
   "cases": 1420,
