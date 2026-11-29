@@ -525,8 +525,8 @@
   },
   {
    "candidate": "mflux:Tongyi-MAI/Z-Image",
-   "decided_at": "2026-11-29T18:44:08Z",
-   "detail": "not screened: needs 19.1 GB but only -8.1 GB is safely available (9.8 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 32.6 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: still short with the pinned set released: needs 23.6 GB but only 5.6 GB is safely available with the pinned set released (23.6 GB free, 0.0 GB pinned, 77.8 GB GPU ceiling, 18.0 GB reserved, 3.8 GB Docker VM)",
+   "decided_at": "2026-11-29T19:07:08Z",
+   "detail": "prefilter: refetch: Tongyi-MAI/Z-Image was downloaded 0.4 h ago (19.1 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
    "exam": {
     "about": "by Tongyi-MAI",
     "candidate": "mflux/Tongyi-MAI/Z-Image-q8",
@@ -552,13 +552,13 @@
    },
    "outcome": "queued",
    "proposal": "Tongyi-MAI/Z-Image",
-   "reason": "memory",
+   "reason": "limit",
    "receipt_key": "mflux/Tongyi-MAI/Z-Image-q8",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>23.6"
+   "tier": "fetch",
+   "until": ""
   }
  ],
  "cursor": 1795977848965334,
@@ -3912,7 +3912,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-11-29T18:44:35Z",
+ "generated_at": "2026-11-29T19:08:30Z",
  "knobs": [],
  "lane": {
   "cases": 584,
