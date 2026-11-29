@@ -1664,36 +1664,6 @@
    "until": ""
   },
   {
-   "candidate": "bartowski/endless-frontier_BigBang-v1-GGUF",
-   "decided_at": "2026-11-22T04:55:27Z",
-   "detail": "the screen exited 75",
-   "exam": null,
-   "outcome": "broken",
-   "proposal": "bartowski/endless-frontier_BigBang-v1-GGUF",
-   "reason": "candidate",
-   "receipt_key": "bartowski/endless-frontier_BigBang-v1-GGUF",
-   "run_id": 1134,
-   "serves": false,
-   "status": "rejected",
-   "tier": "screen",
-   "until": ""
-  },
-  {
-   "candidate": "bartowski/endless-frontier_BigBang-v1-GGUF,temperature=0",
-   "decided_at": "2026-11-22T04:55:27Z",
-   "detail": "the screen exited 75",
-   "exam": null,
-   "outcome": "broken",
-   "proposal": "bartowski/endless-frontier_BigBang-v1-GGUF",
-   "reason": "candidate",
-   "receipt_key": "bartowski/endless-frontier_BigBang-v1-GGUF",
-   "run_id": 1134,
-   "serves": false,
-   "status": "rejected",
-   "tier": "screen",
-   "until": ""
-  },
-  {
    "candidate": "bartowski/microsoft_Fara-7B-GGUF",
    "decided_at": "2026-11-23T13:44:35Z",
    "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 109 lost against 2 gained, p=0.00; comparison 7 on this holdout, so alpha 0.05/7 = 0.0071; dev: not run, dev and holdout",
@@ -8414,6 +8384,36 @@
    "serves": false,
    "status": "pending",
    "tier": "",
+   "until": ""
+  },
+  {
+   "candidate": "bartowski/endless-frontier_BigBang-v1-GGUF",
+   "decided_at": "2026-11-29T05:12:23Z",
+   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 24 more holdout cases (750 in all, 726 here); soh lane-gate open code overrides for a while",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "bartowski/endless-frontier_BigBang-v1-GGUF",
+   "reason": "limit",
+   "receipt_key": "bartowski/endless-frontier_BigBang-v1-GGUF",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "bartowski/endless-frontier_BigBang-v1-GGUF,temperature=0",
+   "decided_at": "2026-11-29T05:12:23Z",
+   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 24 more holdout cases (750 in all, 726 here); soh lane-gate open code overrides for a while",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "bartowski/endless-frontier_BigBang-v1-GGUF",
+   "reason": "limit",
+   "receipt_key": "bartowski/endless-frontier_BigBang-v1-GGUF",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
    "until": ""
   },
   {
@@ -27205,7 +27205,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-11-29T04:49:55Z",
+ "generated_at": "2026-11-29T05:12:52Z",
  "knobs": [],
  "lane": {
   "cases": 2381,
