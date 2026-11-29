@@ -11,6 +11,8 @@ PORT=55433
 ROLE=discovery
 DB=discovery
 LOCK="$PG_HOME/lock.d"
+# macOS postmaster dies "became multithreaded during startup" without a locale in its environment (a queued job has none). #2214
+export LC_ALL=C
 
 bin() {
   local prefix
@@ -31,13 +33,27 @@ locked() {
   trap 'rm -rf "$LOCK"' EXIT
 }
 
+server_opts() {
+  echo "-c listen_addresses='' -c unix_socket_directories=$SOCK -p $PORT -c max_connections=500 -c fsync=off -c synchronous_commit=off -c full_page_writes=off" \
+    "-c logging_collector=on -c log_directory=$PG_HOME/log -c log_filename=pg-%a-%H.log -c log_truncate_on_rotation=on -c log_rotation_age=1h -c log_rotation_size=0" \
+    "-c log_min_error_statement=fatal -c log_checkpoints=off"
+}
+
+start_failed() {
+  echo "test-pg: the cluster did not start; the end of its log:" >&2
+  local newest; newest="$(ls -t "$PG_HOME"/log/*.log 2>/dev/null | head -1)"
+  tail -n 20 "$PG_HOME/pg.log" ${newest:+"$newest"} >&2 || true
+}
+
 ensure() {
   local b; b="$(bin)"
   mkdir -p "$PG_HOME" "$SOCK"
   ( locked
     [ -f "$DATA/PG_VERSION" ] || "$b/initdb" -D "$DATA" -U "$ROLE" --auth=trust --locale=C --encoding=UTF8 >/dev/null
-    "$b/pg_ctl" -D "$DATA" status >/dev/null 2>&1 || "$b/pg_ctl" -D "$DATA" -l "$PG_HOME/pg.log" -w \
-      -o "-c listen_addresses='' -c unix_socket_directories=$SOCK -p $PORT -c max_connections=500 -c fsync=off -c synchronous_commit=off -c full_page_writes=off" start >/dev/null
+    if ! "$b/pg_ctl" -D "$DATA" status >/dev/null 2>&1; then
+      : > "$PG_HOME/pg.log"
+      "$b/pg_ctl" -D "$DATA" -l "$PG_HOME/pg.log" -w -o "$(server_opts)" start >/dev/null || { start_failed; exit 1; }
+    fi
     "$b/psql" -h "$SOCK" -p "$PORT" -U "$ROLE" -d postgres -Atc "select 1 from pg_database where datname = '$DB'" | grep -q 1 \
       || "$b/createdb" -h "$SOCK" -p "$PORT" -U "$ROLE" "$DB"
   )
