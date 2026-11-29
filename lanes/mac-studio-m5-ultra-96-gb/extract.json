@@ -914,8 +914,8 @@
   },
   {
    "candidate": "llamacpp:Ornith-1.5-35B-A3B-Q4_K_M",
-   "decided_at": "2026-11-27T23:42:19Z",
-   "detail": "extract: better on the metric, but 86 lost against 112 gained is p=0.08, so the difference is not established; no gain of +0.10 or more per cell at power 0.8; reruns could see +0.05, but a gain under ",
+   "decided_at": "2026-11-29T12:25:57Z",
+   "detail": "code: futility: look 25 at 279/726 holdout cells: 4 gained, 20 lost, conditional power 0.08, alpha 0.0000 of 0.0250 spendable here, no adopt until 399 more case(s) have a cell; under the plan's +0.10 ",
    "exam": {
     "about": "family ornith-ai/Ornith-1.5-35B-A3B, 35B (3B active) params, Q4_K_M, by bartowski",
     "candidate": "llamacpp:Ornith-1.5-35B-A3B-Q4_K_M",
@@ -944,7 +944,7 @@
    "proposal": "bartowski/Ornith-1.5-35B-A3B-GGUF",
    "reason": "candidate",
    "receipt_key": "llamacpp:Ornith-1.5-35B-A3B-Q4_K_M",
-   "run_id": 1385,
+   "run_id": 1550,
    "serves": false,
    "status": "rejected",
    "tier": "adopt",
@@ -4798,7 +4798,7 @@
    "until": ""
   }
  ],
- "cursor": 1795888609639750,
+ "cursor": 1795955157832127,
  "events": [
   {
    "at": "2026-09-18T20:46:27Z",
@@ -11684,6 +11684,21 @@
    "reason": "reopened",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-11-29T12:25:57Z",
+   "candidate": "llamacpp:Ornith-1.5-35B-A3B-Q4_K_M",
+   "chosen": null,
+   "detail": "code: futility: look 25 at 279/726 holdout cells: 4 gained, 20 lost, conditional power 0.08, alpha 0.0000 of 0.0250 spendable here, no adopt until 399 more case(s) have a cell; under the plan's +0.10 ",
+   "how": "",
+   "id": 1795955157832127,
+   "incumbent": "",
+   "kind": "verdict",
+   "knob": "",
+   "outcome": "declined",
+   "reason": "candidate",
+   "run_id": 1550,
+   "tier": "adopt"
   }
  ],
  "exams": [
@@ -13769,7 +13784,7 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-11-28T23:10:04Z",
+ "generated_at": "2026-11-29T12:26:29Z",
  "knobs": [],
  "lane": {
   "cases": 2200,
