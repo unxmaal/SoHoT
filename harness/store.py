@@ -578,9 +578,38 @@ def scratch():
     return postgres_connect(cls=ScratchConnection)
 
 
+#: psycopg's own defaults for the attributes a borrower can change, read once off a pooled connection as configured. #2212.
+_DEFAULTS: dict = {}
+_ATTRS = ("autocommit", "isolation_level", "read_only", "deferrable", "row_factory", "cursor_factory",
+          "prepare_threshold", "prepared_max")
+#: Pooled connections lent out and not yet returned, so a test's teardown can name what it left. #2212.
+_OUT: dict = {}
+
+
+def _configured(conn):
+    _as_sqlite_binds(conn)
+    for name in _ATTRS:
+        _DEFAULTS.setdefault(name, getattr(conn, name))
+    return conn
+
+
+def reset(conn) -> None:
+    """A connection as the pool made it: rolled back, DISCARD ALL, and psycopg's attributes put back. #2212."""
+    conn.rollback()
+    conn.autocommit = True
+    for name in _ATTRS[1:]:
+        setattr(conn, name, _DEFAULTS[name])
+    conn.execute("DISCARD ALL")
+    conn.autocommit = _DEFAULTS["autocommit"]
+
+
 def _give_back(pool, conn) -> None:
+    if _OUT.pop(conn, None) is None:
+        return
     try:
-        conn.rollback()
+        reset(conn)
+    except Exception:  # noqa: BLE001 - a connection that will not reset is closed, and the pool drops it
+        conn.close()
     finally:
         pool.putconn(conn)
 
@@ -588,27 +617,106 @@ def _give_back(pool, conn) -> None:
 #: The connections a long-lived service keeps open to the store; a CLI process holds one and needs none. #1507.
 POOL_MAX = 8
 _POOL: dict = {}
+_TARGET_ENV = ("PGHOST", "PGPORT", "PGDATABASE", "PGUSER", "PGPASSWORD", "PGPASSWORD_RO", "PGOPTIONS")
+_SEARCH_PATH = re.compile(r"-c\s+search_path=\S+")
 
 
-def use_pool(max_size: int = POOL_MAX):
-    """From now on this process borrows its Postgres connections from one pool (RULE #119): long-lived services."""
+def _target() -> tuple:
+    """What a new connection would reach: the pool serves only the server it was built for."""
+    e = os.environ
+    return tuple(_SEARCH_PATH.sub("", e.get(k) or "") if k == "PGOPTIONS" else e.get(k) for k in _TARGET_ENV)
+
+
+def _new_pool(conninfo: str, size: int):
+    import atexit
+    from psycopg_pool import ConnectionPool
+    import psycopg
+    extra = {"connection_class": _POOL["connection_class"]} if _POOL.get("connection_class") else {}
+    p = ConnectionPool(conninfo, min_size=1, max_size=size, open=True, configure=_configured,
+                       kwargs={"row_factory": row_factory, "autocommit": False,
+                               "cursor_factory": psycopg.ClientCursor}, **extra)
+    atexit.register(p.close)
+    return p
+
+
+def use_pool(max_size: int = POOL_MAX, *, on_borrow=None, connection_class=None,
+             spare_connects: float = 0.0, readers: bool = True):
+    """From now on this process borrows its Postgres connections from one pool (RULE #119): long-lived services.
+
+    on_borrow(conn) runs on each borrow; connection_class makes the pool's connections. spare_connects, seconds:
+    a borrow waits that long, a thread other than the main one never waits, and both connect for real. #2212.
+    readers: read-only connections are pooled too, from a pool of their own.
+    """
     if "pool" not in _POOL:
         refuse_live(postgres=True)
-        import atexit
-        from psycopg_pool import ConnectionPool
-        import psycopg
-        p = ConnectionPool(dsn(), min_size=1, max_size=max_size, open=True, configure=_as_sqlite_binds,
-                           kwargs={"row_factory": row_factory, "autocommit": False,
-                                   "cursor_factory": psycopg.ClientCursor})
-        atexit.register(p.close)
-        _POOL["pool"] = p
+        _POOL.update(connection_class=connection_class, on_borrow=on_borrow, spare=spare_connects, readers=readers, max=max_size,
+                     target=_target())
+        try:
+            _POOL["pool"] = _new_pool(dsn(), max_size)
+        except BaseException:
+            _POOL.clear()
+            raise
     return _POOL["pool"]
 
 
 def drop_pool() -> None:
-    p = _POOL.pop("pool", None)
-    if p is not None:
-        p.close()
+    for key in ("pool", "ro"):
+        p = _POOL.pop(key, None)
+        if p is not None:
+            p.close()
+    _POOL.clear()
+    _OUT.clear()
+
+
+def pooled_out() -> list:
+    """The pooled connections borrowed and not given back."""
+    return list(_OUT)
+
+
+def give_back(conn) -> None:
+    """Return a connection from pooled_out() to its pool, reset."""
+    _give_back(_OUT[conn], conn)
+
+
+def pool_service() -> None:
+    """A long-lived service's entry point: pooled when this home's store is Postgres. #2212."""
+    if backend() == POSTGRES:
+        use_pool()
+
+
+def _pool_for(read_only: bool):
+    if not read_only:
+        return _POOL.get("pool")
+    if not _POOL.get("readers"):
+        return None
+    if "ro" not in _POOL and "pool" in _POOL:
+        _POOL["ro"] = _new_pool(dsn(read_only=True), _POOL["max"])
+    return _POOL.get("ro")
+
+
+def _borrow(read_only: bool):
+    """A pooled connection and its pool, or None when this call is not the pool's to serve."""
+    import threading
+    from psycopg_pool import PoolTimeout
+    if not _POOL.get("pool") or _POOL["target"] != _target():
+        return None
+    if _POOL["spare"] and threading.current_thread() is not threading.main_thread():
+        return None
+    pool = _pool_for(read_only)
+    if pool is None:
+        return None
+    try:
+        conn = pool.getconn(timeout=_POOL["spare"] or None)
+    except PoolTimeout:
+        return None
+    _OUT[conn] = pool
+    try:
+        if _POOL["on_borrow"] is not None and not read_only:
+            _POOL["on_borrow"](conn)
+    except BaseException:
+        _give_back(pool, conn)
+        raise
+    return conn, pool
 
 
 def _quoted(value) -> str:
@@ -777,9 +885,9 @@ def postgres_connect(environ=None, *, read_only=False, cls=None):
         raise RuntimeError(
             f"{BACKEND_ENV}=postgres needs psycopg: uv sync --group cluster"
         ) from exc
-    pool = _POOL.get("pool")
-    if pool is not None and environ is None and not read_only:
-        return (cls or PostgresConnection)(pool.getconn(), pool=pool)
+    lent = _borrow(read_only) if environ is None else None
+    if lent is not None:
+        return (cls or PostgresConnection)(lent[0], pool=lent[1])
     # Client-side binding, as SQLite binds: `? IS NULL` needs no server-side type.
     return (cls or PostgresConnection)(_as_sqlite_binds(psycopg.connect(
         dsn(environ, read_only=read_only), row_factory=row_factory, autocommit=False,

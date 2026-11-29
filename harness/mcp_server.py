@@ -593,8 +593,7 @@ def main() -> None:
     a = ap.parse_args()
     from harness import purpose, store
     purpose.set_process(purpose.WORK)
-    if store.backend() == store.POSTGRES:
-        store.use_pool()
+    store.pool_service()
     if a.transport == "stdio":
         SERVER.run(transport="stdio")
         return

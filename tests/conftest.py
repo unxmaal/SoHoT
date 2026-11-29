@@ -90,8 +90,74 @@ def _pg_schema(request, monkeypatch):
     if store.backend() != store.POSTGRES:
         yield None
         return
-    with own_schema(monkeypatch) as name:
-        yield name
+    held = own_schema(monkeypatch)
+    dsn = store.dsn()
+    name = held.__enter__()
+    request.node.stash[_PG_HELD] = (held, name, dsn)
+    _worker_pool(request)
+    yield name
+
+
+_PG_HELD = pytest.StashKey()
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_teardown(item, nextitem):
+    """After every fixture is gone: fail a test that left a connection behind, then drop its schema. #2212."""
+    try:
+        return (yield)
+    finally:
+        held = item.stash.get(_PG_HELD, None)
+        if held is not None:
+            del item.stash[_PG_HELD]
+            try:
+                _fail_on_leaks(item, held[1], held[2])
+            finally:
+                if item.get_closest_marker("real_connect"):
+                    from harness import store
+                    store.drop_pool()
+                held[0].__exit__(None, None, None)
+
+
+def _worker_pool(request):
+    """This worker's small pool of Postgres connections; a test whose subject is connecting starts with none. #2212."""
+    from harness import store
+    if request.node.get_closest_marker("real_connect"):
+        store.drop_pool()
+    elif "pool" not in store._POOL:
+        store.use_pool(4, on_borrow=_into_schema, connection_class=_counted_connection(), spare_connects=0.5, readers=False)
+
+
+def _into_schema(conn):
+    """Each borrow takes the borrowing test's search_path, as a connect would from PGOPTIONS."""
+    import os
+    import re
+    path = re.search(r"-c\s+search_path=(\S+)", os.environ.get("PGOPTIONS", ""))
+    if path:
+        conn.execute("SELECT set_config('search_path', %s, false)", (path.group(1),))
+        conn.commit()
+
+
+def _counted_connection():
+    import psycopg
+    from tests import pg_retry
+    counted = pg_retry.retrying(lambda *a, **k: psycopg.Connection.connect(*a, **k), counted=True)
+
+    class Counted(psycopg.Connection):
+        @classmethod
+        def connect(cls, conninfo="", **kwargs):
+            return counted(conninfo, **kwargs)
+
+    return Counted
+
+
+def _fail_on_leaks(item, schema, dsn):
+    import os
+    import psycopg
+    from tests import pg_guard
+    found = pg_guard.leaks(_admin(dsn, psycopg), schema, os.environ.get("PGAPPNAME", ""), item.nodeid)
+    if found:
+        pytest.fail("; ".join(found), pytrace=False)
 
 
 @contextlib.contextmanager
@@ -110,12 +176,9 @@ def own_schema(monkeypatch):
         yield name
     finally:
         admin = _admin(admin_dsn, psycopg)
-        # A connection the test leaked idles in a transaction holding locks the drop would wait on.
-        admin.execute("SELECT pg_terminate_backend(l.pid) FROM pg_locks l "
-                      "JOIN pg_class c ON c.oid = l.relation "
-                      "JOIN pg_namespace n ON n.oid = c.relnamespace "
-                      "WHERE n.nspname = %s AND l.pid <> pg_backend_pid()", (name,))
-        admin.execute(f"DROP SCHEMA IF EXISTS {name} CASCADE")
+        with admin.transaction():
+            admin.execute("SET LOCAL lock_timeout = '20s'")
+            admin.execute(f"DROP SCHEMA IF EXISTS {name} CASCADE")
 
 
 _ADMINS: dict = {}
@@ -295,7 +358,7 @@ def pytest_configure(config):
     from harness import store
     # The suite never takes its backend from the developer's home store.json; check-postgres sets it. #1614.
     os.environ.setdefault(store.BACKEND_ENV, store.SQLITE)
-    os.environ["PGAPPNAME"] = os.environ.get("PYTEST_XDIST_WORKER", "ctl")
+    os.environ["PGAPPNAME"] = f"{os.environ.get('PYTEST_XDIST_WORKER', 'ctl')}-{os.getpid()}"
     if os.environ[store.BACKEND_ENV] == store.POSTGRES:
         import psycopg
         from tests import pg_retry

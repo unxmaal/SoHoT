@@ -513,7 +513,6 @@ nothing-and-failed-return-the-same-value harness/machine.py:_mflux_cli:except
 nothing-and-failed-return-the-same-value harness/machine.py:_uv_with_pins:except
 nothing-and-failed-return-the-same-value harness/machine.py:host_id:except
 nothing-and-failed-return-the-same-value harness/mcp_server.py:job_status:none-message
-nothing-and-failed-return-the-same-value harness/mcp_server.py:main:chooser
 nothing-and-failed-return-the-same-value harness/measure_gain.py:comparisons:except
 nothing-and-failed-return-the-same-value harness/measure_gain.py:screen_rows:except
 nothing-and-failed-return-the-same-value harness/memory.py:_discrete:except

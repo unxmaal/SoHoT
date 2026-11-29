@@ -772,3 +772,65 @@ def hf_downloads_shell(text, rel):
     return [f"{rel}:{i}: downloads from the hub outside the allowed sites" for i, line in enumerate(text.splitlines(), 1)
             if not line.lstrip().startswith("#")
             and (_DOWNLOAD_CLI.search(line) or any(f"{d}(" in line or f"import {d}" in line for d in _DOWNLOADERS))]
+
+
+_SESSION_SQL = (
+    (re.compile(r"^\s*SET\s+(?:SESSION\s+)?(?:ROLE\b|AUTHORIZATION\b|(?!LOCAL\b|TRANSACTION\b|CONSTRAINTS\b)[\w.]+\s*(?:=|TO\b))"),
+     "a plain SET lasts the session; use SET LOCAL"),
+    (re.compile(r"\bset_config\s*\([^)]*,\s*(?:false|'f')\s*\)", re.I), "set_config(..., false) lasts the session; pass true"),
+    (re.compile(r"^\s*(?:LISTEN|PREPARE)\b", re.I), "LISTEN and PREPARE last the session"),
+    (re.compile(r"\bWITH\s+HOLD\b", re.I), "a WITH HOLD cursor outlives its transaction"),
+    (re.compile(r"^\s*CREATE\s+(?:GLOBAL\s+|LOCAL\s+)?TEMP(?:ORARY)?\s+(?!.*ON\s+COMMIT\s+DROP)", re.I | re.S),
+     "a temp table lasts the session; add ON COMMIT DROP"),
+)
+_SESSION_LOCK = re.compile(r"\bpg_(?:try_)?advisory_lock(?:_shared)?\s*\(", re.I)
+_SESSION_ATTRS = {"autocommit", "read_only", "deferrable", "isolation_level"}
+#: The function that puts a pooled connection's attributes back is the one place they are assigned.
+SESSION_RESETTERS = {"harness/store.py": {"reset"}}
+
+
+def _sql_text(node):
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value
+    if isinstance(node, ast.JoinedStr):
+        return "".join(p.value if isinstance(p, ast.Constant) else "{}" for p in node.values)
+    return None
+
+
+def _owner_text(tree):
+    """Each string node -> every string in the function around it, so an advisory lock finds its unlock."""
+    owner = {}
+    for fn in [tree] + [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]:
+        texts = " ".join(t for t in map(_sql_text, ast.walk(fn)) if t)
+        for n in ast.walk(fn):
+            if _sql_text(n) is not None:
+                owner[id(n)] = texts
+    return owner
+
+
+def session_state(text, rel):
+    """Harness code that changes a Postgres session outside SET LOCAL or a transaction: the next pooled borrower inherits it (#2212)."""
+    if not rel.startswith("harness/"):
+        return []
+    tree, out = _parse(text, rel)
+    if tree is None:
+        return out
+    owner, found = _owner_text(tree), set()
+    skip = {id(c) for f in ast.walk(tree) if isinstance(f, ast.FunctionDef) and f.name in SESSION_RESETTERS.get(rel, ())
+            for c in ast.walk(f)}
+    skip |= {id(p) for j in ast.walk(tree) if isinstance(j, ast.JoinedStr) for p in j.values}
+    for n in ast.walk(tree):
+        if id(n) in skip:
+            continue
+        sql = _sql_text(n)
+        if sql is not None:
+            for rx, why in _SESSION_SQL:
+                if rx.search(sql):
+                    found.add((n.lineno, why))
+            if _SESSION_LOCK.search(sql) and "advisory_unlock" not in owner[id(n)]:
+                found.add((n.lineno, "a session advisory lock with no unlock in the same function; use pg_advisory_xact_lock"))
+        elif isinstance(n, (ast.Assign, ast.AugAssign)):
+            for t in n.targets if isinstance(n, ast.Assign) else [n.target]:
+                if isinstance(t, ast.Attribute) and t.attr in _SESSION_ATTRS:
+                    found.add((n.lineno, f"assigning .{t.attr} changes the connection for its next borrower"))
+    return out + [f"{rel}:{line}: {why}" for line, why in sorted(found)]
