@@ -44,7 +44,8 @@ def two():
     _night(conn, me, mine, "screened", NIGHT + 60, idle, 301)
     _night(conn, other, theirs, "broken", NIGHT + 120, theirs, 302)
     conn.commit()
-    return conn, me, other, (mine, theirs, idle)
+    yield conn, me, other, (mine, theirs, idle)
+    conn.close()
 
 
 def test_the_tallies_are_this_machines_verdicts(two):
