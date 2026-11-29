@@ -275,8 +275,6 @@
   "harness.adopt:record:[ \"'machine_id'\"->\"'MACHINE_ID'\"",
   "harness.adopt:record:[ \"'partial'\"->\"'PARTIAL'\"",
   "harness.adopt:record:[ \"'partial'\"->\"'XXpartialXX'\"",
-  "harness.adopt:record:[ \"'planned_alpha'\"->\"'PLANNED_ALPHA'\"",
-  "harness.adopt:record:[ \"'planned_alpha'\"->\"'XXplanned_alphaXX'\"",
   "harness.adopt:record:adopt 'and'->'or'",
   "harness.adopt:record:evidence ''->'and False'",
   "harness.adopt:record:if \"'planned_alpha'\"->\"'PLANNED_ALPHA'\"",
