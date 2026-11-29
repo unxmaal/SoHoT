@@ -495,8 +495,8 @@
   },
   {
    "candidate": "mflux:Qwen/Qwen-Image-2.1",
-   "decided_at": "2026-11-29T22:48:10Z",
-   "detail": "prefilter: refetch: Qwen/Qwen-Image-2.1 was downloaded 2.2 h ago (30.9 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
+   "decided_at": "2026-11-29T23:12:06Z",
+   "detail": "prefilter: refetch: Qwen/Qwen-Image-2.1 was downloaded 2.6 h ago (30.9 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
    "exam": null,
    "outcome": "queued",
    "proposal": "Qwen/Qwen-Image-2.1",
@@ -525,8 +525,8 @@
   },
   {
    "candidate": "mflux:Tongyi-MAI/Z-Image",
-   "decided_at": "2026-11-29T22:48:11Z",
-   "detail": "prefilter: refetch: Tongyi-MAI/Z-Image was downloaded 4.1 h ago (19.1 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
+   "decided_at": "2026-11-29T23:12:07Z",
+   "detail": "prefilter: refetch: Tongyi-MAI/Z-Image was downloaded 4.5 h ago (19.1 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
    "exam": {
     "about": "by Tongyi-MAI",
     "candidate": "mflux/Tongyi-MAI/Z-Image-q8",
@@ -3927,7 +3927,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-11-29T22:49:33Z",
+ "generated_at": "2026-11-29T23:13:39Z",
  "knobs": [],
  "lane": {
   "cases": 584,
