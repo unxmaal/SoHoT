@@ -37,8 +37,21 @@ def dirt(conn) -> list[str]:
     return out
 
 
+def _strays(admin, schema: str, app: str, owned: set) -> list:
+    """(pid, why) for each of this worker's other backends idle in a transaction or holding an advisory or schema lock."""
+    out = []
+    for pid, state, advisory, held in admin.execute(STRAYS, (schema, app)).fetchall():
+        why = [w for ok, w in ((state.startswith("idle in transaction"), state), (advisory, "an advisory lock"),
+                               (held, f"a lock in {schema}")) if ok]
+        if why and pid not in owned:
+            out.append((pid, ", ".join(why)))
+    return out
+
+
 def leaks(admin, schema: str, app: str, nodeid: str) -> list[str]:
     """One line per connection `nodeid` left behind, each naming it; the pooled ones are given back, the rest ended."""
+    if not store.pooled_out() and not _strays(admin, schema, app, set()):
+        return []
     gc.collect()
     found, owned = [], set()
     for conn in store.pooled_out():
@@ -47,12 +60,7 @@ def leaks(admin, schema: str, app: str, nodeid: str) -> list[str]:
         if why:
             found.append(f"{nodeid} left a pooled connection with {', '.join(why)}")
         store.give_back(conn)
-    for pid, state, advisory, held in admin.execute(STRAYS, (schema, app)).fetchall():
-        if pid in owned:
-            continue
-        why = [w for ok, w in ((state.startswith("idle in transaction"), state), (advisory, "an advisory lock"),
-                               (held, f"a lock in {schema}")) if ok]
-        if why:
-            found.append(f"{nodeid} left backend {pid} {', '.join(why)}")
-            admin.execute("SELECT pg_terminate_backend(%s)", (pid,))
+    for pid, why in _strays(admin, schema, app, owned):
+        found.append(f"{nodeid} left backend {pid} {why}")
+        admin.execute("SELECT pg_terminate_backend(%s)", (pid,))
     return found
