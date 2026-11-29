@@ -68,27 +68,26 @@
     "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
     "candidate": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "cases": 726,
-    "first_s": 0.996,
-    "median_s": 12.169,
+    "first_s": 18.888,
+    "median_s": 14.553,
     "metrics": {
-     "co_tenant": 1.0,
-     "code_pass": 0.9658,
-     "completion_tokens": 2080.6844,
-     "tokens_per_s": 138.6752
+     "code_pass": 0.9926,
+     "completion_tokens": 2712.8867,
+     "tokens_per_s": 143.0401
     },
     "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "not_run": "",
-    "pass_rate": 0.82,
-    "passed": 269,
+    "pass_rate": 0.93,
+    "passed": 399,
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-11-29T12:25:56Z",
+    "run_at": "2026-11-29T12:51:26Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-    "total": 328,
-    "ttft_median_s": 8.645,
-    "ttft_p95_s": 42.801
+    "total": 429,
+    "ttft_median_s": 11.423,
+    "ttft_p95_s": 51.729
    },
    "outcome": "measured",
    "proposal": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
@@ -108,27 +107,26 @@
     "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
     "candidate": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "cases": 726,
-    "first_s": 0.996,
-    "median_s": 12.169,
+    "first_s": 18.888,
+    "median_s": 14.553,
     "metrics": {
-     "co_tenant": 1.0,
-     "code_pass": 0.9658,
-     "completion_tokens": 2080.6844,
-     "tokens_per_s": 138.6752
+     "code_pass": 0.9926,
+     "completion_tokens": 2712.8867,
+     "tokens_per_s": 143.0401
     },
     "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "not_run": "",
-    "pass_rate": 0.82,
-    "passed": 269,
+    "pass_rate": 0.93,
+    "passed": 399,
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-11-29T12:25:56Z",
+    "run_at": "2026-11-29T12:51:26Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-    "total": 328,
-    "ttft_median_s": 8.645,
-    "ttft_p95_s": 42.801
+    "total": 429,
+    "ttft_median_s": 11.423,
+    "ttft_p95_s": 51.729
    },
    "outcome": "measured",
    "proposal": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
@@ -148,27 +146,26 @@
     "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
     "candidate": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "cases": 726,
-    "first_s": 0.996,
-    "median_s": 12.169,
+    "first_s": 18.888,
+    "median_s": 14.553,
     "metrics": {
-     "co_tenant": 1.0,
-     "code_pass": 0.9658,
-     "completion_tokens": 2080.6844,
-     "tokens_per_s": 138.6752
+     "code_pass": 0.9926,
+     "completion_tokens": 2712.8867,
+     "tokens_per_s": 143.0401
     },
     "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "not_run": "",
-    "pass_rate": 0.82,
-    "passed": 269,
+    "pass_rate": 0.93,
+    "passed": 399,
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-11-29T12:25:56Z",
+    "run_at": "2026-11-29T12:51:26Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-    "total": 328,
-    "ttft_median_s": 8.645,
-    "ttft_p95_s": 42.801
+    "total": 429,
+    "ttft_median_s": 11.423,
+    "ttft_p95_s": 51.729
    },
    "outcome": "measured",
    "proposal": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
@@ -188,27 +185,26 @@
     "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
     "candidate": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "cases": 726,
-    "first_s": 0.996,
-    "median_s": 12.169,
+    "first_s": 18.888,
+    "median_s": 14.553,
     "metrics": {
-     "co_tenant": 1.0,
-     "code_pass": 0.9658,
-     "completion_tokens": 2080.6844,
-     "tokens_per_s": 138.6752
+     "code_pass": 0.9926,
+     "completion_tokens": 2712.8867,
+     "tokens_per_s": 143.0401
     },
     "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "not_run": "",
-    "pass_rate": 0.82,
-    "passed": 269,
+    "pass_rate": 0.93,
+    "passed": 399,
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-11-29T12:25:56Z",
+    "run_at": "2026-11-29T12:51:26Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-    "total": 328,
-    "ttft_median_s": 8.645,
-    "ttft_p95_s": 42.801
+    "total": 429,
+    "ttft_median_s": 11.423,
+    "ttft_p95_s": 51.729
    },
    "outcome": "measured",
    "proposal": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
@@ -8178,8 +8174,8 @@
   },
   {
    "candidate": "Jackrong/Qwopus3.6-27B-Coder-MTP-GGUF",
-   "decided_at": "2026-11-29T08:08:59Z",
-   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 25 more holdout cases (751 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-11-29T12:52:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
    "proposal": "Jackrong/Qwopus3.6-27B-Coder-MTP-GGUF",
@@ -8193,8 +8189,8 @@
   },
   {
    "candidate": "Jackrong/Qwopus3.6-27B-Coder-MTP-GGUF,temperature=0",
-   "decided_at": "2026-11-29T08:08:59Z",
-   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 25 more holdout cases (751 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-11-29T12:52:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
    "proposal": "Jackrong/Qwopus3.6-27B-Coder-MTP-GGUF",
@@ -8208,8 +8204,8 @@
   },
   {
    "candidate": "Jiunsong/supergemma4-26b-uncensored-gguf-v2",
-   "decided_at": "2026-11-29T08:08:59Z",
-   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 25 more holdout cases (751 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-11-29T12:52:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
    "proposal": "Jiunsong/supergemma4-26b-uncensored-gguf-v2",
@@ -8283,8 +8279,8 @@
   },
   {
    "candidate": "NemoStation/Marlin-2B",
-   "decided_at": "2026-11-29T08:08:59Z",
-   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 25 more holdout cases (751 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-11-29T12:52:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
    "proposal": "NemoStation/Marlin-2B",
@@ -8298,8 +8294,8 @@
   },
   {
    "candidate": "NemoStation/Marlin-2B,temperature=0",
-   "decided_at": "2026-11-29T08:08:59Z",
-   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 25 more holdout cases (751 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-11-29T12:52:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
    "proposal": "NemoStation/Marlin-2B",
@@ -8343,8 +8339,8 @@
   },
   {
    "candidate": "Qwen/Qwen-Image-Bench",
-   "decided_at": "2026-11-29T08:08:59Z",
-   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 25 more holdout cases (751 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-11-29T12:52:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
    "proposal": "Qwen/Qwen-Image-Bench",
@@ -8358,8 +8354,8 @@
   },
   {
    "candidate": "Qwen/Qwen-Image-Bench,temperature=0",
-   "decided_at": "2026-11-29T08:08:59Z",
-   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 25 more holdout cases (751 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-11-29T12:52:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
    "proposal": "Qwen/Qwen-Image-Bench",
@@ -8388,8 +8384,8 @@
   },
   {
    "candidate": "bartowski/endless-frontier_BigBang-v1-GGUF",
-   "decided_at": "2026-11-29T08:08:59Z",
-   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 25 more holdout cases (751 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-11-29T12:52:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
    "proposal": "bartowski/endless-frontier_BigBang-v1-GGUF",
@@ -8403,8 +8399,8 @@
   },
   {
    "candidate": "bartowski/endless-frontier_BigBang-v1-GGUF,temperature=0",
-   "decided_at": "2026-11-29T08:08:59Z",
-   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 25 more holdout cases (751 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-11-29T12:52:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
    "proposal": "bartowski/endless-frontier_BigBang-v1-GGUF",
@@ -8463,8 +8459,8 @@
   },
   {
    "candidate": "llamacpp:Qwopus3.6-27B-Coder-MTP-Q4_K_M",
-   "decided_at": "2026-11-29T08:08:59Z",
-   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 25 more holdout cases (751 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-11-29T12:52:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family Jackrong/Qwopus3.6-27B-v2, 27B params, Q4_K_M, by Jackrong",
     "candidate": "llamacpp:Qwopus3.6-27B-Coder-MTP-Q4_K_M",
@@ -8498,8 +8494,8 @@
   },
   {
    "candidate": "llamacpp:Qwopus3.6-27B-Coder-MTP-Q4_K_M,temperature=0",
-   "decided_at": "2026-11-29T08:08:59Z",
-   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 25 more holdout cases (751 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-11-29T12:52:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family Jackrong/Qwopus3.6-27B-v2, 27B params, Q4_K_M, by Jackrong",
     "candidate": "llamacpp:Qwopus3.6-27B-Coder-MTP-Q4_K_M",
@@ -8533,8 +8529,8 @@
   },
   {
    "candidate": "llamacpp:command-a-plus-05-2026-IQ1_S",
-   "decided_at": "2026-11-29T08:09:00Z",
-   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 25 more holdout cases (751 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-11-29T12:52:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family CohereLabs/command-a-plus-05-2026-bf16, IQ1_S, by bartowski",
     "candidate": "llamacpp:command-a-plus-05-2026-IQ1_S",
@@ -8572,8 +8568,8 @@
   },
   {
    "candidate": "llamacpp:command-a-plus-05-2026-IQ1_S,temperature=0",
-   "decided_at": "2026-11-29T08:09:00Z",
-   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 25 more holdout cases (751 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-11-29T12:52:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family CohereLabs/command-a-plus-05-2026-bf16, IQ1_S, by bartowski",
     "candidate": "llamacpp:command-a-plus-05-2026-IQ1_S",
@@ -8611,8 +8607,8 @@
   },
   {
    "candidate": "llamacpp:supergemma4-26b-uncensored-fast-v2-Q4_K_M",
-   "decided_at": "2026-11-29T08:08:59Z",
-   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 25 more holdout cases (751 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-11-29T12:52:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family google/gemma-4-26B-A4B-it, 26B (4B active) params, Q4_K_M, by Jiunsong",
     "candidate": "llamacpp:supergemma4-26b-uncensored-fast-v2-Q4_K_M",
@@ -8650,8 +8646,8 @@
   },
   {
    "candidate": "llamacpp:supergemma4-26b-uncensored-fast-v2-Q4_K_M,temperature=0",
-   "decided_at": "2026-11-29T08:08:59Z",
-   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 25 more holdout cases (751 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-11-29T12:52:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family google/gemma-4-26B-A4B-it, 26B (4B active) params, Q4_K_M, by Jiunsong",
     "candidate": "llamacpp:supergemma4-26b-uncensored-fast-v2-Q4_K_M",
@@ -8719,8 +8715,8 @@
   },
   {
    "candidate": "matthewhaynesonline/gemma-4-E2B-it-crap-1.1",
-   "decided_at": "2026-11-29T08:08:59Z",
-   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 25 more holdout cases (751 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-11-29T12:52:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
    "proposal": "matthewhaynesonline/gemma-4-E2B-it-crap-1.1",
@@ -8734,8 +8730,8 @@
   },
   {
    "candidate": "matthewhaynesonline/gemma-4-E2B-it-crap-1.1,temperature=0",
-   "decided_at": "2026-11-29T08:08:59Z",
-   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 25 more holdout cases (751 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-11-29T12:52:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
    "proposal": "matthewhaynesonline/gemma-4-E2B-it-crap-1.1",
@@ -8908,8 +8904,8 @@
   },
   {
    "candidate": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
-   "decided_at": "2026-11-29T08:08:59Z",
-   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 25 more holdout cases (751 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-11-29T12:52:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
    "proposal": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
@@ -8923,8 +8919,8 @@
   },
   {
    "candidate": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF,temperature=0",
-   "decided_at": "2026-11-29T08:08:59Z",
-   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 25 more holdout cases (751 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-11-29T12:52:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
    "proposal": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
@@ -24801,6 +24797,48 @@
    "differs": [
     [
      "llamacpp:Ornith-1.5-35B-Q4_K_M ctx",
+     "262144"
+    ],
+    [
+     "llamacpp:Ornith-1.5-35B-Q4_K_M slots",
+     "1"
+    ]
+   ],
+   "first_run_at": "2026-11-29T12:51:26Z",
+   "repeat": 1,
+   "rows": [
+    {
+     "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
+     "candidate": "llamacpp:Ornith-1.5-35B-Q4_K_M",
+     "first_s": 18.888,
+     "median_s": 14.553,
+     "metrics": {
+      "code_pass": 0.9926,
+      "completion_tokens": 2712.8867,
+      "tokens_per_s": 143.0401
+     },
+     "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
+     "not_run": "",
+     "pass_rate": 0.93,
+     "passed": 399,
+     "peak_gb": 0.0,
+     "reference": false,
+     "run_at": "2026-11-29T12:51:26Z",
+     "served_as": "",
+     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+     "total": 429,
+     "ttft_median_s": 11.423,
+     "ttft_p95_s": 51.729
+    }
+   ],
+   "run_at": "2026-11-29T12:51:26Z",
+   "runs": 1
+  },
+  {
+   "cases": 726,
+   "differs": [
+    [
+     "llamacpp:Ornith-1.5-35B-Q4_K_M ctx",
      "12288"
     ],
     [
@@ -24860,48 +24898,6 @@
     }
    ],
    "run_at": "2026-11-29T12:25:56Z",
-   "runs": 1
-  },
-  {
-   "cases": 726,
-   "differs": [
-    [
-     "llamacpp:Ornith-1.5-35B-Q4_K_M ctx",
-     "262144"
-    ],
-    [
-     "llamacpp:Ornith-1.5-35B-Q4_K_M slots",
-     "1"
-    ]
-   ],
-   "first_run_at": "2026-11-29T08:33:06Z",
-   "repeat": 1,
-   "rows": [
-    {
-     "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
-     "candidate": "llamacpp:Ornith-1.5-35B-Q4_K_M",
-     "first_s": 18.888,
-     "median_s": 14.343,
-     "metrics": {
-      "code_pass": 0.9928,
-      "completion_tokens": 2636.7646,
-      "tokens_per_s": 143.001
-     },
-     "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
-     "not_run": "",
-     "pass_rate": 0.935,
-     "passed": 389,
-     "peak_gb": 0.0,
-     "reference": false,
-     "run_at": "2026-11-29T08:33:06Z",
-     "served_as": "",
-     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-     "total": 416,
-     "ttft_median_s": 11.187,
-     "ttft_p95_s": 51.729
-    }
-   ],
-   "run_at": "2026-11-29T08:33:06Z",
    "runs": 1
   },
   {
@@ -27271,7 +27267,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-11-29T12:26:25Z",
+ "generated_at": "2026-11-29T12:53:06Z",
  "knobs": [],
  "lane": {
   "cases": 2381,
@@ -27290,18 +27286,17 @@
   "adopted_at": "2026-10-06T01:35:47Z",
   "adopted_how": "measured",
   "incumbent": "",
-  "measured_at": "2026-11-29T12:25:56Z",
-  "median_s": 12.169,
+  "measured_at": "2026-11-29T12:51:26Z",
+  "median_s": 14.553,
   "metrics": {
-   "co_tenant": 1.0,
-   "code_pass": 0.9658,
-   "completion_tokens": 2080.6844,
-   "tokens_per_s": 138.6752
+   "code_pass": 0.9926,
+   "completion_tokens": 2712.8867,
+   "tokens_per_s": 143.0401
   },
   "not_run": "",
   "parked": "",
   "parked_until": "",
-  "pass_rate": 0.82,
+  "pass_rate": 0.93,
   "serves": "llamacpp:Ornith-1.5-35B-Q4_K_M",
   "serves_model": "llamacpp:Ornith-1.5-35B-Q4_K_M; 35B (3B active) params, Q4_K_M, by ornith-ai",
   "stale": false
