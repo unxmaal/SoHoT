@@ -326,36 +326,6 @@
    "until": ""
   },
   {
-   "candidate": "ConwayResearch/Underdog-Saluki-27B-1.0",
-   "decided_at": "2026-11-22T04:36:30Z",
-   "detail": "the screen exited 75",
-   "exam": null,
-   "outcome": "broken",
-   "proposal": "ConwayResearch/Underdog-Saluki-27B-1.0",
-   "reason": "candidate",
-   "receipt_key": "ConwayResearch/Underdog-Saluki-27B-1.0",
-   "run_id": 1132,
-   "serves": false,
-   "status": "rejected",
-   "tier": "screen",
-   "until": ""
-  },
-  {
-   "candidate": "ConwayResearch/Underdog-Saluki-27B-1.0,temperature=0",
-   "decided_at": "2026-11-22T04:36:30Z",
-   "detail": "the screen exited 75",
-   "exam": null,
-   "outcome": "broken",
-   "proposal": "ConwayResearch/Underdog-Saluki-27B-1.0",
-   "reason": "candidate",
-   "receipt_key": "ConwayResearch/Underdog-Saluki-27B-1.0",
-   "run_id": 1132,
-   "serves": false,
-   "status": "rejected",
-   "tier": "screen",
-   "until": ""
-  },
-  {
    "candidate": "DeepMostInnovations/sales-conversion-model-reinf-learning",
    "decided_at": "2026-10-18T00:42:26Z",
    "detail": "retracted: DeepMostInnovations/sales-conversion-model-reinf-learning's runner could not open the repo's layout, a runner gap rather than a verdict on DeepMostInnovations/sales-conversion-model-reinf-learning: it ran and passed nothing: chunk-bytes: gateway returned HTTP 404: {\"error\": \"No safetensors found in 105963aa2bcdaa9a41600366ee7218bb03e397d2\"}",
@@ -2889,36 +2859,6 @@
    "status": "rejected",
    "tier": "inspect",
    "until": "commit_after:2023-08-01T18:26:56.000Z"
-  },
-  {
-   "candidate": "matthewhaynesonline/gemma-4-E2B-it-crap-1.1",
-   "decided_at": "2026-11-22T04:30:54Z",
-   "detail": "the screen exited 75",
-   "exam": null,
-   "outcome": "broken",
-   "proposal": "matthewhaynesonline/gemma-4-E2B-it-crap-1.1",
-   "reason": "candidate",
-   "receipt_key": "matthewhaynesonline/gemma-4-E2B-it-crap-1.1",
-   "run_id": 1130,
-   "serves": false,
-   "status": "rejected",
-   "tier": "screen",
-   "until": ""
-  },
-  {
-   "candidate": "matthewhaynesonline/gemma-4-E2B-it-crap-1.1,temperature=0",
-   "decided_at": "2026-11-22T04:30:54Z",
-   "detail": "the screen exited 75",
-   "exam": null,
-   "outcome": "broken",
-   "proposal": "matthewhaynesonline/gemma-4-E2B-it-crap-1.1",
-   "reason": "candidate",
-   "receipt_key": "matthewhaynesonline/gemma-4-E2B-it-crap-1.1",
-   "run_id": 1130,
-   "serves": false,
-   "status": "rejected",
-   "tier": "screen",
-   "until": ""
   },
   {
    "candidate": "mistralai/Mistral-7B-Instruct-v0.3",
@@ -8207,6 +8147,36 @@
    "until": ""
   },
   {
+   "candidate": "ConwayResearch/Underdog-Saluki-27B-1.0",
+   "decided_at": "2026-11-29T04:48:50Z",
+   "detail": "prefilter: family: 2 of the qwen3.8-27b family lost at the paired gate in code since its last win, so the rest rank lower",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "ConwayResearch/Underdog-Saluki-27B-1.0",
+   "reason": "candidate",
+   "receipt_key": "ConwayResearch/Underdog-Saluki-27B-1.0",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "ConwayResearch/Underdog-Saluki-27B-1.0,temperature=0",
+   "decided_at": "2026-11-29T04:48:50Z",
+   "detail": "prefilter: family: 2 of the qwen3.8-27b family lost at the paired gate in code since its last win, so the rest rank lower",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "ConwayResearch/Underdog-Saluki-27B-1.0",
+   "reason": "candidate",
+   "receipt_key": "ConwayResearch/Underdog-Saluki-27B-1.0",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
    "candidate": "Hcompany/Holo-3.1-0.8B",
    "decided_at": "2026-11-28T18:32:02Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:Hcompany/Holo-3.1-0.8B",
@@ -8745,6 +8715,36 @@
    "serves": false,
    "status": "pending",
    "tier": "inspect",
+   "until": ""
+  },
+  {
+   "candidate": "matthewhaynesonline/gemma-4-E2B-it-crap-1.1",
+   "decided_at": "2026-11-29T04:49:26Z",
+   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 24 more holdout cases (750 in all, 726 here); soh lane-gate open code overrides for a while",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "matthewhaynesonline/gemma-4-E2B-it-crap-1.1",
+   "reason": "limit",
+   "receipt_key": "matthewhaynesonline/gemma-4-E2B-it-crap-1.1",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "matthewhaynesonline/gemma-4-E2B-it-crap-1.1,temperature=0",
+   "decided_at": "2026-11-29T04:49:26Z",
+   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 24 more holdout cases (750 in all, 726 here); soh lane-gate open code overrides for a while",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "matthewhaynesonline/gemma-4-E2B-it-crap-1.1",
+   "reason": "limit",
+   "receipt_key": "matthewhaynesonline/gemma-4-E2B-it-crap-1.1",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
    "until": ""
   },
   {
@@ -27205,7 +27205,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-11-29T02:55:23Z",
+ "generated_at": "2026-11-29T04:49:55Z",
  "knobs": [],
  "lane": {
   "cases": 2381,
