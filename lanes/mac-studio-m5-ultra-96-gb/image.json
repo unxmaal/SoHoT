@@ -480,7 +480,7 @@
   },
   {
    "candidate": "mflux:Boogu/Boogu-Image-0.1-Edit",
-   "decided_at": "2026-11-29T14:43:18Z",
+   "decided_at": "2026-11-29T18:40:41Z",
    "detail": "not screened: needs 35.8 GiB but at most 23.3 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them",
    "exam": null,
    "outcome": "queued",
@@ -495,7 +495,7 @@
   },
   {
    "candidate": "mflux:Qwen/Qwen-Image-2.1",
-   "decided_at": "2026-11-29T14:43:13Z",
+   "decided_at": "2026-11-29T18:40:37Z",
    "detail": "not screened: needs 30.8 GiB but at most 23.3 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them",
    "exam": null,
    "outcome": "queued",
@@ -525,8 +525,8 @@
   },
   {
    "candidate": "mflux:Tongyi-MAI/Z-Image",
-   "decided_at": "2026-11-29T16:14:53Z",
-   "detail": "not screened: needs 19.1 GB but only -17.3 GB is safely available (0.7 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 32.6 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "decided_at": "2026-11-29T18:44:08Z",
+   "detail": "not screened: needs 19.1 GB but only -8.1 GB is safely available (9.8 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 32.6 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: still short with the pinned set released: needs 23.6 GB but only 5.6 GB is safely available with the pinned set released (23.6 GB free, 0.0 GB pinned, 77.8 GB GPU ceiling, 18.0 GB reserved, 3.8 GB Docker VM)",
    "exam": {
     "about": "by Tongyi-MAI",
     "candidate": "mflux/Tongyi-MAI/Z-Image-q8",
@@ -558,10 +558,10 @@
    "serves": false,
    "status": "pending",
    "tier": "screen",
-   "until": "room_gb:>19.1"
+   "until": "room_gb:>23.6"
   }
  ],
- "cursor": 1795968893263154,
+ "cursor": 1795977848965334,
  "events": [
   {
    "at": "2026-09-18T22:18:09Z",
@@ -3532,6 +3532,51 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-11-29T18:40:37Z",
+   "candidate": "Qwen/Qwen-Image-2.1",
+   "chosen": null,
+   "detail": "not screened: needs 30.8 GiB but at most 23.3 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them",
+   "how": "",
+   "id": 1795977637329054,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
+  },
+  {
+   "at": "2026-11-29T18:40:41Z",
+   "candidate": "Boogu/Boogu-Image-0.1-Edit",
+   "chosen": null,
+   "detail": "not screened: needs 35.8 GiB but at most 23.3 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them",
+   "how": "",
+   "id": 1795977641707768,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
+  },
+  {
+   "at": "2026-11-29T18:44:08Z",
+   "candidate": "Tongyi-MAI/Z-Image",
+   "chosen": null,
+   "detail": "not screened: needs 19.1 GB but only -8.1 GB is safely available (9.8 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 32.6 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: still short with the pinned set released: needs 23.6 GB but only 5.6 GB is safely available with the pinned set released (23.6 GB free, 0.0 GB pinned, 77.8 GB GPU ceiling, 18.0 GB reserved, 3.8 GB Docker VM)",
+   "how": "",
+   "id": 1795977848965334,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -3867,7 +3912,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-11-29T16:15:22Z",
+ "generated_at": "2026-11-29T18:44:35Z",
  "knobs": [],
  "lane": {
   "cases": 584,
