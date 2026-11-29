@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# A test-only native Postgres on a Unix socket for `make test-postgres`: no TCP, so no ephemeral-port ceiling. #2210
+#   test-pg.sh ensure | stop | run 'COMMAND'    (run: COMMAND against the cluster, its connect counts printed; tests take a schema each)
+set -euo pipefail
+
+: "${LH_HOME:=${LOCALHARNESS_HOME:-$HOME/localharness}}"
+PG_HOME="${SOHOT_TEST_PG_HOME:-$LH_HOME/test-pg}"
+DATA="$PG_HOME/data"
+SOCK="$PG_HOME/sock"
+PORT=55433
+ROLE=discovery
+DB=discovery
+LOCK="$PG_HOME/lock.d"
+
+bin() {
+  local prefix
+  if prefix="$(brew --prefix postgresql@16 2>/dev/null)" && [ -x "$prefix/bin/postgres" ]; then echo "$prefix/bin"; return; fi
+  [ -x /opt/homebrew/opt/postgresql@16/bin/postgres ] && { echo /opt/homebrew/opt/postgresql@16/bin; return; }
+  echo "test-pg: install postgresql@16 (brew install postgresql@16), or make test-postgres PG_BACKEND=docker" >&2
+  return 1
+}
+
+locked() {
+  local waited=0 lock="$LOCK"
+  until mkdir "$lock" 2>/dev/null; do
+    if ! kill -0 "$(cat "$lock/pid" 2>/dev/null || echo 999999)" 2>/dev/null && [ "$waited" -ge 2 ]; then rm -rf "$lock"; continue; fi
+    [ "$waited" -ge 120 ] && { echo "test-pg: lock held 120 s: $lock" >&2; return 1; }
+    sleep 1; waited=$((waited + 1))
+  done
+  echo $$ > "$lock/pid"
+  trap 'rm -rf "$LOCK"' EXIT
+}
+
+ensure() {
+  local b; b="$(bin)"
+  mkdir -p "$PG_HOME" "$SOCK"
+  ( locked
+    [ -f "$DATA/PG_VERSION" ] || "$b/initdb" -D "$DATA" -U "$ROLE" --auth=trust --locale=C --encoding=UTF8 >/dev/null
+    "$b/pg_ctl" -D "$DATA" status >/dev/null 2>&1 || "$b/pg_ctl" -D "$DATA" -l "$PG_HOME/pg.log" -w \
+      -o "-c listen_addresses='' -c unix_socket_directories=$SOCK -p $PORT -c max_connections=500 -c fsync=off -c synchronous_commit=off -c full_page_writes=off" start >/dev/null
+    "$b/psql" -h "$SOCK" -p "$PORT" -U "$ROLE" -d postgres -Atc "select 1 from pg_database where datname = '$DB'" | grep -q 1 \
+      || "$b/createdb" -h "$SOCK" -p "$PORT" -U "$ROLE" "$DB"
+  )
+}
+
+run() {
+  local b stats status=0; b="$(bin)"
+  ensure
+  stats="$(mktemp)"
+  PGHOST="$SOCK" PGPORT="$PORT" PGUSER="$ROLE" PGPASSWORD=test PGDATABASE="$DB" SOHOT_PG_STATS="$stats" sh -c "$1" || status=$?
+  awk '/^!/ {print "retried on: " substr($0, 3); next} {c += $1; r += $2} END {printf "postgres connects through psycopg: %d, retries: %d\n", c, r}' "$stats"
+  rm -f "$stats"
+  return "$status"
+}
+
+case "${1:-}" in
+  ensure) ensure ;;
+  stop) "$(bin)/pg_ctl" -D "$DATA" -m fast stop ;;
+  run) run "$2" ;;
+  *) echo "usage: test-pg.sh ensure | stop | run COMMAND" >&2; exit 2 ;;
+esac

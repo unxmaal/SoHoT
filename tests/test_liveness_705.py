@@ -293,7 +293,7 @@ def test_with_no_installed_unit_the_overdue_check_reads_the_hours_launchd_was_gi
 
 
 def _make_n(cwd: Path) -> str:
-    return subprocess.run(["make", "-n", "-f", str(REPO / "Makefile"), "test-postgres"],
+    return subprocess.run(["make", "-n", "-f", str(REPO / "Makefile"), "test-postgres", "PG_BACKEND=docker"],
                           cwd=cwd, capture_output=True, text=True, timeout=60).stdout
 
 
