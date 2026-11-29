@@ -696,10 +696,10 @@ def _pool_for(read_only: bool):
 
 def _borrow(read_only: bool):
     """A pooled connection and its pool, or None when this call is not the pool's to serve."""
-    import threading
-    from psycopg_pool import PoolTimeout
     if not _POOL.get("pool") or _POOL["target"] != _target():
         return None
+    import threading
+    from psycopg_pool import PoolTimeout
     if _POOL["spare"] and threading.current_thread() is not threading.main_thread():
         return None
     pool = _pool_for(read_only)
