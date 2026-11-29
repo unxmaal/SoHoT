@@ -9,21 +9,21 @@
     "candidate": "hf-ocr/PaddleOCR-VL-1.6",
     "cases": 1508,
     "first_s": 22.13,
-    "median_s": 10.22,
+    "median_s": 10.199,
     "metrics": {
-     "cer": 0.7476
+     "cer": 0.7466
     },
     "model": "hf-ocr/PaddleOCR-VL-1.6",
     "not_run": "",
-    "pass_rate": 0.805,
-    "passed": 231,
+    "pass_rate": 0.819,
+    "passed": 290,
     "peak_gb": 0.01,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-11-29T21:26:30Z",
+    "run_at": "2026-11-29T21:50:01Z",
     "served_as": "",
     "source": "",
-    "total": 287,
+    "total": 354,
     "ttft_median_s": null,
     "ttft_p95_s": null
    },
@@ -91,21 +91,21 @@
     "candidate": "osocr/auto",
     "cases": 1508,
     "first_s": 0.688,
-    "median_s": 0.359,
+    "median_s": 0.358,
     "metrics": {
-     "cer": 0.1674
+     "cer": 0.1648
     },
     "model": "osocr/auto",
     "not_run": "",
-    "pass_rate": 0.72,
-    "passed": 206,
+    "pass_rate": 0.731,
+    "passed": 258,
     "peak_gb": 0.26,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-11-29T21:26:30Z",
+    "run_at": "2026-11-29T21:50:01Z",
     "served_as": "",
     "source": "",
-    "total": 286,
+    "total": 353,
     "ttft_median_s": null,
     "ttft_p95_s": null
    },
@@ -382,27 +382,27 @@
   {
    "cases": 1508,
    "differs": [],
-   "first_run_at": "2026-11-29T21:26:30Z",
+   "first_run_at": "2026-11-29T21:50:01Z",
    "repeat": 1,
    "rows": [
     {
      "about": "",
      "candidate": "hf-ocr/PaddleOCR-VL-1.6",
      "first_s": 22.13,
-     "median_s": 10.22,
+     "median_s": 10.199,
      "metrics": {
-      "cer": 0.7476
+      "cer": 0.7466
      },
      "model": "hf-ocr/PaddleOCR-VL-1.6",
      "not_run": "",
-     "pass_rate": 0.805,
-     "passed": 231,
+     "pass_rate": 0.819,
+     "passed": 290,
      "peak_gb": 0.01,
      "reference": false,
-     "run_at": "2026-11-29T21:26:30Z",
+     "run_at": "2026-11-29T21:50:01Z",
      "served_as": "",
      "source": "",
-     "total": 287,
+     "total": 354,
      "ttft_median_s": null,
      "ttft_p95_s": null
     },
@@ -410,25 +410,25 @@
      "about": "",
      "candidate": "osocr/auto",
      "first_s": 0.688,
-     "median_s": 0.359,
+     "median_s": 0.358,
      "metrics": {
-      "cer": 0.1674
+      "cer": 0.1648
      },
      "model": "osocr/auto",
      "not_run": "",
-     "pass_rate": 0.72,
-     "passed": 206,
+     "pass_rate": 0.731,
+     "passed": 258,
      "peak_gb": 0.26,
      "reference": false,
-     "run_at": "2026-11-29T21:26:30Z",
+     "run_at": "2026-11-29T21:50:01Z",
      "served_as": "",
      "source": "",
-     "total": 286,
+     "total": 353,
      "ttft_median_s": null,
      "ttft_p95_s": null
     }
    ],
-   "run_at": "2026-11-29T21:26:30Z",
+   "run_at": "2026-11-29T21:50:01Z",
    "runs": 1
   },
   {
@@ -629,7 +629,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-11-29T21:28:40Z",
+ "generated_at": "2026-11-29T21:52:22Z",
  "knobs": [],
  "lane": {
   "cases": 1508,
@@ -648,15 +648,15 @@
   "adopted_at": "2026-11-07T06:29:12Z",
   "adopted_how": "measured",
   "incumbent": "osocr:auto",
-  "measured_at": "2026-11-29T21:26:30Z",
-  "median_s": 10.22,
+  "measured_at": "2026-11-29T21:50:01Z",
+  "median_s": 10.199,
   "metrics": {
-   "cer": 0.7476
+   "cer": 0.7466
   },
   "not_run": "",
   "parked": "",
   "parked_until": "",
-  "pass_rate": 0.805,
+  "pass_rate": 0.819,
   "serves": "hf-ocr:PaddlePaddle/PaddleOCR-VL-1.6",
   "serves_model": "hf-ocr:PaddlePaddle/PaddleOCR-VL-1.6",
   "stale": false
