@@ -29,10 +29,9 @@ def w(tmp_path, monkeypatch):
     monkeypatch.setattr(cli.env, "guard", lambda *a, **k: None)
     gw = tmp_path / "gateway.yaml"
     gw.write_text(GATEWAY, encoding="utf-8")
-    conn = ms.connect()
-    yield argparse.Namespace(hub=hf / "hub", gguf=hf / "gguf", conn=conn,
-                             gw=gw, tmp=tmp_path)
-    conn.close()
+    ns = argparse.Namespace(hub=hf / "hub", gguf=hf / "gguf", conn=ms.connect(), gw=gw, tmp=tmp_path)
+    yield ns
+    ns.conn.close()
 
 
 def snapshot(repo, files=("config.json", "model.safetensors")):

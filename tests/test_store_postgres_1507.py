@@ -369,6 +369,7 @@ def test_a_current_store_opens_without_running_the_ddl(monkeypatch):
 # ---- a long-lived service borrows from one pool ------------------------------
 
 @pytest.mark.postgres
+@pytest.mark.real_connect
 def test_a_pooled_service_gives_back_what_it_closes_and_what_it_drops():
     _pg_ready()
     import gc

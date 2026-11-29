@@ -1,5 +1,6 @@
 """Repo-wide scanners for the tier-1 gauntlet classes, each proven to fire and to stay quiet (#492 C)."""
 
+import textwrap
 from pathlib import Path
 
 from gauntlet import scanners as gscanners
@@ -371,3 +372,46 @@ def test_every_owner_verb_of_the_real_parser_is_a_status_page_action_or_a_listed
     bound = owner_verbs.bound([a.argv for a in owner_actions.ACTIONS], paths)
     found = owner_verbs.check(paths, bound, owner_verbs.OWNER_EXEMPT, owner_verbs.NOT_OWNER)
     assert not found, "\n".join(found)
+
+
+def test_harness_code_that_changes_a_session_outside_set_local_is_found():
+    bad = textwrap.dedent('''
+        def f(conn, key):
+            conn.execute("SET statement_timeout = 5000")
+            conn.execute("SET SESSION search_path TO x")
+            conn.execute("SELECT set_config('search_path', 'x', false)")
+            conn.execute("LISTEN chan")
+            conn.execute("PREPARE p AS SELECT 1")
+            conn.execute("CREATE TEMP TABLE t (x int)")
+            conn.execute("DECLARE c CURSOR WITH HOLD FOR SELECT 1")
+            conn.execute(f"SELECT pg_advisory_lock({key})")
+            conn.autocommit = True
+            conn.read_only = True
+        ''')
+    got = scanners.session_state(bad, "harness/x.py")
+    assert [f.split(":")[1] for f in got] == [str(n) for n in range(3, 13)]
+
+
+def test_transaction_scoped_state_a_balanced_lock_and_other_assignments_are_left_alone():
+    innocent = textwrap.dedent('''
+        def f(conn, key, sql):
+            conn.execute("SET LOCAL statement_timeout = 5000")
+            conn.execute("SET TRANSACTION READ ONLY")
+            conn.execute("SELECT set_config('search_path', 'x', true)")
+            conn.execute("CREATE TEMP TABLE t (x int) ON COMMIT DROP")
+            conn.execute("SELECT pg_advisory_xact_lock(1)")
+            conn.execute("UPDATE jobs SET state = 'done' WHERE id = 1")
+            conn.execute("INSERT INTO meta (key, value) VALUES ('SET x', 'y')")
+            conn.row_factory = sqlite3.Row
+            raw = connect(autocommit=True)
+            conn.execute(f"SELECT pg_advisory_lock({key})")
+            conn.execute(f"SELECT pg_advisory_unlock({key})")
+        ''')
+    assert scanners.session_state(innocent, "harness/x.py") == []
+    assert scanners.session_state(innocent + "def g(c):\n    c.execute('SET x = 1')\n", "harness/x.py") != []
+    assert scanners.session_state("c.execute('SET x = 1')\n", "tests/x.py") == []
+
+
+def test_no_harness_module_changes_a_session_outside_set_local():
+    _fail_with(tree_cache.scan_tree(REPO, scanners.session_state, gscanners.is_python),
+               "a pooled connection is reused: use SET LOCAL, a transaction-scoped lock or ON COMMIT DROP (#2212)")

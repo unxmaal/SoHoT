@@ -57,6 +57,7 @@ def test_a_test_that_drops_its_home_is_refused_the_live_store_before_any_connect
     del store.REFUSALS[:]
 
 
+@pytest.mark.real_connect
 @pytest.mark.parametrize("opener", ["open_ro", "open_as_is", "use_pool", "scratch"])
 def test_every_store_opener_is_refused_the_live_home(monkeypatch, spies, opener):
     monkeypatch.setenv(paths.ENV_VAR, str(paths.DEFAULT_HOME))

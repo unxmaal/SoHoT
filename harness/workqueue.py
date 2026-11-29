@@ -1056,6 +1056,8 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["release-for-deploy"]:
         print(queue_pause.release_for_deploy(), flush=True)
         sys.exit(0)
+    from harness import store
+    store.pool_service()
     serve(poll=float(os.environ.get("LH_QUEUE_POLL", "30")))
 
 
