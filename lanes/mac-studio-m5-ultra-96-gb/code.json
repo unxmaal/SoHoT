@@ -3548,36 +3548,6 @@
    "until": ""
   },
   {
-   "candidate": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
-   "decided_at": "2026-11-22T02:26:14Z",
-   "detail": "the screen exited 75",
-   "exam": null,
-   "outcome": "broken",
-   "proposal": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
-   "reason": "candidate",
-   "receipt_key": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
-   "run_id": 1125,
-   "serves": false,
-   "status": "rejected",
-   "tier": "screen",
-   "until": ""
-  },
-  {
-   "candidate": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF,temperature=0",
-   "decided_at": "2026-11-22T02:26:14Z",
-   "detail": "the screen exited 75",
-   "exam": null,
-   "outcome": "broken",
-   "proposal": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
-   "reason": "candidate",
-   "receipt_key": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
-   "run_id": 1125,
-   "serves": false,
-   "status": "rejected",
-   "tier": "screen",
-   "until": ""
-  },
-  {
    "candidate": "z-lab/Qwen3.6-35B-A3B-DFlash",
    "decided_at": "2026-10-19T16:45:42Z",
    "detail": "re-decided (#1039): drafter in its own card or load log: this attaches to a model rather than being one, and no lane can run it alone",
@@ -8934,6 +8904,36 @@
    "serves": false,
    "status": "pending",
    "tier": "",
+   "until": ""
+  },
+  {
+   "candidate": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+   "decided_at": "2026-11-29T02:54:54Z",
+   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 24 more holdout cases (750 in all, 726 here); soh lane-gate open code overrides for a while",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+   "reason": "limit",
+   "receipt_key": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF,temperature=0",
+   "decided_at": "2026-11-29T02:54:54Z",
+   "detail": "code lane closed to challengers: power 0.75 at +0.10 is under lane_gate_power 0.80, needs 24 more holdout cases (750 in all, 726 here); soh lane-gate open code overrides for a while",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+   "reason": "limit",
+   "receipt_key": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
    "until": ""
   }
  ],
@@ -27205,7 +27205,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-11-28T23:28:44Z",
+ "generated_at": "2026-11-29T02:55:23Z",
  "knobs": [],
  "lane": {
   "cases": 2381,
