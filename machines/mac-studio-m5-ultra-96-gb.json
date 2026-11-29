@@ -82,12 +82,12 @@
   }
  ],
  "export_version": 4,
- "generated_at": "2026-11-29T00:34:56Z",
+ "generated_at": "2026-11-29T01:00:32Z",
  "lanes": [
   {
    "adopted": true,
    "adopted_how": "by-hand",
-   "age_days": 1.59,
+   "age_days": 1.61,
    "comparison": [
     {
      "about": "",
@@ -488,7 +488,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 0.37,
+   "age_days": 0.39,
    "comparison": [
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -2977,15 +2977,15 @@
    "pass_rate": 0.806,
    "passed": 50,
    "real_use": {
-    "completion_tokens": 4098,
+    "completion_tokens": 4090,
     "error_rate": 0.0,
     "errors": 0,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 142080,
-    "requests": 1159,
+    "prompt_tokens": 142012,
+    "requests": 1155,
     "tool_calls": 0,
     "ttft_p50": 1.7163,
     "ttft_p95": 3.1062
@@ -3002,7 +3002,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 3.97,
+   "age_days": 3.99,
    "comparison": [
     {
      "about": "4B params, 4bit, by mlx-community",
@@ -3726,7 +3726,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 1.56,
+   "age_days": 1.58,
    "comparison": [
     {
      "about": "30B (3B active) params, 4bit, by mlx-community",
@@ -4518,7 +4518,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 1.28,
+   "age_days": 1.3,
    "comparison": [
     {
      "about": "",
@@ -4732,7 +4732,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 26.71,
+   "age_days": 26.73,
    "comparison": [
     {
      "about": "",
@@ -4875,7 +4875,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 0.6,
+   "age_days": 0.62,
    "comparison": [
     {
      "about": "9B params",
@@ -5720,130 +5720,130 @@
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
      "candidate": "llamacpp:Ornith-1.5-35B-Q4_K_M",
      "first_s": 14.293,
-     "median_s": 11.527,
+     "median_s": 5.745,
      "metrics": {
       "agent_ctx": 262144.0,
-      "agent_model_s": 12.2083,
+      "agent_model_s": 8.1633,
       "agent_no_tool_steps": 0.0,
-      "agent_steps": 7.8678,
-      "agent_tool_s": 0.1052,
-      "agent_ttft_sum_s": 6.3324,
+      "agent_steps": 6.3745,
+      "agent_tool_s": 0.0539,
+      "agent_ttft_sum_s": 4.0978,
       "agent_valid_call_rate": 1.0,
-      "agent_wall_s": 12.4316,
-      "completion_tokens": 1483.876,
-      "prompt_tokens": 12593.1488
+      "agent_wall_s": 8.2918,
+      "completion_tokens": 990.9101,
+      "prompt_tokens": 7968.7079
      },
      "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
      "not_run": "",
-     "pass_rate": 0.942,
-     "passed": 114,
+     "pass_rate": 0.963,
+     "passed": 257,
      "peak_gb": 0.0,
      "reference": false,
      "served_as": "",
      "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-     "total": 121,
-     "ttft_median_s": 0.275,
-     "ttft_p95_s": 0.355
+     "total": 267,
+     "ttft_median_s": 0.274,
+     "ttft_p95_s": 0.373
     },
     {
      "about": "4B params, 4bit, by mlx-community",
      "candidate": "q3-4b",
      "first_s": 3.373,
-     "median_s": 4.537,
+     "median_s": 2.381,
      "metrics": {
-      "agent_model_s": 11.04,
-      "agent_no_tool_steps": 0.0,
-      "agent_steps": 5.4628,
-      "agent_tool_s": 0.0396,
-      "agent_ttft_sum_s": 1.7372,
+      "agent_model_s": 6.4936,
+      "agent_no_tool_steps": 0.0338,
+      "agent_steps": 4.6992,
+      "agent_tool_s": 0.0222,
+      "agent_ttft_sum_s": 1.2917,
       "agent_valid_call_rate": 1.0,
-      "agent_wall_s": 11.1403,
-      "busy_wait_s": 5.5532,
-      "completion_tokens": 1203.6033,
-      "prompt_tokens": 6514.438
+      "agent_wall_s": 6.5541,
+      "busy_wait_s": 5.618,
+      "completion_tokens": 702.9023,
+      "prompt_tokens": 4291.2782
      },
      "model": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
      "not_run": "",
-     "pass_rate": 0.041,
-     "passed": 5,
+     "pass_rate": 0.15,
+     "passed": 40,
      "peak_gb": 0.0,
      "reference": false,
      "served_as": "q3-4b",
      "source": "https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit",
-     "total": 121,
-     "ttft_median_s": 0.264,
-     "ttft_p95_s": 0.356
+     "total": 266,
+     "ttft_median_s": 0.246,
+     "ttft_p95_s": 0.378
     }
    ],
    "exams": [
     {
      "cases": 1174,
      "differs": [],
-     "first_run_at": "2026-11-29T00:33:02Z",
+     "first_run_at": "2026-11-29T00:56:14Z",
      "repeat": 1,
      "rows": [
       {
        "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
        "candidate": "llamacpp:Ornith-1.5-35B-Q4_K_M",
        "first_s": 14.293,
-       "median_s": 11.527,
+       "median_s": 5.745,
        "metrics": {
         "agent_ctx": 262144.0,
-        "agent_model_s": 12.2083,
+        "agent_model_s": 8.1633,
         "agent_no_tool_steps": 0.0,
-        "agent_steps": 7.8678,
-        "agent_tool_s": 0.1052,
-        "agent_ttft_sum_s": 6.3324,
+        "agent_steps": 6.3745,
+        "agent_tool_s": 0.0539,
+        "agent_ttft_sum_s": 4.0978,
         "agent_valid_call_rate": 1.0,
-        "agent_wall_s": 12.4316,
-        "completion_tokens": 1483.876,
-        "prompt_tokens": 12593.1488
+        "agent_wall_s": 8.2918,
+        "completion_tokens": 990.9101,
+        "prompt_tokens": 7968.7079
        },
        "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
        "not_run": "",
-       "pass_rate": 0.942,
-       "passed": 114,
+       "pass_rate": 0.963,
+       "passed": 257,
        "peak_gb": 0.0,
        "reference": false,
-       "run_at": "2026-11-29T00:33:02Z",
+       "run_at": "2026-11-29T00:56:14Z",
        "served_as": "",
        "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-       "total": 121,
-       "ttft_median_s": 0.275,
-       "ttft_p95_s": 0.355
+       "total": 267,
+       "ttft_median_s": 0.274,
+       "ttft_p95_s": 0.373
       },
       {
        "about": "4B params, 4bit, by mlx-community",
        "candidate": "q3-4b",
        "first_s": 3.373,
-       "median_s": 4.537,
+       "median_s": 2.381,
        "metrics": {
-        "agent_model_s": 11.04,
-        "agent_no_tool_steps": 0.0,
-        "agent_steps": 5.4628,
-        "agent_tool_s": 0.0396,
-        "agent_ttft_sum_s": 1.7372,
+        "agent_model_s": 6.4936,
+        "agent_no_tool_steps": 0.0338,
+        "agent_steps": 4.6992,
+        "agent_tool_s": 0.0222,
+        "agent_ttft_sum_s": 1.2917,
         "agent_valid_call_rate": 1.0,
-        "agent_wall_s": 11.1403,
-        "busy_wait_s": 5.5532,
-        "completion_tokens": 1203.6033,
-        "prompt_tokens": 6514.438
+        "agent_wall_s": 6.5541,
+        "busy_wait_s": 5.618,
+        "completion_tokens": 702.9023,
+        "prompt_tokens": 4291.2782
        },
        "model": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
        "not_run": "",
-       "pass_rate": 0.041,
-       "passed": 5,
+       "pass_rate": 0.15,
+       "passed": 40,
        "peak_gb": 0.0,
        "reference": false,
-       "run_at": "2026-11-29T00:33:02Z",
+       "run_at": "2026-11-29T00:56:14Z",
        "served_as": "q3-4b",
        "source": "https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit",
-       "total": 121,
-       "ttft_median_s": 0.264,
-       "ttft_p95_s": 0.356
+       "total": 266,
+       "ttft_median_s": 0.246,
+       "ttft_p95_s": 0.378
       }
      ],
-     "run_at": "2026-11-29T00:33:02Z",
+     "run_at": "2026-11-29T00:56:14Z",
      "runs": 1
     },
     {
@@ -6239,36 +6239,36 @@
     }
    ],
    "lane": "agent",
-   "last_run_at": "2026-11-29T00:33:02Z",
-   "measured_at": "2026-11-29T00:33:02Z",
-   "median_s": 11.527,
+   "last_run_at": "2026-11-29T00:56:14Z",
+   "measured_at": "2026-11-29T00:56:14Z",
+   "median_s": 5.745,
    "metrics": {
     "agent_ctx": 262144.0,
-    "agent_model_s": 12.2083,
+    "agent_model_s": 8.1633,
     "agent_no_tool_steps": 0.0,
-    "agent_steps": 7.8678,
-    "agent_tool_s": 0.1052,
-    "agent_ttft_sum_s": 6.3324,
+    "agent_steps": 6.3745,
+    "agent_tool_s": 0.0539,
+    "agent_ttft_sum_s": 4.0978,
     "agent_valid_call_rate": 1.0,
-    "agent_wall_s": 12.4316,
-    "completion_tokens": 1483.876,
-    "prompt_tokens": 12593.1488
+    "agent_wall_s": 8.2918,
+    "completion_tokens": 990.9101,
+    "prompt_tokens": 7968.7079
    },
    "not_run": "",
    "parked": "",
    "parked_until": "",
-   "pass_rate": 0.942,
-   "passed": 114,
+   "pass_rate": 0.963,
+   "passed": 257,
    "real_use": {
-    "completion_tokens": 66,
+    "completion_tokens": 70,
     "error_rate": 0.0,
     "errors": 0,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 561,
-    "requests": 33,
+    "prompt_tokens": 595,
+    "requests": 35,
     "tool_calls": 0,
     "ttft_p50": null,
     "ttft_p95": null
@@ -6276,16 +6276,16 @@
    "serves": "llamacpp:Ornith-1.5-35B-Q4_K_M",
    "serves_model": "llamacpp:Ornith-1.5-35B-Q4_K_M; 35B (3B active) params, Q4_K_M, by ornith-ai",
    "stale": false,
-   "total": 121,
-   "ttft_median_s": 0.275,
-   "ttft_p95_s": 0.355,
+   "total": 267,
+   "ttft_median_s": 0.274,
+   "ttft_p95_s": 0.373,
    "unverified": false,
    "wanted": true
   },
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 1.05,
+   "age_days": 1.07,
    "comparison": [
     {
      "about": "",
@@ -6552,7 +6552,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 0.35,
+   "age_days": 0.37,
    "comparison": [
     {
      "about": "",
@@ -6722,7 +6722,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 0.15,
+   "age_days": 0.17,
    "comparison": [
     {
      "about": "",
@@ -7111,7 +7111,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 3.37,
+   "age_days": 3.38,
    "comparison": [
     {
      "about": "7B params, Q4_K_M, by bartowski",
@@ -7485,7 +7485,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 0.02,
+   "age_days": 0.04,
    "comparison": [
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -9116,7 +9116,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 0.07,
+   "age_days": 0.09,
    "comparison": [
     {
      "about": "family Qwen/Qwen3.6-27B, 27B params, by Jackrong",
@@ -11283,7 +11283,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 0.06,
+   "age_days": 0.08,
    "comparison": [
     {
      "about": "0.6B params",
@@ -11770,7 +11770,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 0.59,
+   "age_days": 0.61,
    "comparison": [
     {
      "about": "",
@@ -12063,7 +12063,7 @@
   "first_seen": "2026-10-05T19:28:52Z",
   "hw_model": "Mac17,15",
   "label": "Mac Studio M5 Ultra 96 GB",
-  "last_seen": "2026-11-29T00:34:48Z",
+  "last_seen": "2026-11-29T01:00:13Z",
   "memory_gb": 96.0,
   "os": "macOS 27.2",
   "runtimes": [
@@ -12364,7 +12364,7 @@
       "2026-11-25": 44048.0,
       "2026-11-26": 325124.0,
       "2026-11-27": 643324.0,
-      "2026-11-28": 298573.0
+      "2026-11-28": 298733.0
      },
      "Edit": {
       "2026-09-03": 159.0,
