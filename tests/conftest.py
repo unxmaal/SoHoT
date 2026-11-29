@@ -300,7 +300,7 @@ def pytest_configure(config):
         import psycopg
         from tests import pg_retry
         if getattr(psycopg.connect, "real", None) is None:
-            psycopg.connect = pg_retry.retrying(psycopg.connect)
+            psycopg.connect = pg_retry.retrying(psycopg.connect, counted=True)
     # Not a monkeypatch, so no test's monkeypatch.undo() drops it; a pytest a test starts inherits it. #1826.
     os.environ[store.GUARD_ENV] = store.guard_flag(paths.DEFAULT_HOME, os.environ.get(store.GUARD_ENV, ""))
     _guard_sqlite()
@@ -378,6 +378,8 @@ def pytest_xdist_node_collection_finished(node, ids):
 
 
 def pytest_sessionfinish(session, exitstatus):
+    from tests import pg_retry
+    pg_retry.record()
     if _catches.get("seen"):
         from harness import local_catches
         local_catches.record(_catches["path"], _catches["head"], len(_catches["seen"]), int(exitstatus),
