@@ -101,22 +101,19 @@ def _pg_schema(request, monkeypatch):
 _PG_HELD = pytest.StashKey()
 
 
-@pytest.hookimpl(wrapper=True)
-def pytest_runtest_teardown(item, nextitem):
-    """After every fixture is gone: fail a test that left a connection behind, then drop its schema. #2212."""
+def _pg_release(item) -> str:
+    """After every fixture is gone: what the test left on Postgres as a failure message, its schema dropped. #2212."""
+    held = item.stash.get(_PG_HELD, None)
+    if held is None:
+        return ""
+    del item.stash[_PG_HELD]
     try:
-        return (yield)
+        return _leaks(item, held[1], held[2])
     finally:
-        held = item.stash.get(_PG_HELD, None)
-        if held is not None:
-            del item.stash[_PG_HELD]
-            try:
-                _fail_on_leaks(item, held[1], held[2])
-            finally:
-                if item.get_closest_marker("real_connect"):
-                    from harness import store
-                    store.drop_pool()
-                held[0].__exit__(None, None, None)
+        if item.get_closest_marker("real_connect"):
+            from harness import store
+            store.drop_pool()
+        held[0].__exit__(None, None, None)
 
 
 def _worker_pool(request):
@@ -151,13 +148,11 @@ def _counted_connection():
     return Counted
 
 
-def _fail_on_leaks(item, schema, dsn):
+def _leaks(item, schema, dsn) -> str:
     import os
     import psycopg
     from tests import pg_guard
-    found = pg_guard.leaks(_admin(dsn, psycopg), schema, os.environ.get("PGAPPNAME", ""), item.nodeid)
-    if found:
-        pytest.fail("; ".join(found), pytrace=False)
+    return "; ".join(pg_guard.leaks(_admin(dsn, psycopg), schema, os.environ.get("PGAPPNAME", ""), item.nodeid))
 
 
 @contextlib.contextmanager
@@ -340,13 +335,19 @@ def pytest_runtest_setup(item):
 def pytest_runtest_teardown(item, nextitem):
     """A test that leaves os.environ changed fails, and the next test starts from the environment it found. #1868."""
     before = _env.pop("before", None)
+    leaked = ""
     try:
-        result = yield
+        try:
+            result = yield
+        finally:
+            leaked = _pg_release(item)
     except BaseException:
         if before is not None:
             _env_restore(before)
         raise
     left = _env_restore(before) if before is not None else []
+    if leaked:
+        pytest.fail(leaked, pytrace=False)
     if left:
         pytest.fail(f"left os.environ changed (use monkeypatch.setenv, or pass env= to the child): {left}",
                     pytrace=False)

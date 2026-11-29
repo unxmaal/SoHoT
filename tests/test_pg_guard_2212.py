@@ -3,6 +3,7 @@ import os
 import subprocess
 import sys
 import textwrap
+import time
 from pathlib import Path
 
 import pytest
@@ -57,7 +58,12 @@ def test_a_real_connection_left_idle_in_a_transaction_or_holding_a_lock_is_named
     pid = stray.info.backend_pid
     found = _found(admin)
     assert len(found) == 1 and NODE in found[0] and f"backend {pid}" in found[0] and "idle in transaction" in found[0]
-    assert conn.execute("SELECT count(*) FROM pg_stat_activity WHERE pid = %s", (pid,)).fetchone()[0] == 0
+    for _ in range(50):
+        if conn.execute("SELECT count(*) FROM pg_stat_activity WHERE pid = %s", (pid,)).fetchone()[0] == 0:
+            break
+        time.sleep(0.1)
+    else:
+        pytest.fail(f"backend {pid} was not ended")
 
 
 def _run_planted(tmp_path, body):
