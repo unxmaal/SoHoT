@@ -10,7 +10,7 @@ SOCK="$PG_HOME/sock"
 PORT=55433
 ROLE=discovery
 DB=discovery
-LOCK="$PG_HOME/lock.d"
+LOCK="$PG_HOME/lock"
 # macOS postmaster dies "became multithreaded during startup" without a locale in its environment (a queued job has none). #2214
 export LC_ALL=C
 
@@ -22,15 +22,20 @@ bin() {
   return 1
 }
 
+# The lock is a symlink to its holder's pid: created atomically, so a waiter never sees it without one; one stealer at a time. #2216
 locked() {
-  local waited=0 lock="$LOCK"
-  until mkdir "$lock" 2>/dev/null; do
-    if ! kill -0 "$(cat "$lock/pid" 2>/dev/null || echo 999999)" 2>/dev/null && [ "$waited" -ge 2 ]; then rm -rf "$lock"; continue; fi
+  local waited=0 lock="$LOCK" holder
+  until ln -s "$$" "$lock" 2>/dev/null; do
+    holder="$(readlink "$lock" 2>/dev/null || true)"
+    if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null && mkdir "$lock.steal" 2>/dev/null; then
+      [ "$(readlink "$lock" 2>/dev/null)" = "$holder" ] && rm -f "$lock"
+      rmdir "$lock.steal"
+      continue
+    fi
     [ "$waited" -ge 120 ] && { echo "test-pg: lock held 120 s: $lock" >&2; return 1; }
     sleep 1; waited=$((waited + 1))
   done
-  echo $$ > "$lock/pid"
-  trap 'rm -rf "$LOCK"' EXIT
+  trap 'rm -f "$LOCK"' EXIT
 }
 
 server_opts() {

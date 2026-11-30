@@ -13,4 +13,5 @@ KNOBS = [
 NOT_GATING = {
     "harness/merge_gate.py:DESCRIPTION_MAX": "GitHub's own limit on a status description; the tree a verdict names sits in its first 45 characters, so the cut drops only the closing words (#2110)",
     "harness/merge_gate.py:LOCK_POLL_S": "how often a waiting call retries the lock; no verdict reads it (#2206)",
+    "harness/merge_gate.py:_stop_cluster->subprocess.run(timeout)": "a cluster that will not stop within it is left to postgres to notice its data dir is gone; no verdict reads it (#2216) (#<issue>)",
 }

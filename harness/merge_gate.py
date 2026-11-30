@@ -221,6 +221,19 @@ def _clear(repo, work: Path) -> None:
     guard._git(["worktree", "prune"], repo)
 
 
+def _stop_cluster(work: Path, home: Path) -> None:
+    """Stop the test Postgres a pass started under its own scratch home; never the shared one, and never a reason to fail the pass. #2216"""
+    script = work / "tree" / "scripts" / "test-pg.sh"
+    if not (home / "test-pg" / "data" / "postmaster.pid").exists() or not script.exists():
+        return
+    env = {k: v for k, v in _env(home).items() if not k.startswith("SOHOT_TEST_PG")}
+    try:
+        subprocess.run(["bash", str(script), "stop"], cwd=str(work / "tree"), env=env, timeout=60, stdin=subprocess.DEVNULL,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
 def tested(repo, item: dict, run=None) -> str:
     """Run the suite on the item's tree in a fresh worktree whose commit has base and head as parents; '' when it passed."""
     work = root() / item["head"][:12]
@@ -232,6 +245,7 @@ def tested(repo, item: dict, run=None) -> str:
     try:
         return suite(work / "tree", item["base"], work / "home", run, log_path(item["head"]))
     finally:
+        _stop_cluster(work, work / "home")
         _clear(repo, work)
 
 
