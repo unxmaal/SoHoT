@@ -916,36 +916,6 @@
    "until": "limit:screen_cases>6"
   },
   {
-   "candidate": "Qwen/Qwen3-0.6b",
-   "decided_at": "2026-11-23T23:33:35Z",
-   "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 57 lost against 9 gained, p=0.00; comparison 8 on this holdout, so alpha 0.05/8 = 0.0063; dev: not run, dev and holdout ",
-   "exam": null,
-   "outcome": "declined",
-   "proposal": "Qwen/Qwen3-0.6b",
-   "reason": "candidate",
-   "receipt_key": "Qwen/Qwen3-0.6b",
-   "run_id": 1245,
-   "serves": false,
-   "status": "rejected",
-   "tier": "adopt",
-   "until": ""
-  },
-  {
-   "candidate": "Qwen/Qwen3-0.6b,temperature=0",
-   "decided_at": "2026-11-23T23:33:35Z",
-   "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 57 lost against 9 gained, p=0.00; comparison 8 on this holdout, so alpha 0.05/8 = 0.0063; dev: not run, dev and holdout ",
-   "exam": null,
-   "outcome": "declined",
-   "proposal": "Qwen/Qwen3-0.6b",
-   "reason": "candidate",
-   "receipt_key": "Qwen/Qwen3-0.6b",
-   "run_id": 1245,
-   "serves": false,
-   "status": "rejected",
-   "tier": "adopt",
-   "until": ""
-  },
-  {
    "candidate": "Qwen/Qwen3.5-0.8B",
    "decided_at": "2026-10-16T05:35:20Z",
    "detail": "code: futility: look 1 at 33/135 holdout cells: 0 gained, 27 lost, conditional power 0.00, alpha 0.0000 of 0.0063 spendable here; under the plan's +0.20 the challenger reaches the gate with probabilit",
@@ -8226,6 +8196,36 @@
    "proposal": "Qwen/Qwen-Image-Bench",
    "reason": "limit",
    "receipt_key": "Qwen/Qwen-Image-Bench",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "Qwen/Qwen3-0.6b",
+   "decided_at": "2026-11-30T23:36:11Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "Qwen/Qwen3-0.6b",
+   "reason": "limit",
+   "receipt_key": "Qwen/Qwen3-0.6b",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "Qwen/Qwen3-0.6b,temperature=0",
+   "decided_at": "2026-11-30T23:36:11Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "Qwen/Qwen3-0.6b",
+   "reason": "limit",
+   "receipt_key": "Qwen/Qwen3-0.6b",
    "run_id": null,
    "serves": false,
    "status": "pending",
@@ -27267,7 +27267,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-11-30T18:26:25Z",
+ "generated_at": "2026-11-30T23:36:44Z",
  "knobs": [],
  "lane": {
   "cases": 2381,
