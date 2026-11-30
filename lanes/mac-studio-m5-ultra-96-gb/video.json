@@ -54,7 +54,7 @@
   },
   {
    "candidate": "diffusers-video:FastVideo/FastVideo-FastH3-8-Step-V2",
-   "decided_at": "2026-11-29T18:39:37Z",
+   "decided_at": "2026-11-30T18:25:14Z",
    "detail": "prefilter: window: FastVideo/FastVideo-FastH3-8-Step-V2 needs 137.7 GiB, more than the 56.0 GiB a load can get here with the interactive server's pinned models released",
    "exam": null,
    "outcome": "queued",
@@ -69,7 +69,7 @@
   },
   {
    "candidate": "diffusers-video:TenStrip/LTX2.3-10Eros",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "video lane closed to challengers: power 0.00 at +0.20 is under lane_gate_power 0.80, needs 116 more holdout cases (117 in all, 1 here); soh lane-gate open video overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -784,7 +784,7 @@
    "runs": 7
   }
  ],
- "generated_at": "2026-11-29T18:44:38Z",
+ "generated_at": "2026-11-30T18:26:27Z",
  "knobs": [],
  "lane": {
   "cases": 1,
