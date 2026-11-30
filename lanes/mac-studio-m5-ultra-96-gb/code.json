@@ -7964,7 +7964,7 @@
   },
   {
    "candidate": "CohereLabs/North-Micro-Vision-Instruct",
-   "decided_at": "2026-11-29T18:39:37Z",
+   "decided_at": "2026-11-30T18:25:14Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:CohereLabs/North-Micro-Vision-Instruct",
    "exam": null,
    "outcome": "queued",
@@ -7979,7 +7979,7 @@
   },
   {
    "candidate": "ConwayResearch/Underdog-Saluki-27B-1.0",
-   "decided_at": "2026-11-29T18:39:36Z",
+   "decided_at": "2026-11-30T18:25:13Z",
    "detail": "prefilter: family: 2 of the qwen3.8-27b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -7994,7 +7994,7 @@
   },
   {
    "candidate": "ConwayResearch/Underdog-Saluki-27B-1.0,temperature=0",
-   "decided_at": "2026-11-29T18:39:36Z",
+   "decided_at": "2026-11-30T18:25:13Z",
    "detail": "prefilter: family: 2 of the qwen3.8-27b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -8009,7 +8009,7 @@
   },
   {
    "candidate": "Hcompany/Holo-3.1-0.8B",
-   "decided_at": "2026-11-29T18:39:37Z",
+   "decided_at": "2026-11-30T18:25:14Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:Hcompany/Holo-3.1-0.8B",
    "exam": null,
    "outcome": "queued",
@@ -8024,7 +8024,7 @@
   },
   {
    "candidate": "Hcompany/Holo-3.1-0.8B,temperature=0",
-   "decided_at": "2026-11-29T18:39:37Z",
+   "decided_at": "2026-11-30T18:25:14Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:Hcompany/Holo-3.1-0.8B",
    "exam": null,
    "outcome": "queued",
@@ -8039,7 +8039,7 @@
   },
   {
    "candidate": "Jackrong/Qwopus3.6-27B-Coder-MTP-GGUF",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8054,7 +8054,7 @@
   },
   {
    "candidate": "Jackrong/Qwopus3.6-27B-Coder-MTP-GGUF,temperature=0",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8069,7 +8069,7 @@
   },
   {
    "candidate": "Jiunsong/supergemma4-26b-uncensored-gguf-v2",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8084,7 +8084,7 @@
   },
   {
    "candidate": "LiquidAI/LFM2.5-VL-3B",
-   "decided_at": "2026-11-29T18:39:37Z",
+   "decided_at": "2026-11-30T18:25:14Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:LiquidAI/LFM2.5-VL-3B",
    "exam": null,
    "outcome": "queued",
@@ -8099,7 +8099,7 @@
   },
   {
    "candidate": "LiquidAI/LFM2.5-VL-3B,temperature=0",
-   "decided_at": "2026-11-29T18:39:37Z",
+   "decided_at": "2026-11-30T18:25:14Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:LiquidAI/LFM2.5-VL-3B",
    "exam": null,
    "outcome": "queued",
@@ -8114,7 +8114,7 @@
   },
   {
    "candidate": "LiquidAI/LFM2.5-VL-450M",
-   "decided_at": "2026-11-29T18:39:37Z",
+   "decided_at": "2026-11-30T18:25:14Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:LiquidAI/LFM2.5-VL-450M",
    "exam": null,
    "outcome": "queued",
@@ -8129,7 +8129,7 @@
   },
   {
    "candidate": "LiquidAI/LFM2.5-VL-450M,temperature=0",
-   "decided_at": "2026-11-29T18:39:37Z",
+   "decided_at": "2026-11-30T18:25:14Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:LiquidAI/LFM2.5-VL-450M",
    "exam": null,
    "outcome": "queued",
@@ -8144,7 +8144,7 @@
   },
   {
    "candidate": "NemoStation/Marlin-2B",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8159,7 +8159,7 @@
   },
   {
    "candidate": "NemoStation/Marlin-2B,temperature=0",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8174,7 +8174,7 @@
   },
   {
    "candidate": "Qwen/Qwen-Drive-1.0-4B",
-   "decided_at": "2026-11-29T18:39:36Z",
+   "decided_at": "2026-11-30T18:25:13Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:Qwen/Qwen-Drive-1.0-4B",
    "exam": null,
    "outcome": "queued",
@@ -8189,7 +8189,7 @@
   },
   {
    "candidate": "Qwen/Qwen-Drive-1.0-4B,temperature=0",
-   "decided_at": "2026-11-29T18:39:36Z",
+   "decided_at": "2026-11-30T18:25:13Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:Qwen/Qwen-Drive-1.0-4B",
    "exam": null,
    "outcome": "queued",
@@ -8204,7 +8204,7 @@
   },
   {
    "candidate": "Qwen/Qwen-Image-Bench",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8219,7 +8219,7 @@
   },
   {
    "candidate": "Qwen/Qwen-Image-Bench,temperature=0",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8234,7 +8234,7 @@
   },
   {
    "candidate": "Qwen/Qwen3-1.7B",
-   "decided_at": "2026-11-30T12:56:49Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8249,7 +8249,7 @@
   },
   {
    "candidate": "Qwen/Qwen3-1.7B,temperature=0",
-   "decided_at": "2026-11-30T12:56:49Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8279,7 +8279,7 @@
   },
   {
    "candidate": "bartowski/endless-frontier_BigBang-v1-GGUF",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8294,7 +8294,7 @@
   },
   {
    "candidate": "bartowski/endless-frontier_BigBang-v1-GGUF,temperature=0",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8309,7 +8309,7 @@
   },
   {
    "candidate": "google/gemma-4-31B-it-qat-w4a16-ct",
-   "decided_at": "2026-11-29T18:39:37Z",
+   "decided_at": "2026-11-30T18:25:14Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:google/gemma-4-31B-it-qat-w4a16-ct",
    "exam": null,
    "outcome": "queued",
@@ -8324,7 +8324,7 @@
   },
   {
    "candidate": "google/gemma-4-31B-it-qat-w4a16-ct,temperature=0",
-   "decided_at": "2026-11-29T18:39:37Z",
+   "decided_at": "2026-11-30T18:25:14Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:google/gemma-4-31B-it-qat-w4a16-ct",
    "exam": null,
    "outcome": "queued",
@@ -8339,7 +8339,7 @@
   },
   {
    "candidate": "inclusionAI/VISTA-9B",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8354,7 +8354,7 @@
   },
   {
    "candidate": "inclusionAI/VISTA-9B,temperature=0",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8384,7 +8384,7 @@
   },
   {
    "candidate": "llamacpp:Qwen3.5-4B-Q4_K_M",
-   "decided_at": "2026-11-30T03:02:18Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8399,7 +8399,7 @@
   },
   {
    "candidate": "llamacpp:Qwopus3.6-27B-Coder-MTP-Q4_K_M",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family Jackrong/Qwopus3.6-27B-v2, 27B params, Q4_K_M, by Jackrong",
@@ -8434,7 +8434,7 @@
   },
   {
    "candidate": "llamacpp:Qwopus3.6-27B-Coder-MTP-Q4_K_M,temperature=0",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family Jackrong/Qwopus3.6-27B-v2, 27B params, Q4_K_M, by Jackrong",
@@ -8469,7 +8469,7 @@
   },
   {
    "candidate": "llamacpp:command-a-plus-05-2026-IQ1_S",
-   "decided_at": "2026-11-29T18:40:30Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family CohereLabs/command-a-plus-05-2026-bf16, IQ1_S, by bartowski",
@@ -8508,7 +8508,7 @@
   },
   {
    "candidate": "llamacpp:command-a-plus-05-2026-IQ1_S,temperature=0",
-   "decided_at": "2026-11-29T18:40:30Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family CohereLabs/command-a-plus-05-2026-bf16, IQ1_S, by bartowski",
@@ -8547,7 +8547,7 @@
   },
   {
    "candidate": "llamacpp:supergemma4-26b-uncensored-fast-v2-Q4_K_M",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family google/gemma-4-26B-A4B-it, 26B (4B active) params, Q4_K_M, by Jiunsong",
@@ -8586,7 +8586,7 @@
   },
   {
    "candidate": "llamacpp:supergemma4-26b-uncensored-fast-v2-Q4_K_M,temperature=0",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family google/gemma-4-26B-A4B-it, 26B (4B active) params, Q4_K_M, by Jiunsong",
@@ -8655,7 +8655,7 @@
   },
   {
    "candidate": "matthewhaynesonline/gemma-4-E2B-it-crap-1.1",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8670,7 +8670,7 @@
   },
   {
    "candidate": "matthewhaynesonline/gemma-4-E2B-it-crap-1.1,temperature=0",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8685,7 +8685,7 @@
   },
   {
    "candidate": "microsoft/Fara-7B",
-   "decided_at": "2026-11-29T18:39:37Z",
+   "decided_at": "2026-11-30T18:25:14Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:microsoft/Fara-7B",
    "exam": null,
    "outcome": "queued",
@@ -8700,7 +8700,7 @@
   },
   {
    "candidate": "microsoft/Fara-7B,temperature=0",
-   "decided_at": "2026-11-29T18:39:37Z",
+   "decided_at": "2026-11-30T18:25:14Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:microsoft/Fara-7B",
    "exam": null,
    "outcome": "queued",
@@ -8715,7 +8715,7 @@
   },
   {
    "candidate": "microsoft/Mage-VL",
-   "decided_at": "2026-11-29T18:39:37Z",
+   "decided_at": "2026-11-30T18:25:14Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate mlx-vlm:microsoft/Mage-VL",
    "exam": null,
    "outcome": "queued",
@@ -8730,7 +8730,7 @@
   },
   {
    "candidate": "microsoft/Mage-VL,temperature=0",
-   "decided_at": "2026-11-29T18:39:37Z",
+   "decided_at": "2026-11-30T18:25:14Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate mlx-vlm:microsoft/Mage-VL",
    "exam": null,
    "outcome": "queued",
@@ -8745,7 +8745,7 @@
   },
   {
    "candidate": "mistralai/Mistral-7B-Instruct-v0.3",
-   "decided_at": "2026-11-30T13:10:09Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8760,7 +8760,7 @@
   },
   {
    "candidate": "mistralai/Mistral-7B-Instruct-v0.3,temperature=0",
-   "decided_at": "2026-11-30T13:10:09Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8775,7 +8775,7 @@
   },
   {
    "candidate": "nvidia/LocateAnything-3B",
-   "decided_at": "2026-11-29T18:39:37Z",
+   "decided_at": "2026-11-30T18:25:14Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate mlx-vlm:nvidia/LocateAnything-3B",
    "exam": null,
    "outcome": "queued",
@@ -8790,7 +8790,7 @@
   },
   {
    "candidate": "nvidia/LocateAnything-3B,temperature=0",
-   "decided_at": "2026-11-29T18:39:37Z",
+   "decided_at": "2026-11-30T18:25:14Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate mlx-vlm:nvidia/LocateAnything-3B",
    "exam": null,
    "outcome": "queued",
@@ -8805,7 +8805,7 @@
   },
   {
    "candidate": "openbmb/MiniCPM-V-4.6",
-   "decided_at": "2026-11-29T18:39:37Z",
+   "decided_at": "2026-11-30T18:25:14Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:openbmb/MiniCPM-V-4.6",
    "exam": null,
    "outcome": "queued",
@@ -8820,7 +8820,7 @@
   },
   {
    "candidate": "openbmb/MiniCPM-V-4.6,temperature=0",
-   "decided_at": "2026-11-29T18:39:37Z",
+   "decided_at": "2026-11-30T18:25:14Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:openbmb/MiniCPM-V-4.6",
    "exam": null,
    "outcome": "queued",
@@ -8874,7 +8874,7 @@
   },
   {
    "candidate": "unsloth/Qwen3.5-4B-GGUF",
-   "decided_at": "2026-11-30T03:02:18Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8889,7 +8889,7 @@
   },
   {
    "candidate": "unsloth/Qwen3.5-4B-GGUF,temperature=0",
-   "decided_at": "2026-11-30T03:02:18Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8904,7 +8904,7 @@
   },
   {
    "candidate": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -8919,7 +8919,7 @@
   },
   {
    "candidate": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF,temperature=0",
-   "decided_at": "2026-11-29T18:40:29Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -27267,7 +27267,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-11-30T13:10:36Z",
+ "generated_at": "2026-11-30T18:26:25Z",
  "knobs": [],
  "lane": {
   "cases": 2381,
