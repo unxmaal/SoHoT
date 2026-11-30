@@ -510,8 +510,8 @@
   },
   {
    "candidate": "mflux:Qwen/Qwen-Image-2.1",
-   "decided_at": "2026-11-30T18:52:05Z",
-   "detail": "prefilter: refetch: Qwen/Qwen-Image-2.1 was downloaded 22.2 h ago (30.9 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
+   "decided_at": "2026-11-30T19:08:52Z",
+   "detail": "prefilter: refetch: Qwen/Qwen-Image-2.1 was downloaded 22.5 h ago (30.9 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
    "exam": null,
    "outcome": "queued",
    "proposal": "Qwen/Qwen-Image-2.1",
@@ -540,8 +540,8 @@
   },
   {
    "candidate": "mflux:Tongyi-MAI/Z-Image",
-   "decided_at": "2026-11-30T18:56:00Z",
-   "detail": "not screened: needs 19.1 GB but only -11.0 GB is safely available (7.0 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: still short with the pinned set released: needs 23.6 GB but only 20.9 GB is safely available with the pinned set released (38.9 GB free, 0.0 GB pinned, 77.8 GB GPU ceiling, 18.0 GB reserved, 3.8 GB Docker VM)",
+   "decided_at": "2026-11-30T19:08:52Z",
+   "detail": "prefilter: refetch: Tongyi-MAI/Z-Image was downloaded 0.3 h ago (19.1 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
    "exam": {
     "about": "by Tongyi-MAI",
     "candidate": "mflux/Tongyi-MAI/Z-Image-q8",
@@ -567,13 +567,13 @@
    },
    "outcome": "queued",
    "proposal": "Tongyi-MAI/Z-Image",
-   "reason": "memory",
+   "reason": "limit",
    "receipt_key": "mflux/Tongyi-MAI/Z-Image-q8",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>23.6"
+   "tier": "fetch",
+   "until": ""
   }
  ],
  "cursor": 1796064960791511,
@@ -4032,7 +4032,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-11-30T18:56:20Z",
+ "generated_at": "2026-11-30T19:09:59Z",
  "knobs": [],
  "lane": {
   "cases": 584,
