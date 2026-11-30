@@ -96,3 +96,18 @@ def test_the_gate_runs_the_postgres_suite_for_a_change_to_the_test_clusters_own_
     ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert re.search(mg._SEAM.search(ci).group(1), path)
     assert (ROOT / path).exists()
+
+
+def test_a_stop_that_times_out_is_written_to_the_passs_log_and_the_verdict_stands(world, monkeypatch):
+    real = subprocess.run
+
+    def run(argv, *a, **kw):
+        if argv[:1] == ["bash"] and argv[-1:] == ["stop"]:
+            raise subprocess.TimeoutExpired(argv, 60)
+        return real(argv, *a, **kw)
+
+    monkeypatch.setattr(mg.subprocess, "run", run)
+    head = world["pr"](7, {"harness/store_x.py": "x\n", "scripts/test-pg.sh": STUB})
+    rows, _ = _pass(world, Clustered(), only=7)
+    assert rows[0]["state"] == mg.SUCCESS
+    assert "the test cluster did not stop" in mg.log_path(head).read_text(encoding="utf-8")

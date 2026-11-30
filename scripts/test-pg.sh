@@ -26,7 +26,7 @@ bin() {
 locked() {
   local waited=0 lock="$LOCK" holder
   until ln -s "$$" "$lock" 2>/dev/null; do
-    holder="$(readlink "$lock" 2>/dev/null || true)"
+    holder="$(readlink "$lock" 2>/dev/null)" || holder=""
     if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null && mkdir "$lock.steal" 2>/dev/null; then
       [ "$(readlink "$lock" 2>/dev/null)" = "$holder" ] && rm -f "$lock"
       rmdir "$lock.steal"

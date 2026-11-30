@@ -221,7 +221,7 @@ def _clear(repo, work: Path) -> None:
     guard._git(["worktree", "prune"], repo)
 
 
-def _stop_cluster(work: Path, home: Path) -> None:
+def _stop_cluster(work: Path, home: Path, log: Path | None = None) -> None:
     """Stop the test Postgres a pass started under its own scratch home; never the shared one, and never a reason to fail the pass. #2216"""
     script = work / "tree" / "scripts" / "test-pg.sh"
     if not (home / "test-pg" / "data" / "postmaster.pid").exists() or not script.exists():
@@ -230,8 +230,10 @@ def _stop_cluster(work: Path, home: Path) -> None:
     try:
         subprocess.run(["bash", str(script), "stop"], cwd=str(work / "tree"), env=env, timeout=60, stdin=subprocess.DEVNULL,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
-    except (OSError, subprocess.SubprocessError):
-        pass
+    except (OSError, subprocess.SubprocessError) as exc:
+        if log:
+            with open(log, "a", encoding="utf-8") as f:
+                f.write(f"-> the test cluster did not stop: {exc}\n")
 
 
 def tested(repo, item: dict, run=None) -> str:
@@ -245,7 +247,7 @@ def tested(repo, item: dict, run=None) -> str:
     try:
         return suite(work / "tree", item["base"], work / "home", run, log_path(item["head"]))
     finally:
-        _stop_cluster(work, work / "home")
+        _stop_cluster(work, work / "home", log_path(item["head"]))
         _clear(repo, work)
 
 
