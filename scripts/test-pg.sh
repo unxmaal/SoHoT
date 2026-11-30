@@ -41,8 +41,9 @@ server_opts() {
 
 start_failed() {
   echo "test-pg: the cluster did not start; the end of its log:" >&2
-  local newest; newest="$(ls -t "$PG_HOME"/log/*.log 2>/dev/null | head -1)"
-  tail -n 20 "$PG_HOME/pg.log" ${newest:+"$newest"} >&2 || true
+  local f newest=""
+  for f in "$PG_HOME"/log/*.log; do [ -f "$f" ] && { [ -z "$newest" ] || [ "$f" -nt "$newest" ]; } && newest="$f"; done
+  tail -n 20 "$PG_HOME/pg.log" ${newest:+"$newest"} >&2
 }
 
 ensure() {

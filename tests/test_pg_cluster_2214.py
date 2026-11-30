@@ -64,6 +64,6 @@ def test_a_restart_empties_the_startup_log_and_the_rotating_logs_are_a_bounded_s
     assert run(pg_home, "stop").returncode == 0
     assert run(pg_home, "ensure").returncode == 0
     assert (pg_home / "pg.log").stat().st_size < 100_000
-    opts = subprocess.run([BASH, "-c", f'. <(sed -n "/^server_opts/,/^}}/p" {SCRIPT}); PG_HOME=h SOCK=s PORT=1 server_opts'],
+    opts = subprocess.run([BASH, "-c", f'eval "$(sed -n "/^server_opts/,/^}}/p" {SCRIPT})"; PG_HOME=h SOCK=s PORT=1 server_opts'],
                           text=True, capture_output=True).stdout
     assert "log_filename=pg-%a-%H.log" in opts and "log_truncate_on_rotation=on" in opts and "log_rotation_size=0" in opts
