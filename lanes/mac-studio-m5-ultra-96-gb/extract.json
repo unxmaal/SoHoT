@@ -4450,7 +4450,7 @@
   },
   {
    "candidate": "Qwen/Qwen3-1.7B",
-   "decided_at": "2026-11-30T12:56:49Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family Qwen/Qwen3-1.7B-Base, 1.7B params, by Qwen",
@@ -4488,7 +4488,7 @@
   },
   {
    "candidate": "Qwen/Qwen3-1.7B,temperature=0",
-   "decided_at": "2026-11-30T12:56:49Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family Qwen/Qwen3-1.7B-Base, 1.7B params, by Qwen",
@@ -4609,7 +4609,7 @@
   },
   {
    "candidate": "mistralai/Mistral-7B-Instruct-v0.3",
-   "decided_at": "2026-11-30T13:10:09Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family mistralai/Mistral-7B-v0.3, 7B params, by mistralai",
@@ -4647,7 +4647,7 @@
   },
   {
    "candidate": "mistralai/Mistral-7B-Instruct-v0.3,temperature=0",
-   "decided_at": "2026-11-30T13:10:09Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family mistralai/Mistral-7B-v0.3, 7B params, by mistralai",
@@ -4723,7 +4723,7 @@
   },
   {
    "candidate": "unsloth/Qwen3.5-4B-GGUF",
-   "decided_at": "2026-11-30T03:02:18Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family Qwen/Qwen3.5-4B, 4B params, by unsloth",
@@ -4761,7 +4761,7 @@
   },
   {
    "candidate": "unsloth/Qwen3.5-4B-GGUF,temperature=0",
-   "decided_at": "2026-11-30T03:02:18Z",
+   "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family Qwen/Qwen3.5-4B, 4B params, by unsloth",
@@ -13784,7 +13784,7 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-11-30T13:10:40Z",
+ "generated_at": "2026-11-30T18:26:29Z",
  "knobs": [],
  "lane": {
   "cases": 2200,
