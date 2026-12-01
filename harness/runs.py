@@ -114,7 +114,7 @@ def served_for(conn, mine) -> list[int]:
     if not mine:
         return mine
     marks = ",".join("?" * len(mine))
-    newest = conn.execute(f"SELECT MAX(id) AS id FROM runs WHERE machine_id IS NOT NULL AND machine_id NOT IN ({marks}) "
+    newest = conn.execute(f"SELECT MAX(id) AS id FROM runs WHERE machine_id NOT IN ({marks}) "
                           "GROUP BY machine_id", tuple(mine)).fetchall()
     by = [(client_machine_id(conn, int(r["id"])), int(r["id"])) for r in newest]
     return mine + [int(conn.execute("SELECT machine_id FROM runs WHERE id = ?", (i,)).fetchone()[0])

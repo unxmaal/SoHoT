@@ -10,11 +10,13 @@ from tests.test_status_view_2078 import NOW, _gather, _tiles
 def _cycles(n: int, *, after: float, state: str = "done"):
     conn = ms.connect()
     try:
+        mid = ms.machine_row(conn) or ms.remember_machine(conn)
         for i in range(n):
-            conn.execute("INSERT INTO jobs (title, kind, argv, state, created_at, finished_at) VALUES (?,?,?,?,?,?)",
-                         (f"discover measure (cycle {i})", "command", "[]", state, after + i, after + i + 1))
-        conn.execute("INSERT INTO jobs (title, kind, argv, state, created_at, finished_at) VALUES (?,?,?,?,?,?)",
-                     ("reverify decide: m", "command", "[]", "done", after, after + 1))
+            conn.execute("INSERT INTO jobs (title, kind, argv, state, created_at, finished_at, machine_id) "
+                         "VALUES (?,?,?,?,?,?,?)",
+                         (f"discover measure (cycle {i})", "command", "[]", state, after + i, after + i + 1, mid))
+        conn.execute("INSERT INTO jobs (title, kind, argv, state, created_at, finished_at, machine_id) "
+                     "VALUES (?,?,?,?,?,?,?)", ("reverify decide: m", "command", "[]", "done", after, after + 1, mid))
         conn.commit()
     finally:
         conn.close()
@@ -59,3 +61,30 @@ def test_the_threshold_is_the_knob_and_a_store_that_could_not_be_read_never_rais
     assert sp.decision_stalled({"cycles_since": sp.NO_DECISION_CYCLES})
     assert not sp.decision_stalled({"cycles_since": sp.NO_DECISION_CYCLES - 1})
     assert not sp.decision_stalled({"error": "store down"})
+
+
+def test_a_verdict_another_machine_decided_is_not_this_machines_decision(tmp_path):
+    _verdict("declined", NOW - 40 * 3600)
+    _cycles(5, after=NOW - 36 * 3600)
+    conn = ms.connect()
+    try:
+        other = conn.execute("INSERT INTO machines (fingerprint, hw_model, os, arch, memory_gb, first_seen, last_seen) "
+                             "VALUES ('other/x', 'M', 'macOS', 'arm64', 8, 1, 1)").lastrowid
+        conn.execute("UPDATE verdicts SET machine_id = ? WHERE outcome = 'declined'", (other,))
+        conn.commit()
+    finally:
+        conn.close()
+    assert sp.decisions(ms.connect())["last_decision_at"] is None
+
+
+def test_cycles_another_machine_finished_are_not_this_machines(tmp_path):
+    _cycles(3, after=NOW - 36 * 3600)
+    conn = ms.connect()
+    try:
+        other = conn.execute("INSERT INTO machines (fingerprint, hw_model, os, arch, memory_gb, first_seen, last_seen) "
+                             "VALUES ('other/y', 'M', 'macOS', 'arm64', 8, 1, 1)").lastrowid
+        conn.execute("UPDATE jobs SET machine_id = ?", (other,))
+        conn.commit()
+    finally:
+        conn.close()
+    assert sp.decisions(ms.connect())["cycles_since"] == 0

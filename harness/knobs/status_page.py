@@ -12,5 +12,4 @@ NOT_GATING = {
     "harness/status_view.py:BACKUP_STALE_S": "when the read-only status page's Store tile turns amber; it decides no job, deploy or verdict (#2078)",
     "harness/status_page.py:WAITING_SHOWN": "a display cap on the pending jobs the Queue tile lists with buttons; the queue itself is not limited (#2135)",
     "harness/status_page.py:NO_DECISION_CYCLES": "how many cycles with no verdict but queued Needs-you and the Discovery tile wait before saying discovery decides nothing; it decides no job, deploy or verdict (#2219)",
-    "harness/status_page.py:CYCLE_JOB": "the job title that counts a finished discovery cycle for the no-decision line; it decides no job, deploy or verdict (#2219)",
 }

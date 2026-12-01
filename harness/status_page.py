@@ -211,11 +211,14 @@ def spend(conn, now: float) -> dict:
 
 
 def decisions(conn) -> dict:
-    """The newest verdict that is not `queued`, and the discovery cycles finished since it. #2219."""
-    got = conn.execute("SELECT MAX(decided_at) AS t FROM verdicts WHERE outcome != 'queued'").fetchone()
+    """The newest verdict this machine decided that is not `queued`, and the discovery cycles finished since it. #2219."""
+    from harness import machine_scope
+    here, mine = machine_scope.here(conn, "verdicts.decided_here")
+    got = conn.execute(f"SELECT MAX(decided_at) AS t FROM verdicts WHERE outcome != 'queued' AND {here}", mine).fetchone()
     last = got[0] if got else None
-    row = conn.execute("SELECT COUNT(*) AS n FROM jobs WHERE state = 'done' AND title LIKE ? AND finished_at > ?",
-                       (CYCLE_JOB, last or 0)).fetchone()
+    here, mine = machine_scope.here(conn, "jobs.claimed")
+    row = conn.execute(f"SELECT COUNT(*) AS n FROM jobs WHERE state = 'done' AND title LIKE ? AND finished_at > ? AND {here}",
+                       (CYCLE_JOB, last or 0, *mine)).fetchone()
     return {"last_decision_at": last, "cycles_since": int(row[0] or 0)}
 
 
