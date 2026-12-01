@@ -79,6 +79,7 @@ NOT_GATING = {
     "evals/importers/agent_synth.py:MAX_STEPS": "the step cap written into each generated case's params, as the hand "
                                                 "cases set theirs; the runner scales it by agent_steps_scale (#603)",
     "evals/importers/code_synth.py:LONG_FROM": "the item index where the long pipelines begin; it only orders the draws and drops no source row (#2195) (#<issue>)",
+    "evals/importers/code_synth.py:HARD_FROM": "the item index where the 22 to 38 step pipelines begin; it only orders the draws and drops no source row (#2220)",
 }
 
 NEVER_CUTS = {
