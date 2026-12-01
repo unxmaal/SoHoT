@@ -77,7 +77,7 @@ def stop(why: str, now: float | None = None) -> None:
 
 
 def detect(text: str) -> str:
-    """The words of HF's quota warning or of a 429/403 throttle in `text`, "" when there are none."""
+    """The words of HF's quota warning or of a throttle in `text`, "" when there are none."""
     quota = QUOTA.search(text or "")
     if quota:
         return quota.group(0)[:120]

@@ -98,7 +98,7 @@ def test_a_screen_inside_the_budget_still_downloads(conn, tmp_path):
     assert seen == [REPO]
 
 
-# ---- HF's warning and a 429/403 stop the day -----------------------------------------------------
+# ---- HF's warning and a throttle stop the day -----------------------------------------------------
 
 @pytest.mark.parametrize("text", [QUOTA_TEXT, "429 Client Error: Too Many Requests for url", "403 Client Error: Forbidden: rate limit exceeded",
                                   "You have exceeded your monthly bandwidth quota"])
