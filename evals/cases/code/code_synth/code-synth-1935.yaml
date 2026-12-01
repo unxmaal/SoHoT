@@ -1,0 +1,83 @@
+# SoHoT generated code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py).
+# Imported by evals/importers from generated:evals.importers.code_synth v1 seed 603@9a8082722465612b071875da7b79985eb7025c9a; re-import, do not edit.
+id: code-synth-1935
+modality: code
+prompt: 'Write a Python function `transform(s)` that takes a string and applies these steps in order,
+  each to the result of the one before:
+
+  1. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  2. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  3. Convert to uppercase.
+
+  4. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  5. Swap the case of every letter.
+
+  6. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  7. Replace every ''n'' with ''a'' (lowercase only).
+
+  8. Replace every maximal run of digits with the number of digits in it.
+
+  9. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  10. Convert to lowercase.
+
+  11. Replace every maximal run of digits with the number of digits in it.
+
+  12. Keep only the first occurrence of each character.
+
+  13. Cut the text to at most 9 characters, then pad it on the right with ''.'' up to 9 characters.
+
+  14. Swap the case of every letter.
+
+  15. Replace runs of whitespace with a single space and strip both ends.
+
+  16. Keep only the first occurrence of each character.
+
+  17. Remove every digit.
+
+  18. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  19. Remove every digit.
+
+  20. Convert to lowercase.
+
+  21. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  22. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  Then: Return the resulting string.
+
+
+  Example: `transform(''aAC0bxy0,ACz'') returns ''1z1,1y1x1b1c1a''`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - transform('Data-driven 2025') == '1i1r1-1t1a1d'
+  - transform('aabbbcccc') == '1.1c1b1a'
+  - transform('A man a plan a canal Panama') == '1.1l1c1 1m1a1p'
+  - transform('x') == '1.1x'
+  - transform('noon') == '1.1o1a'
+  - transform('tab\tseparated  words') == '1p1e1 1s1d1r1o1w'
+attribution:
+  dataset: SoHoT generated code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py
+  license: generated
+  source: generated:evals.importers.code_synth v1 seed 603
+  revision: 9a8082722465612b071875da7b79985eb7025c9a
+  item: '1935'
+  date: '2026-11-27'
+  transform: a seeded spec; checks are the reference's answers on seeded inputs; the example in the prompt
+    is a further input; the wrong variant must fail at least one check
+  importer: evals.importers.code_synth
+  version: '1'
+  seed: 603
+  stratum: strs-22-steps

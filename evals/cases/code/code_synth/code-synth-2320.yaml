@@ -1,0 +1,86 @@
+# SoHoT generated code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py).
+# Imported by evals/importers from generated:evals.importers.code_synth v1 seed 603@9a8082722465612b071875da7b79985eb7025c9a; re-import, do not edit.
+id: code-synth-2320
+modality: code
+prompt: 'Write a Python function `apply_rules(s)` that takes a string and applies these steps in order,
+  each to the result of the one before:
+
+  1. Keep only the first occurrence of each character.
+
+  2. Keep only the first 4 whitespace-separated words, joined by single spaces.
+
+  3. Convert to uppercase.
+
+  4. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  5. Collapse every run of the same character into one character.
+
+  6. Swap the case of every letter.
+
+  7. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  8. Collapse every run of the same character into one character.
+
+  9. Cut the text to at most 5 characters, then pad it on the right with ''.'' up to 5 characters.
+
+  10. Shift every letter forward by 10 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  11. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  12. Keep only the first occurrence of each character.
+
+  13. Sort the characters in ascending code point order.
+
+  14. Cut the text to at most 7 characters, then pad it on the right with ''.'' up to 7 characters.
+
+  15. Replace runs of whitespace with a single space and strip both ends.
+
+  16. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  17. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  18. Shift every letter forward by 12 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  19. Replace runs of whitespace with a single space and strip both ends.
+
+  20. Cut the text to at most 5 characters, then pad it on the right with ''.'' up to 5 characters.
+
+  21. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  22. Collapse every run of the same character into one character.
+
+  Then: Return the longest whitespace-separated word, the first one if several tie, or '''' if there are
+  none.
+
+
+  Example: `apply_rules(''B2xBzz02 z0aaCxb'') returns ''12101''`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - apply_rules('hELLo WoRLD') == '1h1a1'
+  - apply_rules('12345') == '121'
+  - apply_rules('Rotor 99') == '1p1n1'
+  - apply_rules('Hello, World') == '1a1,1'
+  - apply_rules('A man a plan a canal Panama') == '1h1y1'
+  - apply_rules('abc123xyz') == '13121'
+attribution:
+  dataset: SoHoT generated code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py
+  license: generated
+  source: generated:evals.importers.code_synth v1 seed 603
+  revision: 9a8082722465612b071875da7b79985eb7025c9a
+  item: '2320'
+  date: '2026-11-27'
+  transform: a seeded spec; checks are the reference's answers on seeded inputs; the example in the prompt
+    is a further input; the wrong variant must fail at least one check
+  importer: evals.importers.code_synth
+  version: '1'
+  seed: 603
+  stratum: strs-22-steps

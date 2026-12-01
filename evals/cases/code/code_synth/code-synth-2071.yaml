@@ -1,0 +1,85 @@
+# SoHoT generated code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py).
+# Imported by evals/importers from generated:evals.importers.code_synth v1 seed 603@9a8082722465612b071875da7b79985eb7025c9a; re-import, do not edit.
+id: code-synth-2071
+modality: code
+prompt: 'Write a Python function `process(s)` that takes a string and applies these steps in order, each
+  to the result of the one before:
+
+  1. Keep only the first 3 whitespace-separated words, joined by single spaces.
+
+  2. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  3. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  4. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  5. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  6. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  7. Convert to lowercase.
+
+  8. Remove every digit.
+
+  9. Swap the case of every letter.
+
+  10. Shift every letter forward by 1 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  11. Remove every digit.
+
+  12. Shift every letter forward by 8 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  13. Remove every vowel (a, e, i, o, u, either case).
+
+  14. Replace every ''o'' with ''n'' (lowercase only).
+
+  15. Keep only the first 4 whitespace-separated words, joined by single spaces.
+
+  16. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  17. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  18. Remove every digit.
+
+  19. Swap the case of every letter.
+
+  20. Replace every ''c'' with ''a'' (lowercase only).
+
+  21. Remove every digit.
+
+  22. Replace every ''o'' with ''i'' (lowercase only).
+
+  Then: Return the most frequent character, the smallest by code point if several tie, or '''' for an
+  empty string.
+
+
+  Example: `process(''..b22a1Ay 0B1,xc'') returns ''J''`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - process('Data-driven 2025') == 'J'
+  - process('Ünïcode ok') == 'X'
+  - process('aabbbcccc') == 'J'
+  - process('x') == 'g'
+  - process('hELLo WoRLD') == ' '
+  - process('mississippi river') == 'R'
+attribution:
+  dataset: SoHoT generated code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py
+  license: generated
+  source: generated:evals.importers.code_synth v1 seed 603
+  revision: 9a8082722465612b071875da7b79985eb7025c9a
+  item: '2071'
+  date: '2026-11-27'
+  transform: a seeded spec; checks are the reference's answers on seeded inputs; the example in the prompt
+    is a further input; the wrong variant must fail at least one check
+  importer: evals.importers.code_synth
+  version: '1'
+  seed: 603
+  stratum: strs-22-steps

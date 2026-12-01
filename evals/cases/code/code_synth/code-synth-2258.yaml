@@ -1,0 +1,116 @@
+# SoHoT generated code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py).
+# Imported by evals/importers from generated:evals.importers.code_synth v1 seed 603@9a8082722465612b071875da7b79985eb7025c9a; re-import, do not edit.
+id: code-synth-2258
+modality: code
+prompt: 'Write a Python function `compute(s)` that takes a string and applies these steps in order, each
+  to the result of the one before:
+
+  1. Convert to uppercase.
+
+  2. Keep only the first 2 whitespace-separated words, joined by single spaces.
+
+  3. Replace every ''o'' with ''d'' (lowercase only).
+
+  4. Cut the text to at most 7 characters, then pad it on the right with ''.'' up to 7 characters.
+
+  5. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  6. Convert to uppercase.
+
+  7. Convert to lowercase.
+
+  8. Replace every maximal run of digits with the number of digits in it.
+
+  9. Keep only the first occurrence of each character.
+
+  10. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  11. Sort the characters in ascending code point order.
+
+  12. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  13. Swap the case of every letter.
+
+  14. Convert to lowercase.
+
+  15. Convert to uppercase.
+
+  16. Convert to lowercase.
+
+  17. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  18. Replace every maximal run of digits with the number of digits in it.
+
+  19. Sort the characters in ascending code point order.
+
+  20. Shift every letter forward by 3 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  21. Collapse every run of the same character into one character.
+
+  22. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  23. Replace runs of whitespace with a single space and strip both ends.
+
+  24. Sort the characters in ascending code point order.
+
+  25. Replace runs of whitespace with a single space and strip both ends.
+
+  26. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  27. Collapse every run of the same character into one character.
+
+  28. Keep only the first 3 whitespace-separated words, joined by single spaces.
+
+  29. Replace every maximal run of digits with the number of digits in it.
+
+  30. Replace runs of whitespace with a single space and strip both ends.
+
+  31. Replace every maximal run of digits with the number of digits in it.
+
+  32. Keep only the first 3 whitespace-separated words, joined by single spaces.
+
+  33. Replace every ''t'' with ''l'' (lowercase only).
+
+  34. Keep only the first 4 whitespace-separated words, joined by single spaces.
+
+  35. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  36. Keep only the first occurrence of each character.
+
+  37. Replace runs of whitespace with a single space and strip both ends.
+
+  38. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  Then: Return the resulting string.
+
+
+  Example: `compute(''2aAa2y,x,xxabc'') returns ''1,111b1d''`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - compute('banana bandana') == '1D1e1q'
+  - compute('tab\tseparated  words') == '1D1e1h1s1v1w'
+  - compute('zz yy xx') == '1.1b1c'
+  - compute('Programming in Python') == '1D1j1p1r1s1u'
+  - compute('x') == '1.1a'
+  - compute('  ') == '1.'
+attribution:
+  dataset: SoHoT generated code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py
+  license: generated
+  source: generated:evals.importers.code_synth v1 seed 603
+  revision: 9a8082722465612b071875da7b79985eb7025c9a
+  item: '2258'
+  date: '2026-11-27'
+  transform: a seeded spec; checks are the reference's answers on seeded inputs; the example in the prompt
+    is a further input; the wrong variant must fail at least one check
+  importer: evals.importers.code_synth
+  version: '1'
+  seed: 603
+  stratum: strs-38-steps

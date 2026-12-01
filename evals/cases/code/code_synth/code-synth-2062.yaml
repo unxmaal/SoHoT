@@ -1,0 +1,83 @@
+# SoHoT generated code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py).
+# Imported by evals/importers from generated:evals.importers.code_synth v1 seed 603@9a8082722465612b071875da7b79985eb7025c9a; re-import, do not edit.
+id: code-synth-2062
+modality: code
+prompt: 'Write a Python function `solve(s)` that takes a string and applies these steps in order, each
+  to the result of the one before:
+
+  1. Keep only the first 4 whitespace-separated words, joined by single spaces.
+
+  2. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  3. Replace every ''e'' with ''d'' (lowercase only).
+
+  4. Convert to uppercase.
+
+  5. Collapse every run of the same character into one character.
+
+  6. Cut the text to at most 7 characters, then pad it on the right with ''.'' up to 7 characters.
+
+  7. Shift every letter forward by 2 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  8. Collapse every run of the same character into one character.
+
+  9. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  10. Remove every digit.
+
+  11. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  12. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  13. Keep only the first occurrence of each character.
+
+  14. Sort the characters in ascending code point order.
+
+  15. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  16. Keep only the first occurrence of each character.
+
+  17. Cut the text to at most 6 characters, then pad it on the right with ''.'' up to 6 characters.
+
+  18. Sort the characters in ascending code point order.
+
+  19. Replace runs of whitespace with a single space and strip both ends.
+
+  20. Collapse every run of the same character into one character.
+
+  21. Cut the text to at most 5 characters, then pad it on the right with ''.'' up to 5 characters.
+
+  22. Remove every digit.
+
+  Then: Return the resulting string.
+
+
+  Example: `solve('' A,z1yzc2'') returns '',.Cab''`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - solve('banana bandana') == '.Dcp.'
+  - solve('Zebra 42 crossing 7') == '.Bcdf'
+  - solve('12345') == '.....'
+  - solve('Hello, World') == ',JYfn'
+  - solve('Data-driven 2025') == '-Fcft'
+  - solve('abc123xyz') == '.Cdez'
+attribution:
+  dataset: SoHoT generated code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py
+  license: generated
+  source: generated:evals.importers.code_synth v1 seed 603
+  revision: 9a8082722465612b071875da7b79985eb7025c9a
+  item: '2062'
+  date: '2026-11-27'
+  transform: a seeded spec; checks are the reference's answers on seeded inputs; the example in the prompt
+    is a further input; the wrong variant must fail at least one check
+  importer: evals.importers.code_synth
+  version: '1'
+  seed: 603
+  stratum: strs-22-steps

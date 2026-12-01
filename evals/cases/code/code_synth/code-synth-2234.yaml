@@ -1,0 +1,85 @@
+# SoHoT generated code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py).
+# Imported by evals/importers from generated:evals.importers.code_synth v1 seed 603@9a8082722465612b071875da7b79985eb7025c9a; re-import, do not edit.
+id: code-synth-2234
+modality: code
+prompt: 'Write a Python function `apply_rules(s)` that takes a string and applies these steps in order,
+  each to the result of the one before:
+
+  1. Keep only the first 2 whitespace-separated words, joined by single spaces.
+
+  2. Replace every maximal run of digits with the number of digits in it.
+
+  3. Cut the text to at most 7 characters, then pad it on the right with ''.'' up to 7 characters.
+
+  4. Remove every digit.
+
+  5. Replace runs of whitespace with a single space and strip both ends.
+
+  6. Collapse every run of the same character into one character.
+
+  7. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  8. Replace every maximal run of digits with the number of digits in it.
+
+  9. Remove every digit.
+
+  10. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  11. Convert to lowercase.
+
+  12. Sort the characters in ascending code point order.
+
+  13. Keep only the first occurrence of each character.
+
+  14. Collapse every run of the same character into one character.
+
+  15. Convert to lowercase.
+
+  16. Replace runs of whitespace with a single space and strip both ends.
+
+  17. Keep only the first occurrence of each character.
+
+  18. Keep only the first 4 whitespace-separated words, joined by single spaces.
+
+  19. Shift every letter forward by 2 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  20. Replace every ''r'' with ''n'' (lowercase only).
+
+  21. Shift every letter forward by 3 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  22. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  Then: Return the longest whitespace-separated word, the first one if several tie, or '''' if there are
+  none.
+
+
+  Example: `apply_rules(''BBc1BxA c'') returns ''1f1g1h1c''`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - apply_rules('tab\tseparated  words') == '1f1g1j1q1x1y'
+  - apply_rules('banana bandana') == '1f1g1s'
+  - apply_rules('The 3 little pigs 33') == '1.1j1m1y'
+  - apply_rules('eeeee fff') == '1j1k'
+  - apply_rules('Ünïcode ok') == '1h1i1j1s1t1ï1ü'
+  - apply_rules('  jumps   over the  lazy dog ') == '1o1r1t1q1x1z'
+attribution:
+  dataset: SoHoT generated code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py
+  license: generated
+  source: generated:evals.importers.code_synth v1 seed 603
+  revision: 9a8082722465612b071875da7b79985eb7025c9a
+  item: '2234'
+  date: '2026-11-27'
+  transform: a seeded spec; checks are the reference's answers on seeded inputs; the example in the prompt
+    is a further input; the wrong variant must fail at least one check
+  importer: evals.importers.code_synth
+  version: '1'
+  seed: 603
+  stratum: strs-22-steps

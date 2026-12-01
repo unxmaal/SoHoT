@@ -1,0 +1,86 @@
+# SoHoT generated code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py).
+# Imported by evals/importers from generated:evals.importers.code_synth v1 seed 603@9a8082722465612b071875da7b79985eb7025c9a; re-import, do not edit.
+id: code-synth-2277
+modality: code
+prompt: 'Write a Python function `solve(s)` that takes a string and applies these steps in order, each
+  to the result of the one before:
+
+  1. Shift every letter forward by 9 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  2. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  3. Shift every letter forward by 1 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  4. Cut the text to at most 8 characters, then pad it on the right with ''.'' up to 8 characters.
+
+  5. Replace runs of whitespace with a single space and strip both ends.
+
+  6. Keep only the first occurrence of each character.
+
+  7. Shift every letter forward by 8 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  8. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  9. Replace every ''l'' with ''e'' (lowercase only).
+
+  10. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  11. Shift every letter forward by 12 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  12. Swap the case of every letter.
+
+  13. Replace every ''i'' with ''s'' (lowercase only).
+
+  14. Convert to uppercase.
+
+  15. Remove every vowel (a, e, i, o, u, either case).
+
+  16. Keep only the first occurrence of each character.
+
+  17. Remove every vowel (a, e, i, o, u, either case).
+
+  18. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  19. Keep only the first occurrence of each character.
+
+  20. Swap the case of every letter.
+
+  21. Replace every ''e'' with ''b'' (lowercase only).
+
+  22. Cut the text to at most 5 characters, then pad it on the right with ''.'' up to 5 characters.
+
+  Then: Return the longest whitespace-separated word, the first one if several tie, or '''' if there are
+  none.
+
+
+  Example: `solve(''x  c1,Bx,bxx'') returns ''1g,fb''`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - solve('Ünïcode ok') == '1s'
+  - solve('tab\tseparated  words') == '1svhw'
+  - solve('  jumps   over the  lazy dog ') == '1hsk'
+  - solve('abc123xyz') == '1fg23'
+  - solve('Zebra 42 crossing 7') == '17'
+  - solve('  ') == '1....'
+attribution:
+  dataset: SoHoT generated code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py
+  license: generated
+  source: generated:evals.importers.code_synth v1 seed 603
+  revision: 9a8082722465612b071875da7b79985eb7025c9a
+  item: '2277'
+  date: '2026-11-27'
+  transform: a seeded spec; checks are the reference's answers on seeded inputs; the example in the prompt
+    is a further input; the wrong variant must fail at least one check
+  importer: evals.importers.code_synth
+  version: '1'
+  seed: 603
+  stratum: strs-22-steps
