@@ -403,6 +403,7 @@ def test_a_recorded_plan_cuts_once_per_limit_and_a_dry_one_records_nothing(model
     from harness import context, memory
     monkeypatch.setattr(memory, "total_gb", lambda: float(context.KV_MAX_RAM_GB))
     monkeypatch.setattr(context, "coresident_bytes", lambda conn: 0, raising=False)
+    monkeypatch.setattr(context, "lane_need", lambda lane: 0)
     conn = ms.connect()
     try:
         _gguf(conn, models, "Tiny", {**QWEN3_4B, "qwen3.context_length": 4096})

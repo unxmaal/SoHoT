@@ -355,9 +355,9 @@ def _weights(path) -> int:
 
 
 def budget_bytes(conn=None) -> int:
-    """The machine's ceiling less its measured reserve (#415): what weights plus KV may take."""
+    """The machine's ceiling less its measured reserve (#415) and the CPU-class jobs' share: what weights plus KV may take."""
     from harness import memory
-    return int((memory.ceiling_gb() - memory.measured_reserve_gb(conn)) * 1024 ** 3)
+    return int((memory.ceiling_gb() - memory.measured_reserve_gb(conn)) * 1024 ** 3) - cpu_reserve_bytes()
 
 
 def cpu_reserve_bytes() -> int:
@@ -547,8 +547,8 @@ def plan(conn, budget: int | None = None, slots: int = 1,
     `models_max` of them resident at once fit the budget together. #699."""
     import time
 
-    held = cpu_reserve_bytes() if budget is None else 0
-    budget = budget_bytes(conn) - held if budget is None else budget
+    held = budget is None
+    budget = budget_bytes(conn) if budget is None else budget
     kv_cap = kv_cap_bytes() if kv_cap is None else kv_cap
     from harness import serving
     try:

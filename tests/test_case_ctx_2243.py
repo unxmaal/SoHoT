@@ -76,17 +76,19 @@ def test_a_model_trained_for_less_than_its_cases_keeps_its_trained_context(conn,
 
 
 def test_the_router_budget_leaves_the_cpu_reserve_for_jobs_beside_it(conn, tmp_path, monkeypatch):
+    monkeypatch.setattr(memory, "ceiling_gb", lambda: 40.0)
+    monkeypatch.setattr(memory, "measured_reserve_gb", lambda conn=None: 10.0)
     monkeypatch.setattr(context, "lane_need", lambda lane: 10 ** 8)
-    monkeypatch.setattr(context, "budget_bytes", lambda conn=None: 30 * GIB)
     p = _gguf(conn, tmp_path, "Nine", "code")
-    weights, per = p.stat().st_size, 147456
+    per = 147456
     monkeypatch.setattr(context, "CPU_RESERVE_GIB", 0.0)
     free = context.plan(conn, kv_cap=100 * GIB, slots=1, record=False)[0]
+    assert context.budget_bytes(conn) == 30 * GIB
     monkeypatch.setattr(context, "CPU_RESERVE_GIB", 5.0)
     held = context.plan(conn, kv_cap=100 * GIB, slots=1, record=False)[0]
+    assert context.budget_bytes(conn) == 25 * GIB
     assert free["ctx"] - held["ctx"] == pytest.approx(5 * GIB / per, abs=2048)
-    assert weights + held["ctx"] * per <= 25 * GIB
-    assert context.cpu_reserve_bytes() == 5 * GIB
+    assert p.stat().st_size + held["ctx"] * per <= 25 * GIB
 
 
 def test_the_default_reserve_is_the_merge_gates_five_gib():

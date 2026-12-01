@@ -127,11 +127,11 @@ def test_a_removed_or_missing_file_is_not_planned(conn, models):
     assert context.plan(conn, budget=60 * GIB) == []
 
 
-def test_the_default_budget_is_the_ceiling_less_the_measured_reserve(conn, monkeypatch):
+def test_the_default_budget_is_the_ceiling_less_the_measured_reserve_and_the_cpu_jobs(conn, monkeypatch):
     from harness import memory
     monkeypatch.setattr(memory, "ceiling_gb", lambda: 72.0)
     monkeypatch.setattr(memory, "measured_reserve_gb", lambda conn=None: 6.0)
-    assert context.budget_bytes(conn) == 66 * GIB
+    assert context.budget_bytes(conn) == (66 - context.CPU_RESERVE_GIB) * GIB
 
 
 def _ini(text: str) -> configparser.ConfigParser:
@@ -317,3 +317,9 @@ def test_an_ornith_slot_too_short_for_the_agent_lane_is_refused(conn, models, mo
     _gguf(conn, models, context.ORNITH_STEM, ORNITH)
     with pytest.raises(ValueError, match=str(context.MIN_LONG_SLOT_CTX)):
         context.plan(conn, budget=60 * GIB)
+
+
+@pytest.fixture(autouse=True)
+def _no_case_bound(monkeypatch):
+    """These plans test the trained, memory and cap limits; the cases' own bound is tests/test_case_ctx_2243.py."""
+    monkeypatch.setattr(context, "lane_need", lambda lane: 0)
