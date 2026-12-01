@@ -1144,21 +1144,6 @@
    "until": "limit:screen_confidence>0.95"
   },
   {
-   "candidate": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
-   "decided_at": "2026-11-24T06:15:10Z",
-   "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 52 lost against 9 gained, p=0.00; comparison 14 on this holdout, so alpha 0.05/14 = 0.0036; dev: not run, dev and holdou",
-   "exam": null,
-   "outcome": "declined",
-   "proposal": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
-   "reason": "candidate",
-   "receipt_key": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
-   "run_id": 1266,
-   "serves": false,
-   "status": "rejected",
-   "tier": "adopt",
-   "until": ""
-  },
-  {
    "candidate": "TheOneWhoWill/Shibai-700M-Base",
    "decided_at": "2026-10-19T15:42:16Z",
    "detail": "its replies looped or collapsed until the token budget cut them: chunk-bytes: failed to run: IndentationError: unexpected indent; evaluate-expr: syntax error: SyntaxError: invalid syntax; glob-match: syntax error: SyntaxError: invalid syntax; hevalpro-0: 0/3 checks passed; find_close_elements_lists([[1.0, 2.0, 3.0], [1.0, 2.8, 3.0, 4.0, 5.0, 2.0]], 0.5) == [1] ->; check the receipt's sampler against the model card's recommended settings (temperature, repetition or presence penalty) before reading this as the model's",
@@ -2294,36 +2279,6 @@
    "status": "rejected",
    "tier": "screen",
    "until": "version:llama.cpp>11960"
-  },
-  {
-   "candidate": "llamacpp:gemma-coder-Q4_K_M",
-   "decided_at": "2026-11-24T06:15:10Z",
-   "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 52 lost against 9 gained, p=0.00; comparison 14 on this holdout, so alpha 0.05/14 = 0.0036; dev: not run, dev and holdou",
-   "exam": null,
-   "outcome": "declined",
-   "proposal": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
-   "reason": "candidate",
-   "receipt_key": "llamacpp:gemma-coder-Q4_K_M",
-   "run_id": 1266,
-   "serves": false,
-   "status": "rejected",
-   "tier": "adopt",
-   "until": ""
-  },
-  {
-   "candidate": "llamacpp:gemma-coder-Q4_K_M,temperature=0",
-   "decided_at": "2026-11-24T06:15:10Z",
-   "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 52 lost against 9 gained, p=0.00; comparison 14 on this holdout, so alpha 0.05/14 = 0.0036; dev: not run, dev and holdou",
-   "exam": null,
-   "outcome": "declined",
-   "proposal": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
-   "reason": "candidate",
-   "receipt_key": "llamacpp:gemma-coder-Q4_K_M",
-   "run_id": 1266,
-   "serves": false,
-   "status": "rejected",
-   "tier": "adopt",
-   "until": ""
   },
   {
    "candidate": "llamacpp:gemma4-31b-it-dflash-Q4_K_M",
@@ -8158,6 +8113,21 @@
    "until": ""
   },
   {
+   "candidate": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
+   "decided_at": "2026-12-01T06:20:01Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
+   "reason": "limit",
+   "receipt_key": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
    "candidate": "bartowski/FrogNano-4B-2609-GGUF",
    "decided_at": "2026-12-01T00:30:07Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
@@ -8524,6 +8494,36 @@
    "proposal": "bartowski/command-a-plus-05-2026-GGUF",
    "reason": "limit",
    "receipt_key": "llamacpp:command-a-plus-05-2026-IQ1_S",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "llamacpp:gemma-coder-Q4_K_M",
+   "decided_at": "2026-12-01T06:20:01Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
+   "reason": "limit",
+   "receipt_key": "llamacpp:gemma-coder-Q4_K_M",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "llamacpp:gemma-coder-Q4_K_M,temperature=0",
+   "decided_at": "2026-12-01T06:20:01Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
+   "reason": "limit",
+   "receipt_key": "llamacpp:gemma-coder-Q4_K_M",
    "run_id": null,
    "serves": false,
    "status": "pending",
@@ -27267,7 +27267,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-01T05:40:18Z",
+ "generated_at": "2026-12-01T06:20:30Z",
  "knobs": [],
  "lane": {
   "cases": 2381,
