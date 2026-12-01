@@ -204,6 +204,14 @@ def spend(conn, now: float) -> dict:
     return {"last_run_at": last, "waiting": ms.judgeable_total(conn)}
 
 
+def dead_feeds(conn) -> dict:
+    """The discovery sources that failed their last feeds.DEAD_AFTER reads in a row. #2227."""
+    from harness import feeds
+    if conn is None:
+        return {"error": "store down: sources not read"}
+    return {"dead": [{k: r[k] for k in ("name", "failures", "last_error", "last_fetched")} for r in feeds.dead(store=conn)]}
+
+
 def queued_sweep(conn) -> dict:
     """The sweep steps waiting in the queue: what turning continuous discovery off cancels. #2116."""
     from harness.commands import loop_steps
@@ -349,6 +357,7 @@ def _gather(now, connect, beat, where, git, mon, health, reach, flow, home, envi
              "queue": _section(queue, conn, now),
              "deploy": None,
              "discovery": {**_section(discovery, now, beat), "spend": _section(spend, conn, now),
+                           "feeds": _section(dead_feeds, conn),
                            "queued": _section(queued_sweep, conn)},
              "monitor": _section(monitor_section, now, mon, home),
              "services": _section(services, now, health, reach),
