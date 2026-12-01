@@ -80,16 +80,16 @@ def test_a_queued_candidate_in_a_closed_lane_is_not_fetched_and_keeps_its_row(co
 
 def test_a_screen_run_leaves_the_closed_lanes_candidate_ranked_with_the_gate_reason(conn, monkeypatch):
     monkeypatch.setattr(ms, "connect", lambda *a, **k: _Open(conn))
-    _powers(monkeypatch, code=0.07, svg=0.85)
-    _queue(conn, "org/in-code", "code")
+    _powers(monkeypatch, image=0.07, svg=0.85)
+    _queue(conn, "org/in-code", "image")
     _queue(conn, "org/in-svg", "svg")
-    plan = [{"name": "org/in-code", "lane": "code", "modality": "code", "state": "ready"},
+    plan = [{"name": "org/in-code", "lane": "image", "modality": "image", "state": "ready"},
             {"name": "org/in-svg", "lane": "svg", "modality": "svg", "state": "ready"}]
     got = screen_cmd._open_lanes(plan, record=True)
     assert [r["name"] for r in got] == ["org/in-svg"]
     row = conn.execute("SELECT p.state, v.detail FROM proposals p JOIN verdicts v ON v.id = p.state_verdict_id "
                        "WHERE p.name = 'org/in-code'").fetchone()
-    assert row["state"] == "queued" and "code lane closed to challengers" in row["detail"]
+    assert row["state"] == "queued" and "image lane closed to challengers" in row["detail"]
 
 
 def test_a_screened_candidate_in_a_closed_lane_is_not_measured_and_a_paused_run_stays_paused(conn, monkeypatch):
