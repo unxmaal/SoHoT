@@ -292,36 +292,6 @@
    "until": "policy:trust_remote_code@gptx2"
   },
   {
-   "candidate": "Cloudflare/clef-flash",
-   "decided_at": "2026-11-24T05:37:07Z",
-   "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 38 lost against 12 gained, p=0.00; comparison 13 on this holdout, so alpha 0.05/13 = 0.0038; dev: not run, dev and holdo",
-   "exam": null,
-   "outcome": "declined",
-   "proposal": "Cloudflare/clef-flash",
-   "reason": "candidate",
-   "receipt_key": "Cloudflare/clef-flash",
-   "run_id": 1263,
-   "serves": false,
-   "status": "rejected",
-   "tier": "adopt",
-   "until": ""
-  },
-  {
-   "candidate": "Cloudflare/clef-flash,temperature=0",
-   "decided_at": "2026-11-24T05:37:07Z",
-   "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 38 lost against 12 gained, p=0.00; comparison 13 on this holdout, so alpha 0.05/13 = 0.0038; dev: not run, dev and holdo",
-   "exam": null,
-   "outcome": "declined",
-   "proposal": "Cloudflare/clef-flash",
-   "reason": "candidate",
-   "receipt_key": "Cloudflare/clef-flash",
-   "run_id": 1263,
-   "serves": false,
-   "status": "rejected",
-   "tier": "adopt",
-   "until": ""
-  },
-  {
    "candidate": "DeepMostInnovations/sales-conversion-model-reinf-learning",
    "decided_at": "2026-10-18T00:42:26Z",
    "detail": "retracted: DeepMostInnovations/sales-conversion-model-reinf-learning's runner could not open the repo's layout, a runner gap rather than a verdict on DeepMostInnovations/sales-conversion-model-reinf-learning: it ran and passed nothing: chunk-bytes: gateway returned HTTP 404: {\"error\": \"No safetensors found in 105963aa2bcdaa9a41600366ee7218bb03e397d2\"}",
@@ -7810,6 +7780,36 @@
    "serves": false,
    "status": "screened",
    "tier": "screen",
+   "until": ""
+  },
+  {
+   "candidate": "Cloudflare/clef-flash",
+   "decided_at": "2026-12-01T05:39:48Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "Cloudflare/clef-flash",
+   "reason": "limit",
+   "receipt_key": "Cloudflare/clef-flash",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "Cloudflare/clef-flash,temperature=0",
+   "decided_at": "2026-12-01T05:39:48Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "Cloudflare/clef-flash",
+   "reason": "limit",
+   "receipt_key": "Cloudflare/clef-flash",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
    "until": ""
   },
   {
@@ -27267,7 +27267,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-01T01:24:17Z",
+ "generated_at": "2026-12-01T05:40:18Z",
  "knobs": [],
  "lane": {
   "cases": 2381,
