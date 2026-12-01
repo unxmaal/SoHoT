@@ -19,6 +19,7 @@ def test_the_schema_lanes_are_testable_in_claims_and_a_text_filing_is_also_plann
     assert lanes.testable_in("claims") == ("claims",) and "claims" not in lanes.testable_in("code")
     assert lanes.also_in("code") == ("extract", "agent", "web", "svg")
     assert lanes.also_in("decide") == ("claims",) and lanes.also_in("claims") == ()
+    assert lanes.also_in("svg") == () and lanes.also_in("web") == ()
 
 
 def test_a_code_survivor_with_code_and_extract_closed_is_measured_in_web_svg_and_agent(conn, monkeypatch):

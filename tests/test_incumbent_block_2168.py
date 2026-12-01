@@ -67,11 +67,13 @@ def test_the_next_sweep_fetches_screens_and_measures_nothing_in_the_lane(conn, m
     _queue(conn, "org/in-code", "code")
     _queue(conn, "org/in-svg", "svg")
     assert [r["name"] for r in fetching.queued(conn)] == ["org/in-svg"]
-    plan = [{"name": "org/in-code", "lane": "code", "modality": "code", "state": "ready"},
+    _down("image")
+    _queue(conn, "org/in-image", "image")
+    plan = [{"name": "org/in-image", "lane": "image", "modality": "image", "state": "ready"},
             {"name": "org/in-svg", "lane": "svg", "modality": "svg", "state": "ready"}]
     assert [r["name"] for r in screen_cmd._open_lanes(plan, record=True)] == ["org/in-svg"]
     row = conn.execute("SELECT p.state, v.detail FROM proposals p JOIN verdicts v ON v.id = p.state_verdict_id "
-                       "WHERE p.name = 'org/in-code'").fetchone()
+                       "WHERE p.name = 'org/in-image'").fetchone()
     assert row["state"] == "queued" and "incumbent llamacpp:inc is down" in row["detail"]
     _queue(conn, "org/m-code", "code", outcome="screened")
     _queue(conn, "org/m-svg", "svg", outcome="screened")

@@ -17,6 +17,7 @@ def test_a_code_filing_is_measured_in_extract_too_and_a_media_filing_nowhere_els
     assert lanes.also_in("text") == lanes.also_in("code")
     assert lanes.also_in("extract")[:2] == ("claims", "code")
     assert lanes.also_in("image") == ()
+    assert lanes.also_in("web") == ()
     assert lanes.also_in("repo") == ()
 
 

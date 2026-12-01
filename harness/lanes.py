@@ -219,9 +219,9 @@ ALSO = (*WORK, "agent", "web", "svg")
 
 
 def also_in(lane) -> tuple[str, ...]:
-    """The other lanes a candidate filed under `lane` is measured in too; a repo filing is the repo gate's. #2033, #2233."""
+    """The other lanes a candidate filed under work lane `lane` is measured in too; a dedicated svg or web model is not one. #2033, #2233."""
     got = canonical(lane)
-    return () if got == "repo" else tuple(w for w in ALSO if w != got and serves(got, w))
+    return tuple(w for w in ALSO if w != got and serves(got, w)) if got in WORK else ()
 
 
 #: Not lanes: where a technique goes when it names a text model or a serving system but no lane's task. #631.
