@@ -189,7 +189,7 @@
    "decided_at": "",
    "detail": "",
    "exam": {
-    "about": "4B params, 4bit, by mlx-community",
+    "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
     "candidate": "q3-4b",
     "cases": 1174,
     "first_s": 3.373,
@@ -438,7 +438,7 @@
      "ttft_p95_s": 1.429
     },
     {
-     "about": "4B params, 4bit, by mlx-community",
+     "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
      "candidate": "q3-4b",
      "first_s": 3.373,
      "median_s": 1.793,
@@ -513,7 +513,7 @@
      "ttft_p95_s": 0.36
     },
     {
-     "about": "4B params, 4bit, by mlx-community",
+     "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
      "candidate": "q3-4b",
      "first_s": 50.088,
      "median_s": 2.69,
@@ -588,7 +588,7 @@
      "ttft_p95_s": 0.578
     },
     {
-     "about": "4B params, 4bit, by mlx-community",
+     "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
      "candidate": "q3-4b",
      "first_s": 2.799,
      "median_s": 3.263,
@@ -662,7 +662,7 @@
      "ttft_p95_s": 0.417
     },
     {
-     "about": "4B params, 4bit, by mlx-community",
+     "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
      "candidate": "q3-4b",
      "first_s": 2.617,
      "median_s": 2.22,
@@ -761,7 +761,7 @@
      "ttft_p95_s": 0.872
     },
     {
-     "about": "4B params, 4bit, by mlx-community",
+     "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
      "candidate": "q3-4b",
      "first_s": 2.235,
      "median_s": 2.574,
@@ -830,7 +830,7 @@
      "ttft_p95_s": 0.668
     },
     {
-     "about": "4B params, 4bit, by mlx-community",
+     "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
      "candidate": "q3-4b",
      "first_s": 9.987,
      "median_s": 4.311,
@@ -863,7 +863,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-11-29T20:14:39Z",
+ "generated_at": "2026-12-01T21:01:09Z",
  "knobs": [],
  "lane": {
   "cases": 1174,
