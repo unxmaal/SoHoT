@@ -337,7 +337,7 @@ def night(conn, *, now: float | None = None, propose=None, draw_one=None, gate=N
             cuts.cut("holdout_sample_fresh_days", f"{res['source']} sampled again only after {SAMPLE_FRESH_DAYS} days", kept=0, dropped=1)
             continue
         ref = hs.reference_for(lane)
-        if ref is None:
+        if ref is None or ref.job:
             continue
         stopped = refuse(conn)
         if not stopped:

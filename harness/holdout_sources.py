@@ -236,6 +236,8 @@ class Reference:
     spec: str
     set_on: str
     why: str
+    #: The queued canary job that has yet to prove the gap; while set, the spec is not used to screen or sample.
+    job: int = 0
 
 
 #: The weaker reference per text lane. A lane without one cannot pass discrimination; its source waits, and says so.
@@ -246,6 +248,14 @@ REFERENCES = {
     "code": Reference("LiquidAI/LFM2.5-350M", "2026-12-01", "the canary's code-known-worse pair: it loses to the incumbent on a stored paired run (run 378)"),
     "web": Reference("mlx-community/Qwen2.5-1.5B-Instruct-4bit", "2026-12-01", "the lane's previous default, which scored 3 of 6"),
     "svg": Reference("mlx-community/Qwen2.5-1.5B-Instruct-4bit", "2026-12-01", "the lane's previous default, which scored 2 of 9"),
+    "agent": Reference("mlx-community/Qwen3-4B-Instruct-2507-4bit", "2026-12-01",
+                       "stored as q3-4b: 0.06 against the incumbent's 0.67 on the 1174 current cases over 8 runs, far past the incumbent's 0.10 run-to-run spread"),
+    "decide": Reference("llamacpp:Qwen3.5-0.8B-Q4_K_M", "2026-12-01",
+                        "no stored model separates: every 4B decider sits within 0.08 of the incumbent and Nimble-9B-v2's 0.05 is crashed rows; the 0.8B of the incumbent's own base family is queued", job=4450),
+    "claims": Reference("llamacpp:Qwen3.5-0.8B-Q4_K_M", "2026-12-01",
+                        "no stored model is weaker: eval-4b and the 14B score 0.22 above the incumbent and eval-7b is the incumbent renamed; the 0.8B is queued", job=4451),
+    "retrieval": Reference("embed:sentence-transformers/all-MiniLM-L6-v2", "2026-12-01",
+                           "only bm25 and a better reranker are stored; the smallest sentence embedder is queued, and if it beats bm25 on the synonym cases no model is weaker there", job=4452),
 }
 #: Lanes that no source can grow, each with the day and reason the owner gave.
 NO_SOURCE = {
@@ -268,7 +278,7 @@ def reference_for(lane: str) -> Reference | None:
 
 def weaker_for(lane: str) -> str:
     ref = reference_for(lane)
-    return ref.spec if ref else ""
+    return ref.spec if ref and not ref.job else ""
 
 
 def stored_sampler(conn) -> Sampler:
@@ -333,7 +343,7 @@ def propose(conn, lanes: list[str] | None = None, *, sampler: Sampler | None = N
             found.append(res)
         ref = reference_for(lane)
         out[lane] = {"lacks": closed[lane].get("lacks", ""), "sources": found,
-                     "reference": {"spec": ref.spec, "set_on": ref.set_on, "why": ref.why} if ref else None}
+                     "reference": {"spec": ref.spec, "set_on": ref.set_on, "why": ref.why, "job": ref.job} if ref else None}
         if lane in NO_SOURCE and not found:
             out[lane]["no_source"] = " ".join(NO_SOURCE[lane])
     return out
@@ -347,4 +357,6 @@ def line(lane: str, got: dict) -> str:
         said += f"; no source: {got['no_source']}"
     if got["sources"] and not got.get("reference"):
         said += "; no weaker reference recorded, so no source can pass discrimination"
+    elif got["sources"] and got["reference"].get("job"):
+        said += f"; weaker reference pending canary job {got['reference']['job']}, so no source can pass discrimination yet"
     return said

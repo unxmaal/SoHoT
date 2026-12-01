@@ -188,12 +188,12 @@ def test_a_night_draws_no_more_sources_than_its_knob_and_the_rest_wait(monkeypat
 
 @pytest.mark.gauntlet("a-closed-table-fronting-an-open-set", site="harness/holdout_sources.py:REFERENCES")
 def test_a_lane_with_no_recorded_reference_is_not_sampled_and_says_so():
-    other = hs.Source("hf:org/q", hs.HF, "claims", "mit", "answer")
+    other = hs.Source("hf:org/q", hs.HF, "ocr", "mit", "answer")
     calls = []
-    got = _night({"claims": [other]}, calls)
+    got = _night({"ocr": [other]}, calls)
     assert calls == [] and got["sampled"] == [] and hsm.samples() == {}
-    got = hs.propose(None, gate={"closed": [{"lane": "claims", "lacks": "x"}]}, search=lambda lane: [other], gen=lambda lane: [])
-    assert "no weaker reference recorded" in hs.line("claims", got["claims"])
+    got = hs.propose(None, gate={"closed": [{"lane": "ocr", "lacks": "x"}]}, search=lambda lane: [other], gen=lambda lane: [])
+    assert "no weaker reference recorded" in hs.line("ocr", got["ocr"])
 
 
 def test_a_failed_sample_is_recorded_and_the_source_stays_pending():
@@ -213,6 +213,24 @@ def test_every_text_lane_a_source_can_grow_has_a_dated_weaker_reference():
         ref = hs.reference_for(lane)
         assert ref and ref.spec and ref.why and len(ref.set_on) == 10, lane
         assert ref.spec != "mlx-community/Qwen2.5-7B-Instruct-4bit"
+
+
+def test_decide_agent_claims_and_retrieval_each_record_a_reference_or_a_queued_job():
+    got = {lane: hs.reference_for(lane) for lane in ("decide", "agent", "claims", "retrieval")}
+    for lane, ref in got.items():
+        assert ref and ref.spec and ref.why and len(ref.set_on) == 10, lane
+    assert not got["agent"].job and hs.weaker_for("agent") == got["agent"].spec
+    for lane in ("decide", "claims", "retrieval"):
+        assert got[lane].job > 0 and hs.weaker_for(lane) == "", lane
+
+
+def test_a_reference_awaiting_its_canary_is_neither_sampled_nor_used_and_the_line_names_the_job():
+    other = hs.Source("hf:org/q", hs.HF, "claims", "mit", "answer")
+    calls = []
+    got = _night({"claims": [other]}, calls)
+    assert calls == [] and got["sampled"] == [] and hsm.samples() == {}
+    got = hs.propose(None, gate={"closed": [{"lane": "claims", "lacks": "x"}]}, search=lambda lane: [other], gen=lambda lane: [])
+    assert f"pending canary job {hs.reference_for('claims').job}" in hs.line("claims", got["claims"])
 
 
 def test_music_has_a_recorded_reason_and_video_a_generator():
