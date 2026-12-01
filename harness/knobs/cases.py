@@ -82,6 +82,10 @@ NOT_GATING = {
                                                 "cases set theirs; the runner scales it by agent_steps_scale (#603)",
     "evals/importers/code_synth.py:LONG_FROM": "the item index where the long pipelines begin; it only orders the draws and drops no source row (#2195) (#<issue>)",
     "evals/importers/pii_synth.py:TARGETED_FROM": "the item index where the targeted pools begin; it only orders the draws and drops no source row (#2222)",
+    "evals/importers/video_synth.py:MAX_AREA": "the largest clip area a generated video case asks for, so none costs more than fox-run; the draw repeats and drops no row (#2223)",
+    "evals/importers/video_synth.py:MIN_FRAMES": "h3's frame floor, read only to tell which lengths it can make; it writes no pass mark (#2223)",
+    "evals/importers/video_synth.py:MIN_SIDE": "the least side a generated video case asks for; the draw repeats and drops no row (#2223)",
+    "evals/importers/video_synth.py:SIDE_STEP": "h3's side multiple, read only to tell which sizes it can make and to draw grid sizes; it drops no row (#2223)",
 }
 
 NEVER_CUTS = {

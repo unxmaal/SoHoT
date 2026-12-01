@@ -1,0 +1,22 @@
+# SoHoT generated video cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/video_synth.py).
+# Imported by evals/importers from generated:evals.importers.video_synth v1 seed 2223@f3c26f8a72d84b784009d5bb4ccda5f2d85004b9; re-import, do not edit.
+id: video-frames-0149
+modality: video
+prompt: A lighthouse keeper turning slowly across a desert road, tracking shot, high contrast.
+params:
+  width: 224
+  height: 224
+  frames: 12
+  seed: 89919
+attribution:
+  dataset: SoHoT generated video cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/video_synth.py
+  license: generated
+  source: generated:evals.importers.video_synth v1 seed 2223
+  revision: f3c26f8a72d84b784009d5bb4ccda5f2d85004b9
+  item: '448'
+  date: ''
+  transform: a seeded prompt with the size and length the clip must be
+  importer: evals.importers.video_synth
+  version: '1'
+  seed: 2223
