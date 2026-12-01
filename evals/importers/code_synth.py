@@ -10,7 +10,7 @@ from evals.importers import Imported, provenance
 LANE = "code"
 VERSION = "1"
 SEED = 603
-COUNT = 1930
+COUNT = 2400
 DATE = "2026-11-27"
 SOURCE = f"generated:evals.importers.code_synth v{VERSION} seed {SEED}"
 DATASET = "SoHoT generated code cases"
@@ -870,6 +870,9 @@ MARGIN_CAP = 20
 LONG_FROM = 1030
 LONG_FAMILIES = ["strs", "ints"]
 LONG_STEPS = [14, 16, 18, 20]
+#: The cases from HARD_FROM on are string pipelines of 22 to 38 steps, where the incumbent's pass rate falls; earlier ones are unchanged. #2220.
+HARD_FROM = 1930
+HARD_STEPS = [22, 26, 30, 34, 38]
 
 
 def _build(r: random.Random, family: str, used: dict, cap: int = TEMPLATE_CAP, lengths: list[int] | None = None) -> dict:
@@ -921,6 +924,8 @@ def fetch(seed: int = SEED, count: int = COUNT) -> list[dict]:
         for _ in range(ATTEMPTS):
             if i < MARGIN_FROM:
                 p = _build(r, FAMILIES[i % len(FAMILIES)], used)
+            elif i >= HARD_FROM:
+                p = _build(r, "strs", used, lengths=HARD_STEPS)
             elif i >= LONG_FROM:
                 p = _build(r, LONG_FAMILIES[i % len(LONG_FAMILIES)], used, lengths=LONG_STEPS)
             else:

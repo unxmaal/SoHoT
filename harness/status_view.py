@@ -120,6 +120,9 @@ def _discovery(disc: dict, now: float):
         return BAD, "no screen " + (f"in {ago(t, now).removesuffix(' ago')}" if t else "ever") + f" · {sp['waiting']} waiting", t
     if disc.get("overdue"):
         return WARN, "overdue" + nxt, disc.get("finished")
+    dead = (disc.get("feeds") or {}).get("dead") or []
+    if dead:
+        return WARN, f"{len(dead)} feed(s) dead: " + ", ".join(f["name"] for f in dead[:3]), disc.get("finished")
     if not st:
         return UNKNOWN, "no heartbeat" + nxt, None
     if st == "finished":
@@ -451,8 +454,9 @@ def _closed_lanes(lg: dict, now: float, acts=None) -> str:
                    f" · marked <time title='{stamp(d['at'])}'>{esc(ago(d['at'], now))}</time> · a passing reverify clears it</span>"
                    + (f"<span class='fa'>{acts(d['lane'])}</span>" if acts else "") + "</div>")
     for g, anyway in rows:
-        need = ("no holdout size reaches it" if g.get("more_holdout") is None else
-                f"needs {g['more_holdout']} more holdout cases ({g['more_cases']} lane cases)")
+        need = f"lacks {g['lacks']}" if g.get("lacks") else (
+            "no holdout size reaches it" if g.get("more_holdout") is None else
+            f"needs {g['more_holdout']} more holdout cases ({g['more_cases']} lane cases)")
         gain = f"+{g['effect']:.2f}" if g.get("unit", "per cell") == "per cell" else f"-{g['effect']:.2f} {esc(g['unit'])}"
         until = f" · open anyway until <time title='{stamp(g['until'])}'>{esc(ago(g['until'], now))}</time>" if anyway else ""
         out.append(f"<div class='fr' data-lane='{esc(g['lane'])}'><span class='fs {'warn' if anyway else 'bad'}'>"

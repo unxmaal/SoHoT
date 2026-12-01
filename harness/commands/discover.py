@@ -798,7 +798,7 @@ def _report_sources(a) -> int:
     for r in rows:
         age = ("never read" if r["age_days"] is None
                else f"{r['age_days']:.1f} days ago")
-        mark = "STALE" if r["stale"] else "ok   "
+        mark = "STALE" if r["stale"] else ("ok   " if r["enabled"] else "off  ")
         fails = (f"; {r['failures']} failed read(s) since: {r['last_error'][:80]}"
                  if r.get("failures") else "")
         print(f"  {mark} {r['name']:24} {age}{fails}")

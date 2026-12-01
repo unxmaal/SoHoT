@@ -241,6 +241,12 @@ def _discovery(r: dict, held: bool) -> list[dict]:
                         since=sp_.get("last_run_at"), source="discovery", fix=on,
                         line=f"discovery screens nothing: no screen or measure since {sp._t(sp_.get('last_run_at'))} "
                              f"while {sp_['waiting']} candidate(s) wait"))
+    for f in (d.get("feeds") or {}).get("dead") or []:
+        why = f"{f['failures']} reads in a row failed: {f['last_error']}"[:300]
+        out.append(cond(f"feed-dead-{f['name']}", f"Discovery source {f['name']} is dead", why,
+                        since=f.get("last_fetched"), source="discovery",
+                        none="fix its URL in harness/feeds.py or retire it there with the reason",
+                        line=f"discovery source {f['name']} failed {f['failures']} reads in a row: {f['last_error']}"[:300]))
     return out
 
 
