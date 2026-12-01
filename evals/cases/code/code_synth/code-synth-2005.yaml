@@ -1,0 +1,112 @@
+# SoHoT generated code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py).
+# Imported by evals/importers from generated:evals.importers.code_synth v1 seed 603@9a8082722465612b071875da7b79985eb7025c9a; re-import, do not edit.
+id: code-synth-2005
+modality: code
+prompt: 'Write a Python function `apply_rules(s)` that takes a string and applies these steps in order,
+  each to the result of the one before:
+
+  1. Replace every maximal run of digits with the number of digits in it.
+
+  2. Remove every digit.
+
+  3. Collapse every run of the same character into one character.
+
+  4. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  5. Convert to lowercase.
+
+  6. Replace every ''e'' with ''o'' (lowercase only).
+
+  7. Keep only the first occurrence of each character.
+
+  8. Collapse every run of the same character into one character.
+
+  9. Keep only the first occurrence of each character.
+
+  10. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  11. Collapse every run of the same character into one character.
+
+  12. Replace every ''s'' with ''r'' (lowercase only).
+
+  13. Remove every digit.
+
+  14. Replace runs of whitespace with a single space and strip both ends.
+
+  15. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  16. Convert to uppercase.
+
+  17. Keep only the first occurrence of each character.
+
+  18. Sort the characters in ascending code point order.
+
+  19. Keep only the first 3 whitespace-separated words, joined by single spaces.
+
+  20. Replace every ''o'' with ''a'' (lowercase only).
+
+  21. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  22. Replace every maximal run of digits with the number of digits in it.
+
+  23. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  24. Keep only the first 2 whitespace-separated words, joined by single spaces.
+
+  25. Shift every letter forward by 8 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  26. Keep only the first 3 whitespace-separated words, joined by single spaces.
+
+  27. Swap the case of every letter.
+
+  28. Remove every digit.
+
+  29. Collapse every run of the same character into one character.
+
+  30. Cut the text to at most 9 characters, then pad it on the right with ''.'' up to 9 characters.
+
+  31. Shift every letter forward by 7 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  32. Replace runs of whitespace with a single space and strip both ends.
+
+  33. Remove every digit.
+
+  34. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  Then: Return the longest whitespace-separated word, the first one if several tie, or '''' if there are
+  none.
+
+
+  Example: `apply_rules(''.z,xBC1c'') returns ''1,1.1q1r1m1o3.''`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - apply_rules('12345') == '9.'
+  - apply_rules('aabbbcccc') == '1p1q1r6.'
+  - apply_rules('tab\tseparated  words') == '1p1q1s1d1e1g1i1l1.'
+  - apply_rules('mississippi river') == '1x1b1d1e1g1k3.'
+  - apply_rules('  ') == '9.'
+  - apply_rules('Quick brown fox') == '1q1r1u1x1z1c1d1f1g'
+attribution:
+  dataset: SoHoT generated code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py
+  license: generated
+  source: generated:evals.importers.code_synth v1 seed 603
+  revision: 9a8082722465612b071875da7b79985eb7025c9a
+  item: '2005'
+  date: '2026-11-27'
+  transform: a seeded spec; checks are the reference's answers on seeded inputs; the example in the prompt
+    is a further input; the wrong variant must fail at least one check
+  importer: evals.importers.code_synth
+  version: '1'
+  seed: 603
+  stratum: strs-34-steps

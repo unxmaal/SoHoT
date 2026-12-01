@@ -23,9 +23,9 @@ def test_each_lane_holds_out_enough_for_power_point_eight_five():
 
 def test_the_long_pipelines_come_after_every_older_code_case_and_leave_them_alone():
     rows = code_synth.fetch()
-    assert len(rows) == code_synth.COUNT > code_synth.LONG_FROM
+    assert len(rows) == code_synth.COUNT > code_synth.HARD_FROM > code_synth.LONG_FROM
     assert rows[:code_synth.LONG_FROM] == code_synth.fetch(count=code_synth.LONG_FROM)
-    for row in rows[code_synth.LONG_FROM:]:
+    for row in rows[code_synth.LONG_FROM:code_synth.HARD_FROM]:
         steps = int(re.match(r"(?:strs|ints)-(\d+)-steps", row["stratum"]).group(1))
         assert steps in code_synth.LONG_STEPS, row["item"]
     assert not any(int(re.match(r"\w+-(\d+)-steps", r["stratum"]).group(1)) in code_synth.LONG_STEPS
