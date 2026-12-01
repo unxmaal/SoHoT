@@ -307,6 +307,21 @@
    "until": "runner:tts/rumik_oss"
   },
   {
+   "candidate": "tts:rumik-ai/rumik-oss-1-mlx-6bit",
+   "decided_at": "2026-12-01T20:35:49Z",
+   "detail": "needs its own runner: the stock loader could not assemble it: tts-synth-0006: tts failed: HTTP 500: {\"detail\":\"Failed to load model 'rumik-ai/rumik-oss-1-mlx-6bit': Could not determine model type for rumik-ai/rumik-oss-1-mlx-6bit\"}; tts-synth-0393: tts failed: HTTP 500: {\"detail\":\"Failed to load model 'rumik-ai/rumik-oss-1-mlx-6bit': Could not determine model ",
+   "exam": null,
+   "outcome": "declined",
+   "proposal": "rumik-ai/rumik-oss-1-mlx-6bit",
+   "reason": "runtime",
+   "receipt_key": "rumik-oss-1-mlx-6bit",
+   "run_id": 1842,
+   "serves": false,
+   "status": "rejected",
+   "tier": "screen",
+   "until": "runner:tts/rumik_oss"
+  },
+  {
    "candidate": "tts:rumik-ai/rumik-oss-1-mlx-8bit",
    "decided_at": "2026-11-14T05:11:13Z",
    "detail": "needs its own runner: the stock loader could not assemble it: long-clause: tts failed: HTTP 500: {\"detail\":\"Failed to load model 'rumik-ai/rumik-oss-1-mlx-8bit': Could not determine model type for rumik-ai/rumik-oss-1-mlx-8bit\"}; numbers-and-units: tts failed: HTTP 500: {\"detail\":\"Failed to load model 'rumik-ai/rumik-oss-1-mlx-8bit': Could not determine model ",
@@ -449,51 +464,51 @@
   },
   {
    "candidate": "tts:OpenMOSS-Team/MOSS-TTS-Nano-100M",
-   "decided_at": "2026-11-30T18:25:55Z",
-   "detail": "tts lane closed to challengers: power 0.71 at -0.03 wer is under lane_gate_power 0.80, needs 55 more holdout cases (298 in all, 243 here); the pass/fail sign test needed 1735; soh lane-gate open tts overrides for a while",
+   "decided_at": "2026-12-01T19:59:28Z",
+   "detail": "unknown: runners wanted: its weights are .bin, and no tts runner here loads that format",
    "exam": null,
    "outcome": "queued",
    "proposal": "OpenMOSS-Team/MOSS-TTS-Nano-100M",
-   "reason": "limit",
+   "reason": "harness",
    "receipt_key": "MOSS-TTS-Nano-100M",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "fetch",
-   "until": ""
+   "tier": "inspect",
+   "until": "format:.bin"
   },
   {
    "candidate": "tts:nvidia/magpie_tts_multilingual_357m",
-   "decided_at": "2026-11-30T18:25:55Z",
-   "detail": "tts lane closed to challengers: power 0.71 at -0.03 wer is under lane_gate_power 0.80, needs 55 more holdout cases (298 in all, 243 here); the pass/fail sign test needed 1735; soh lane-gate open tts overrides for a while",
+   "decided_at": "2026-12-01T19:59:42Z",
+   "detail": "unknown: runners wanted: its weights are .gguf, .nemo, and no tts runner here loads that format",
    "exam": null,
    "outcome": "queued",
    "proposal": "nvidia/magpie_tts_multilingual_357m",
-   "reason": "limit",
+   "reason": "harness",
    "receipt_key": "magpie_tts_multilingual_357m",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "fetch",
-   "until": ""
+   "tier": "inspect",
+   "until": "format:.gguf|.nemo"
   },
   {
    "candidate": "tts:owensong/Inflect-Nano-v1",
-   "decided_at": "2026-11-30T18:25:55Z",
-   "detail": "tts lane closed to challengers: power 0.71 at -0.03 wer is under lane_gate_power 0.80, needs 55 more holdout cases (298 in all, 243 here); the pass/fail sign test needed 1735; soh lane-gate open tts overrides for a while",
+   "decided_at": "2026-12-01T19:59:42Z",
+   "detail": "unknown: runners wanted: its weights are .pt, and no tts runner here loads that format",
    "exam": null,
    "outcome": "queued",
    "proposal": "owensong/Inflect-Nano-v1",
-   "reason": "limit",
+   "reason": "harness",
    "receipt_key": "Inflect-Nano-v1",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "fetch",
-   "until": ""
+   "tier": "inspect",
+   "until": "format:.pt"
   }
  ],
- "cursor": 1796144477933062,
+ "cursor": 1796157349722152,
  "events": [
   {
    "at": "2026-09-19T21:17:40Z",
@@ -1289,6 +1304,21 @@
    "reason": "candidate",
    "run_id": 1833,
    "tier": "adopt"
+  },
+  {
+   "at": "2026-12-01T20:35:49Z",
+   "candidate": "tts:rumik-ai/rumik-oss-1-mlx-6bit",
+   "chosen": null,
+   "detail": "needs its own runner: the stock loader could not assemble it: tts-synth-0006: tts failed: HTTP 500: {\"detail\":\"Failed to load model 'rumik-ai/rumik-oss-1-mlx-6bit': Could not determine model type for rumik-ai/rumik-oss-1-mlx-6bit\"}; tts-synth-0393: tts failed: HTTP 500: {\"detail\":\"Failed to load model 'rumik-ai/rumik-oss-1-mlx-6bit': Could not determine model ",
+   "how": "",
+   "id": 1796157349722152,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "declined",
+   "reason": "runtime",
+   "run_id": 1842,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -1563,7 +1593,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-01T19:31:16Z",
+ "generated_at": "2026-12-01T21:01:13Z",
  "knobs": [],
  "lane": {
   "cases": 1310,
