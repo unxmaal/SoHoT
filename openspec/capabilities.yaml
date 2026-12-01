@@ -358,6 +358,8 @@ capabilities:
       - harness/holdout.py
       - harness/contamination.py
       - harness/commands/cases.py
+      - harness/holdout_sources.py
+      - harness/commands/holdout_sources.py
 
   - name: repo-lane
     summary: The repo lane's executor, screen, report and routing, its SWE-bench calibration, and its gate on code adoption.
