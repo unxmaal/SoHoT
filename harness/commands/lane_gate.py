@@ -30,6 +30,7 @@ def cmd_lane_gate(a) -> int:
             got = lane_gate.status(conn)
         for g in got["closed"]:
             note(g["why"])
+            note(f"  {g['lane']} lacks: {g['lacks']}")
         for g in got["opened"]:
             note(f"{g['lane']} is open anyway until {_at(g['until'])}: {g['said']}")
         if not got["closed"] and not got["opened"]:
