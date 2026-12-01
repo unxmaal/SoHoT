@@ -343,44 +343,6 @@
    "until": ""
   },
   {
-   "candidate": "bartowski/FrogNano-4B-2609-GGUF",
-   "decided_at": "2026-11-24T00:22:00Z",
-   "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 49 lost against 5 gained, p=0.00; comparison 10 on this holdout, so alpha 0.05/10 = 0.0050; dev: not run, dev and holdou",
-   "exam": {
-    "about": "family microsoft/FrogNano-4B-2609, 4B params, by bartowski",
-    "candidate": "bartowski/FrogNano-4B-2609-GGUF",
-    "cases": 152,
-    "first_s": 10.845,
-    "median_s": 10.73,
-    "metrics": {
-     "completion_tokens": 789.0,
-     "tokens_per_s": 164.4108
-    },
-    "model": "bartowski/FrogNano-4B-2609-GGUF",
-    "not_run": "",
-    "pass_rate": 0.441,
-    "passed": 67,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-24T00:22:00Z",
-    "served_as": "",
-    "source": "https://huggingface.co/bartowski/FrogNano-4B-2609-GGUF",
-    "total": 152,
-    "ttft_median_s": 4.337,
-    "ttft_p95_s": 9.636
-   },
-   "outcome": "declined",
-   "proposal": "bartowski/FrogNano-4B-2609-GGUF",
-   "reason": "candidate",
-   "receipt_key": "bartowski/FrogNano-4B-2609-GGUF",
-   "run_id": 1247,
-   "serves": false,
-   "status": "rejected",
-   "tier": "adopt",
-   "until": ""
-  },
-  {
    "candidate": "bartowski/microsoft_Fara-7B-GGUF",
    "decided_at": "2026-11-23T13:44:35Z",
    "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 109 lost against 2 gained, p=0.00; comparison 7 on this holdout, so alpha 0.05/7 = 0.0071; dev: not run, dev and holdout",
@@ -4442,6 +4404,44 @@
    "proposal": "Qwen/Qwen3-1.7B",
    "reason": "limit",
    "receipt_key": "Qwen/Qwen3-1.7B",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "bartowski/FrogNano-4B-2609-GGUF",
+   "decided_at": "2026-12-01T00:30:07Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
+   "exam": {
+    "about": "family microsoft/FrogNano-4B-2609, 4B params, by bartowski",
+    "candidate": "bartowski/FrogNano-4B-2609-GGUF",
+    "cases": 152,
+    "first_s": 10.845,
+    "median_s": 10.73,
+    "metrics": {
+     "completion_tokens": 789.0,
+     "tokens_per_s": 164.4108
+    },
+    "model": "bartowski/FrogNano-4B-2609-GGUF",
+    "not_run": "",
+    "pass_rate": 0.441,
+    "passed": 67,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-11-24T00:22:00Z",
+    "served_as": "",
+    "source": "https://huggingface.co/bartowski/FrogNano-4B-2609-GGUF",
+    "total": 152,
+    "ttft_median_s": 4.337,
+    "ttft_p95_s": 9.636
+   },
+   "outcome": "queued",
+   "proposal": "bartowski/FrogNano-4B-2609-GGUF",
+   "reason": "limit",
+   "receipt_key": "bartowski/FrogNano-4B-2609-GGUF",
    "run_id": null,
    "serves": false,
    "status": "pending",
@@ -13784,7 +13784,7 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-12-01T00:03:46Z",
+ "generated_at": "2026-12-01T00:30:41Z",
  "knobs": [],
  "lane": {
   "cases": 2200,
