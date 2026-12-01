@@ -706,10 +706,10 @@
   },
   {
    "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
-   "decided_at": "2026-12-01T01:23:47Z",
-   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-12-01T20:00:50Z",
+   "detail": "fits: MLX-native, smallest variant model.safetensors: 2.1 GiB of 1 weight file",
    "exam": {
-    "about": "4B params, 4bit, by mlx-community",
+    "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
     "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
     "cases": 80,
     "first_s": 3.03,
@@ -738,20 +738,20 @@
    },
    "outcome": "queued",
    "proposal": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "fetch",
+   "tier": "inspect",
    "until": ""
   },
   {
    "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit,temperature=0",
-   "decided_at": "2026-12-01T01:23:47Z",
-   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-12-01T20:00:50Z",
+   "detail": "fits: MLX-native, smallest variant model.safetensors: 2.1 GiB of 1 weight file",
    "exam": {
-    "about": "4B params, 4bit, by mlx-community",
+    "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
     "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
     "cases": 80,
     "first_s": 3.03,
@@ -780,12 +780,12 @@
    },
    "outcome": "queued",
    "proposal": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "fetch",
+   "tier": "inspect",
    "until": ""
   }
  ],
@@ -3522,7 +3522,7 @@
      "ttft_p95_s": 195.131
     },
     {
-     "about": "4B params, 4bit, by mlx-community",
+     "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
      "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
      "first_s": 3.03,
      "median_s": 3.106,
@@ -3673,7 +3673,7 @@
    "repeat": 1,
    "rows": [
     {
-     "about": "4B params, 4bit, by mlx-community",
+     "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
      "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
      "first_s": 2.712,
      "median_s": 5.944,
@@ -3722,7 +3722,7 @@
    "repeat": 1,
    "rows": [
     {
-     "about": "4B params, 4bit, by mlx-community",
+     "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
      "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
      "first_s": 2.984,
      "median_s": 5.602,
@@ -3771,7 +3771,7 @@
    "repeat": 1,
    "rows": [
     {
-     "about": "4B params, 4bit, by mlx-community",
+     "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
      "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
      "first_s": 3.759,
      "median_s": 6.038,
@@ -3820,7 +3820,7 @@
    "repeat": 1,
    "rows": [
     {
-     "about": "4B params, 4bit, by mlx-community",
+     "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
      "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
      "first_s": 2.746,
      "median_s": 6.352,
@@ -3869,7 +3869,7 @@
    "repeat": 1,
    "rows": [
     {
-     "about": "4B params, 4bit, by mlx-community",
+     "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
      "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
      "first_s": 3.173,
      "median_s": 6.153,
@@ -3918,7 +3918,7 @@
    "repeat": 1,
    "rows": [
     {
-     "about": "4B params, 4bit, by mlx-community",
+     "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
      "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
      "first_s": 3.978,
      "median_s": 6.82,
@@ -4094,7 +4094,7 @@
      "ttft_p95_s": 279.672
     },
     {
-     "about": "4B params, 4bit, by mlx-community",
+     "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
      "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
      "first_s": 3.194,
      "median_s": 6.347,
@@ -4150,7 +4150,7 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-12-01T01:24:21Z",
+ "generated_at": "2026-12-01T21:01:11Z",
  "knobs": [
   {
    "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
