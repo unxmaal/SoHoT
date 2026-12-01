@@ -10,8 +10,11 @@ from evals.importers import Imported, pii_synth, provenance
 LANE = "extract"
 VERSION = "1"
 SEED = 603
-COUNT = 1750
+BASE = 1750
+HARD_COUNT = 600
+COUNT = BASE + HARD_COUNT
 DATE = "2026-11-27"
+HARD_DATE = "2026-12-01"
 SOURCE = f"generated:evals.importers.extract_synth v{VERSION} seed {SEED}"
 DATASET = "SoHoT generated extract cases"
 URL = "https://github.com/unxmaal/SoHoT/blob/main/evals/importers/extract_synth.py"
@@ -23,6 +26,8 @@ ATTEMPTS = 60
 PROMPT = ("Answer the question from the text. Reply with only the answer, copied exactly as it appears in "
           "the text, nothing else.\n\nQuestion: {question}")
 TRANSFORM = "a seeded document with distractors; the asked-for value is the only exact answer, any listed form passes"
+HARD_TRANSFORM = ("a seeded list whose asked-for value is followed on its line by the label the question names; "
+                  "the value alone is the only exact answer, the line copied whole is the planted wrong one")
 
 GIVEN, SURNAMES = pii_synth.FIRST, pii_synth.LAST
 COMPANIES = ["Northwind Freight", "Harbor & Pine", "Lumen Works", "Cobalt Dairy", "Tidewater Press", "Granite Peak Labs",
@@ -245,6 +250,89 @@ def recipe(r):
 FAMILIES = [log, log_request, invoice, email, config, table, itinerary, changelog, gitlog, spec_sheet, inventory, recipe]
 
 
+def _unique(r, pool, n):
+    """n distinct labels, none a word inside another, so a question names one line only."""
+    out = []
+    for x in r.sample(pool, len(pool)):
+        if not any(x in y or y in x for y in out):
+            out.append(x)
+        if len(out) == n:
+            return out
+    raise ValueError("too few distinct labels")
+
+
+def stock_list(r):
+    items = _unique(r, ITEMS, r.randint(5, 8))
+    unit = lambda: r.choice(["pcs", "boxes", "rolls", "kg", "sets"])
+    rows = {i: f"{r.choice([2, 4, 6, 8, 10, 12, 24, 40, 60, 100])} {unit()}" for i in items}
+    i = r.choice(items)
+    doc = "Stock list\n" + "\n".join(f"- {rows[k]} {k}" for k in items)
+    return doc, f"How much {i} is on the list?", [rows[i], rows[i].split()[0]], f"{rows[i]} {i}"
+
+
+def materials(r):
+    units = {"cable": "m", "conduit": "m", "solder": "kg", "grout": "kg", "primer": "L", "sealant": "L", "rope": "m",
+             "mesh": "m", "resin": "kg", "gravel": "kg"}
+    mats = _unique(r, sorted(units), r.randint(4, 6))
+    need = {m: f"{r.choice([2, 3, 5, 8, 12, 15, 20, 30, 45, 60])} {units[m]}" for m in mats}
+    m = r.choice(mats)
+    doc = f"Job {r.randint(100, 999)}, crew of {r.randint(2, 6)}, due {_iso(r, 340, 20)}.\nMaterials:\n" + "\n".join(f"- {need[k]} {k}" for k in mats)
+    return doc, f"How much {m} does the job call for?", [need[m]], f"{need[m]} {m}"
+
+
+def agenda(r):
+    topics = _unique(r, TOPICS + ["lunch", "demo", "standup", "design crit"], r.randint(5, 7))
+    times = sorted(r.sample([f"{h:02d}:{m:02d}" for h in range(8, 18) for m in (0, 15, 30, 45)], len(topics)))
+    t = r.choice(topics)
+    ix = topics.index(t)
+    doc = "Agenda\n" + "\n".join(f"{times[k]} {x}" for k, x in enumerate(topics))
+    return doc, f"At what time does the {t} start?", [times[ix]], f"{times[ix]} {t}"
+
+
+def price_list(r):
+    items = _unique(r, ITEMS, r.randint(5, 8))
+    cents = {i: r.randint(150, 49900) for i in items}
+    i = r.choice(items)
+    doc = "Price list\n" + "\n".join(f"{_money(cents[k])} {k}" for k in items)
+    return doc, f"What does the {i} cost?", [_money(cents[i])], f"{_money(cents[i])} {i}"
+
+
+def roster(r):
+    depts = _unique(r, ["Finance", "Support", "Legal", "Facilities", "Payroll", "Security", "Marketing", "Logistics"], r.randint(4, 6))
+    names = {}
+    for d in depts:
+        n = _name(r)
+        while n in names.values():
+            n = _name(r)
+        names[d] = n
+    d = r.choice(depts)
+    doc = "Staff\n" + "\n".join(f"{names[k]} <{names[k].split()[0].lower()}@example.com> {k}" for k in depts)
+    return doc, f"Who works in {d}?", [names[d]], f"{names[d]} <{names[d].split()[0].lower()}@example.com> {d}"
+
+
+def deadlines(r):
+    events = _unique(r, ["deploy freeze", "audit window", "tax filing", "beta cutoff", "renewal", "inventory count",
+                         "board meeting", "payroll run", "release train", "contract expiry"], r.randint(5, 7))
+    days = sorted(r.sample(range(0, 365), len(events)))
+    import datetime
+    dates = [(datetime.date(2027, 1, 1) + datetime.timedelta(days=d)).isoformat() for d in days]
+    e = r.choice(events)
+    doc = "Deadlines\n" + "\n".join(f"{dates[k]} {x}" for k, x in enumerate(events))
+    return doc, f"On what date is the {e}? Use the form YYYY-MM-DD.", [dates[events.index(e)]], f"{dates[events.index(e)]} {e}"
+
+
+def disk_usage(r):
+    mounts = r.sample(["/var", "/home", "/srv", "/opt", "/tmp", "/boot", "/data", "/backup"], r.randint(5, 7))
+    pct = {m: r.randint(3, 99) for m in mounts}
+    m = r.choice(mounts)
+    doc = "Filesystem use\n" + "\n".join(f"{pct[k]}% {k}" for k in mounts)
+    return doc, f"How full is {m}?", [f"{pct[m]}%"], f"{pct[m]}% {m}"
+
+
+#: The families past BASE: the incumbent copies the label that follows the value, so it fails where it reads the rest.
+HARD = [stock_list, materials, agenda, price_list, roster, deadlines, disk_usage]
+
+
 def _answers(answers: list[str]) -> list[str]:
     out = list(answers)
     for a in answers:
@@ -254,25 +342,30 @@ def _answers(answers: list[str]) -> list[str]:
 
 
 def fetch(seed: int = SEED, count: int = COUNT) -> list[dict]:
-    """The seeded draws, one row per case; a draw whose question repeats an earlier one is drawn again."""
+    """The seeded draws, one row per case; the first BASE cycle FAMILIES, the rest HARD, whose rows also carry the wrong reply."""
     out, seen = [], set()
     for i in range(count):
         r = random.Random(f"{_KEY}:{VERSION}:{seed}:{i}")
-        family = FAMILIES[i % len(FAMILIES)]
+        family = FAMILIES[i % len(FAMILIES)] if i < BASE else HARD[(i - BASE) % len(HARD)]
         for _ in range(ATTEMPTS):
-            context, question, answers = family(r)
+            got = family(r)
+            context, question, answers = got[:3]
             if (context, question) not in seen and all(a in context for a in answers):
                 break
         else:
             raise ValueError(f"extract_synth item {i}: no usable draw in {ATTEMPTS} attempts")
         seen.add((context, question))
-        out.append({"item": i, "seed": seed, "family": family.__name__, "context": context, "question": question,
-                    "answers": _answers(answers)})
+        row = {"item": i, "seed": seed, "family": family.__name__, "context": context, "question": question,
+               "answers": _answers(answers)}
+        if len(got) > 3:
+            row["wrong"] = got[3]
+        out.append(row)
     return out
 
 
 def convert(row: dict) -> Imported:
-    att = provenance(sys.modules[__name__], row["item"], TRANSFORM, DATE)
+    hard = row["item"] >= BASE
+    att = provenance(sys.modules[__name__], row["item"], HARD_TRANSFORM if hard else TRANSFORM, HARD_DATE if hard else DATE)
     att.update(version=VERSION, seed=row["seed"], family=row["family"])
     case = {"id": f"extract-synth-{row['item']:04d}", "modality": LANE, "prompt": PROMPT.format(question=row["question"]),
             "context": row["context"], "assert": {"equals": row["answers"]}, "attribution": att}
