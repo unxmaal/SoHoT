@@ -206,10 +206,10 @@ def spend(conn, now: float) -> dict:
 
 def dead_feeds(conn) -> dict:
     """The discovery sources that failed their last feeds.DEAD_AFTER reads in a row. #2227."""
-    from harness import feeds
+    from harness import feeds, reddit
     if conn is None:
         return {"error": "store down: sources not read"}
-    return {"dead": [{k: r[k] for k in ("name", "failures", "last_error", "last_fetched")} for r in feeds.dead(store=conn)]}
+    return {"reddit_missing": reddit.missing(), "dead": [{k: r[k] for k in ("name", "failures", "last_error", "last_fetched")} for r in feeds.dead(store=conn)]}
 
 
 def queued_sweep(conn) -> dict:

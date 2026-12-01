@@ -550,6 +550,14 @@ def _cli_output_mode(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_reddit_keychain(monkeypatch):
+    """No test asks the real Keychain for reddit credentials, which would switch the reddit sources on. #2247."""
+    from harness import reddit
+    monkeypatch.setenv(reddit.STORE_ENV, "file")
+    reddit.reset()
+
+
+@pytest.fixture(autouse=True)
 def _no_real_gateway_key(monkeypatch, _home):
     """No test reads or writes the real Keychain, or sends this machine's key. #482."""
     from harness import gateway_key

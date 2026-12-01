@@ -144,6 +144,7 @@ capabilities:
       - harness/coverage.py
       - harness/technique_triage.py
       - harness/candidates.py
+      - harness/reddit.py
 
   - name: discovery-loop
     summary: The nightly sweep chaining the tiers, its heartbeat, its sweep check and where each proposal waits.

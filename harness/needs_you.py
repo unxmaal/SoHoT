@@ -241,6 +241,11 @@ def _discovery(r: dict, held: bool) -> list[dict]:
                         since=sp_.get("last_run_at"), source="discovery", fix=on,
                         line=f"discovery screens nothing: no screen or measure since {sp._t(sp_.get('last_run_at'))} "
                              f"while {sp_['waiting']} candidate(s) wait"))
+    if (d.get("feeds") or {}).get("reddit_missing"):
+        why = d["feeds"]["reddit_missing"]
+        out.append(cond("reddit-credentials", "Reddit sources are off", why, source="discovery", alert=False,
+                        none="a one-time owner step; the sources switch themselves on once the credentials work",
+                        line=f"reddit sources are off: {why}"))
     for f in (d.get("feeds") or {}).get("dead") or []:
         why = f"{f['failures']} reads in a row failed: {f['last_error']}"[:300]
         out.append(cond(f"feed-dead-{f['name']}", f"Discovery source {f['name']} is dead", why,
