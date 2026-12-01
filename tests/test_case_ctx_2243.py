@@ -101,3 +101,27 @@ def test_a_plan_records_the_reserve_and_the_case_cut(conn, tmp_path, monkeypatch
     context.plan(conn, kv_cap=100 * GIB, slots=4)
     got = {r[0] for r in conn.execute("SELECT knob FROM limit_cuts").fetchall()}
     assert {"cpu_reserve_gib", "case_margin"} <= got
+
+
+def test_ornith_is_not_refused_at_the_live_budget_after_the_reserve(conn, tmp_path, monkeypatch):
+    from harness import interactive
+    from tests.test_context import ORNITH
+    monkeypatch.setattr(interactive, "reserved_bytes", lambda: 0)
+    monkeypatch.setattr(context, "_weights", lambda p: int(20.2 * GIB))
+    _gguf(conn, tmp_path, context.ORNITH_STEM, "code", ORNITH)
+    got = context.plan(conn, budget=int(23.0 * GIB), slots=4, kv_cap=100 * GIB)[0]
+    need = max(context.lane_need("code"), context.lane_need("agent"))
+    assert got["ctx"], got["why"]
+    assert need <= got["ctx"] // got["slots"] < context.ORNITH_SLOT_CTX
+    assert got["ctx"] * context.kv_bytes_per_token(ORNITH) <= 2.8 * GIB
+
+
+def test_ornith_keeps_its_slot_context_when_the_cases_ask_for_more(conn, tmp_path, monkeypatch):
+    from harness import interactive
+    from tests.test_context import ORNITH
+    monkeypatch.setattr(interactive, "reserved_bytes", lambda: 0)
+    monkeypatch.setattr(context, "_weights", lambda p: int(20.2 * GIB))
+    monkeypatch.setattr(context, "lane_need", lambda lane: 10 ** 7)
+    _gguf(conn, tmp_path, context.ORNITH_STEM, "code", ORNITH)
+    got = context.plan(conn, budget=int(40 * GIB), slots=4, kv_cap=100 * GIB)[0]
+    assert got["ctx"] // got["slots"] == context.ORNITH_SLOT_CTX

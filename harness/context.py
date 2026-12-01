@@ -99,6 +99,17 @@ SLOT_PLANS = {EVAL_7B_STEM: ("EVAL_7B_SLOTS", "EVAL_7B_SLOT_CTX", "MIN_SLOT_CTX"
                             "the agent lane and the 64k ladder rung")}
 
 
+#: Slot plans whose slot context is also capped at the lane's case need, so the router never asks for more KV than its cases fill. #2243.
+NEED_CAPPED = {ORNITH_STEM}
+
+
+def _capped(fixed: tuple[int, int] | None, need: int) -> tuple[int, int] | None:
+    """`fixed` with its slot context cut to what the cases need (never below it), unchanged for no need."""
+    if not fixed or not need:
+        return fixed
+    return fixed[0], min(fixed[1], _stepped_up(need))
+
+
 def slot_plan(stem: str) -> tuple[int, int] | None:
     """(slots, context per slot) a stem is served at by name, else None for the memory plan."""
     names = SLOT_PLANS.get(stem)
@@ -583,8 +594,12 @@ def plan(conn, budget: int | None = None, slots: int = 1,
             # With k resident, each gets an equal share of what the k heaviest weights leave. #699.
             room = budget - beside if k == 1 else weights + max(budget - beside - heaviest, 0) // k
             asked = n
-            need = 0 if fixed else stem_need(conn, row)
+            need = stem_need(conn, row) if not fixed or stem in NEED_CAPPED else 0
+            asked_ctx = fixed[1] if fixed else 0
+            fixed = _capped(fixed, need)
             n, got = _sized(meta, weights, budget - beside, room, fixed, n, cache_type, kv_cap, mlx, need)
+            if record and fixed and fixed[1] < asked_ctx and got.ctx:
+                bound.setdefault("cases", []).append(stem)
             if record:
                 bound.setdefault(_bound(meta, weights, budget - beside, room, fixed, asked, cache_type, kv_cap, got, need),
                                  []).append(stem)
