@@ -19,6 +19,8 @@ KNOBS = [
             "is the derived value; same-config rerun (job 0164) changed 0 of 464 (`soh floors`, #730)"),
     _k("pii_no_pii_share", ["evals/importers/pii_synth.py:NO_PII_SHARE"], [0.1, 0.2, 0.3],
        note="share of generated pii cases holding no PII, the control a redactor must leave unchanged (#610)"),
+    _k("pii_targeted_no_pii_share", ["evals/importers/pii_synth.py:TARGETED_NO_PII_SHARE"], [0.15, 0.25, 0.35],
+       note="share of the targeted pii cases holding no PII, the hard negatives the adopted incumbent marks anyway (#2222)"),
     _k("squad2_cases", ["evals/importers/squad2_check.py:N", "evals/importers/squad2_extract.py:N"], [220, 440, 880],
        note="SQuAD 2.0 cases the check and extract importers draw; unmeasured against a smaller holdout (#603)"),
     _k("squad2_check_questions", ["evals/importers/squad2_check.py:QUESTIONS"], [3, 5, 8],
@@ -79,6 +81,7 @@ NOT_GATING = {
     "evals/importers/agent_synth.py:MAX_STEPS": "the step cap written into each generated case's params, as the hand "
                                                 "cases set theirs; the runner scales it by agent_steps_scale (#603)",
     "evals/importers/code_synth.py:LONG_FROM": "the item index where the long pipelines begin; it only orders the draws and drops no source row (#2195) (#<issue>)",
+    "evals/importers/pii_synth.py:TARGETED_FROM": "the item index where the targeted pools begin; it only orders the draws and drops no source row (#2222)",
 }
 
 NEVER_CUTS = {
