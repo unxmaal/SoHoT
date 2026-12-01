@@ -28,7 +28,11 @@ MIN_GAP_S = 1.0
 TOKEN_SLACK_S = 60.0
 _REDDIT = "https://www.reddit.com"
 
-_state = {"token": "", "expires": 0.0, "last": 0.0}
+class _Session:
+    token, expires, last = "", 0.0, 0.0
+
+
+_state = _Session()
 
 
 class NoCredentials(feeds.FeedError):
@@ -36,7 +40,7 @@ class NoCredentials(feeds.FeedError):
 
 
 def reset() -> None:
-    _state.update(token="", expires=0.0, last=0.0)
+    _state.token, _state.expires, _state.last = "", 0.0, 0.0
 
 
 def secrets_path() -> Path:
@@ -74,7 +78,8 @@ def _from_file(path: Path) -> tuple[str, str]:
     st = os.stat(path)
     if st.st_mode & 0o077:
         raise NoCredentials(f"{path} is mode {st.st_mode & 0o777:03o}, readable by others; refused until `chmod 600`")
-    if st.st_uid != os.geteuid():
+    geteuid = getattr(os, "geteuid", None)
+    if geteuid and st.st_uid != geteuid():
         raise NoCredentials(f"{path} belongs to another user; refused")
     return _pair(path.read_text(encoding="utf-8"), str(path))
 
@@ -113,16 +118,16 @@ def failed_unauthenticated(name: str, error: str) -> bool:
 
 
 def _wait(sleep, now) -> None:
-    gap = MIN_GAP_S - (now() - _state["last"])
+    gap = MIN_GAP_S - (now() - _state.last)
     if gap > 0:
         sleep(gap)
-    _state["last"] = now()
+    _state.last = now()
 
 
 def token(force: bool = False, fetcher=feeds.fetch, sleep=time.sleep, now=time.time) -> str:
     """The bearer token, fetched with client credentials and kept until shortly before it ends."""
-    if not force and _state["token"] and now() < _state["expires"]:
-        return _state["token"]
+    if not force and _state.token and now() < _state.expires:
+        return _state.token
     cid, secret = credentials()
     basic = base64.b64encode(f"{cid}:{secret}".encode()).decode()
     _wait(sleep, now)
@@ -137,7 +142,7 @@ def token(force: bool = False, fetcher=feeds.fetch, sleep=time.sleep, now=time.t
         raise feeds.FeedError("reddit token reply had no access_token") from None
     if not isinstance(tok, str) or not tok:
         raise feeds.FeedError("reddit token reply had no access_token")
-    _state.update(token=tok, expires=now() + max(TOKEN_SLACK_S, ttl - TOKEN_SLACK_S))
+    _state.token, _state.expires = tok, now() + max(TOKEN_SLACK_S, ttl - TOKEN_SLACK_S)
     log.info("reddit token fetched, good for %.0f s", ttl)
     return tok
 
@@ -155,7 +160,7 @@ def get(url: str, fetcher=feeds.fetch, sleep=time.sleep, now=time.time) -> str:
             if exc.status != 401 or attempt == 1:
                 raise
             log.info("reddit answered 401, fetching a new token")
-            _state.update(token="", expires=0.0)
+            _state.token, _state.expires = "", 0.0
     raise AssertionError("unreachable")
 
 

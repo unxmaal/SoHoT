@@ -558,6 +558,13 @@ def _no_real_reddit_keychain(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _reddit_line_quiet(monkeypatch):
+    """A healthy status page in a test is not stopped by reddit credentials nobody set up; test_reddit_oauth_2247 puts the line back. #2247."""
+    from harness import status_page
+    monkeypatch.setattr(status_page, "reddit_off", lambda: "")
+
+
+@pytest.fixture(autouse=True)
 def _no_real_gateway_key(monkeypatch, _home):
     """No test reads or writes the real Keychain, or sends this machine's key. #482."""
     from harness import gateway_key

@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from harness import feeds, loopback, needs_you, paths, reddit
+from harness import status_page as sp
 from tests.test_status_view_2078 import _gather
 
 CID, SECRET = "client-id-abc", "client-secret-SHH-9f3"
@@ -92,10 +93,15 @@ def fake(monkeypatch):
     f.close()
 
 
+@pytest.fixture(autouse=True)
+def _reddit_line_loud(monkeypatch):
+    monkeypatch.setattr(sp, "reddit_off", reddit.missing)
+
+
 def _write(mode=0o600, body=None):
     p = reddit.secrets_path()
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(body or {"client_id": CID, "client_secret": SECRET}))
+    p.write_text(json.dumps(body or {"client_id": CID, "client_secret": SECRET}), encoding="utf-8")
     p.chmod(mode)
     return p
 
