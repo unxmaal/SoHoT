@@ -68,6 +68,43 @@
    "until": "version:mlx-audio>0.5.3"
   },
   {
+   "candidate": "tts:OpenMOSS-Team/MOSS-TTS-v1.5",
+   "decided_at": "2026-12-01T17:01:17Z",
+   "detail": "tts: futility: look 1 at 307/391 holdout cells: 59 gained, 68 lost, conditional power 0.00, alpha 0.0000 of 0.0250 spendable here, no adopt until 84 more case(s) have a cell; under the plan's +0.03 th",
+   "exam": {
+    "about": "",
+    "candidate": "MOSS-TTS-v1.5",
+    "cases": 391,
+    "first_s": 21.989,
+    "median_s": 2.567,
+    "metrics": {
+     "wer": 0.0824
+    },
+    "model": "MOSS-TTS-v1.5",
+    "not_run": "",
+    "pass_rate": 0.866,
+    "passed": 266,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-12-01T17:01:15Z",
+    "served_as": "",
+    "source": "",
+    "total": 307,
+    "ttft_median_s": null,
+    "ttft_p95_s": null
+   },
+   "outcome": "declined",
+   "proposal": "OpenMOSS-Team/MOSS-TTS-v1.5",
+   "reason": "candidate",
+   "receipt_key": "MOSS-TTS-v1.5",
+   "run_id": 1833,
+   "serves": false,
+   "status": "rejected",
+   "tier": "adopt",
+   "until": ""
+  },
+  {
    "candidate": "tts:ScenemaAI/scenema-audio",
    "decided_at": "2026-11-03T02:35:52Z",
    "detail": "needs its own runner: the stock loader could not assemble it: long-clause: tts failed: HTTP 500: {\"detail\":\"Failed to load model 'ScenemaAI/scenema-audio': Could not determine model type for ScenemaAI/scenema-audio\"}; numbers-and-units: tts failed: HTTP 500: {\"detail\":\"Failed to load model 'ScenemaAI/scenema-audio': Could not determine model type for ScenemaAI",
@@ -291,23 +328,23 @@
    "exam": {
     "about": "82M params, bf16, by Kokoro-82M-bf16",
     "candidate": "Kokoro-82M-bf16/bm_george",
-    "cases": 243,
-    "first_s": 4.047,
-    "median_s": 0.16,
+    "cases": 391,
+    "first_s": 7.918,
+    "median_s": 0.159,
     "metrics": {
-     "wer": 0.1164
+     "wer": 0.0823
     },
     "model": "Kokoro-82M-bf16/bm_george",
     "not_run": "",
-    "pass_rate": 0.784,
-    "passed": 87,
+    "pass_rate": 0.866,
+    "passed": 266,
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-11-28T10:25:23Z",
+    "run_at": "2026-12-01T17:01:15Z",
     "served_as": "",
     "source": "https://huggingface.co/Kokoro-82M-bf16/bm_george",
-    "total": 111,
+    "total": 307,
     "ttft_median_s": null,
     "ttft_p95_s": null
    },
@@ -328,23 +365,23 @@
    "exam": {
     "about": "82M params, bf16, by Kokoro-82M-bf16",
     "candidate": "Kokoro-82M-bf16/bm_george",
-    "cases": 243,
-    "first_s": 4.047,
-    "median_s": 0.16,
+    "cases": 391,
+    "first_s": 7.918,
+    "median_s": 0.159,
     "metrics": {
-     "wer": 0.1164
+     "wer": 0.0823
     },
     "model": "Kokoro-82M-bf16/bm_george",
     "not_run": "",
-    "pass_rate": 0.784,
-    "passed": 87,
+    "pass_rate": 0.866,
+    "passed": 266,
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-11-28T10:25:23Z",
+    "run_at": "2026-12-01T17:01:15Z",
     "served_as": "",
     "source": "https://huggingface.co/Kokoro-82M-bf16/bm_george",
-    "total": 111,
+    "total": 307,
     "ttft_median_s": null,
     "ttft_p95_s": null
    },
@@ -365,23 +402,23 @@
    "exam": {
     "about": "82M params, bf16, by Kokoro-82M-bf16",
     "candidate": "Kokoro-82M-bf16/bm_george",
-    "cases": 243,
-    "first_s": 4.047,
-    "median_s": 0.16,
+    "cases": 391,
+    "first_s": 7.918,
+    "median_s": 0.159,
     "metrics": {
-     "wer": 0.1164
+     "wer": 0.0823
     },
     "model": "Kokoro-82M-bf16/bm_george",
     "not_run": "",
-    "pass_rate": 0.784,
-    "passed": 87,
+    "pass_rate": 0.866,
+    "passed": 266,
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-11-28T10:25:23Z",
+    "run_at": "2026-12-01T17:01:15Z",
     "served_as": "",
     "source": "https://huggingface.co/Kokoro-82M-bf16/bm_george",
-    "total": 111,
+    "total": 307,
     "ttft_median_s": null,
     "ttft_p95_s": null
    },
@@ -393,43 +430,6 @@
    "serves": false,
    "status": "measured",
    "tier": "measure",
-   "until": ""
-  },
-  {
-   "candidate": "tts:OpenMOSS-Team/MOSS-TTS-v1.5",
-   "decided_at": "2026-11-20T03:37:50Z",
-   "detail": "2 case(s) passed a screen",
-   "exam": {
-    "about": "",
-    "candidate": "MOSS-TTS-v1.5",
-    "cases": 243,
-    "first_s": 18.462,
-    "median_s": 2.553,
-    "metrics": {
-     "wer": 0.1046
-    },
-    "model": "MOSS-TTS-v1.5",
-    "not_run": "",
-    "pass_rate": 0.829,
-    "passed": 92,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-28T10:25:23Z",
-    "served_as": "",
-    "source": "",
-    "total": 111,
-    "ttft_median_s": null,
-    "ttft_p95_s": null
-   },
-   "outcome": "screened",
-   "proposal": "OpenMOSS-Team/MOSS-TTS-v1.5",
-   "reason": "candidate",
-   "receipt_key": "MOSS-TTS-v1.5",
-   "run_id": 1041,
-   "serves": false,
-   "status": "screened",
-   "tier": "screen",
    "until": ""
   },
   {
@@ -493,7 +493,7 @@
    "until": ""
   }
  ],
- "cursor": 1795729803926918,
+ "cursor": 1796144477933062,
  "events": [
   {
    "at": "2026-09-19T21:17:40Z",
@@ -1274,9 +1274,76 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-01T17:01:17Z",
+   "candidate": "tts:OpenMOSS-Team/MOSS-TTS-v1.5",
+   "chosen": null,
+   "detail": "tts: futility: look 1 at 307/391 holdout cells: 59 gained, 68 lost, conditional power 0.00, alpha 0.0000 of 0.0250 spendable here, no adopt until 84 more case(s) have a cell; under the plan's +0.03 th",
+   "how": "",
+   "id": 1796144477933062,
+   "incumbent": "",
+   "kind": "verdict",
+   "knob": "",
+   "outcome": "declined",
+   "reason": "candidate",
+   "run_id": 1833,
+   "tier": "adopt"
   }
  ],
  "exams": [
+  {
+   "cases": 391,
+   "differs": [],
+   "first_run_at": "2026-12-01T17:01:15Z",
+   "repeat": 1,
+   "rows": [
+    {
+     "about": "82M params, bf16, by Kokoro-82M-bf16",
+     "candidate": "Kokoro-82M-bf16/bm_george",
+     "first_s": 7.918,
+     "median_s": 0.159,
+     "metrics": {
+      "wer": 0.0823
+     },
+     "model": "Kokoro-82M-bf16/bm_george",
+     "not_run": "",
+     "pass_rate": 0.866,
+     "passed": 266,
+     "peak_gb": 0.0,
+     "reference": false,
+     "run_at": "2026-12-01T17:01:15Z",
+     "served_as": "",
+     "source": "https://huggingface.co/Kokoro-82M-bf16/bm_george",
+     "total": 307,
+     "ttft_median_s": null,
+     "ttft_p95_s": null
+    },
+    {
+     "about": "",
+     "candidate": "MOSS-TTS-v1.5",
+     "first_s": 21.989,
+     "median_s": 2.567,
+     "metrics": {
+      "wer": 0.0824
+     },
+     "model": "MOSS-TTS-v1.5",
+     "not_run": "",
+     "pass_rate": 0.866,
+     "passed": 266,
+     "peak_gb": 0.0,
+     "reference": false,
+     "run_at": "2026-12-01T17:01:15Z",
+     "served_as": "",
+     "source": "",
+     "total": 307,
+     "ttft_median_s": null,
+     "ttft_p95_s": null
+    }
+   ],
+   "run_at": "2026-12-01T17:01:15Z",
+   "runs": 1
+  },
   {
    "cases": 243,
    "differs": [],
@@ -1496,11 +1563,11 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-11-30T18:26:30Z",
+ "generated_at": "2026-12-01T19:31:16Z",
  "knobs": [],
  "lane": {
-  "cases": 810,
-  "cases_digest": "7b9b97380b029cc9",
+  "cases": 1310,
+  "cases_digest": "cbe7cb20aecc8593",
   "name": "tts",
   "params": {},
   "wanted": false
@@ -1515,15 +1582,15 @@
   "adopted_at": "",
   "adopted_how": "",
   "incumbent": "",
-  "measured_at": "2026-11-28T10:25:23Z",
-  "median_s": 0.16,
+  "measured_at": "2026-12-01T17:01:15Z",
+  "median_s": 0.159,
   "metrics": {
-   "wer": 0.1164
+   "wer": 0.0823
   },
   "not_run": "",
   "parked": "",
   "parked_until": "",
-  "pass_rate": 0.784,
+  "pass_rate": 0.866,
   "serves": "mlx-community/Kokoro-82M-bf16",
   "serves_model": "mlx-community/Kokoro-82M-bf16; family yl4579/StyleTTS2-LJSpeech, 82M params, bf16, by mlx-community",
   "stale": false
