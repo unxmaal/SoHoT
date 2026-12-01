@@ -140,7 +140,8 @@ def _lane_row(conn, lane: str, rows: list[dict], held: dict, gate: dict, wip: di
     causes = _causes(conn, lane, rows, held, wip) if rows else []
     if causes:
         top, rest = causes[0], causes[1:]
-        return {**base, **top, "also": [{"constraint": c["constraint"], "count": c["count"]} for c in rest]}
+        also = [{"constraint": c["constraint"], "count": c["count"]} for c in rest]
+        return {**base, **top, "also": also + ([{"constraint": DEAD, "count": len(dead)}] if dead else [])}
     if dead:
         d = dead[0]
         return {**base, "constraint": DEAD, "count": len(dead), "detail": f"{d['name']} failed {d['failures']} reads in a row: {d['last_error']}"[:300],

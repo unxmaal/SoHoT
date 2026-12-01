@@ -121,3 +121,11 @@ def test_a_candidate_larger_than_any_load_here_is_a_memory_constraint(conn):
     conn.execute("UPDATE proposals SET size_bytes = ? WHERE name = 'org/vast'", (9999 * GIB,))
     got = _by_lane(conn)["decide"]
     assert got["constraint"] == lane_bottleneck.MEMORY and "9999" in got["detail"]
+
+
+def test_a_dead_source_reaching_a_lane_with_candidates_is_named_beside_its_constraint(conn, monkeypatch):
+    _put(conn, "org/gap1", "image", library="comfyui")
+    monkeypatch.setattr(feeds, "dead", lambda store=None: [{"name": "reddit-x", "failures": 5, "last_error": "HTTP 404"}])
+    monkeypatch.setattr(feeds, "load_sources", lambda *a, **k: [type("S", (), {"name": "reddit-x", "reaches": ("image",), "lane": "image"})()])
+    got = _by_lane(conn)["image"]
+    assert got["constraint"] == lane_bottleneck.RUNNER and got["also"] == [{"constraint": lane_bottleneck.DEAD, "count": 1}]
