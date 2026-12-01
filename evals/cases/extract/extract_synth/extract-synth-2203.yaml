@@ -1,0 +1,37 @@
+# SoHoT generated extract cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/extract_synth.py).
+# Imported by evals/importers from generated:evals.importers.extract_synth v1 seed 603@56d5c48246121c02c9a611252be2cb4959709e38; re-import, do not edit.
+id: extract-synth-2203
+modality: extract
+prompt: 'Answer the question from the text. Reply with only the answer, copied exactly as it appears in
+  the text, nothing else.
+
+
+  Question: On what date is the inventory count? Use the form YYYY-MM-DD.'
+context: 'Deadlines
+
+  2027-02-08 renewal
+
+  2027-03-17 contract expiry
+
+  2027-05-25 inventory count
+
+  2027-07-08 tax filing
+
+  2027-10-31 payroll run'
+assert:
+  equals:
+  - '2027-05-25'
+attribution:
+  dataset: SoHoT generated extract cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/extract_synth.py
+  license: generated
+  source: generated:evals.importers.extract_synth v1 seed 603
+  revision: 56d5c48246121c02c9a611252be2cb4959709e38
+  item: '2203'
+  date: '2026-12-01'
+  transform: a seeded list whose asked-for value is followed on its line by the label the question names;
+    the value alone is the only exact answer, the line copied whole is the planted wrong one
+  importer: evals.importers.extract_synth
+  version: '1'
+  seed: 603
+  family: deadlines

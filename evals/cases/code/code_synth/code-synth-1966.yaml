@@ -1,0 +1,108 @@
+# SoHoT generated code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py).
+# Imported by evals/importers from generated:evals.importers.code_synth v1 seed 603@9a8082722465612b071875da7b79985eb7025c9a; re-import, do not edit.
+id: code-synth-1966
+modality: code
+prompt: 'Write a Python function `reduce_data(s)` that takes a string and applies these steps in order,
+  each to the result of the one before:
+
+  1. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  2. Shift every letter forward by 5 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  3. Convert to lowercase.
+
+  4. Replace every maximal run of digits with the number of digits in it.
+
+  5. Shift every letter forward by 1 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  6. Replace every maximal run of digits with the number of digits in it.
+
+  7. Swap the case of every letter.
+
+  8. Keep only the first 3 whitespace-separated words, joined by single spaces.
+
+  9. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  10. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  11. Replace every ''s'' with ''c'' (lowercase only).
+
+  12. Keep only the first occurrence of each character.
+
+  13. Convert to uppercase.
+
+  14. Convert to lowercase.
+
+  15. Convert to uppercase.
+
+  16. Keep only the first 2 whitespace-separated words, joined by single spaces.
+
+  17. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  18. Swap the case of every letter.
+
+  19. Convert to uppercase.
+
+  20. Replace every maximal run of digits with the number of digits in it.
+
+  21. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  22. Replace every maximal run of digits with the number of digits in it.
+
+  23. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  24. Collapse every run of the same character into one character.
+
+  25. Convert to uppercase.
+
+  26. Convert to lowercase.
+
+  27. Keep only the first 2 whitespace-separated words, joined by single spaces.
+
+  28. Replace every ''c'' with ''o'' (lowercase only).
+
+  29. Remove every digit.
+
+  30. Collapse every run of the same character into one character.
+
+  31. Remove every digit.
+
+  32. Keep only the first 3 whitespace-separated words, joined by single spaces.
+
+  33. Swap the case of every letter.
+
+  34. Keep only the first occurrence of each character.
+
+  Then: Return the resulting string.
+
+
+  Example: `reduce_data(''aaxby .C'') returns ''I. EHDG''`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - reduce_data('mississippi river') == 'XKBO VY'
+  - reduce_data('Programming in Python') == 'TUNZEV OMGX'
+  - reduce_data('noon') == 'TU'
+  - reduce_data('Data-driven 2025') == 'TKBOXJ-GZ'
+  - reduce_data('zz yy xx') == 'D EF'
+  - reduce_data('') == ''
+attribution:
+  dataset: SoHoT generated code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py
+  license: generated
+  source: generated:evals.importers.code_synth v1 seed 603
+  revision: 9a8082722465612b071875da7b79985eb7025c9a
+  item: '1966'
+  date: '2026-11-27'
+  transform: a seeded spec; checks are the reference's answers on seeded inputs; the example in the prompt
+    is a further input; the wrong variant must fail at least one check
+  importer: evals.importers.code_synth
+  version: '1'
+  seed: 603
+  stratum: strs-34-steps

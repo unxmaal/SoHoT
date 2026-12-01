@@ -82,6 +82,8 @@ capabilities:
       - harness/lane_gate.py
       - harness/commands/lane_gate.py
       - harness/measure_slices.py
+      - harness/lane_bottleneck.py
+      - harness/commands/lane_bottleneck.py
 
   - name: screen
     summary: The rung between a ranked queue and a measurement, and the queue's ranking by what is worth learning.
@@ -169,6 +171,7 @@ capabilities:
       - harness/reverify.py
       - harness/commands/reverify.py
       - harness/verify.py
+      - harness/incumbent_fill.py
 
   - name: coherence-audit
     summary: Terminal verdicts re-decided when they contradict themselves, the live store audit and the blame audit.

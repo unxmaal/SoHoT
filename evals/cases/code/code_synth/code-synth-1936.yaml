@@ -1,0 +1,84 @@
+# SoHoT generated code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py).
+# Imported by evals/importers from generated:evals.importers.code_synth v1 seed 603@9a8082722465612b071875da7b79985eb7025c9a; re-import, do not edit.
+id: code-synth-1936
+modality: code
+prompt: 'Write a Python function `solve(s)` that takes a string and applies these steps in order, each
+  to the result of the one before:
+
+  1. Replace every ''i'' with ''l'' (lowercase only).
+
+  2. Shift every letter forward by 2 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  3. Collapse every run of the same character into one character.
+
+  4. Remove every digit.
+
+  5. Keep only the first 3 whitespace-separated words, joined by single spaces.
+
+  6. Convert to uppercase.
+
+  7. Swap the case of every letter.
+
+  8. Replace every ''t'' with ''c'' (lowercase only).
+
+  9. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  10. Shift every letter forward by 4 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  11. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  12. Keep only the first 2 whitespace-separated words, joined by single spaces.
+
+  13. Replace every ''i'' with ''e'' (lowercase only).
+
+  14. Replace runs of whitespace with a single space and strip both ends.
+
+  15. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  16. Keep only the first occurrence of each character.
+
+  17. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  18. Convert to lowercase.
+
+  19. Replace every ''e'' with ''d'' (lowercase only).
+
+  20. Replace runs of whitespace with a single space and strip both ends.
+
+  21. Convert to lowercase.
+
+  22. Shift every letter forward by 5 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  Then: Return the resulting string.
+
+
+  Example: `solve(''CC002 A1z'') returns ''i1 kl''`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - solve('  jumps   over the  lazy dog ') == 'lpgz1 se'
+  - solve('12345') == ''
+  - solve('tab\tseparated  words') == 'oel3apd1 zh'
+  - solve('Zebra 42 crossing 7') == 'l2mpk1 rywdzi'
+  - solve('Rotor 99') == 'ezl1'
+  - solve('Level') == 'gpw1'
+attribution:
+  dataset: SoHoT generated code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py
+  license: generated
+  source: generated:evals.importers.code_synth v1 seed 603
+  revision: 9a8082722465612b071875da7b79985eb7025c9a
+  item: '1936'
+  date: '2026-11-27'
+  transform: a seeded spec; checks are the reference's answers on seeded inputs; the example in the prompt
+    is a further input; the wrong variant must fail at least one check
+  importer: evals.importers.code_synth
+  version: '1'
+  seed: 603
+  stratum: strs-22-steps

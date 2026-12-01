@@ -17,9 +17,12 @@ from evals.importers import Imported, provenance
 LANE = "pii"
 VERSION = "1"
 SEED = 603
-COUNT = 1440
+COUNT = 1680
 #: Items below this draw from the original pools, so the cases shipped before the extension stay byte-identical. #2182.
 EXTENDED_FROM = 540
+#: Items from here on draw the targeted pools: sentences the adopted incumbent misses, one personal value each. #2222.
+TARGETED_FROM = 1440
+TARGETED_NO_PII_SHARE = 0.25
 SOURCE = f"generated:evals.importers.pii_synth v{VERSION} seed {SEED}"
 DATASET = "SoHoT generated pii cases"
 URL = "https://github.com/unxmaal/SoHoT/blob/main/evals/importers/pii_synth.py"
@@ -191,6 +194,59 @@ HARD_NO_PII = [
 ]
 
 
+#: Pools for items from TARGETED_FROM on. Each template holds one personal value; [n4], [n5], [d], [tm], [date], [w] are plain numbers. #2222.
+TARGETED_TEMPLATES = [
+    "Traffic from {ip} peaked at [d]80 Mbps during window [d].",
+    "Server {ip} restarted at [tm] after error [n4].",
+    "Gateway {ip} dropped [d]4 packets in test [d].",
+    "Source {ip} exceeded [d]0 requests per minute.",
+    "Remote address {ip}, status 403, bytes [n4].",
+    "Login from {ip} succeeded at [tm], session [n4].",
+    "Login attempt from {ip} on ticket [n4].",
+    "Scan of {ip} finished in [d]1 minutes with [d] open ports.",
+    "Passport {passport} expires in 20[d]9.",
+    "Passport {passport} issued 20[d]1, expires 203[d].",
+    "Passport {passport} valid until [date].",
+    "Account {acct} closed on [date], ticket [n4].",
+    "Acct {acct} flagged, review [n4].",
+    "Acct {acct} overdrawn by [w] on day [d].",
+    "Payment with {card} declined on subscription [n4].",
+    "Charge {card} for [w], order [n4].",
+    "Refund to {card}, order [n4], [d] items.",
+    "Card {card} expires 12/29, limit [n4].",
+    "export KEY={key}",
+    "KEY={key} # rotated [date]",
+    "key={key}&env=[d]",
+    "Token {tokkey} expires in [d]0 days.",
+    "Vehicle {plate} was towed from bay [d]2 on Tuesday.",
+    "Plate {plate} paid [w] at meter [d]7.",
+    "Plate {plate} entered lot [d] at [tm].",
+    "Payout [n4] to {iban} was held for [d] days.",
+    "SSN {ssn}, case [n4], box [d].",
+    "See {url} for the author bio.",
+    "Delivery to {address} scheduled for order [n4], [d] items.",
+    "Drop-off {address}; [d] boxes, order [n4].",
+    "Phone {phone} unreachable, ticket [n4].",
+]
+
+TARGETED_NO_PII = [
+    "Batch [n4] of the weekly export finished in [d]2 minutes.",
+    "Report [n4] was filed on [date] at [tm] under budget line [n4].",
+    "Ticket [n5] was closed after [d] days.",
+    "Ticket [n5] documents the flaky retry in worker [d].",
+    "Order [n4] contains [d] items weighing [w] kg.",
+    "Case [n4] was reassigned to team [d] on Monday.",
+    "Freight [n4] cleared dock [d] at [tm] on Thursday.",
+    "Log [n4] rotated at [tm] after reaching [n4] lines.",
+    "Meeting [date] at [tm] covers cost center [n4].",
+    "Stand-up [date] at [tm] moved to room [d]0.",
+    "Shipment [n4] weighs [w] kg across [d] pallets.",
+    "Warehouse [d] received [n3] cartons on [date].",
+    "Contract [n4] runs from [date] to [date] at [n4] per month.",
+    "Detour [d]2 adds [d] miles near junction [d]3.",
+]
+
+
 def _values(rng: random.Random, extended: bool = False) -> dict:
     first, last = rng.choice(FIRST), rng.choice(LAST)
     out = {
@@ -250,6 +306,43 @@ def _draw_sentence(rng: random.Random, extended: bool) -> tuple[str, list[str], 
     return sentence, labels, kinds, "a template filled with fake values, each labelled"
 
 
+
+def _numbers(rng: random.Random, text: str) -> str:
+    """The template's number tokens drawn: plain counts, dates and times that read as such."""
+    def one(m):
+        return {"n3": lambda: str(rng.randint(100, 999)), "n4": lambda: str(rng.randint(1000, 9999)),
+                "n5": lambda: str(rng.randint(10000, 99999)), "d": lambda: str(rng.randint(1, 9)),
+                "tm": lambda: f"{rng.randint(0, 23):02d}:{rng.choice(['05', '15', '30', '45', '55'])}",
+                "date": lambda: f"202{rng.randint(5, 8)}-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}",
+                "w": lambda: f"{rng.randint(2, 99)}.{rng.randint(0, 99):02d}"}[m.group(1)]()
+    return re.sub(r"\[(n3|n4|n5|d|tm|date|w)\]", one, text)
+
+
+def _targeted_values(rng: random.Random) -> dict:
+    """The extended values plus the kinds of the targeted pools: account, plate, token, profile url."""
+    out = _values(rng, True)
+    last = out["name"].split()[1].lower()
+    out.update({
+        "acct": "000" + "".join(rng.choice(string.digits) for _ in range(7)),
+        "plate": "".join(rng.choice(string.ascii_uppercase) for _ in range(3)) + "-"
+                 + "".join(rng.choice(string.digits) for _ in range(4)),
+        "tokkey": "tok_test_" + "".join(rng.choice("0123456789abcdef") for _ in range(20)),
+        "url": f"https://example.com/u/{last[:7]}{rng.randint(10, 99)}",
+    })
+    return out
+
+
+def _draw_targeted(rng: random.Random) -> tuple[str, list[str], list[str], str]:
+    none = rng.random() < TARGETED_NO_PII_SHARE
+    if none:
+        sentence = _numbers(rng, rng.choice(TARGETED_NO_PII))
+        if LAN_LIKE.search(sentence):
+            raise ValueError("a number that reads as a LAN address")
+        return sentence, [], [], "a number-heavy sentence with no personal data"
+    sentence, labels, kinds = label(_numbers(rng, rng.choice(TARGETED_TEMPLATES)), _targeted_values(rng))
+    return sentence, labels, kinds, "a sentence the adopted incumbent misses, one fake value, labelled"
+
+
 def fetch(seed: int = SEED, count: int = COUNT) -> list[dict]:
     """The seeded draws, one row per case; a sentence already drawn is drawn again."""
     out, seen = [], set()
@@ -258,7 +351,8 @@ def fetch(seed: int = SEED, count: int = COUNT) -> list[dict]:
         sentence = ""
         while not sentence or sentence in seen:
             try:
-                sentence, labels, kinds, how = _draw_sentence(rng, i >= EXTENDED_FROM)
+                sentence, labels, kinds, how = (_draw_targeted(rng) if i >= TARGETED_FROM
+                                                else _draw_sentence(rng, i >= EXTENDED_FROM))
             except ValueError:
                 sentence = ""
         seen.add(sentence)

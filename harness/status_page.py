@@ -204,6 +204,14 @@ def spend(conn, now: float) -> dict:
     return {"last_run_at": last, "waiting": ms.judgeable_total(conn)}
 
 
+def dead_feeds(conn) -> dict:
+    """The discovery sources that failed their last feeds.DEAD_AFTER reads in a row. #2227."""
+    from harness import feeds
+    if conn is None:
+        return {"error": "store down: sources not read"}
+    return {"dead": [{k: r[k] for k in ("name", "failures", "last_error", "last_fetched")} for r in feeds.dead(store=conn)]}
+
+
 def queued_sweep(conn) -> dict:
     """The sweep steps waiting in the queue: what turning continuous discovery off cancels. #2116."""
     from harness.commands import loop_steps
@@ -313,6 +321,12 @@ def _features(conn, now: float, q: dict) -> dict:
     return features.gather(conn, now, q)
 
 
+def _bottleneck(conn, now: float, gate: dict) -> dict:
+    """The per-lane bottleneck rows, the gate read once for the page and the closed-lanes panel. #2248."""
+    from harness import lane_bottleneck
+    return lane_bottleneck.report(conn, now, None if gate.get("error") else gate)
+
+
 def _discovery_flow(conn, now: float) -> dict:
     from harness import discovery_flow
     return discovery_flow.gather(conn, now)
@@ -349,6 +363,7 @@ def _gather(now, connect, beat, where, git, mon, health, reach, flow, home, envi
              "queue": _section(queue, conn, now),
              "deploy": None,
              "discovery": {**_section(discovery, now, beat), "spend": _section(spend, conn, now),
+                           "feeds": _section(dead_feeds, conn),
                            "queued": _section(queued_sweep, conn)},
              "monitor": _section(monitor_section, now, mon, home),
              "services": _section(services, now, health, reach),
@@ -356,6 +371,7 @@ def _gather(now, connect, beat, where, git, mon, health, reach, flow, home, envi
         r["timeline"] = {} if light else _section(timeline, conn, now, r["discovery"], r["queue"], home)
         r["features"] = _section(features or _features, conn, now, r["queue"])
         r["lane_gate"] = {} if light else _slow(memo, "lane_gate", lane_gate.status, conn, now)
+        r["bottleneck"] = {} if light else _slow(memo, "bottleneck", _bottleneck, conn, now, r["lane_gate"])
         r["discovery_flow"] = {} if light else _slow(memo, "discovery_flow", _discovery_flow, conn, now)
         r["pipeline_yield"] = {} if light else _slow(memo, "pipeline_yield", _yield, conn, now)
         fetch.join()

@@ -1,0 +1,85 @@
+# SoHoT generated code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py).
+# Imported by evals/importers from generated:evals.importers.code_synth v1 seed 603@9a8082722465612b071875da7b79985eb7025c9a; re-import, do not edit.
+id: code-synth-2346
+modality: code
+prompt: 'Write a Python function `process(s)` that takes a string and applies these steps in order, each
+  to the result of the one before:
+
+  1. Replace every ''l'' with ''r'' (lowercase only).
+
+  2. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  3. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  4. Replace every ''n'' with ''b'' (lowercase only).
+
+  5. Keep only the first occurrence of each character.
+
+  6. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  7. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  8. Replace runs of whitespace with a single space and strip both ends.
+
+  9. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  10. Replace every ''b'' with ''e'' (lowercase only).
+
+  11. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  12. Swap the case of every letter.
+
+  13. Collapse every run of the same character into one character.
+
+  14. Replace every maximal run of digits with the number of digits in it.
+
+  15. Shift every letter forward by 3 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  16. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  17. Sort the characters in ascending code point order.
+
+  18. Shift every letter forward by 11 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  19. Replace every maximal run of digits with the number of digits in it.
+
+  20. Replace every ''d'' with ''a'' (lowercase only).
+
+  21. Sort the characters in ascending code point order.
+
+  22. Remove every vowel (a, e, i, o, u, either case).
+
+  Then: Return the longest whitespace-separated word, the first one if several tie, or '''' if there are
+  none.
+
+
+  Example: `process(''..0bB2xB02'') returns ''.3LS''`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - process('  ') == ''
+  - process('Quick brown fox') == '13CFKQSTWbly'
+  - process('banana bandana') == '5RS'
+  - process('mississippi river') == '01DFGJSWfw'
+  - process('12345') == '1'
+  - process('aabbbcccc') == '4QSq'
+attribution:
+  dataset: SoHoT generated code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py
+  license: generated
+  source: generated:evals.importers.code_synth v1 seed 603
+  revision: 9a8082722465612b071875da7b79985eb7025c9a
+  item: '2346'
+  date: '2026-11-27'
+  transform: a seeded spec; checks are the reference's answers on seeded inputs; the example in the prompt
+    is a further input; the wrong variant must fail at least one check
+  importer: evals.importers.code_synth
+  version: '1'
+  seed: 603
+  stratum: strs-22-steps

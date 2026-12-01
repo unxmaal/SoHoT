@@ -2970,7 +2970,11 @@ the reference that computed its checks and a deliberately wrong variant under
 `wrong/` that must fail one. The extract lane's is `extract_synth` (#603):
 seeded logs, invoices, mail threads, configs, tables, itineraries, changelogs,
 commit logs, spec sheets, stock lists and recipes, each asking for one value
-among near-miss distractors. Both are dated 2026-11-27 and contain nothing
+among near-miss distractors. Items past `extract_synth.BASE` (#2221) are
+lists whose asked-for value is followed on its line by the label the question names
+(stock, materials, agenda, prices, roster, deadlines, disk use); the value alone
+is the answer and the whole line is the planted wrong reply, a failure the
+incumbent made on 34 of its 35 synth misses. The sets are dated 2026-11-27 (those items 2026-12-01) and contain nothing
 published before it, so no model has trained on them. `soh cases control
 <source>` runs the negative controls.
 

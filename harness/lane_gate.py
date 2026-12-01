@@ -58,6 +58,23 @@ class Gate:
     sign_cases_needed: int | None = None
     #: The power bar this lane was held to: STAY_POWER when it was open, else GATE_POWER. #2199.
     bar: float | None = None
+    #: The incumbent and the holdout cases it has no draws on, read from the same Calc the power came from. #2229.
+    inc_spec: str = ""
+    unmeasured: tuple = ()
+
+    @property
+    def lacks(self) -> str:
+        """What this closed lane lacks, from the plan that closed it: incumbent draws on cases, holdout cases, or the incumbent's pass."""
+        if self.kind == DOWN:
+            return "a passing reverify of its incumbent"
+        parts = []
+        if self.unmeasured:
+            parts.append(f"incumbent draws on {len(self.unmeasured)} of {self.holdout} holdout cases")
+        if self.more_holdout is None:
+            parts.append("no holdout size reaches it")
+        elif self.more_holdout:
+            parts.append(f"{self.more_holdout} more holdout cases" + (" at the projected rates" if self.unmeasured else ""))
+        return " and ".join(parts) or "more incumbent draws near the bar"
 
     @property
     def why(self) -> str:
@@ -78,7 +95,7 @@ class Gate:
     def as_dict(self) -> dict:
         return {"lane": self.lane, "power": round(self.power, 4), "effect": self.effect, "holdout": self.holdout,
                 "unit": self.unit, "sign_cases_needed": self.sign_cases_needed, "cases_needed": self.cases_needed, "more_holdout": self.more_holdout, "more_cases": self.more_cases,
-                "why": self.why, "issue": GROWTH_ISSUE}
+                "unmeasured": len(self.unmeasured), "lacks": self.lacks, "why": self.why, "issue": GROWTH_ISSUE}
 
 
 def _row(r: dict) -> dict:
@@ -221,7 +238,8 @@ def _gate_for(conn, lane: str, split=None) -> Gate | None:
     from harness import power
     return Gate(lane, c.plan.power, c.effect, len(split.holdout), need, more,
                 None if more is None else math.ceil(more / holdout.FRACTION),
-                unit=power.unit_of(c.plan), sign_cases_needed=getattr(c.plan, "sign_cases_needed", None), bar=bar)
+                unit=power.unit_of(c.plan), sign_cases_needed=getattr(c.plan, "sign_cases_needed", None), bar=bar,
+                inc_spec=c.inc_spec, unmeasured=tuple(power.unmeasured(c.draws, split.holdout)))
 
 
 def override(conn, lane: str, now: float | None = None) -> dict | None:
@@ -341,15 +359,20 @@ def record(conn, rows: list[dict], gates: dict[str, Gate], lane_of=None) -> None
     conn.commit()
 
 
-def status(conn, now: float | None = None) -> dict:
-    """Every lane the gate closes, and the ones the owner has opened anyway, for the status page and `soh lane-gate`."""
+def gates(conn, only: str = "") -> dict[str, Gate | None]:
+    """Every lane with a holdout (or just `only`) -> its gate by power, None when open; one plan per lane."""
     from harness import holdout, power
-    now = time.time() if now is None else now
-    closed, opened = [], []
     splits = holdout.splits()
     with power.prefetched(conn):
-        gates = {lane: gate_for(conn, lane, splits[lane]) for lane in sorted(splits)}
-    for lane, g in gates.items():
+        return {lane: gate_for(conn, lane, splits[lane]) for lane in sorted(splits) if not only or lane == only}
+
+
+def status(conn, now: float | None = None) -> dict:
+    """Every lane the gate closes, and the ones the owner has opened anyway, for the status page and `soh lane-gate`."""
+    now = time.time() if now is None else now
+    closed, opened = [], []
+    judged = gates(conn)
+    for lane, g in judged.items():
         if g is None:
             continue
         o = override(conn, lane, now)
@@ -357,4 +380,5 @@ def status(conn, now: float | None = None) -> dict:
     from harness import incumbent_down
     down = [{"lane": k, "runner": v.get("runner", ""), "pair": v.get("pair", ""), "why": v.get("why", ""),
              "at": v.get("at", 0)} for k, v in sorted(incumbent_down.read().items()) if k != "?"]
-    return {"threshold": GATE_POWER, "closed": closed, "opened": opened, "down": down, "issue": GROWTH_ISSUE}
+    return {"threshold": GATE_POWER, "closed": closed, "opened": opened, "down": down, "issue": GROWTH_ISSUE,
+            "lacks": {lane: g.lacks if g else "none (open)" for lane, g in judged.items()}}
