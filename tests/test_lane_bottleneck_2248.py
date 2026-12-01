@@ -129,3 +129,12 @@ def test_a_dead_source_reaching_a_lane_with_candidates_is_named_beside_its_const
     monkeypatch.setattr(feeds, "load_sources", lambda *a, **k: [type("S", (), {"name": "reddit-x", "reaches": ("image",), "lane": "image"})()])
     got = _by_lane(conn)["image"]
     assert got["constraint"] == lane_bottleneck.RUNNER and got["also"] == [{"constraint": lane_bottleneck.DEAD, "count": 1}]
+
+
+@pytest.mark.gauntlet("a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null", site="harness/lane_bottleneck.py:_queued:verdicts")
+def test_a_row_queued_by_another_machines_verdict_still_counts_against_its_lane(conn):
+    _put(conn, "org/gap1", "image", library="comfyui")
+    other = conn.execute("INSERT INTO machines (fingerprint, first_seen, last_seen) VALUES ('other-box', 1, 1)").lastrowid
+    conn.execute("UPDATE verdicts SET machine_id = ?", (other,))
+    got = _by_lane(conn)["image"]
+    assert got["constraint"] == lane_bottleneck.RUNNER and got["count"] == 1
