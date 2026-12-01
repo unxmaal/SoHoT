@@ -19,6 +19,8 @@ KNOBS = [
             "is the derived value; same-config rerun (job 0164) changed 0 of 464 (`soh floors`, #730)"),
     _k("pii_no_pii_share", ["evals/importers/pii_synth.py:NO_PII_SHARE"], [0.1, 0.2, 0.3],
        note="share of generated pii cases holding no PII, the control a redactor must leave unchanged (#610)"),
+    _k("pii_targeted_no_pii_share", ["evals/importers/pii_synth.py:TARGETED_NO_PII_SHARE"], [0.15, 0.25, 0.35],
+       note="share of the targeted pii cases holding no PII, the hard negatives the adopted incumbent marks anyway (#2222)"),
     _k("squad2_cases", ["evals/importers/squad2_check.py:N", "evals/importers/squad2_extract.py:N"], [220, 440, 880],
        note="SQuAD 2.0 cases the check and extract importers draw; unmeasured against a smaller holdout (#603)"),
     _k("squad2_check_questions", ["evals/importers/squad2_check.py:QUESTIONS"], [3, 5, 8],
@@ -80,6 +82,7 @@ NOT_GATING = {
                                                 "cases set theirs; the runner scales it by agent_steps_scale (#603)",
     "evals/importers/code_synth.py:LONG_FROM": "the item index where the long pipelines begin; it only orders the draws and drops no source row (#2195) (#<issue>)",
     "evals/importers/code_synth.py:HARD_FROM": "the item index where the 22 to 38 step pipelines begin; it only orders the draws and drops no source row (#2220)",
+    "evals/importers/pii_synth.py:TARGETED_FROM": "the item index where the targeted pools begin; it only orders the draws and drops no source row (#2222)",
 }
 
 NEVER_CUTS = {
@@ -91,6 +94,7 @@ NEVER_CUTS = {
     "evals/importers/ocr_synth.py:STRENGTH[smear]": "how hard one degradation is, applied to every case drawn with it; it shapes the picture and drops nothing (#1087)",
     "evals/importers/ocr_synth.py:STRENGTH[speckle]": "how hard one degradation is, applied to every case drawn with it; it shapes the picture and drops nothing (#1087)",
     "evals/importers/pii_synth.py:NO_PII_SHARE": "the mix of generated pii cases; every case drawn is written (#610)",
+    "evals/importers/pii_synth.py:TARGETED_NO_PII_SHARE": "the mix of targeted pii cases; every case drawn is written (#2222)",
     "evals/importers/tts_synth.py:MAX_WER": "the pass mark written into each case's assert; the grade it sets is the result row, and the import drops nothing (#1087)",
     "evals/decide_corpus.py:THRESHOLD": "the rater fraction that labels a policy answer true or false; every picked "
                                         "comment is written (#491)",
