@@ -747,7 +747,7 @@
    "decided_at": "",
    "detail": "",
    "exam": {
-    "about": "4B params, 4bit, by mlx-community",
+    "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
     "candidate": "q3-4b",
     "cases": 36,
     "first_s": null,
@@ -2594,7 +2594,7 @@
      "ttft_p95_s": null
     },
     {
-     "about": "4B params, 4bit, by mlx-community",
+     "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
      "candidate": "q3-4b",
      "first_s": null,
      "median_s": null,
@@ -2617,7 +2617,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-11-28T12:41:22Z",
+ "generated_at": "2026-12-01T21:01:08Z",
  "knobs": [],
  "lane": {
   "cases": 721,
