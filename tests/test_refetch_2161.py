@@ -110,9 +110,9 @@ def test_a_screen_whose_load_need_is_over_the_window_but_whose_weights_are_not_f
     conn, fetched = screening
     _priced(conn, monkeypatch, 53.8, 8.0, available=64.0)
     assert memory.need_gb(BIG, None, f"hf-text:{BIG}", 1, True) == pytest.approx(61.8)
-    assert screen_cmd._screen_one(None, conn, _row(BIG)) == (False, "queued", None)
+    assert screen_cmd._screen_one(None, conn, _row(BIG)) == (False, "declined", None)
     assert fetched == []
-    assert _last(conn, BIG)[1:3] == ("queued", reasons.MEMORY)
+    assert _last(conn, BIG)[1:3] == ("declined", reasons.MACHINE)
 
 
 def test_the_same_screen_whose_load_need_fits_the_window_is_fetched(screening, monkeypatch):
