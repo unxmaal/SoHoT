@@ -105,7 +105,7 @@ def _queue(q: dict, now: float):
 
 
 def _discovery(disc: dict, now: float):
-    from harness.status_page import discovery_failed, spend_stalled
+    from harness.status_page import decision_stalled, discovery_failed, spend_stalled
     if disc.get("error"):
         return UNKNOWN, "not read", None
     nxt = f" · next {hm(disc['next'])}" if disc.get("next") else ""
@@ -118,6 +118,9 @@ def _discovery(disc: dict, now: float):
     if spend_stalled(sp, now):
         t = sp.get("last_run_at")
         return BAD, "no screen " + (f"in {ago(t, now).removesuffix(' ago')}" if t else "ever") + f" · {sp['waiting']} waiting", t
+    if decision_stalled(sp):
+        t = sp.get("last_decision_at")
+        return BAD, f"no verdict in {sp['cycles_since']} cycles", t
     if disc.get("overdue"):
         return WARN, "overdue" + nxt, disc.get("finished")
     if not st:
