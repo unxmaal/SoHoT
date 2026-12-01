@@ -98,7 +98,7 @@ def licence(src: Source) -> tuple[str, str]:
 def contamination(src: Source, ev: Evidence) -> tuple[str, str]:
     """Rejected on a recall hit share or an older-half pass rate well above the newer half; a generated source cannot be memorised."""
     from harness import contamination as c
-    if False:
+    if src.kind == GEN:
         return PASS, "generated from a seed: nothing to memorise"
     said, bad = [], []
     probed = [v for v in ev.recall.values() if v is not None]
