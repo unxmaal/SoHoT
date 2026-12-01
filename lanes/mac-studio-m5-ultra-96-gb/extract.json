@@ -77,6 +77,44 @@
    "until": ""
   },
   {
+   "candidate": "HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive",
+   "decided_at": "2026-12-01T16:39:19Z",
+   "detail": "code: futility: look 2 at 24/870 holdout cells: 2 gained, 7 lost, conditional power 0.09, alpha 0.0000 of 0.0250 spendable here, no adopt until 845 more case(s) have a cell; under the plan's +0.10 the",
+   "exam": {
+    "about": "family Qwen/Qwen3.5-9B, 9B params, by HauhauCS",
+    "candidate": "HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive",
+    "cases": 152,
+    "first_s": 14.123,
+    "median_s": 14.34,
+    "metrics": {
+     "completion_tokens": 1264.3784,
+     "tokens_per_s": 123.8486
+    },
+    "model": "HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive",
+    "not_run": "",
+    "pass_rate": 0.264,
+    "passed": 34,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-11-24T06:52:14Z",
+    "served_as": "",
+    "source": "https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive",
+    "total": 129,
+    "ttft_median_s": 8.404,
+    "ttft_p95_s": 21.544
+   },
+   "outcome": "declined",
+   "proposal": "HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive",
+   "reason": "candidate",
+   "receipt_key": "HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive",
+   "run_id": 1831,
+   "serves": false,
+   "status": "rejected",
+   "tier": "adopt",
+   "until": ""
+  },
+  {
    "candidate": "LiquidAI/LFM2.5-1.2B-Instruct",
    "decided_at": "2026-11-24T01:15:08Z",
    "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 71 lost against 3 gained, p=0.00; comparison 12 on this holdout, so alpha 0.05/12 = 0.0042; dev: not run, dev and holdou",
@@ -913,6 +951,44 @@
    "until": ""
   },
   {
+   "candidate": "unsloth/gemma-4-12b-it-GGUF",
+   "decided_at": "2026-12-01T17:58:53Z",
+   "detail": "code: futility: look 1 at 13/870 holdout cells: 0 gained, 6 lost, conditional power 0.10, alpha 0.0000 of 0.0250 spendable here, no adopt until 857 more case(s) have a cell; under the plan's +0.10 the",
+   "exam": {
+    "about": "family google/gemma-4-12B-it, 12B params, by unsloth",
+    "candidate": "unsloth/gemma-4-12b-it-GGUF",
+    "cases": 152,
+    "first_s": 20.853,
+    "median_s": 3.657,
+    "metrics": {
+     "completion_tokens": 395.6279,
+     "tokens_per_s": 82.1752
+    },
+    "model": "unsloth/gemma-4-12b-it-GGUF",
+    "not_run": "",
+    "pass_rate": 0.684,
+    "passed": 104,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-11-24T06:10:43Z",
+    "served_as": "",
+    "source": "https://huggingface.co/unsloth/gemma-4-12b-it-GGUF",
+    "total": 152,
+    "ttft_median_s": 3.384,
+    "ttft_p95_s": 13.627
+   },
+   "outcome": "declined",
+   "proposal": "unsloth/gemma-4-12b-it-GGUF",
+   "reason": "candidate",
+   "receipt_key": "unsloth/gemma-4-12b-it-GGUF",
+   "run_id": 1835,
+   "serves": false,
+   "status": "rejected",
+   "tier": "adopt",
+   "until": ""
+  },
+  {
    "candidate": "FreedomIntelligence/HuatuoGPT-3-9B",
    "decided_at": "2026-11-28T17:56:48Z",
    "detail": "retracted: cases:extract>1763 is met here",
@@ -1058,44 +1134,6 @@
    "proposal": "HauhauCS/Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced",
    "reason": "reopened",
    "receipt_key": "HauhauCS/Gemma4-26B-A4B-Uncensored-HauhauCS-Balanced",
-   "run_id": null,
-   "serves": false,
-   "status": "screened",
-   "tier": "screen",
-   "until": ""
-  },
-  {
-   "candidate": "HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive",
-   "decided_at": "2026-11-28T17:56:49Z",
-   "detail": "retracted: cases:extract>2106 is met here",
-   "exam": {
-    "about": "family Qwen/Qwen3.5-9B, 9B params, by HauhauCS",
-    "candidate": "HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive",
-    "cases": 152,
-    "first_s": 14.123,
-    "median_s": 14.34,
-    "metrics": {
-     "completion_tokens": 1264.3784,
-     "tokens_per_s": 123.8486
-    },
-    "model": "HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive",
-    "not_run": "",
-    "pass_rate": 0.264,
-    "passed": 34,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-24T06:52:14Z",
-    "served_as": "",
-    "source": "https://huggingface.co/HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive",
-    "total": 129,
-    "ttft_median_s": 8.404,
-    "ttft_p95_s": 21.544
-   },
-   "outcome": "screened",
-   "proposal": "HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive",
-   "reason": "reopened",
-   "receipt_key": "HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive",
    "run_id": null,
    "serves": false,
    "status": "screened",
@@ -3915,44 +3953,6 @@
    "until": ""
   },
   {
-   "candidate": "unsloth/gemma-4-12b-it-GGUF",
-   "decided_at": "2026-11-28T17:56:48Z",
-   "detail": "retracted: cases:extract>2103 is met here",
-   "exam": {
-    "about": "family google/gemma-4-12B-it, 12B params, by unsloth",
-    "candidate": "unsloth/gemma-4-12b-it-GGUF",
-    "cases": 152,
-    "first_s": 20.853,
-    "median_s": 3.657,
-    "metrics": {
-     "completion_tokens": 395.6279,
-     "tokens_per_s": 82.1752
-    },
-    "model": "unsloth/gemma-4-12b-it-GGUF",
-    "not_run": "",
-    "pass_rate": 0.684,
-    "passed": 104,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-24T06:10:43Z",
-    "served_as": "",
-    "source": "https://huggingface.co/unsloth/gemma-4-12b-it-GGUF",
-    "total": 152,
-    "ttft_median_s": 3.384,
-    "ttft_p95_s": 13.627
-   },
-   "outcome": "screened",
-   "proposal": "unsloth/gemma-4-12b-it-GGUF",
-   "reason": "reopened",
-   "receipt_key": "unsloth/gemma-4-12b-it-GGUF",
-   "run_id": null,
-   "serves": false,
-   "status": "screened",
-   "tier": "screen",
-   "until": ""
-  },
-  {
    "candidate": "unsloth/gemma-4-26B-A4B-it-qat-GGUF",
    "decided_at": "2026-11-28T17:56:49Z",
    "detail": "retracted: cases:extract>2116 is met here",
@@ -4798,7 +4798,7 @@
    "until": ""
   }
  ],
- "cursor": 1795955157832127,
+ "cursor": 1796147933103610,
  "events": [
   {
    "at": "2026-09-18T20:46:27Z",
@@ -11699,6 +11699,36 @@
    "reason": "candidate",
    "run_id": 1550,
    "tier": "adopt"
+  },
+  {
+   "at": "2026-12-01T16:39:19Z",
+   "candidate": "llamacpp:Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q4_K_M",
+   "chosen": null,
+   "detail": "code: futility: look 2 at 24/870 holdout cells: 2 gained, 7 lost, conditional power 0.09, alpha 0.0000 of 0.0250 spendable here, no adopt until 845 more case(s) have a cell; under the plan's +0.10 the",
+   "how": "",
+   "id": 1796143159803920,
+   "incumbent": "",
+   "kind": "verdict",
+   "knob": "",
+   "outcome": "declined",
+   "reason": "candidate",
+   "run_id": 1831,
+   "tier": "adopt"
+  },
+  {
+   "at": "2026-12-01T17:58:53Z",
+   "candidate": "llamacpp:gemma-4-12b-it-Q4_K_M",
+   "chosen": null,
+   "detail": "code: futility: look 1 at 13/870 holdout cells: 0 gained, 6 lost, conditional power 0.10, alpha 0.0000 of 0.0250 spendable here, no adopt until 857 more case(s) have a cell; under the plan's +0.10 the",
+   "how": "",
+   "id": 1796147933103610,
+   "incumbent": "",
+   "kind": "verdict",
+   "knob": "",
+   "outcome": "declined",
+   "reason": "candidate",
+   "run_id": 1835,
+   "tier": "adopt"
   }
  ],
  "exams": [
@@ -13784,11 +13814,11 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-12-01T06:20:35Z",
+ "generated_at": "2026-12-01T19:31:15Z",
  "knobs": [],
  "lane": {
-  "cases": 2200,
-  "cases_digest": "31229585f5b31bd3",
+  "cases": 2800,
+  "cases_digest": "681fd79d036b7030",
   "name": "extract",
   "params": {},
   "wanted": false
