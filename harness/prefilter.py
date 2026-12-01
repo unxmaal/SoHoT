@@ -76,6 +76,7 @@ def said(held: tuple[str, str]) -> str:
 def record(conn, held: dict[str, tuple[str, str]]) -> None:
     """Each row left out keeps its place as a queued fetch verdict naming why, which `soh funnel` reads."""
     for name, (kind, why) in held.items():
-        ms.decide_or_skip(conn, name, "queued", tier=ms.FETCH, detail=f"{SAID}{said((kind, why))}"[:600],
-                          reason=_REASON[kind], commit=False)
+        detail = f"{SAID}{said((kind, why))}"[:600]
+        if not ms.restated(conn, name, "queued", ms.FETCH, detail):
+            ms.decide_or_skip(conn, name, "queued", tier=ms.FETCH, detail=detail, reason=_REASON[kind], commit=False)
     conn.commit()

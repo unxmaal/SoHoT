@@ -8,7 +8,7 @@ from harness.commands import measure as measure_cmd
 from harness.commands import screen as screen_cmd
 
 
-def _queueable(store, want: str = "") -> tuple[list[dict], int]:
+def _queueable(store, want: str = "", scored: bool = False) -> tuple[list[dict], int]:
     """The waiting candidates in scope, and how many there are.
 
     SCOPE FIRST, THEN LIMIT. cmd_queue used to fetch `top * 4` rows and filter
@@ -26,7 +26,8 @@ def _queueable(store, want: str = "") -> tuple[list[dict], int]:
     from harness import rank
     from harness import memory_store as ms
 
-    rows = ms.judgeable(store, limit=1_000_000, limit_knob="harness/commands/loop.py:_queueable->ms.judgeable(limit)")
+    rows = ms.judgeable(store, limit=1_000_000, limit_knob="harness/commands/loop.py:_queueable->ms.judgeable(limit)",
+                        **({"scored": True} if scored else {}))
     if want:
         rows = [r for r in rows if methods.serves(r["name"], rank.lane_of(r), want)]
     return rows, len(rows)
