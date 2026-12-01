@@ -22,15 +22,25 @@ bin() {
   return 1
 }
 
-# The lock is a symlink to its holder's pid: created atomically, so a waiter never sees it without one; one stealer at a time. #2216
+# The lock and its steal claim are symlinks to their holder's pid: created atomically, and a dead holder's is reclaimable. #2216 #2218
+dead() {
+  local pid="$1"
+  [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null
+}
+
 locked() {
-  local waited=0 lock="$LOCK" holder
+  local waited=0 lock="$LOCK" steal="$LOCK.steal" holder claimant
   until ln -s "$$" "$lock" 2>/dev/null; do
     holder="$(readlink "$lock" 2>/dev/null)" || holder=""
-    if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null && mkdir "$lock.steal" 2>/dev/null; then
-      [ "$(readlink "$lock" 2>/dev/null)" = "$holder" ] && rm -f "$lock"
-      rmdir "$lock.steal"
-      continue
+    if dead "$holder"; then
+      rmdir "$steal" 2>/dev/null
+      if ln -s "$$" "$steal" 2>/dev/null; then
+        [ "$(readlink "$lock" 2>/dev/null)" = "$holder" ] && rm -f "$lock"
+        rm -f "$steal"
+        continue
+      fi
+      claimant="$(readlink "$steal" 2>/dev/null)" || claimant=""
+      if dead "$claimant" && [ "$(readlink "$steal" 2>/dev/null)" = "$claimant" ]; then rm -f "$steal"; continue; fi
     fi
     [ "$waited" -ge 120 ] && { echo "test-pg: lock held 120 s: $lock" >&2; return 1; }
     sleep 1; waited=$((waited + 1))

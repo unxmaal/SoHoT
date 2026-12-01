@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -16,7 +17,7 @@ SCRIPT = ROOT / "scripts" / "test-pg.sh"
 BASH = "/bin/bash"
 
 CRITICAL = r"""
-eval "$(sed -n '/^locked()/,/^}/p' "$SCRIPT")"
+eval "$(sed -n '/^dead()/,/^}/p;/^locked()/,/^}/p' "$SCRIPT")"
 mkdir() { command mkdir "$@" || return; sleep 3; }
 ln() { command ln "$@" || return; sleep 3; }
 section() {
@@ -45,10 +46,35 @@ def test_a_lock_left_by_a_dead_holder_is_stolen_once_and_the_next_comer_gets_it(
     (tmp_path / "pg").mkdir()
     dead = subprocess.run([BASH, "-c", "echo $$"], text=True, capture_output=True).stdout.strip()
     (tmp_path / "pg" / "lock").symlink_to(dead)
-    prog = f'SCRIPT={SCRIPT}; LOCK={tmp_path}/pg/lock\neval "$(sed -n \'/^locked()/,/^}}/p\' "$SCRIPT")"\nlocked && echo got\n'
+    prog = f'SCRIPT={SCRIPT}; LOCK={tmp_path}/pg/lock\neval "$(sed -n \'/^dead()/,/^}}/p;/^locked()/,/^}}/p\' "$SCRIPT")"\nlocked && echo got\n'
     got = subprocess.run([BASH, "-c", prog], text=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
     assert got.stdout.strip() == "got", got.stderr
     assert not (tmp_path / "pg" / "lock").exists() and not (tmp_path / "pg" / "lock").is_symlink()
+
+
+def test_a_stealer_killed_mid_steal_does_not_wedge_the_next_ensure(tmp_path):
+    pg = tmp_path / "pg"
+    pg.mkdir()
+    dead = subprocess.run([BASH, "-c", "echo $$"], text=True, capture_output=True).stdout.strip()
+    (pg / "lock").symlink_to(dead)
+    load = f'SCRIPT={SCRIPT}; LOCK={pg}/lock\neval "$(sed -n \'/^dead()/,/^}}/p;/^locked()/,/^}}/p\' "$SCRIPT")"\n'
+    slow = load + 'mkdir() { command mkdir "$@" || return; sleep 30; }\nln() { command ln "$@" || return; sleep 30; }\nlocked\n'
+    stealer = subprocess.Popen([BASH, "-c", slow], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(100):
+        if (pg / "lock.steal").exists() or (pg / "lock.steal").is_symlink():
+            break
+        time.sleep(0.1)
+    stealer.kill()
+    stealer.wait()
+    assert (pg / "lock.steal").exists() or (pg / "lock.steal").is_symlink()
+    nxt = subprocess.Popen([BASH, "-c", load + "locked && echo got"], text=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        out, err = nxt.communicate(timeout=20)
+    except subprocess.TimeoutExpired:
+        nxt.kill()
+        nxt.communicate()
+        pytest.fail("ensure waited on the dead stealer's lock.steal")
+    assert out.strip() == "got", err
 
 
 STUB = '#!/bin/sh\necho "$1 $LOCALHARNESS_HOME [$SOHOT_TEST_PG_HOME]" >> "$STUB_LOG"\n'
