@@ -2770,21 +2770,6 @@
    "until": ""
   },
   {
-   "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit,temperature=0",
-   "decided_at": "2026-11-24T01:11:32Z",
-   "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 31 lost against 9 gained, p=0.00; comparison 11 on this holdout, so alpha 0.05/11 = 0.0045; dev: not run, dev and holdou",
-   "exam": null,
-   "outcome": "declined",
-   "proposal": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
-   "reason": "candidate",
-   "receipt_key": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
-   "run_id": 1250,
-   "serves": false,
-   "status": "rejected",
-   "tier": "adopt",
-   "until": ""
-  },
-  {
    "candidate": "mlx-community/Qwen3.5-9B-MLX-4bit",
    "decided_at": "2026-11-25T00:04:56Z",
    "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 62 lost against 6 gained, p=0.00; comparison 16 on this holdout, so alpha 0.05/16 = 0.0031; dev: not run, dev and holdou",
@@ -8767,6 +8752,21 @@
    "proposal": "mistralai/Mistral-7B-Instruct-v0.3",
    "reason": "limit",
    "receipt_key": "mistralai/Mistral-7B-Instruct-v0.3",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit,temperature=0",
+   "decided_at": "2026-12-01T01:23:47Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
+   "reason": "limit",
+   "receipt_key": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
    "run_id": null,
    "serves": false,
    "status": "pending",
@@ -27267,7 +27267,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-01T00:30:37Z",
+ "generated_at": "2026-12-01T01:24:17Z",
  "knobs": [],
  "lane": {
   "cases": 2381,
