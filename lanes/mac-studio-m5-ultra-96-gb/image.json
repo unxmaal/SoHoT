@@ -540,8 +540,8 @@
   },
   {
    "candidate": "mflux:Tongyi-MAI/Z-Image",
-   "decided_at": "2026-12-01T11:27:34Z",
-   "detail": "prefilter: refetch: Tongyi-MAI/Z-Image was downloaded 16.6 h ago (19.1 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
+   "decided_at": "2026-12-01T11:40:54Z",
+   "detail": "prefilter: refetch: Tongyi-MAI/Z-Image was downloaded 16.8 h ago (19.1 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
    "exam": {
     "about": "by Tongyi-MAI",
     "candidate": "mflux/Tongyi-MAI/Z-Image-q8",
@@ -4047,7 +4047,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-12-01T11:28:45Z",
+ "generated_at": "2026-12-01T11:42:06Z",
  "knobs": [],
  "lane": {
   "cases": 584,
