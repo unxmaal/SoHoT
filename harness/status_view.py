@@ -466,6 +466,26 @@ def _closed_lanes(lg: dict, now: float, acts=None) -> str:
     return "".join(out) + "</div></section>"
 
 
+def _bottleneck(b: dict, now: float) -> str:
+    """One row per lane: what stopped it, the rows that affects, what would relieve it, and where the relief is routed. #2248."""
+    out = [f"<section class='panel' data-panel='bottlenecks'><h2>Lane bottlenecks <span class='asof'>as of {_when(b.get('as_of'), now)}</span></h2>"]
+    if b.get("error"):
+        return "".join(out) + f"<p class='head'>{_badge(UNKNOWN)} not read</p></section>"
+    out.append("<div class='ft'>")
+    for r in b.get("lanes") or []:
+        route = r.get("route") or {}
+        link = (f"<a href='{esc(route['url'])}'>holdout growth</a>" if route.get("url") else
+                f"Needs you: {esc(route['key'])}" if route.get("kind") == "needs-you" else "")
+        drafts = "".join(f"<details><summary>issue draft: {esc(d['title'])}</summary><pre>{esc(d['body'])}</pre></details>"
+                         for d in route.get("drafts") or [])
+        more = "".join(f" · also {esc(a['constraint'])} {a['count']}" for a in r.get("also") or [])
+        out.append(f"<div class='fr' data-lane='{esc(r['lane'])}' data-constraint='{esc(r['constraint'])}'>"
+                   f"<span class='fs {'bad' if r['count'] else 'warn'}'>{esc(r['constraint'])}</span><span class='fn'>{esc(r['lane'])}</span>"
+                   f"<span class='fb'>{r['count']} of {r['waiting']} waiting: {esc(r['detail'])} · relief: {esc(r['relief'])}{more}"
+                   f"{' · ' + link if link else ''}{drafts}</span></div>")
+    return "".join(out) + "</div></section>"
+
+
 _DARK = ("--page:#0d0d0d;--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--grid:#2c2c2a;--axis:#383835;"
          "--ring:rgba(255,255,255,.12);--c1:#3987e5;--c2:#d95926;--c3:#199e70;--c4:#c98500;--c5:#d55181;--other:#5a5955")
 CSS = (":root{--page:#f9f9f7;--surface:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--grid:#e1e0d9;--axis:#c3c2b7;"
@@ -645,6 +665,7 @@ def page(r: dict, lines: dict[str, list[str]], now: float | None = None, extra: 
     out.append(_safe("Discovery yield", _yield, r.get("pipeline_yield") or {"error": "not gathered"}, now))
     out.append(_safe("Features", _features, r.get("features") or {"error": "not gathered"}, now, _acts(r, token)))
     out.append(_safe("Closed lanes", _closed_lanes, r.get("lane_gate") or {"error": "not gathered"}, now, _gate_acts(r, token)))
+    out.append(_safe("Lane bottlenecks", _bottleneck, r.get("bottleneck") or {"error": "not gathered"}, now))
     out.append(_safe("Checks", _checks, r["monitor"]))
     out.append(extra)
     out.append(f"</div><script>{REFRESH_JS}</script></body></html>")
