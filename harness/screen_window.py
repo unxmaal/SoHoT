@@ -9,6 +9,7 @@ from harness import cuts, gateway_switch, interactive, memory, node_state, route
 
 DRAIN_S = 120.0
 IDLE_S = 1800.0
+IDLE_ONLY = frozenset({"image"})
 
 
 class Refused(RuntimeError):
@@ -28,21 +29,25 @@ def quiet_s(now: float | None = None, conn=None) -> float:
     return float("inf") if last is None else max(now - last, 0.0)
 
 
-def wanted(need_gb: float | None, now: float | None = None, landing: float = 0.0) -> bool:
-    """Whether a refused load of `need_gb` fits once the pinned set is released, by the memory then free less what a fetch still to land takes: when only the pins hold it back, else when the set sat idle IDLE_S. #2087, #2161, #2202."""
-    if not isinstance(need_gb, (int, float)) or need_gb <= 0:
-        return False
-    if memory.held_back(need_gb):
-        return memory.can_load(need_gb, landing)[0] == "window"
-    room = memory.room_gb() - landing
-    if need_gb <= room + 1e-9 or need_gb > room + memory.pinned_gb() + 1e-9:
-        return False
+def _idle(need_gb: float, now: float | None) -> bool:
     quiet = quiet_s(now)
     if quiet < IDLE_S:
         cuts.cut("sweep_window_idle", f"a {need_gb:.1f} GiB load: the last interactive request ended {quiet:.0f} s ago",
                  value=IDLE_S, kept=0, dropped=1)
         return False
     return True
+
+
+def wanted(need_gb: float | None, now: float | None = None, landing: float = 0.0, modality: str | None = None) -> bool:
+    """Whether a refused load of `need_gb` fits once the pinned set is released, by the memory then free less what a fetch still to land takes: when only the pins hold it back, else when the set sat idle IDLE_S; an IDLE_ONLY modality takes it only then. #2087, #2161, #2202, #2237."""
+    if not isinstance(need_gb, (int, float)) or need_gb <= 0:
+        return False
+    if memory.held_back(need_gb):
+        return memory.can_load(need_gb, landing)[0] == "window" and (modality not in IDLE_ONLY or _idle(need_gb, now))
+    room = memory.room_gb() - landing
+    if need_gb <= room + 1e-9 or need_gb > room + memory.pinned_gb() + 1e-9:
+        return False
+    return _idle(need_gb, now)
 
 
 def still_short(need_gb: float | None) -> str:

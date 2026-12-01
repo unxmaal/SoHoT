@@ -212,6 +212,7 @@ def _screen(monkeypatch, outcome, *, fits=True, fetch_ok=True, limit=5):
     monkeypatch.setattr(screen, "plan", lambda rows, **k: [{**rows[0], "state": screen.READY}])
     monkeypatch.setattr(memory, "check_model", lambda *a, **k: (True, "") if fits else
                         (False, "needs 40.0 GB, only 9.0 GB is safely available"))
+    monkeypatch.setattr(memory, "never_fits", lambda need: "")
     monkeypatch.setattr(memory, "wait_for", lambda *a, **k: "room_gb:>40.0")
     monkeypatch.setattr(memory, "room_gb", lambda: 0.0)
     fetched, released = [], []
