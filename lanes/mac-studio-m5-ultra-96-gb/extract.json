@@ -229,44 +229,6 @@
    "until": ""
   },
   {
-   "candidate": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
-   "decided_at": "2026-11-24T06:15:10Z",
-   "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 52 lost against 9 gained, p=0.00; comparison 14 on this holdout, so alpha 0.05/14 = 0.0036; dev: not run, dev and holdou",
-   "exam": {
-    "about": "family TheOneWhoWill/Coding-Monkey-Gemma, by TheOneWhoWill",
-    "candidate": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
-    "cases": 152,
-    "first_s": 0.489,
-    "median_s": 0.24,
-    "metrics": {
-     "completion_tokens": 6.2449,
-     "tokens_per_s": 22.2782
-    },
-    "model": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
-    "not_run": "",
-    "pass_rate": 0.447,
-    "passed": 68,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-24T06:15:09Z",
-    "served_as": "",
-    "source": "https://huggingface.co/TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
-    "total": 152,
-    "ttft_median_s": 0.193,
-    "ttft_p95_s": 0.26
-   },
-   "outcome": "declined",
-   "proposal": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
-   "reason": "candidate",
-   "receipt_key": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
-   "run_id": 1266,
-   "serves": false,
-   "status": "rejected",
-   "tier": "adopt",
-   "until": ""
-  },
-  {
    "candidate": "bartowski/microsoft_Fara-7B-GGUF",
    "decided_at": "2026-11-23T13:44:35Z",
    "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 109 lost against 2 gained, p=0.00; comparison 7 on this holdout, so alpha 0.05/7 = 0.0071; dev: not run, dev and holdout",
@@ -4326,6 +4288,44 @@
    "proposal": "Qwen/Qwen3-1.7B",
    "reason": "limit",
    "receipt_key": "Qwen/Qwen3-1.7B",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
+   "decided_at": "2026-12-01T06:20:01Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
+   "exam": {
+    "about": "family TheOneWhoWill/Coding-Monkey-Gemma, by TheOneWhoWill",
+    "candidate": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
+    "cases": 152,
+    "first_s": 0.489,
+    "median_s": 0.24,
+    "metrics": {
+     "completion_tokens": 6.2449,
+     "tokens_per_s": 22.2782
+    },
+    "model": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
+    "not_run": "",
+    "pass_rate": 0.447,
+    "passed": 68,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-11-24T06:15:09Z",
+    "served_as": "",
+    "source": "https://huggingface.co/TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
+    "total": 152,
+    "ttft_median_s": 0.193,
+    "ttft_p95_s": 0.26
+   },
+   "outcome": "queued",
+   "proposal": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
+   "reason": "limit",
+   "receipt_key": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
    "run_id": null,
    "serves": false,
    "status": "pending",
@@ -13784,7 +13784,7 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-12-01T05:40:23Z",
+ "generated_at": "2026-12-01T06:20:35Z",
  "knobs": [],
  "lane": {
   "cases": 2200,
