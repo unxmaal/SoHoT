@@ -710,6 +710,24 @@ def can_load(need_gb: float | None, landing: float = 0.0, free: float | None = N
     return "never", held_back(need_gb) or why
 
 
+def ceiling_needed_gb(need_gb: float) -> float:
+    """The GPU ceiling `need_gb` would load under, with the pinned set released and nothing else resident. #2237."""
+    from harness import containers
+    return need_gb + containers.vm_gb() + measured_reserve_gb()
+
+
+def never_fits(need_gb: float | None) -> str:
+    """Why `need_gb` could not load here with the pinned set released and nothing else resident, '' when it could: the ceiling less the Docker VM and the system reserve. #2237."""
+    if not isinstance(need_gb, (int, float)) or need_gb <= 0:
+        return ""
+    from harness import containers
+    most = ceiling_gb() - containers.vm_gb() - measured_reserve_gb()
+    if need_gb <= most + 1e-9:
+        return ""
+    return (f"needs {need_gb:.1f} GiB but at most {max(most, 0.0):.1f} GiB can ever load here ({ceiling_gb():.1f} GiB GPU ceiling "
+            f"less {measured_reserve_gb():.1f} GiB reserved and {containers.vm_gb():.1f} GiB Docker VM), with nothing else resident")
+
+
 def room_gb() -> float:
     """What fits() would budget here now with nothing resident: the quantity `room_gb:>n` reads. #928."""
     return budget_gb(available_gb(), ceiling_gb() - held_gb(), 0.0, measured_reserve_gb())
