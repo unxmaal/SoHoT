@@ -67,6 +67,8 @@ NOT_GATING = {
                                             "and a draw with too few distinct answers is redrawn (#603)",
     "evals/importers/agent_synth.py:BASE": "the item index where the hard read kinds begin; items before it keep the "
                                            "draws they always had, and no source row is dropped (#2182)",
+    "evals/importers/extract_synth.py:BASE": "the item index where the label-after families begin; items before it keep "
+                                             "the draws they always had, and no source row is dropped (#2221)",
     "evals/importers/retrieval_synth.py:ATTEMPTS": "redraws of one corpus before the generator refuses; it raises, it "
                                                    "never changes a case (#2182)",
     "evals/importers/pii_synth.py:EXTENDED_FROM": "the item index where the added pools begin; it only orders the draws and "
