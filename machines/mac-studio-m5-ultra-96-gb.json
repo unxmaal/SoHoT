@@ -82,12 +82,12 @@
   }
  ],
  "export_version": 4,
- "generated_at": "2026-12-01T13:29:00Z",
+ "generated_at": "2026-12-01T14:02:26Z",
  "lanes": [
   {
    "adopted": true,
    "adopted_how": "by-hand",
-   "age_days": 4.13,
+   "age_days": 4.15,
    "comparison": [
     {
      "about": "",
@@ -488,7 +488,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 2.03,
+   "age_days": 2.05,
    "comparison": [
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -3004,15 +3004,15 @@
    "pass_rate": 0.93,
    "passed": 399,
    "real_use": {
-    "completion_tokens": 3371,
+    "completion_tokens": 3383,
     "error_rate": 0.0,
     "errors": 0,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 64795,
-    "requests": 1217,
+    "prompt_tokens": 64897,
+    "requests": 1223,
     "tool_calls": 0,
     "ttft_p50": 1.4697,
     "ttft_p95": 9.0433
@@ -3029,7 +3029,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 6.51,
+   "age_days": 6.53,
    "comparison": [
     {
      "about": "4B params, 4bit, by mlx-community",
@@ -3753,7 +3753,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 4.1,
+   "age_days": 4.12,
    "comparison": [
     {
      "about": "30B (3B active) params, 4bit, by mlx-community",
@@ -4545,7 +4545,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 3.82,
+   "age_days": 3.84,
    "comparison": [
     {
      "about": "",
@@ -4759,7 +4759,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 29.25,
+   "age_days": 29.27,
    "comparison": [
     {
      "about": "",
@@ -4902,7 +4902,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 3.14,
+   "age_days": 3.16,
    "comparison": [
     {
      "about": "9B params",
@@ -5716,15 +5716,15 @@
    "pass_rate": 0.0,
    "passed": 0,
    "real_use": {
-    "completion_tokens": 23898,
+    "completion_tokens": 23922,
     "error_rate": 0.0,
     "errors": 0,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 142564,
-    "requests": 1995,
+    "prompt_tokens": 142630,
+    "requests": 1997,
     "tool_calls": 0,
     "ttft_p50": 0.5816390514373779,
     "ttft_p95": 0.5816390514373779
@@ -5741,7 +5741,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 1.73,
+   "age_days": 1.75,
    "comparison": [
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -6312,7 +6312,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 1.43,
+   "age_days": 1.45,
    "comparison": [
     {
      "about": "",
@@ -6631,7 +6631,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 2.89,
+   "age_days": 2.91,
    "comparison": [
     {
      "about": "",
@@ -6801,7 +6801,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 2.69,
+   "age_days": 2.71,
    "comparison": [
     {
      "about": "",
@@ -7190,7 +7190,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 5.9,
+   "age_days": 5.93,
    "comparison": [
     {
      "about": "7B params, Q4_K_M, by bartowski",
@@ -7539,15 +7539,15 @@
    "pass_rate": 0.003,
    "passed": 1,
    "real_use": {
-    "completion_tokens": 165678,
+    "completion_tokens": 165872,
     "error_rate": 0.0,
     "errors": 0,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 75186,
-    "requests": 1709,
+    "prompt_tokens": 75274,
+    "requests": 1711,
     "tool_calls": 0,
     "ttft_p50": null,
     "ttft_p95": null
@@ -7564,7 +7564,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 2.56,
+   "age_days": 2.59,
    "comparison": [
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -9195,7 +9195,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 2.61,
+   "age_days": 2.63,
    "comparison": [
     {
      "about": "family Qwen/Qwen3.6-27B, 27B params, by Jackrong",
@@ -11337,15 +11337,15 @@
    "pass_rate": 0.91,
    "passed": 1366,
    "real_use": {
-    "completion_tokens": 56263,
+    "completion_tokens": 56279,
     "error_rate": 0.0,
     "errors": 0,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 913510,
-    "requests": 2308,
+    "prompt_tokens": 920656,
+    "requests": 2316,
     "tool_calls": 0,
     "ttft_p50": 1.7548859119415283,
     "ttft_p95": 15.910609006881714
@@ -11362,7 +11362,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 2.6,
+   "age_days": 2.62,
    "comparison": [
     {
      "about": "0.6B params",
@@ -11849,7 +11849,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 3.13,
+   "age_days": 3.15,
    "comparison": [
     {
      "about": "",
@@ -12142,7 +12142,7 @@
   "first_seen": "2026-10-05T19:28:52Z",
   "hw_model": "Mac17,15",
   "label": "Mac Studio M5 Ultra 96 GB",
-  "last_seen": "2026-12-01T13:28:53Z",
+  "last_seen": "2026-12-01T14:02:12Z",
   "memory_gb": 96.0,
   "os": "macOS 27.2",
   "runtimes": [
@@ -12453,7 +12453,7 @@
       "2026-11-28": 298825.0,
       "2026-11-29": 96946.0,
       "2026-11-30": 4789.0,
-      "2026-12-01": 134739.0
+      "2026-12-01": 191650.0
      },
      "Edit": {
       "2026-09-03": 159.0,
@@ -12752,7 +12752,7 @@
       "2026-11-27": 23874.0,
       "2026-11-28": 9417.0,
       "2026-11-29": 7850.0,
-      "2026-12-01": 2310.0
+      "2026-12-01": 13868.0
      },
      "mcm-engine search": {
       "2026-09-03": 6017.0,
@@ -12835,7 +12835,7 @@
       "2026-11-28": 75346.0,
       "2026-11-29": 44768.0,
       "2026-11-30": 6368.0,
-      "2026-12-01": 42227.0
+      "2026-12-01": 50313.0
      },
      "other": {
       "2026-09-03": 1399.0,
@@ -12918,7 +12918,7 @@
       "2026-11-28": 16024.0,
       "2026-11-29": 3155.0,
       "2026-11-30": 918.0,
-      "2026-12-01": 4280.0
+      "2026-12-01": 5877.0
      }
     },
     "title": "Tool-result tokens into Claude's context",
@@ -12953,7 +12953,7 @@
       "2026-11-27": "18 accepted, 12 rejected, 123 unknown, 0 pending",
       "2026-11-28": "10 accepted, 1 rejected, 30 unknown, 0 pending",
       "2026-11-29": "3 accepted, 3 rejected, 2 unknown, 0 pending",
-      "2026-12-01": "1 accepted, 2 rejected, 0 unknown, 45 pending"
+      "2026-12-01": "2 accepted, 2 rejected, 0 unknown, 50 pending"
      }
     },
     "note": "Share of closed outcomes, reported or inferred from the caller's transcript, that were accepted rather than rejected.",
@@ -12985,7 +12985,7 @@
       "2026-11-27": 0.6,
       "2026-11-28": 0.9091,
       "2026-11-29": 0.5,
-      "2026-12-01": 0.3333
+      "2026-12-01": 0.5
      }
     },
     "title": "Delegation acceptance by lane",
