@@ -82,6 +82,7 @@ NOT_GATING = {
                                                 "cases set theirs; the runner scales it by agent_steps_scale (#603)",
     "evals/importers/code_synth.py:LONG_FROM": "the item index where the long pipelines begin; it only orders the draws and drops no source row (#2195) (#<issue>)",
     "evals/importers/pii_synth.py:TARGETED_FROM": "the item index where the targeted pools begin; it only orders the draws and drops no source row (#2222)",
+    "evals/importers/tts_synth.py:EXTENDED_FROM": "the item index where the ordinal, decimal and grouped kinds begin; it only orders the draws and every case drawn is written (#2224)",
 }
 
 NEVER_CUTS = {
