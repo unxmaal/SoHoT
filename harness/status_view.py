@@ -120,6 +120,9 @@ def _discovery(disc: dict, now: float):
         return BAD, "no screen " + (f"in {ago(t, now).removesuffix(' ago')}" if t else "ever") + f" · {sp['waiting']} waiting", t
     if disc.get("overdue"):
         return WARN, "overdue" + nxt, disc.get("finished")
+    dead = (disc.get("feeds") or {}).get("dead") or []
+    if dead:
+        return WARN, f"{len(dead)} feed(s) dead: " + ", ".join(f["name"] for f in dead[:3]), disc.get("finished")
     if not st:
         return UNKNOWN, "no heartbeat" + nxt, None
     if st == "finished":
