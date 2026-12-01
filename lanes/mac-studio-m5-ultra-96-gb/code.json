@@ -1507,21 +1507,6 @@
    "until": "plan:model-dense"
   },
   {
-   "candidate": "bartowski/FrogNano-4B-2609-GGUF",
-   "decided_at": "2026-11-24T00:22:00Z",
-   "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 49 lost against 5 gained, p=0.00; comparison 10 on this holdout, so alpha 0.05/10 = 0.0050; dev: not run, dev and holdou",
-   "exam": null,
-   "outcome": "declined",
-   "proposal": "bartowski/FrogNano-4B-2609-GGUF",
-   "reason": "candidate",
-   "receipt_key": "bartowski/FrogNano-4B-2609-GGUF",
-   "run_id": 1247,
-   "serves": false,
-   "status": "rejected",
-   "tier": "adopt",
-   "until": ""
-  },
-  {
    "candidate": "bartowski/Ornith-1.5-35B-A3B-GGUF",
    "decided_at": "2026-11-29T12:25:57Z",
    "detail": "code: futility: look 25 at 279/726 holdout cells: 4 gained, 20 lost, conditional power 0.08, alpha 0.0000 of 0.0250 spendable here, no adopt until 399 more case(s) have a cell; under the plan's +0.10 ",
@@ -2030,36 +2015,6 @@
    "status": "rejected",
    "tier": "screen",
    "until": "limit:screen_cases>6"
-  },
-  {
-   "candidate": "llamacpp:FrogNano-4B-2609-Q4_K_M",
-   "decided_at": "2026-11-24T00:22:00Z",
-   "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 49 lost against 5 gained, p=0.00; comparison 10 on this holdout, so alpha 0.05/10 = 0.0050; dev: not run, dev and holdou",
-   "exam": null,
-   "outcome": "declined",
-   "proposal": "bartowski/FrogNano-4B-2609-GGUF",
-   "reason": "candidate",
-   "receipt_key": "llamacpp:FrogNano-4B-2609-Q4_K_M",
-   "run_id": 1247,
-   "serves": false,
-   "status": "rejected",
-   "tier": "adopt",
-   "until": ""
-  },
-  {
-   "candidate": "llamacpp:FrogNano-4B-2609-Q4_K_M,temperature=0",
-   "decided_at": "2026-11-24T00:22:00Z",
-   "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 49 lost against 5 gained, p=0.00; comparison 10 on this holdout, so alpha 0.05/10 = 0.0050; dev: not run, dev and holdou",
-   "exam": null,
-   "outcome": "declined",
-   "proposal": "bartowski/FrogNano-4B-2609-GGUF",
-   "reason": "candidate",
-   "receipt_key": "llamacpp:FrogNano-4B-2609-Q4_K_M",
-   "run_id": 1247,
-   "serves": false,
-   "status": "rejected",
-   "tier": "adopt",
-   "until": ""
   },
   {
    "candidate": "llamacpp:Holo-3.1-0.8B.Q4_K_M",
@@ -8218,6 +8173,21 @@
    "until": ""
   },
   {
+   "candidate": "bartowski/FrogNano-4B-2609-GGUF",
+   "decided_at": "2026-12-01T00:30:07Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "bartowski/FrogNano-4B-2609-GGUF",
+   "reason": "limit",
+   "receipt_key": "bartowski/FrogNano-4B-2609-GGUF",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
    "candidate": "bartowski/endless-frontier_BigBang-v1-GGUF",
    "decided_at": "2026-11-30T18:25:55Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
@@ -8331,6 +8301,36 @@
    "proposal": "jackjusko/Qwen3.5-2B-RCOL",
    "reason": "limit",
    "receipt_key": "jackjusko/Qwen3.5-2B-RCOL",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "llamacpp:FrogNano-4B-2609-Q4_K_M",
+   "decided_at": "2026-12-01T00:30:07Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "bartowski/FrogNano-4B-2609-GGUF",
+   "reason": "limit",
+   "receipt_key": "llamacpp:FrogNano-4B-2609-Q4_K_M",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "llamacpp:FrogNano-4B-2609-Q4_K_M,temperature=0",
+   "decided_at": "2026-12-01T00:30:07Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 29 more holdout cases (755 in all, 726 here); soh lane-gate open code overrides for a while",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "bartowski/FrogNano-4B-2609-GGUF",
+   "reason": "limit",
+   "receipt_key": "llamacpp:FrogNano-4B-2609-Q4_K_M",
    "run_id": null,
    "serves": false,
    "status": "pending",
@@ -27267,7 +27267,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-01T00:03:42Z",
+ "generated_at": "2026-12-01T00:30:37Z",
  "knobs": [],
  "lane": {
   "cases": 2381,
