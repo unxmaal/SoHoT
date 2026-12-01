@@ -6,10 +6,10 @@ import time
 from harness import lanes
 
 #: Constraint kinds in the order a candidate meets them; the tie-break when two bind the same number of rows.
-GATE, SLOTS, RUNNER, HAND, MEMORY, FETCH, FAMILY, INSPECT, UNSCREENED, DEAD, NONE = (
+GATE, SLOTS, RUNNER, HAND, MEMORY, FETCH, DEMOTED, INSPECT, UNSCREENED, DEAD, NONE = (
     "closed gate", "measure slots full", "runner gap", "runs by hand", "memory", "fetch budget", "demoted family",
     "waiting on inspect", "ready, not pulled", "dead source", "no candidates")
-ORDER = (GATE, SLOTS, RUNNER, HAND, MEMORY, FETCH, FAMILY, INSPECT, UNSCREENED, DEAD, NONE)
+ORDER = (GATE, SLOTS, RUNNER, HAND, MEMORY, FETCH, DEMOTED, INSPECT, UNSCREENED, DEAD, NONE)
 NEEDS_YOU = "feed-dead-"
 SHOWN = 5
 
@@ -59,9 +59,9 @@ def _queue(conn, row: dict, held: dict) -> tuple[str, str, str]:
             return RUNNER, f"{runner}: {fmt}", text
         if kind == prefilter.WINDOW:
             return MEMORY, "", text
-        if kind == prefilter.FAMILY:
-            return FAMILY, "", text
-        return FETCH, "", text
+        if kind in (prefilter.DEPENDENCY, prefilter.REFETCH):
+            return FETCH, "", text
+        return DEMOTED, "", text
     need = memory.wait_need(row.get("until") or "")
     if need:
         state, said = memory.can_load(float(need))
@@ -111,7 +111,7 @@ def _causes(conn, lane: str, rows: list[dict], held: dict, wip: dict | None) -> 
             c["relief"] = "the fetch window or disk floor passing; see detail"
         elif kind == INSPECT:
             c["relief"] = "inspect answering for them"
-        elif kind == FAMILY:
+        elif kind == DEMOTED:
             c["relief"] = "the family's standing recovering"
         out.append(c)
     return sorted(out, key=lambda c: (-c["count"], ORDER.index(c["constraint"])))
