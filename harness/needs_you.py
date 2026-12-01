@@ -241,6 +241,13 @@ def _discovery(r: dict, held: bool) -> list[dict]:
                         since=sp_.get("last_run_at"), source="discovery", fix=on,
                         line=f"discovery screens nothing: no screen or measure since {sp._t(sp_.get('last_run_at'))} "
                              f"while {sp_['waiting']} candidate(s) wait"))
+    if sp.decision_stalled(sp_) and not held:
+        last = sp_.get("last_decision_at")
+        why = (f"{sp_['cycles_since']} discovery cycle(s) finished since the last verdict that was not queued (last "
+               f"{sp._t(last)})")
+        out.append(cond("discovery-no-decision", "Discovery decides nothing", why, since=last, source="discovery",
+                        none="the lane gate, runner gaps or memory hold every candidate: soh lane-gate status, soh funnel",
+                        line=f"discovery decides nothing: {why}"))
     for f in (d.get("feeds") or {}).get("dead") or []:
         why = f"{f['failures']} reads in a row failed: {f['last_error']}"[:300]
         out.append(cond(f"feed-dead-{f['name']}", f"Discovery source {f['name']} is dead", why,
