@@ -18,7 +18,7 @@ def _queued(conn) -> list[dict]:
     """Every queued candidate with the card facts and the verdict that queued it, as fetching.queued and the prefilter read them."""
     return [dict(r) for r in conn.execute("""
         SELECT p.id, p.name, p.resolved, p.kind, p.lane, p.registry, p.attaches_to, p.runtime_needed, p.model_type,
-               p.library, p.card_tags, p.size_bytes, p.state AS outcome, st.tier AS tier, st.reason AS reason,
+               p.library, p.card_tags, p.size_bytes, p.lane_source, p.state AS outcome, st.tier AS tier, st.reason AS reason,
                st.detail AS detail, st.until AS until
           FROM proposals p LEFT JOIN verdicts st ON st.id = p.state_verdict_id
          WHERE p.state = 'queued' ORDER BY p.id""")]
@@ -154,12 +154,17 @@ def _lane_row(conn, lane: str, rows: list[dict], held: dict, gate: dict, wip: di
 
 def report(conn, now: float | None = None, gate: dict | None = None) -> dict:
     """One row per lane: the constraint binding it now, the rows it affects, what relieves it; every constraint read from the code that enforces it."""
-    from harness import lane_gate, prefilter, wip
+    from harness import lane_gate, prefilter, unlaned, wip
     now = time.time() if now is None else now
     gate = gate if gate is not None else lane_gate.status(conn, now)
     every = _queued(conn)
     by_lane: dict[str, list[dict]] = {}
+    set_aside: dict[str, int] = {}
     for r in every:
+        if unlaned.settled(r):
+            key = str(r["lane_source"]).removeprefix(unlaned.NONE)
+            set_aside[key] = set_aside.get(key, 0) + 1
+            continue
         by_lane.setdefault(lanes.canonical(r["lane"]), []).append(r)
     shut = {g["lane"] for g in (gate.get("closed") or [])} | {g["lane"] for g in (gate.get("down") or [])}
     open_rows = [r for lane, rs in by_lane.items() if lane and lane not in shut for r in rs]
@@ -171,7 +176,7 @@ def report(conn, now: float | None = None, gate: dict | None = None) -> dict:
         mine[r["state"]] = mine.get(r["state"], 0) + r["n"]
     names = [lane for lane in dict.fromkeys([*lanes.ALL, *by_lane]) if lane]
     return {"lanes": [_lane_row(conn, lane, by_lane.get(lane, []), held, gate, used, states) for lane in sorted(names)],
-            "unlaned": len(by_lane.get("", [])), "as_of": now}
+            "unlaned": len(by_lane.get("", [])), "settled": set_aside, "as_of": now}
 
 
 def line(r: dict) -> str:
