@@ -123,6 +123,9 @@ def _discovery(disc: dict, now: float):
         return BAD, f"no verdict in {sp['cycles_since']} cycles", t
     if disc.get("overdue"):
         return WARN, "overdue" + nxt, disc.get("finished")
+    dead = (disc.get("feeds") or {}).get("dead") or []
+    if dead:
+        return WARN, f"{len(dead)} feed(s) dead: " + ", ".join(f["name"] for f in dead[:3]), disc.get("finished")
     if not st:
         return UNKNOWN, "no heartbeat" + nxt, None
     if st == "finished":
@@ -454,14 +457,35 @@ def _closed_lanes(lg: dict, now: float, acts=None) -> str:
                    f" · marked <time title='{stamp(d['at'])}'>{esc(ago(d['at'], now))}</time> · a passing reverify clears it</span>"
                    + (f"<span class='fa'>{acts(d['lane'])}</span>" if acts else "") + "</div>")
     for g, anyway in rows:
-        need = ("no holdout size reaches it" if g.get("more_holdout") is None else
-                f"needs {g['more_holdout']} more holdout cases ({g['more_cases']} lane cases)")
+        need = f"lacks {g['lacks']}" if g.get("lacks") else (
+            "no holdout size reaches it" if g.get("more_holdout") is None else
+            f"needs {g['more_holdout']} more holdout cases ({g['more_cases']} lane cases)")
         gain = f"+{g['effect']:.2f}" if g.get("unit", "per cell") == "per cell" else f"-{g['effect']:.2f} {esc(g['unit'])}"
         until = f" · open anyway until <time title='{stamp(g['until'])}'>{esc(ago(g['until'], now))}</time>" if anyway else ""
         out.append(f"<div class='fr' data-lane='{esc(g['lane'])}'><span class='fs {'warn' if anyway else 'bad'}'>"
                    f"{'open anyway' if anyway else 'closed'}</span><span class='fn'>{esc(g['lane'])}</span>"
                    f"<span class='fb'>power {g['power']:.2f} at {gain}, {esc(need)}{until}</span>"
                    + (f"<span class='fa'>{acts(g['lane'])}</span>" if acts else "") + "</div>")
+    return "".join(out) + "</div></section>"
+
+
+def _bottleneck(b: dict, now: float) -> str:
+    """One row per lane: what stopped it, the rows that affects, what would relieve it, and where the relief is routed. #2248."""
+    out = [f"<section class='panel' data-panel='bottlenecks'><h2>Lane bottlenecks <span class='asof'>as of {_when(b.get('as_of'), now)}</span></h2>"]
+    if b.get("error"):
+        return "".join(out) + f"<p class='head'>{_badge(UNKNOWN)} not read</p></section>"
+    out.append("<div class='ft'>")
+    for r in b.get("lanes") or []:
+        route = r.get("route") or {}
+        link = (f"<a href='{esc(route['url'])}'>holdout growth</a>" if route.get("url") else
+                f"Needs you: {esc(route['key'])}" if route.get("kind") == "needs-you" else "")
+        drafts = "".join(f"<details><summary>issue draft: {esc(d['title'])}</summary><pre>{esc(d['body'])}</pre></details>"
+                         for d in route.get("drafts") or [])
+        more = "".join(f" · also {esc(a['constraint'])} {a['count']}" for a in r.get("also") or [])
+        out.append(f"<div class='fr' data-lane='{esc(r['lane'])}' data-constraint='{esc(r['constraint'])}'>"
+                   f"<span class='fs {'bad' if r['count'] else 'warn'}'>{esc(r['constraint'])}</span><span class='fn'>{esc(r['lane'])}</span>"
+                   f"<span class='fb'>{r['count']} of {r['waiting']} waiting: {esc(r['detail'])} · relief: {esc(r['relief'])}{more}"
+                   f"{' · ' + link if link else ''}{drafts}</span></div>")
     return "".join(out) + "</div></section>"
 
 
@@ -644,6 +668,7 @@ def page(r: dict, lines: dict[str, list[str]], now: float | None = None, extra: 
     out.append(_safe("Discovery yield", _yield, r.get("pipeline_yield") or {"error": "not gathered"}, now))
     out.append(_safe("Features", _features, r.get("features") or {"error": "not gathered"}, now, _acts(r, token)))
     out.append(_safe("Closed lanes", _closed_lanes, r.get("lane_gate") or {"error": "not gathered"}, now, _gate_acts(r, token)))
+    out.append(_safe("Lane bottlenecks", _bottleneck, r.get("bottleneck") or {"error": "not gathered"}, now))
     out.append(_safe("Checks", _checks, r["monitor"]))
     out.append(extra)
     out.append(f"</div><script>{REFRESH_JS}</script></body></html>")
