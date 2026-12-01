@@ -364,6 +364,11 @@ def _flow(fl: dict, now: float, needs: list) -> str:
         items = "".join(f"<li data-refused='{esc(x['repo'])}'>{esc(x['repo'])}, {x['gib']:g} GiB, asked for by {esc(x['via'] or '?')}</li>" for x in ref["rows"])
         rows.append(f"<li class='rf' data-refused-n='{ref['n']}'><details><summary>{ref['n']} model(s) refused a second download within "
                     f"{refetch.REFETCH_WINDOW_S / 3600:g} h, {ref['gib']:g} GiB not refetched</summary><ul>{items}</ul></details></li>")
+    eg = fl.get("egress") or {}
+    if eg.get("windows"):
+        used = ", ".join(f"{w['name']} {w['used']:g} of {w['cap']:g} GiB ({w['pct']}%)" for w in eg["windows"])
+        rows.append(f"<li class='eg' data-egress='{'stopped' if eg.get('stopped') else 'ok'}'>Hugging Face downloads: {esc(used)}"
+                    + (f"; {esc(eg['stopped'])}" if eg.get("stopped") else "") + f"{link('', [f'egress-{w['name'].replace(' ', '')}' for w in eg['windows']] + ['egress-stopped'])}</li>")
     out.append(f"<ul class='fl'>{''.join(rows)}</ul>" if rows else "<p class='nn'>No repeats and no leaks.</p>")
     return "".join(out) + "</section>"
 

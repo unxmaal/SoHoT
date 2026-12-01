@@ -11,7 +11,7 @@ from pathlib import Path
 from harness import cuts, download_state, downloads, knobs
 from harness import memory_store as ms
 from harness import rank
-from harness import lanes, reasons, refetch, screen, variants
+from harness import egress, lanes, reasons, refetch, screen, variants
 
 GIB = 1024 ** 3
 #: Room a download leaves above the deploy's own floor (env.HF_MIN_FREE_GB), so discovery never blocks a deploy. #2011.
@@ -34,6 +34,14 @@ class NoRoom(FetchError):
 
 class Refetch(FetchError):
     """The repo landed within the refetch window and no verdict was written since. #2161."""
+
+
+class Capped(FetchError):
+    """The 24 h or 30 d download cap is full, or Hugging Face stopped the day: it waits, a fact about our egress. #2245."""
+
+    def __init__(self, hold):
+        super().__init__(hold.why)
+        self.hold = hold
 
 
 class Unloadable(FetchError):
@@ -507,7 +515,7 @@ def _download(repo, snapshot, listing, hf_download, text, conn, require_weights,
                 raise Unloadable(str(exc)) from exc
         if snapshot is None:
             from huggingface_hub import snapshot_download as snapshot
-        with downloads.store(conn) as c:
+        with downloads.store(conn) as c, egress.watching(c, repo, taken or 0):
             rid = downloads.start(c, repo, downloads.HUB, downloads.hub_dir(repo), reason=download_state.REFETCH)
             try:
                 # Only the variant inspect sized, not every copy the repo holds. #947.
@@ -521,6 +529,8 @@ def _download(repo, snapshot, listing, hf_download, text, conn, require_weights,
         return where
     except FetchError:
         raise
+    except egress.Held as exc:
+        raise Capped(exc.hold) from exc
     except Exception as exc:  # noqa: BLE001
         raise FetchError(str(exc)[:200]) from exc
 
@@ -620,7 +630,7 @@ def _fetch_needs(name: str, needs: list[str], *, bases: list[str], sizer, free: 
             done.append({"repo": dep, "ok": False, "why": why,
                          **({"deferred": True} if isinstance(exc, FetchDeferred) else {})})
             waiting = waiting or (reasons.HARNESS, why)
-            if isinstance(exc, FetchDeferred):
+            if isinstance(exc, (FetchDeferred, Capped)):
                 return done, spent_now, waiting
         else:
             spent_now += size
@@ -676,17 +686,20 @@ def _refusal(conn, row: dict) -> dict | None:
     return None
 
 
-def _budget(conn, repo: str, via: str, owner: str = "") -> None:
-    """Raise Refetch when `repo` landed within the window and no verdict was written since. #2161."""
+def _budget(conn, repo: str, via: str, owner: str = "", size: int = 0) -> None:
+    """Raise Refetch when `repo` landed within the window and no verdict was written since, Capped when `size` more bytes pass a download cap. #2161, #2245."""
     why = refetch.refusal(conn, repo, via, owner)
     if why:
         raise Refetch(why)
+    hold = egress.refusal(conn, size)
+    if hold:
+        raise Capped(hold)
 
 
 def _land(conn, name: str, card: dict, *, snapshot=None, listing=None, hf_download=None, free=None, floor=None,
           refresh: bool = True, via: str = "fetch") -> str:
     """Download `name` the way its lane's runner loads it and tell the router of a new GGUF; the path. #2015."""
-    _budget(conn, name, via)
+    _budget(conn, name, via, size=int(card.get("size_bytes") or 0))
     refetch.clear(name)
     text = lanes.canonical(card.get("lane") or "") in lanes.GGUF_SERVED
     where = download(name, snapshot=snapshot, listing=listing, hf_download=hf_download, text=text, conn=conn,
@@ -710,7 +723,7 @@ def _needs(conn, name: str, *, free, floor, snapshot=None, refresh: bool = True,
         sizer = ins.hf_size
 
     def fetch(dep: str) -> str:
-        _budget(conn, dep, f"{name}'s dependency", name)
+        _budget(conn, dep, f"{name}'s dependency", name, size=int(sizer(dep) or 0))
         refetch.clear(dep)
         return download(dep, snapshot=snapshot, conn=conn, refresh=refresh)
     return _fetch_needs(name, [m for m in requires(name, conn) if not have(m, conn)],
@@ -771,6 +784,11 @@ def for_test(conn, row: dict, *, snapshot=None, listing=None, hf_download=None, 
         return _refused(conn, row, "declined", str(exc), reason=reasons.CANDIDATE)
     except NoRoom as exc:
         return _refused(conn, row, "queued", str(exc), reason=reasons.MACHINE)
+    except Capped as exc:
+        # Our egress cap is not an answer about the candidate: it waits, recorded as a limit. #2245.
+        h = exc.hold
+        return _refused(conn, row, "queued", str(exc), reason=reasons.LIMIT,
+                        until=f"limit:{knobs.limit(h.limit, h.cap_gib, 'GiB')}" if h.limit else "")
     except FetchError as exc:
         return {"repo": name, "ok": False, "why": str(exc)}
     # Where it landed is a downloads row, not this verdict's run_path. #411.

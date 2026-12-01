@@ -14,6 +14,10 @@ KNOBS = [
     _k("download_cap", ["harness/fetching.py:MAX_DOWNLOAD"],
        [20 * GIB, 40 * GIB, 60 * GIB, 120 * GIB], limit="download_gib", unit="GiB", scale=GIB,
        note="the largest download one fetch may take"),
+    _k("egress_day", ["harness/egress.py:DAY_CAP_BYTES"], [256 * GIB, 512 * GIB, 1024 * GIB, 2048 * GIB], limit="egress_day_gib",
+       unit="GiB", scale=GIB, note="the most any 24 h window may download from Hugging Face; a candidate over it waits (#2245)"),
+    _k("egress_month", ["harness/egress.py:MONTH_CAP_BYTES"], [4096 * GIB, 8192 * GIB, 16384 * GIB, 24576 * GIB], limit="egress_month_gib",
+       unit="GiB", scale=GIB, note="the most any 30 d window may download from Hugging Face, which warned on 2026-12-01 that the account neared its quota (#2245)"),
     _k("memory_ceiling", ["harness/inspect.py:MEMORY_CEILING", "harness/inspect.py:MEMORY_CEILING_RAM_GB"],
        [8 * GIB, 16 * GIB, 22 * GIB, 32 * GIB, 96 * GIB], limit="ceiling_gb", unit="GiB", predicate=MACHINE,
        scale=GIB, probe="memory_ceiling",
@@ -33,6 +37,9 @@ KNOBS = [
 ]
 
 NOT_GATING = {
+    "harness/egress.py:ALERT_AT": "the fill at which a Needs-you line is raised; it raises a line and refuses no download (#2245)",
+    "harness/egress.py:DAY_S": "the 24 h the day cap counts over, as the issue names it; the cap egress_day is the knob (#2245)",
+    "harness/egress.py:MONTH_S": "the 30 d the month cap counts over, as the issue names it; the cap egress_month is the knob (#2245)",
     "harness/inspect.py:Fit.ceiling": "the ceiling decide() judged against, recorded on the verdict; its default 0 means none (#880)",
     "harness/torch_device.py:MAX_HEADER": "refuses a safetensors header past 64 MiB as unreadable; no dtype choice or run gates on it (#1013)",
     "harness/variants.py:LORA_FRACTION": "tells an add-on file from a checkpoint in one listing; no size, run or machine gates on it (#947)",

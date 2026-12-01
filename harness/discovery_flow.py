@@ -5,7 +5,7 @@ import json
 from collections import Counter, defaultdict
 from datetime import datetime
 
-from harness import refetch
+from harness import egress, refetch
 
 WINDOW_S = 7 * 86400.0
 GIB = float(1 << 30)
@@ -239,4 +239,4 @@ def gather(conn, now: float, window_s: float = WINDOW_S) -> dict:
                       f"({again['n']} download(s) of {again['repos']} repo(s) already fetched): Hugging Face warns of an egress quota"})
     return {"since": since, "until": now, "cycle": next((s["cycle"] for s in reversed(steps) if s["cycle"]), ""),
             "nodes": nodes, "edges": edges, "leaks": leaks, "wip": wip.status(conn),
-            "refused": refetch.refused(conn, now)}
+            "refused": refetch.refused(conn, now), "egress": egress.status(conn, now)}
