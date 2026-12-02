@@ -875,6 +875,82 @@
    "until": ""
   },
   {
+   "candidate": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
+   "decided_at": "2026-12-01T22:05:39Z",
+   "detail": "code: futility: look 4 at 51/870 holdout cells: 5 gained, 8 lost, conditional power 0.07, alpha 0.0000 of 0.0250 spendable here, no adopt until 819 more case(s) have a cell; under the plan's +0.10 the",
+   "exam": {
+    "about": "family EschaLabs/Qwen3.6-35B-A3B-Escha-W2, 35B (3B active) params, by peasantsmith",
+    "candidate": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
+    "cases": 152,
+    "first_s": 6.277,
+    "median_s": 6.433,
+    "metrics": {
+     "completion_tokens": 897.3623,
+     "tokens_per_s": 142.937
+    },
+    "model": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
+    "not_run": "",
+    "pass_rate": 0.763,
+    "passed": 116,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-11-23T19:59:13Z",
+    "served_as": "",
+    "source": "https://huggingface.co/peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
+    "total": 152,
+    "ttft_median_s": 6.191,
+    "ttft_p95_s": 12.149
+   },
+   "outcome": "declined",
+   "proposal": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
+   "reason": "candidate",
+   "receipt_key": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
+   "run_id": 1843,
+   "serves": false,
+   "status": "rejected",
+   "tier": "adopt",
+   "until": ""
+  },
+  {
+   "candidate": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP,temperature=0",
+   "decided_at": "2026-12-01T22:05:39Z",
+   "detail": "code: futility: look 4 at 51/870 holdout cells: 5 gained, 8 lost, conditional power 0.07, alpha 0.0000 of 0.0250 spendable here, no adopt until 819 more case(s) have a cell; under the plan's +0.10 the",
+   "exam": {
+    "about": "family EschaLabs/Qwen3.6-35B-A3B-Escha-W2, 35B (3B active) params, by peasantsmith",
+    "candidate": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
+    "cases": 152,
+    "first_s": 6.277,
+    "median_s": 6.433,
+    "metrics": {
+     "completion_tokens": 897.3623,
+     "tokens_per_s": 142.937
+    },
+    "model": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
+    "not_run": "",
+    "pass_rate": 0.763,
+    "passed": 116,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-11-23T19:59:13Z",
+    "served_as": "",
+    "source": "https://huggingface.co/peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
+    "total": 152,
+    "ttft_median_s": 6.191,
+    "ttft_p95_s": 12.149
+   },
+   "outcome": "declined",
+   "proposal": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
+   "reason": "candidate",
+   "receipt_key": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
+   "run_id": 1843,
+   "serves": false,
+   "status": "rejected",
+   "tier": "adopt",
+   "until": ""
+  },
+  {
    "candidate": "q3-30b",
    "decided_at": "2026-10-06T20:56:56Z",
    "detail": "web: the incumbent stays: the cases disagree 2-2 with no majority (accessible-nav: q3-4b, dark-mode-toggle: q3-coder, data-table: q3-4b, form-validation: claude-code:claude-opus-5-5, landing-page: q3-",
@@ -3497,82 +3573,6 @@
    "until": ""
   },
   {
-   "candidate": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
-   "decided_at": "2026-11-28T17:56:48Z",
-   "detail": "retracted: cases:extract>1926 is met here",
-   "exam": {
-    "about": "family EschaLabs/Qwen3.6-35B-A3B-Escha-W2, 35B (3B active) params, by peasantsmith",
-    "candidate": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
-    "cases": 152,
-    "first_s": 6.277,
-    "median_s": 6.433,
-    "metrics": {
-     "completion_tokens": 897.3623,
-     "tokens_per_s": 142.937
-    },
-    "model": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
-    "not_run": "",
-    "pass_rate": 0.763,
-    "passed": 116,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-23T19:59:13Z",
-    "served_as": "",
-    "source": "https://huggingface.co/peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
-    "total": 152,
-    "ttft_median_s": 6.191,
-    "ttft_p95_s": 12.149
-   },
-   "outcome": "screened",
-   "proposal": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
-   "reason": "reopened",
-   "receipt_key": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
-   "run_id": null,
-   "serves": false,
-   "status": "screened",
-   "tier": "screen",
-   "until": ""
-  },
-  {
-   "candidate": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP,temperature=0",
-   "decided_at": "2026-11-28T17:56:48Z",
-   "detail": "retracted: cases:extract>1926 is met here",
-   "exam": {
-    "about": "family EschaLabs/Qwen3.6-35B-A3B-Escha-W2, 35B (3B active) params, by peasantsmith",
-    "candidate": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
-    "cases": 152,
-    "first_s": 6.277,
-    "median_s": 6.433,
-    "metrics": {
-     "completion_tokens": 897.3623,
-     "tokens_per_s": 142.937
-    },
-    "model": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
-    "not_run": "",
-    "pass_rate": 0.763,
-    "passed": 116,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-23T19:59:13Z",
-    "served_as": "",
-    "source": "https://huggingface.co/peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
-    "total": 152,
-    "ttft_median_s": 6.191,
-    "ttft_p95_s": 12.149
-   },
-   "outcome": "screened",
-   "proposal": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
-   "reason": "reopened",
-   "receipt_key": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
-   "run_id": null,
-   "serves": false,
-   "status": "screened",
-   "tier": "screen",
-   "until": ""
-  },
-  {
    "candidate": "peculiar-ragdoll/Sharp-Spark-X2.5-4B-GGUF",
    "decided_at": "2026-11-28T17:56:48Z",
    "detail": "retracted: cases:extract>1926 is met here",
@@ -4798,7 +4798,7 @@
    "until": ""
   }
  ],
- "cursor": 1796147933103610,
+ "cursor": 1796162739268771,
  "events": [
   {
    "at": "2026-09-18T20:46:27Z",
@@ -11729,6 +11729,21 @@
    "reason": "candidate",
    "run_id": 1835,
    "tier": "adopt"
+  },
+  {
+   "at": "2026-12-01T22:05:39Z",
+   "candidate": "llamacpp:escha-w2-Q4_K_M",
+   "chosen": null,
+   "detail": "code: futility: look 4 at 51/870 holdout cells: 5 gained, 8 lost, conditional power 0.07, alpha 0.0000 of 0.0250 spendable here, no adopt until 819 more case(s) have a cell; under the plan's +0.10 the",
+   "how": "",
+   "id": 1796162739268771,
+   "incumbent": "",
+   "kind": "verdict",
+   "knob": "",
+   "outcome": "declined",
+   "reason": "candidate",
+   "run_id": 1843,
+   "tier": "adopt"
   }
  ],
  "exams": [
@@ -13814,7 +13829,7 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-12-01T21:01:11Z",
+ "generated_at": "2026-12-02T02:50:12Z",
  "knobs": [],
  "lane": {
   "cases": 2800,
