@@ -403,7 +403,7 @@ def _gather(now, connect, beat, where, git, mon, health, reach, flow, home, envi
         r["stops"] = {"holds": _section(needs_you.read_holds, conn, now), "jobs": _section(needs_you.read_jobs, conn, now),
                       "gateway": _section(needs_you.read_gateway), "incumbent": _section(needs_you.read_incumbent), "router": _section(needs_you.read_router), "confirms": _section(needs_you.read_confirms, conn, now), "deploying": _section(needs_you.read_deploying, now, r["queue"]), "gate": _section(needs_you.read_gate), "proposals": _section(needs_you.read_proposals),
                       "picks": _section(needs_you.read_picks, conn, now),
-                      "monit": _section(needs_you.read_monit, now, home, r["monitor"])}
+                      "monit": _section(needs_you.read_monit, now, home, r["monitor"], conn)}
         if (r["queue"].get("deploy_hold") or {}).get("live"):
             r["deploy"]["in_progress"] = r["queue"]["deploy_hold"]
     finally:
