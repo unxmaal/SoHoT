@@ -74,34 +74,33 @@ def _rerun(conn, results):
     return check(conn, now=NOW + 120)
 
 
-def test_the_rerun_pairs_on_the_shared_cases_and_its_new_cases_are_the_next_baseline(conn, lane):
-    record_run(conn, "code", _run("q3-4b", _ids(10)), at=NOW - DAY)
+def test_the_rerun_runs_the_new_cases_and_leaves_the_baseline_alone(conn, lane):
+    base = record_run(conn, "code", _run("q3-4b", _ids(10)), at=NOW - DAY)
     lane["all"] = set(_ids(15))
     check(conn)
-    got = _rerun(conn, _run("q3-4b", _ids(15)))
+    got = _rerun(conn, _run("q3-4b", _ids(5, 10)))
     assert got["settled"][0]["outcome"] == reverify.PASSED
-    assert "paired on the 10 cases both runs ran, 5 only one ran left out" in got["settled"][0]["detail"]
     entry = _entry(got)
-    assert entry["baseline_run_id"] == got["settled"][0]["run_id"]
+    assert entry["baseline_run_id"] == base
     assert entry["triggers"] == [] and len(queued(conn)) == 1
 
 
-def test_cases_a_rerun_for_new_cases_could_not_run_do_not_requeue_it(conn, lane):
+def test_cases_a_rerun_could_not_run_are_queued_again_for_just_those(conn, lane):
     record_run(conn, "code", _run("q3-4b", _ids(10)), at=NOW - DAY)
     lane["all"] = set(_ids(15))
     check(conn)
-    got = _rerun(conn, _run("q3-4b", _ids(13)))
+    got = _rerun(conn, _run("q3-4b", _ids(3, 10)))
     entry = _entry(got)
     assert entry["triggers"] == [[reverify.CASES, "2 of 15 all cases never measured here"]]
-    assert entry["skip"].startswith(f"job {queued(conn)[-1]['id']} already re-ran for new cases")
-    assert len(queued(conn)) == 1
+    assert entry["only"] == _ids(2, 13) and entry["skip"] == ""
+    assert len(queued(conn)) == 2
 
 
 def test_another_trigger_still_queues_past_a_rerun_for_new_cases(conn, lane, on):
     record_run(conn, "code", _run("q3-4b", _ids(10)), at=NOW - DAY)
     lane["all"] = set(_ids(15))
     check(conn)
-    _rerun(conn, _run("q3-4b", _ids(13)))
+    _rerun(conn, _run("q3-4b", _ids(5, 10)))
     on(versions={**VERSIONS, "mlx-lm": "0.29.1"})
     check(conn, now=NOW + 180)
     assert len(queued(conn)) == 2
