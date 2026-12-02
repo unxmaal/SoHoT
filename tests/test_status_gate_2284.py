@@ -250,3 +250,15 @@ def test_a_queued_row_asked_by_name_comes_from_one_wide_read_inside_a_status_bui
         got = {n: fetching.queued(inside, name=n) for n in ("a", "a-r", "b", "none")}
     assert got == want and [len(v) for v in got.values()] == [1, 1, 1, 0]
     assert len(alone.sent) == 4 and len(inside.sent) == 1
+
+
+@pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/file_index.py:prune_parts:except")
+def test_pruning_parts_of_an_unreadable_index_directory_drops_nothing_and_says_nothing(tmp_path, monkeypatch):
+    from harness import file_index
+    monkeypatch.setattr(file_index, "file_for", lambda name: tmp_path / "gone" / "x.pickle")
+    assert file_index.prune_parts("none", 0) is None
+    (tmp_path / "gone").mkdir()
+    old = tmp_path / "gone" / "old.pickle"
+    old.write_bytes(b"x")
+    file_index.prune_parts("none", -1)
+    assert not old.exists()

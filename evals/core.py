@@ -19,10 +19,10 @@ import re
 import stat
 import statistics
 import sys
-import threading
 import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
+from threading import local as _Local
 
 import yaml
 
@@ -1178,7 +1178,7 @@ _SEEDED: set[tuple] = set()
 _INDEX_FORMAT = 1
 
 
-_known = threading.local()
+_known = _Local()
 
 
 def _stat_of(path) -> tuple | None:
