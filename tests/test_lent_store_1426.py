@@ -99,6 +99,8 @@ NOT_RUN = {
     "atomic --report-only": "held in RUNS",
     "scaffold module --command": "writes a command module and edits harness/cli.py in the checkout, never the store (#1697)",
     "scaffold unit --every-machine": "writes a launchd unit into the checkout's scripts, never the store (#1697)",
+    "holdout-sources --night": "queues one GPU job in the store and runs no model itself; pinned in tests/test_holdout_night_2257.py (#2257)",
+    "holdout-sources --sample": "reads the registry's rows and runs the incumbent and the weaker reference; pinned in tests/test_holdout_night_2257.py (#2257)",
     "gguf-aux --apply": "moves GGUFs aside and restarts the router",
     "quarantine --dedupe": "hashes files in the quarantine dirs, never the store (#1921)",
     "quarantine --apply": "deletes exact copies in the quarantine dirs, never the store (#1921)",
