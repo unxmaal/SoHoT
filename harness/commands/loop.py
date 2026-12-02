@@ -440,7 +440,7 @@ def _repairs(a) -> tuple:
     return ((_reopen_stale_too_big, ()), (_reopen_unranked, ()),
             (_reopen_upstream_committed, ()), (_reread_runtime_declines, (a,)),
             (_move_past_screen, ()), (_reopen_revisitable, ()),
-            (_rederive_attachments, ()), (_relane_vision, ()))
+            (_rederive_attachments, ()), (_relane_vision, ()), (_route_unlaned, ()))
 
 
 def _tier(a, label: str, attr: str, failed: list) -> int:
@@ -1039,6 +1039,22 @@ def _relane_vision() -> list[dict]:
         print(f"  moved {len(moved)} image-text-to-text row(s) from code to vision")
     for m in moved:
         print(f"    {m['name']}: by {m['source']}, was {m['state']}")
+    return moved
+
+
+def _route_unlaned() -> list[dict]:
+    """Queued rows no lane names get a lane or a recorded reason none applies. #2254."""
+    from harness import memory_store as ms, unlaned
+    store = ms.connect()
+    try:
+        moved = unlaned.apply(store)
+        store.commit()
+    finally:
+        store.close()
+    if moved:
+        print(f"  routed {len(moved)} queued row(s) no lane named")
+    for m in moved:
+        print(f"    {m['name']}: {m['lane'] or m['source']}")
     return moved
 
 

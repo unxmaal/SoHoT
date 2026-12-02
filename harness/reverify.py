@@ -397,7 +397,7 @@ def plan(conn, *, now: float, facts: dict, lane: str = "", force: bool = False) 
     """Every participating lane with its triggers and why it would not be queued."""
     from harness import runs
     want = L.canonical(lane)
-    machines = runs.here(conn)
+    machines = runs.served_for(conn, runs.here(conn))
     current = versions_now(facts)
     out = []
     for name, item in served(conn).items():
