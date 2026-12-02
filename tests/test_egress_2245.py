@@ -1,4 +1,4 @@
-"""#2245: a rolling 24 h and 30 d download cap, and the day's stop when Hugging Face warns of its quota or throttles."""
+"""#2245: a rolling 24 h download cap with no 30 d cap, and the day's stop when Hugging Face warns of its quota or throttles."""
 from __future__ import annotations
 
 import logging
@@ -12,6 +12,7 @@ from harness import discovery_flow, ds4, egress, fetching, gguf, knobs, reasons,
 from harness import memory_store as ms
 from harness import status_view as sv
 
+SHIPPED_DAY_CAP = egress.DAY_CAP_BYTES
 REPO = "Org/Model-7B"
 QUOTA_TEXT = "Warning: you have used a lot of egress this month; the account will be throttled or blocked at its 30 day quota"
 
@@ -21,7 +22,6 @@ def home(monkeypatch, tmp_path):
     monkeypatch.setattr(egress, "path", lambda: tmp_path / egress.FILE)
     monkeypatch.setattr(refetch, "path", lambda: tmp_path / refetch.FILE)
     monkeypatch.setattr(egress, "DAY_CAP_BYTES", 100 * (1 << 30))
-    monkeypatch.setattr(egress, "MONTH_CAP_BYTES", 1000 * (1 << 30))
 
 
 @pytest.fixture
@@ -45,12 +45,12 @@ class _Throttled(Exception):
 
 # ---- the cap, counted from the store's download rows ---------------------------------------------
 
-def test_the_windows_count_downloaded_bytes_of_every_row_including_removed_ones(conn):
+def test_the_window_counts_only_the_last_24_h_of_every_row_including_removed_ones(conn):
     _spend(conn, 30, ago_s=3600)
     _spend(conn, 50, ago_s=3 * 86400)
     _spend(conn, 70, ago_s=40 * 86400)
-    day, month = egress.windows(conn)
-    assert (day["used"], month["used"]) == (30 * GIB, 80 * GIB)
+    (day,) = egress.windows(conn)
+    assert day["used"] == 30 * GIB
 
 
 def test_a_download_that_would_pass_the_24_h_cap_is_refused_and_one_that_fits_is_not(conn):
@@ -60,14 +60,25 @@ def test_a_download_that_would_pass_the_24_h_cap_is_refused_and_one_that_fits_is
     assert hold.limit == "egress_day_gib" and hold.cap_gib == 100 and "24 h" in hold.why
 
 
-def test_a_download_that_would_pass_the_30_d_cap_is_refused_though_the_day_is_empty(conn):
-    _spend(conn, 990, ago_s=5 * 86400)
-    hold = egress.refusal(conn, int(20 * GIB))
-    assert hold.limit == "egress_month_gib" and "30 d" in hold.why
+def test_the_daily_cap_is_150_gib_and_a_download_past_it_is_refused(monkeypatch, conn):
+    monkeypatch.setattr(egress, "DAY_CAP_BYTES", SHIPPED_DAY_CAP)
+    assert SHIPPED_DAY_CAP == 150 * (1 << 30)
+    _spend(conn, 140)
+    assert egress.refusal(conn, int(5 * GIB), now=time.time()) is None
+    assert egress.refusal(conn, int(15 * GIB), now=time.time()).cap_gib == 150
 
 
-def test_the_caps_are_registered_knobs_with_limits():
-    assert {"egress_day_gib", "egress_month_gib"} <= set(knobs.limit_units())
+@pytest.mark.parametrize("ago_days", [1.5, 5, 20, 29])
+def test_a_month_of_heavy_downloads_blocks_nothing_while_the_day_is_empty(conn, ago_days):
+    _spend(conn, 5000, ago_s=ago_days * 86400)
+    assert egress.refusal(conn, int(20 * GIB)) is None
+    assert [w["name"] for w in egress.windows(conn)] == ["24 h"]
+
+
+def test_the_caps_are_registered_knobs_with_limits_and_only_the_day_cap_exists():
+    got = set(knobs.limit_units())
+    assert "egress_day_gib" in got and "egress_month_gib" not in got
+    assert not hasattr(egress, "MONTH_CAP_BYTES")
 
 
 # ---- a candidate over the remaining budget waits, recorded as a limit, not declined ------------------
@@ -171,7 +182,7 @@ def test_the_flow_panel_shows_used_and_cap_for_both_windows(conn):
     _spend(conn, 40)
     now = time.time()
     html = sv._flow(discovery_flow.gather(conn, now), now, [])
-    assert "24 h 40 of 100 GiB (40%)" in html and "30 d 40 of 1000 GiB (4%)" in html and "data-egress='ok'" in html
+    assert "24 h 40 of 100 GiB (40%)" in html and "30 d" not in html and "data-egress='ok'" in html
     egress.stop("429")
     html = sv._flow(discovery_flow.gather(conn, now), now, [])
     assert "data-egress='stopped'" in html and "fetching resumes tomorrow" in html

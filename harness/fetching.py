@@ -37,7 +37,7 @@ class Refetch(FetchError):
 
 
 class Capped(FetchError):
-    """The 24 h or 30 d download cap is full, or Hugging Face stopped the day: it waits, a fact about our egress. #2245."""
+    """The 24 h download cap is full, or Hugging Face stopped the day: it waits, a fact about our egress. #2245."""
 
     def __init__(self, hold):
         super().__init__(hold.why)

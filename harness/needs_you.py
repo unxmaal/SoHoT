@@ -137,7 +137,7 @@ def read_confirms(conn, now: float) -> dict:
 
 
 def read_egress(conn, now: float) -> dict:
-    """Used and cap of the 24 h and 30 d download windows, and the day's stop. #2245."""
+    """Used and cap of the 24 h download window, and the day's stop. #2245."""
     from harness import egress
     if conn is None:
         return {"windows": [], "stopped": "", "why": "store down: downloads not read"}

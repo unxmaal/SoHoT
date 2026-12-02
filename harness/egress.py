@@ -1,4 +1,4 @@
-"""A rolling 24 h and 30 d cap on what SoHoT downloads from Hugging Face, and the day's stop when HF warns or throttles (#2245)."""
+"""A rolling 24 h cap on what SoHoT downloads from Hugging Face, and the day's stop when HF warns or throttles (#2245)."""
 from __future__ import annotations
 
 import json
@@ -11,11 +11,8 @@ from typing import NamedTuple
 
 GIB = float(1 << 30)
 DAY_S = 86400.0
-MONTH_S = 30 * DAY_S
-#: The most any 24 h window may download: 2.5x the busiest day before the 2026-11-21 spike (203 GiB). #2245.
-DAY_CAP_BYTES = 512 * (1 << 30)
-#: The most any 30 d window may download: 38% of the 21267 GiB the 30 d before 2026-12-01 took. #2245.
-MONTH_CAP_BYTES = 8192 * (1 << 30)
+#: The most any 24 h window may download: the owner's choice of 2026-12-01, with no 30 d cap. #2245.
+DAY_CAP_BYTES = 150 * (1 << 30)
 #: A window this full raises a Needs-you line.
 ALERT_AT = 0.8
 FILE = "egress-stop.json"
@@ -96,9 +93,8 @@ def spent(conn, window_s: float, now: float | None = None) -> int:
 
 
 def windows(conn, now: float | None = None) -> list[dict]:
-    """The 24 h and 30 d windows: {"name", "limit", "used", "cap"} in bytes."""
-    return [{"name": name, "limit": limit, "used": spent(conn, secs, now), "cap": int(cap)}
-            for name, limit, secs, cap in (("24 h", "egress_day", DAY_S, DAY_CAP_BYTES), ("30 d", "egress_month", MONTH_S, MONTH_CAP_BYTES))]
+    """The 24 h window: {"name", "limit", "used", "cap"} in bytes."""
+    return [{"name": "24 h", "limit": "egress_day", "used": spent(conn, DAY_S, now), "cap": int(DAY_CAP_BYTES)}]
 
 
 def refusal(conn, size: int = 0, now: float | None = None) -> Hold | None:
