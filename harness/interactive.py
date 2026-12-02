@@ -612,8 +612,8 @@ def finding(w) -> list:
                     {k: got.get(k) for k in ("up", "missing", "drift")})]
 
 
-def load(stems, base: str, post=None) -> list[str]:
-    """Ask the server to load each stem; the ones it took."""
+def load(stems, base: str, post=None, errors: dict | None = None) -> list[str]:
+    """Ask the server to load each stem; the ones it took, the server's refusal of the others left in `errors`."""
     from harness import router
     done, secret = [], key()
     for stem in stems:
@@ -622,6 +622,8 @@ def load(stems, base: str, post=None) -> list[str]:
                 "/models/load", {"model": stem})
         except Exception as exc:  # noqa: BLE001 - one refused load leaves the rest to try
             print(f"interactive: {stem} did not load: {exc}", file=sys.stderr)
+            if errors is not None:
+                errors[stem] = str(exc)
             continue
         done.append(stem)
     return done
