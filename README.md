@@ -1785,7 +1785,7 @@ They live in `harness/knobs/monitor.py`, each with its range and evidence.
 An alert runs `scripts/monit-alert.sh`: a desktop notification
 (terminal-notifier; osascript when it is missing or fails), a line in `monit/alerts.jsonl` that
 `soh morning` shows, and a post to a Discord webhook. A disk alert then runs a
-`du` of runs, the repo cache, the queue and runtime trials, stopped after
+`du` of runs, the repo cache, the queue, runtime trials, the nimble models, the test database, the uv cache, the repo tmp and the agent worktrees, stopped after
 `monitor_du_timeout`, and posts what it found. The webhook is
 `SOH_ALERT_WEBHOOK=...` in `monitor.env` under the home, a file you create at
 owner-only mode. Nothing in the repo writes or prints it. Without it, alerts go to the
