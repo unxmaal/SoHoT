@@ -18,7 +18,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from harness import completion, paths
+from harness import completion, file_index, paths
 
 PREFIX = "ds4:"
 ENGINE = "ds4-server"
@@ -31,13 +31,21 @@ SPEC_VAR = "DS4_SPEC"
 STEP_ROOM = 8192
 CASES = paths.REPO / "evals" / "cases"
 _PAD = re.compile(r"^\s*pad_tokens:\s*(\d+)\s*$", re.M)
+_PADS, _PADS_FORMAT = "ds4-pads", 1
 
 
 def prompt_room(cases=CASES) -> int:
     """Tokens of prompt a served context must hold beside the reply: the largest shipped case pad plus STEP_ROOM. #692."""
     root = Path(cases)
-    pads = [int(n) for f in (root.rglob("*.yaml") if root.is_dir() else ())
-            for n in _PAD.findall(f.read_text(encoding="utf-8"))]
+    held = file_index.read(_PADS, _PADS_FORMAT)
+    seen, pads = {}, []
+    for f in (root.rglob("*.yaml") if root.is_dir() else ()):
+        st = f.stat()
+        key = (str(f), st.st_mtime_ns, st.st_size)
+        seen[key] = held[key] if key in held else [int(n) for n in _PAD.findall(f.read_text(encoding="utf-8"))]
+        pads += seen[key]
+    if seen.keys() != held.keys():
+        file_index.write(_PADS, _PADS_FORMAT, seen)
     return max(pads, default=0) + STEP_ROOM
 
 

@@ -636,8 +636,8 @@ def prefetched(conn):
                           "WHERE u.tier = 'measure' ORDER BY x.run_id, x.seq"):
         run = receipts[r["run_id"]]
         spec = specs.get(r["candidate_id"])
-        by.setdefault(run["lane"], []).append(dict(r, spec=r["candidate"] if spec is None else spec,
-                                                   receipt=run["receipt"], machine_id=run["machine_id"]))
+        by.setdefault(run["lane"], []).append({**dict(zip(r.keys(), r)), "spec": r["candidate"] if spec is None else spec,
+                                               "receipt": run["receipt"], "machine_id": run["machine_id"]})
     _prefetch.held = (id(conn), by, cands)
     try:
         yield

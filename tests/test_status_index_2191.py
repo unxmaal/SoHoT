@@ -124,7 +124,7 @@ def test_the_holdout_split_reads_its_cases_through_the_index(root):
 def _scans(monkeypatch):
     calls = []
     real = token_flow._scan
-    monkeypatch.setattr(token_flow, "_scan", lambda p: calls.append(p.name) or real(p))
+    monkeypatch.setattr(token_flow, "_scan", lambda p, *a: calls.append(p.name) or real(p, *a))
     return calls
 
 
@@ -165,7 +165,7 @@ def test_the_switch_readers_scan_reads_each_source_file_once_per_change(tmp_path
     (root / "harness" / "y.py").write_text("A = 1\n", encoding="utf-8")
     calls = []
     real = features._readers_in
-    monkeypatch.setattr(features, "_readers_in", lambda p: calls.append(p.name) or real(p))
+    monkeypatch.setattr(features, "_readers_in", lambda p, *a: calls.append(p.name) or real(p, *a))
     first = features.switch_readers(root)
     assert first == (("harness.x", "enabled", "SOHOT_X"),)
     features._scan.cache_clear()
