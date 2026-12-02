@@ -107,21 +107,21 @@
     "about": "",
     "candidate": "acestep/acestep-v15-turbo",
     "cases": 4,
-    "first_s": 53.48,
-    "median_s": 28.42,
+    "first_s": 41.521,
+    "median_s": 41.361,
     "metrics": {
      "duration_error_s": 0.0,
      "seconds": 30.0,
-     "wer": 0.3394
+     "wer": 0.4312
     },
     "model": "acestep/acestep-v15-turbo",
     "not_run": "",
     "pass_rate": 1.0,
     "passed": 4,
-    "peak_gb": 45.96,
+    "peak_gb": 45.95,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-11-02T07:29:56Z",
+    "run_at": "2026-12-02T02:56:44Z",
     "served_as": "",
     "source": "",
     "total": 4,
@@ -272,20 +272,20 @@
     {
      "about": "",
      "candidate": "acestep/acestep-v15-turbo",
-     "first_s": 53.48,
-     "median_s": 28.42,
+     "first_s": 41.521,
+     "median_s": 41.361,
      "metrics": {
       "duration_error_s": 0.0,
       "seconds": 30.0,
-      "wer": 0.3394
+      "wer": 0.4312
      },
      "model": "acestep/acestep-v15-turbo",
      "not_run": "",
      "pass_rate": 1.0,
      "passed": 4,
-     "peak_gb": 45.96,
+     "peak_gb": 45.95,
      "reference": false,
-     "run_at": "2026-11-02T07:29:56Z",
+     "run_at": "2026-12-02T02:56:44Z",
      "served_as": "",
      "source": "",
      "total": 4,
@@ -293,8 +293,8 @@
      "ttft_p95_s": null
     }
    ],
-   "run_at": "2026-11-02T07:29:56Z",
-   "runs": 2
+   "run_at": "2026-12-02T02:56:44Z",
+   "runs": 3
   },
   {
    "cases": 4,
@@ -353,7 +353,7 @@
    "runs": 6
   }
  ],
- "generated_at": "2026-11-09T08:03:20Z",
+ "generated_at": "2026-12-02T16:21:13Z",
  "knobs": [],
  "lane": {
   "cases": 4,
@@ -386,12 +386,12 @@
   "adopted_at": "",
   "adopted_how": "",
   "incumbent": "",
-  "measured_at": "2026-11-02T07:29:56Z",
-  "median_s": 28.42,
+  "measured_at": "2026-12-02T02:56:44Z",
+  "median_s": 41.361,
   "metrics": {
    "duration_error_s": 0.0,
    "seconds": 30.0,
-   "wer": 0.3394
+   "wer": 0.4312
   },
   "not_run": "",
   "parked": "",
@@ -399,7 +399,7 @@
   "pass_rate": 1.0,
   "serves": "acestep:acestep-v15-turbo",
   "serves_model": "acestep:acestep-v15-turbo",
-  "stale": true
+  "stale": false
  },
  "since": 0
 }
