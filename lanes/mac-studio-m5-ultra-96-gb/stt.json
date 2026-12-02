@@ -91,43 +91,6 @@
    "until": "limit:screen_cases>6"
   },
   {
-   "candidate": "stt:microsoft/VibeVoice-ASR-Streaming-7B",
-   "decided_at": "2026-11-25T06:23:49Z",
-   "detail": "stt: does not beat the incumbent on the lane's metric; significantly worse: 131 lost against 1 gained, p=0.00; comparison 4 on this holdout, so alpha 0.05/4 = 0.0125; dev: 0 gained, 343 lost, p=0.00",
-   "exam": {
-    "about": "7B params",
-    "candidate": "VibeVoice-ASR-Streaming-7B",
-    "cases": 480,
-    "first_s": 3.718,
-    "median_s": 1.069,
-    "metrics": {
-     "wer": 0.186
-    },
-    "model": "VibeVoice-ASR-Streaming-7B",
-    "not_run": "",
-    "pass_rate": 0.571,
-    "passed": 274,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-25T06:23:48Z",
-    "served_as": "",
-    "source": "",
-    "total": 480,
-    "ttft_median_s": null,
-    "ttft_p95_s": null
-   },
-   "outcome": "declined",
-   "proposal": "microsoft/VibeVoice-ASR-Streaming-7B",
-   "reason": "candidate",
-   "receipt_key": "VibeVoice-ASR-Streaming-7B",
-   "run_id": 1328,
-   "serves": false,
-   "status": "rejected",
-   "tier": "adopt",
-   "until": ""
-  },
-  {
    "candidate": "stt:mistralai/Voxtral-Mini-4B-Realtime-2602",
    "decided_at": "2026-11-14T07:51:11Z",
    "detail": "stt: lane too small, needs 1407 holdout cases: 134 cannot show +0.10 per cell at power 0.8 at any repeat up to 16, so about 4244 more stt cases are needed before a null says anything about Voxtral-Min",
@@ -623,6 +586,43 @@
    "serves": false,
    "status": "measured",
    "tier": "measure",
+   "until": ""
+  },
+  {
+   "candidate": "stt:microsoft/VibeVoice-ASR-Streaming-7B",
+   "decided_at": "2026-12-02T16:31:42Z",
+   "detail": "retest 1/3: declined at adopt",
+   "exam": {
+    "about": "7B params",
+    "candidate": "VibeVoice-ASR-Streaming-7B",
+    "cases": 480,
+    "first_s": 3.718,
+    "median_s": 1.069,
+    "metrics": {
+     "wer": 0.186
+    },
+    "model": "VibeVoice-ASR-Streaming-7B",
+    "not_run": "",
+    "pass_rate": 0.571,
+    "passed": 274,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-11-25T06:23:48Z",
+    "served_as": "",
+    "source": "",
+    "total": 480,
+    "ttft_median_s": null,
+    "ttft_p95_s": null
+   },
+   "outcome": "queued",
+   "proposal": "microsoft/VibeVoice-ASR-Streaming-7B",
+   "reason": "reopened",
+   "receipt_key": "VibeVoice-ASR-Streaming-7B",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "inspect",
    "until": ""
   },
   {
@@ -2008,7 +2008,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-11-28T23:28:49Z",
+ "generated_at": "2026-12-02T17:57:46Z",
  "knobs": [],
  "lane": {
   "cases": 1420,
