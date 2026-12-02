@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse
 import json
 
+import pytest
+
 from harness import deploy_guard as g
 from harness import merge_gate as mg
 from harness.commands import merge_gate as cmd
@@ -138,3 +140,88 @@ def test_the_stats_read_commit_to_verdict_and_trees_per_head_from_the_statuses()
     got = mg.stats(gh)
     assert got["prs"] == 2 and got["commit_to_verdict_s"] == 3000 and got["commit_to_verdict_max_s"] == 3000
     assert got["heads_tested_more_than_once"] == 1 and got["tree_run_s"] == 2400 and got["verdicts_per_hour"] == 4.0
+
+
+class _Clock:
+    """A clock only sleeping moves; more than `cap` sleeps means the loop under test has no end."""
+
+    def __init__(self, cap: int = 50):
+        self.now, self.sleeps, self.cap = 0.0, 0, cap
+
+    def clock(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps += 1
+        assert self.sleeps <= self.cap, "the wait never ended"
+        self.now += seconds
+
+
+@pytest.mark.gauntlet("a-wait-with-no-deadline-owner-or-end-state", site="harness/merge_gate.py:await_verdict")
+def test_a_call_waits_its_wait_and_no_longer_for_a_verdict_that_never_comes(monkeypatch):
+    seen = _Clock()
+    monkeypatch.setattr(mg, "_recorded", lambda *a: [])
+    got = mg.await_verdict(None, 7, 100.0, None, lambda m: None, sleep=seen.sleep, clock=seen.clock)
+    assert got is None and seen.now >= 100.0 and seen.sleeps == int(100 / mg.VERDICT_POLL_S)
+
+
+@pytest.mark.gauntlet("a-wait-with-no-deadline-owner-or-end-state", site="harness/merge_gate.py:await_verdict")
+def test_a_call_returns_the_verdict_the_moment_a_poll_finds_it(monkeypatch):
+    seen, polls = _Clock(), []
+    monkeypatch.setattr(mg, "_recorded", lambda *a: polls.append(1) or ([{"state": "success"}] if len(polls) == 3 else []))
+    got = mg.await_verdict(None, 7, 1000.0, None, lambda m: None, sleep=seen.sleep, clock=seen.clock)
+    assert got == {"state": "success"} and seen.sleeps == 2
+
+
+@pytest.mark.gauntlet("a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates", site="harness/merge_gate.py:_timed")
+def test_the_recorded_times_keep_only_the_last_trees_so_an_old_speed_ages_out(world):
+    for n in range(mg.TIMES_KEPT + 3):
+        mg._timed(n * 10)
+    assert mg.timings() == [n * 10 for n in range(3, mg.TIMES_KEPT + 3)]
+
+
+@pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/merge_gate.py:timings:except")
+def test_unreadable_times_estimate_from_the_guess_and_the_next_tree_rewrites_them(world):
+    assert mg.timings() == []
+    for junk in ("{not json", '{"a": 1}', ""):
+        mg._times_path().write_text(junk, encoding="utf-8")
+        assert mg.timings() == [] and mg.eta(1) == 2 * mg.GUESS_TREE_S
+    mg._times_path().write_bytes(b"\xff\xfe")
+    mg._timed(90)
+    assert mg.timings() == [90.0]
+
+
+@pytest.mark.gauntlet("a-decision-read-back-out-of-a-sentence-the-code-wrote", site="harness/deploy_guard.py:gated:said")
+def test_a_status_naming_a_longer_tree_than_the_one_asked_about_is_not_that_trees_verdict(world):
+    head = world["pr"](7, {"x": "x\n"})
+    sha = world["squash"]("add x (#7)", {"x": "x\n"})
+    tree = world["tree"](sha)
+    world["hub"].stamp(head, "success", tree + "0")
+    assert g.gated(sha, world["hub"], world["live"])[0] == g.NONE
+    world["hub"].stamp(head, "success", tree)
+    assert g.gated(sha, world["hub"], world["live"])[0] == g.PASSED
+
+
+def _args(repo, **kw):
+    return argparse.Namespace(**{"pr": None, "repo": str(repo), "wait": 0.0, "again": False, "queue": False,
+                                 "foreground": False, "stats": False, "last": 30, **kw})
+
+
+@pytest.mark.gauntlet("an-effect-reachable-from-a-run-that-is-not-the-live-deploy", site="harness/commands/merge_gate.py:cmd_merge_gate:_gh")
+def test_the_stats_ask_github_from_the_repo_named_not_the_live_deploy(world, monkeypatch):
+    cwds = []
+    monkeypatch.setattr(g, "_gh", lambda argv, cwd=None: cwds.append(cwd) or "")
+    monkeypatch.setattr(mg, "stats", lambda gh, last: (gh(["pr", "list"]), {})[1])
+    assert cmd.cmd_merge_gate(_args(world["work"], stats=True)) == 0
+    assert cwds == [str(world["work"])]
+
+
+@pytest.mark.gauntlet("an-effect-reachable-from-a-run-that-is-not-the-live-deploy", site="harness/commands/merge_gate.py:_await:_gh")
+def test_a_call_waiting_on_a_verdict_asks_github_from_the_repo_named(world, monkeypatch):
+    cwds = []
+    monkeypatch.setattr(g, "_gh", lambda argv, cwd=None: cwds.append(cwd) or "")
+    monkeypatch.setattr(mg, "start", lambda repo: False)
+    monkeypatch.setattr(mg, "await_verdict", lambda repo, pr, wait, gh, say: (gh(["pr", "list"]), None)[1])
+    monkeypatch.setattr(mg, "position", lambda repo, pr, gh: (gh(["pr", "list"]), None)[1])
+    cmd.cmd_merge_gate(_args(world["work"], pr=7))
+    assert cwds == [str(world["work"])] * 2

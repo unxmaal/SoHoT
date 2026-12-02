@@ -209,7 +209,7 @@ GATEWAY_CONFIG=gateway/config.cuda.yaml ./scripts/serve-gateway.sh &
 
 The image and video generators need no server. `harness/engines.py` turns a
 spec into a command line and the two scripts build their own environment on
-first use, which keeps a 2.5 GB CUDA torch out of the venv the test suite
+first use, which keeps a multi-gigabyte CUDA torch out of the venv the test suite
 creates.
 
 **A result records what produced it.** `hw_model` identifies the GPU on Apple
@@ -396,8 +396,8 @@ spending a large one's context on a log.
 This is the unusual part, so here it is in full.
 
 Any tool like this is out of date the moment it ships. New models appear
-constantly, and so do new *techniques*: a way of chaining two steps, a 200 MB
-add-on file that makes a 20 GB model five times faster, a trick for running
+constantly, and so do new *techniques*: a way of chaining two steps, a small
+add-on file that makes a large model several times faster, a trick for running
 something that should not fit in memory. Left alone, you keep using
 whatever was good the week you set it up and never find out.
 
