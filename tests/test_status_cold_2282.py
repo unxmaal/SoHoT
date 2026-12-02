@@ -183,3 +183,15 @@ def test_the_case_pad_is_read_from_the_index_when_no_case_file_changed(tmp_path,
     assert ds4.prompt_room(tmp_path) == first and reads == []
     (tmp_path / "a" / "y.yaml").write_text("id: y\npad_tokens: 12000\n", encoding="utf-8")
     assert ds4.prompt_room(tmp_path) == 12000 + ds4.STEP_ROOM and reads == ["y.yaml"]
+
+
+@pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/file_index.py:prune_parts:except")
+def test_pruning_parts_of_an_unreadable_index_directory_drops_nothing_and_says_nothing(tmp_path, monkeypatch):
+    from harness import file_index
+    monkeypatch.setattr(file_index, "file_for", lambda name: tmp_path / "gone" / "x.pickle")
+    assert file_index.prune_parts("none", 0) is None
+    (tmp_path / "gone").mkdir()
+    old = tmp_path / "gone" / "old.pickle"
+    old.write_bytes(b"x")
+    file_index.prune_parts("none", -1)
+    assert not old.exists()
