@@ -91,12 +91,12 @@ def share_until(cap: float | None, now: float, pulls: int, per_s: float) -> floa
     return min(cap, now + (pulls + 1) * per_s)
 
 
-def status(conn) -> list[dict]:
-    """Each lane holding or waiting on a measure: {lane, used, limit, names, closed}, the gate's closed lanes marked."""
+def status(conn, closed: set[str] | None = None) -> list[dict]:
+    """Each lane holding or waiting on a measure: {lane, used, limit, names, closed}, the gate's closed lanes marked; `closed` is the gate a caller already holds."""
     from harness import lane_gate
     have = used(conn)
     waiting = {lanes.canonical(r["lane"]) for r in conn.execute("SELECT lane FROM proposals WHERE state = 'queued'")}
     every = sorted((set(have) | waiting) - {""})
-    closed = set(lane_gate.shut(conn, every))
+    closed = set(lane_gate.shut(conn, every)) if closed is None else closed
     return [{"lane": lane, "used": len(have.get(lane, [])), "limit": LIMIT, "names": have.get(lane, []),
              "closed": lane in closed} for lane in every if have.get(lane) or lane not in closed]

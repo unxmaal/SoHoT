@@ -20,9 +20,11 @@ waiting, and the screen run fetches it when its turn comes.
 """
 from __future__ import annotations
 
+import contextlib
 import functools
 import re
 import sys
+import threading
 from pathlib import Path
 from typing import NamedTuple
 
@@ -355,9 +357,42 @@ def no_runner(spec: str) -> str:
 CASES = Path(__file__).resolve().parent.parent / "evals" / "cases"
 
 
+_held = threading.local()
+
+
+@contextlib.contextmanager
+def cases_held():
+    """The case set is read once, and each lane's cases filtered once, inside this block: one prefilter pass asks per candidate. #2280."""
+    if getattr(_held, "seen", None) is not None:
+        yield
+        return
+    _held.seen = {}
+    try:
+        yield
+    finally:
+        _held.seen = None
+
+
 def _cases(root: str) -> tuple:
+    seen = getattr(_held, "seen", None)
+    if seen is not None and root in seen:
+        return seen[root]
     from evals.core import files
-    return _loaded(root, tuple(files(root)))
+    got = _loaded(root, tuple(files(root)))
+    if seen is not None:
+        seen[root] = got
+    return got
+
+
+def _lane_cases(root: str, lane: str) -> list:
+    seen = getattr(_held, "seen", None)
+    key = (root, lane)
+    if seen is not None and key in seen:
+        return seen[key]
+    got = [c for c in _cases(root) if c.modality == lane]
+    if seen is not None:
+        seen[key] = got
+    return got
 
 
 @functools.lru_cache(maxsize=4)
@@ -371,7 +406,7 @@ def case_gap(lane: str, spec: str) -> str:
     """Why no case in `lane` fits this candidate's method, or "". #555, RULE #219."""
     from evals.run import method_of
     lane = lanes.canonical(lane)
-    mine = [c for c in _cases(str(CASES)) if c.modality == lane]
+    mine = _lane_cases(str(CASES), lane)
     method = method_of(spec)
     if not mine or any(not c.methods or method in c.methods for c in mine):
         return ""
