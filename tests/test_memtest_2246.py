@@ -109,7 +109,6 @@ def test_the_steps_run_in_order_and_the_receipt_holds_every_sample(tmp_path):
     assert memtest.main("Qwen/Qwen-Image-2.1", f.steps(), say=lambda m: None) == 0
 
 
-@pytest.mark.gauntlet("a-fact-about-the-harness-recorded-as-a-verdict-on-the-subject", site="harness/memtest.py:run")
 def test_a_fetch_that_raises_still_restores_the_pins_and_writes_the_receipt(tmp_path):
     f = Fakes(tmp_path, fetch_raises=True)
     r = memtest.run("Qwen/Qwen-Image-2.1", f.steps())
