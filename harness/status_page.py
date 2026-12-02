@@ -18,6 +18,10 @@ ALERT_DAYS = 7
 TIMELINE_S = 86400.0
 #: Seconds with no screen or measure run, while candidates wait, before the page goes red. #2083.
 SPEND_STALE_S = 2 * 86400.0
+#: Discovery cycles that may finish with no verdict but `queued` before Needs-you says discovery decides nothing. #2219.
+NO_DECISION_CYCLES = 48
+#: The loop's cycle step whose finished jobs count the cycles.
+CYCLE_JOB = "discover measure (cycle %"
 DEPLOYED = "deployed"
 _SECRET_NAME = re.compile(r"(WEBHOOK|TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|_KEY$|^KEY$|DSN|CREDENTIAL)", re.I)
 _URL = re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s'\"<>)\]]+", re.I)
@@ -201,7 +205,21 @@ def spend(conn, now: float) -> dict:
     here, mine = machine_scope.here(conn, "runs.ran_here")
     got = conn.execute(f"SELECT MAX(COALESCE(generated_at, recorded_at)) AS t FROM runs WHERE {here}", mine).fetchone()
     last = got[0] if got else None
-    return {"last_run_at": last, "waiting": ms.judgeable_total(conn)}
+    out = {"last_run_at": last, "waiting": ms.judgeable_total(conn)}
+    out.update(decisions(conn))
+    return out
+
+
+def decisions(conn) -> dict:
+    """The newest verdict this machine decided that is not `queued`, and the discovery cycles finished since it. #2219."""
+    from harness import machine_scope
+    here, mine = machine_scope.here(conn, "verdicts.decided_here")
+    got = conn.execute(f"SELECT MAX(decided_at) AS t FROM verdicts WHERE outcome != 'queued' AND {here}", mine).fetchone()
+    last = got[0] if got else None
+    here, mine = machine_scope.here(conn, "jobs.claimed")
+    row = conn.execute(f"SELECT COUNT(*) AS n FROM jobs WHERE state = 'done' AND title LIKE ? AND finished_at > ? AND {here}",
+                       (CYCLE_JOB, last or 0, *mine)).fetchone()
+    return {"last_decision_at": last, "cycles_since": int(row[0] or 0)}
 
 
 def dead_feeds(conn) -> dict:
@@ -224,6 +242,11 @@ def spend_stalled(sp: dict, now: float) -> bool:
         return False
     last = sp.get("last_run_at")
     return last is None or now - float(last) > SPEND_STALE_S
+
+
+def decision_stalled(sp: dict) -> bool:
+    """Discovery finished NO_DECISION_CYCLES cycles since its newest verdict that is not `queued`. #2219."""
+    return not sp.get("error") and int(sp.get("cycles_since") or 0) >= NO_DECISION_CYCLES
 
 
 def monitor_section(now: float, status=None, home: Path | None = None) -> dict:
@@ -439,7 +462,8 @@ def _ago(t, now: float) -> str:
 def _spend_line(sp: dict, now: float) -> str:
     if sp.get("error"):
         return f"screens and measures not read: {sp['error']}"
-    return f"last screen or measure {_ago(sp.get('last_run_at'), now)}; {sp.get('waiting')} candidate(s) waiting"
+    return (f"last screen or measure {_ago(sp.get('last_run_at'), now)}; {sp.get('waiting')} candidate(s) waiting; "
+            f"last verdict not queued {_ago(sp.get('last_decision_at'), now)}, {sp.get('cycles_since', 0)} cycle(s) since")
 
 
 def lines(r: dict) -> dict[str, list[str]]:

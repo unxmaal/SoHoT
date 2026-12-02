@@ -138,3 +138,13 @@ def test_a_row_queued_by_another_machines_verdict_still_counts_against_its_lane(
     conn.execute("UPDATE verdicts SET machine_id = ?", (other,))
     got = _by_lane(conn)["image"]
     assert got["constraint"] == lane_bottleneck.RUNNER and got["count"] == 1
+
+
+def test_settled_unlaned_row_is_not_a_stoppage_2258(conn):
+    from harness import unlaned
+    _put(conn, "org/tool", "")
+    _put(conn, "org/loose", "")
+    conn.execute("UPDATE proposals SET lane_source = ? WHERE name = ?", (unlaned.NONE + unlaned.TOOL, "org/tool"))
+    rep = lane_bottleneck.report(conn, gate=_gate())
+    assert rep["unlaned"] == 1
+    assert rep["settled"] == {unlaned.TOOL: 1}
