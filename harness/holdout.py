@@ -152,12 +152,32 @@ def _cases(root: str, private: bool, stamp: tuple) -> tuple:
     from evals import core
     from evals.core import load_cases
     with core.case_index(root):
-        return tuple(load_cases(root, private=True) if private else load_cases(root))
+        return tuple(load_cases(root, private=private, listed=stamp))
 
 
 def _stamp(root: Path) -> tuple:
+    from evals.core import files, listing_index
+    with listing_index(root):
+        return tuple(files(root))
+
+
+def listing(root) -> tuple:
+    """files(root), from the stamp a pinned block already took when it holds this root, so a build stats each case file once. #2284."""
     from evals.core import files
+    root = str(Path(root))
+    for r, _, stamp in getattr(_pin, "roots", None) or ():
+        if r == root:
+            return stamp
     return tuple(files(root))
+
+
+def shared_cases(root) -> tuple:
+    """The shipped cases under `root`, the one load the splits hold, so a status build parses them once. #2284."""
+    root = str(Path(root))
+    for r, private, stamp in getattr(_pin, "roots", None) or ():
+        if r == root and not private:
+            return _cases(r, False, stamp)
+    return _cases(root, False, _stamp(Path(root)))
 
 
 @functools.lru_cache(maxsize=8)

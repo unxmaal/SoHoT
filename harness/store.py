@@ -20,6 +20,7 @@ own; a long-lived service calls use_pool() and borrows (#1507, RULE #119).
 """
 from __future__ import annotations
 
+import functools
 import os
 import re
 import sqlite3
@@ -219,6 +220,7 @@ def placeholders(sql: str) -> str:
     return "".join(out)
 
 
+@functools.lru_cache(maxsize=2048)
 def translate(sql: str) -> str:
     """One SQLite statement, as Postgres would have it.
 
@@ -484,6 +486,11 @@ def reads_remembered():
         _REMEMBERED.reads, shared, _REMEMBERED.conn, _REMEMBERED.values = None, _REMEMBERED.conn, None, None
         if shared is not None:
             shared.close()
+
+
+def remembering(conn) -> bool:
+    """Whether reads on `conn` answer from the block's memo, so one wide read then narrowed in Python beats a narrow read each. #2284."""
+    return getattr(_REMEMBERED, "reads", None) is not None and isinstance(conn, PostgresConnection)
 
 
 def remembered(key, compute):

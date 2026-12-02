@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+import operator
 import sys
 
 from harness import completion, convertible, reasons, yield_stop
@@ -46,6 +47,7 @@ def stored(conn, lane: str) -> list[dict]:
         held = [dict(r, receipt=receipts.get(r["run_id"])) for r in conn.execute(sql, (lane, runs.MEASURE))]
     parsed: dict = {}
     by: dict = {}
+    pick = operator.itemgetter(*ROW_KEYS)
     for r in held:
         if r["run_id"] in flagged:
             continue
@@ -53,7 +55,7 @@ def stored(conn, lane: str) -> list[dict]:
             parsed[r["run_id"]] = _receipt(r["receipt"])
         got = by.setdefault((r["run_id"], r["spec"]), {"run_id": r["run_id"], "spec": r["spec"],
                                                        "receipt": parsed[r["run_id"]], "rows": []})
-        got["rows"].append({k: r[k] for k in ROW_KEYS})
+        got["rows"].append(dict(zip(ROW_KEYS, pick(r))))
     out = []
     for got in by.values():
         receipt = got["receipt"]
@@ -130,13 +132,14 @@ def by_tokens(runs: list[dict], lane: str, quantile: float | None = None, margin
     least = MIN_PASSES if min_passes is None else int(min_passes)
     budget = completion.budget(lane)
     full = [r for r in runs if r["top"] >= budget]
-    tokens = sorted(n for r in full for row in r["rows"] if row["passed"]
-                    and (n := yield_stop.tokens_of(row)) is not None)
+    rows = [row for r in full for row in r["rows"]]
+    counts = [yield_stop.tokens_of(row) for row in rows]
+    tokens = sorted(n for row, n in zip(rows, counts) if row["passed"] and n is not None)
     if len(tokens) < max(1, least):
         return None
     at = tokens[max(0, math.ceil(q * len(tokens)) - 1)]
     cap = stepped(at * (1 + m), budget)
-    saved = yield_stop.rescore([row for r in full for row in r["rows"]], cap if cap < budget else None)["saved_share"]
+    saved = yield_stop.rescore(rows, cap if cap < budget else None, counts, keep_rows=False)["saved_share"]
     kept = within_noise({i: True for i in range(len(tokens))}, {i: t <= cap for i, t in enumerate(tokens)}, z)
     return {"cap": cap, "from": "tokens", "passes": len(tokens), "quantile": q, "margin": m, "tokens": at,
             "most": tokens[-1], "lost": sum(t > cap for t in tokens), "within_noise": kept,
