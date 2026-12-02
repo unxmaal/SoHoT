@@ -366,9 +366,9 @@ def gather(now: float | None = None, *, connect=None, beat=None, where=None, git
            reach=None, flow=None, home: Path | None = None, environ=None, features=None, light: bool = False, memo: bool = False) -> dict:
     """Every section, each with its own as_of; with the store down the store-free sections still read. `light` skips the
     ratio and the 24 h strip, which the Needs-you alert pass does not need. `memo` reuses the slow sections SLOW_TTL_S."""
-    from harness import holdout, lane_gate, morning, needs_you
+    from harness import holdout, lane_gate, morning, needs_you, store
     now = time.time() if now is None else now
-    with holdout.pinned(), lane_gate.remembered():
+    with holdout.pinned(), lane_gate.remembered(), store.reads_remembered():
         return _gather(now, connect, beat, where, git, mon, health, reach, flow, home, environ, features, light, memo)
 
 

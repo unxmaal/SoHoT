@@ -117,15 +117,39 @@ def pr_of(opened: list, at: float, kind: str) -> str | None:
     return opened[-1][1] if opened and kind == SUB else None
 
 
-#: One transcript's usage records and marks by (path, mtime_ns, size), kept on disk: a restart reads only the files that grew. #2191.
+#: One transcript's usage records and marks, kept on disk one file each by path and stamp (mtime_ns, size); a grown file is read from its saved offset on. #2191, #2282.
 _SCANS: dict = {}
-_SCAN_FORMAT = 1
+_SCAN_FORMAT = 2
+_SCAN_PART = "transcripts-by-file"
 
 
-def _scan(path) -> dict:
-    """What `read` takes from one transcript: its usage records cut to the fields it folds, and its compaction and pull request marks."""
-    marks, recs, agent = Marks(), [], ""
-    for _p, rec, msg, at in ledger.usage_records([path], marks.line):
+def _head(path, offset: int) -> str:
+    import hashlib
+    with open(path, "rb") as fh:
+        return hashlib.sha1(fh.read(min(offset, 4096))).hexdigest()
+
+
+def _scan(path, prior: dict | None = None) -> dict:
+    """What `read` takes from one transcript: its usage records cut to the fields it folds, and its compaction and pull request marks. With `prior`, the scan of the file's first `prior["offset"]` bytes, extended over the rest."""
+    marks, recs, agent, start = Marks(), [], "", 0
+    if prior:
+        marks.compactions[path], marks.prs[path] = list(prior["compactions"]), list(prior["prs"])
+        marks._asked[path] = set(prior["asked"])
+        recs, agent, start = list(prior["recs"]), prior["agent"], prior["offset"]
+    with open(path, "rb") as fh:
+        fh.seek(start)
+        data = fh.read()
+    cut = data.rfind(b"\n") + 1
+    tail = data[cut:]
+    if tail.strip():
+        try:
+            json.loads(tail)
+            whole = True
+        except ValueError:
+            whole = False
+        cut = len(data) if whole else cut
+    lines = [b.decode("utf-8", errors="ignore") + "\n" for b in data[:cut].split(b"\n")]
+    for _p, rec, msg, at in ledger.usage_lines(path, lines, marks.line):
         agent = str(rec.get("attributionAgent") or agent)
         tool = None
         for block in msg.get("content") if isinstance(msg.get("content"), list) else ():
@@ -135,29 +159,40 @@ def _scan(path) -> dict:
                      {"model": msg.get("model"), "stop_reason": msg.get("stop_reason"),
                       "usage": {src: msg["usage"].get(src) for src, _name in ledger.USAGE_KEYS}},
                      lifetime(msg["usage"]), tool))
-    return {"recs": recs, "agent": agent, "compactions": marks.compactions.get(path, []), "prs": marks.prs.get(path, [])}
+    return {"recs": recs, "agent": agent, "compactions": marks.compactions.get(path, []), "prs": marks.prs.get(path, []),
+            "offset": start + cut, "head": _head(path, start + cut), "asked": sorted(marks._asked.get(path, ()), key=str)}
+
+
+def _extends(path, got: dict, size: int) -> bool:
+    """Whether the file still begins with the bytes `got` read: appended to, not rewritten or cut short."""
+    try:
+        return 0 < got.get("offset", 0) <= size and _head(path, got["offset"]) == got.get("head")
+    except OSError:
+        return False
 
 
 def _scans(files) -> dict:
-    """path -> `_scan` of each file, from the disk index when the file is unchanged, written back when any was read."""
+    """path -> `_scan` of each file: the disk part when the file is unchanged, only its new lines when it grew, written back when read."""
     import os
     from harness import file_index
-    if not _SCANS:
-        _SCANS.update(file_index.read("transcripts", _SCAN_FORMAT))
-    out, fresh = {}, False
+    out, wrote = {}, False
     for path in files:
         try:
             st = os.stat(path)
         except OSError:
             continue
-        key = (str(path), st.st_mtime_ns, st.st_size)
-        if key not in _SCANS:
-            _SCANS[key] = _scan(path)
-            fresh = True
-        out[path] = _SCANS[key]
-    if fresh:
-        here = {str(p) for p in out}
-        file_index.write("transcripts", _SCAN_FORMAT, {k: v for k, v in _SCANS.items() if k[0] in here})
+        stamp, part = (st.st_mtime_ns, st.st_size), file_index.part_name(_SCAN_PART, str(path))
+        held = _SCANS.get(str(path)) or file_index.read(part, _SCAN_FORMAT).get(str(path))
+        if held and held[0] == stamp:
+            _SCANS[str(path)] = held
+        else:
+            prior = held[1] if held and _extends(path, held[1], st.st_size) else None
+            _SCANS[str(path)] = (stamp, _scan(path, prior))
+            wrote = file_index.write(part, _SCAN_FORMAT, {str(path): _SCANS[str(path)]}) or wrote
+        out[path] = _SCANS[str(path)][1]
+    if wrote:
+        file_index.file_for("transcripts").unlink(missing_ok=True)
+        file_index.prune_parts(_SCAN_PART, 30 * 86400.0)
     return out
 
 

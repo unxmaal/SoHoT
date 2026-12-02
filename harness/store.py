@@ -467,6 +467,75 @@ class Cursor:
         return iter(self._cur)
 
 
+_REMEMBERED = _thread_local()
+_READ = re.compile(r"\s*(SELECT|WITH)\b(?!.*\bFOR\s+(UPDATE|SHARE)\b)", re.I | re.S)
+
+
+@contextmanager
+def reads_remembered():
+    """Within this block in this thread, a read repeated on a connection answers from the first one's rows until any statement that is not a read runs. #2282."""
+    if getattr(_REMEMBERED, "reads", None) is not None:
+        yield
+        return
+    _REMEMBERED.reads, _REMEMBERED.conn, _REMEMBERED.values = {}, None, {}
+    try:
+        yield
+    finally:
+        _REMEMBERED.reads, shared, _REMEMBERED.conn, _REMEMBERED.values = None, _REMEMBERED.conn, None, None
+        if shared is not None:
+            shared.close()
+
+
+def remembered(key, compute):
+    """`compute()`, once per `reads_remembered` block under `key`: a probe of the machine one status build asks for per candidate."""
+    values = getattr(_REMEMBERED, "values", None)
+    if values is None:
+        return compute()
+    if key not in values:
+        values[key] = compute()
+    return values[key]
+
+
+def scoped(key: str):
+    """A probe of the machine taken once per `reads_remembered` block, as often as asked outside one."""
+    import functools
+
+    def wrap(fn):
+        @functools.wraps(fn)
+        def inner(*args):
+            return remembered((key, args), lambda: fn(*args))
+        return inner
+    return wrap
+
+
+def remembered_connection(open_):
+    """The one connection every caller in this `reads_remembered` block shares, `open_()` on first ask; None outside a block."""
+    if getattr(_REMEMBERED, "reads", None) is None:
+        return None
+    if _REMEMBERED.conn is None:
+        _REMEMBERED.conn = open_()
+    return _REMEMBERED.conn
+
+
+class Replay:
+    """A finished read's rows handed out again, as the Cursor it came from handed them out."""
+
+    lastrowid = None
+
+    def __init__(self, rows, rowcount):
+        self._rows, self.rowcount = list(rows), rowcount
+
+    def fetchone(self):
+        return self._rows.pop(0) if self._rows else None
+
+    def fetchall(self):
+        rows, self._rows = self._rows, []
+        return rows
+
+    def __iter__(self):
+        return iter(self.fetchall())
+
+
 class PostgresConnection:
     """A sqlite3.Connection-shaped view of a psycopg connection.
 
@@ -482,6 +551,19 @@ class PostgresConnection:
         self._release = weakref.finalize(self, _give_back, pool, conn) if pool is not None else None
 
     def execute(self, sql: str, params=()):
+        memo = getattr(_REMEMBERED, "reads", None)
+        if memo is None:
+            return self._execute(sql, params)
+        if not _READ.match(sql):
+            memo.clear()
+            return self._execute(sql, params)
+        key = (id(self._conn), sql, repr(params))
+        if key not in memo:
+            cur = self._execute(sql, params)
+            memo[key] = (cur.fetchall(), cur.rowcount)
+        return Replay(*memo[key])
+
+    def _execute(self, sql: str, params=()):
         translated = translate(sql)
         if isinstance(params, dict):
             translated = named(translated)
@@ -504,7 +586,7 @@ class PostgresConnection:
         from psycopg.pq import TransactionStatus
         cur = self._conn.cursor()
         mark = (self._conn.info.transaction_status == TransactionStatus.INTRANS
-                and not _TX_CONTROL.match(sql))
+                and not _TX_CONTROL.match(sql) and (self._opened or not _READ.match(sql)))
         if mark:
             cur.execute("SAVEPOINT sohot_statement")
         try:
