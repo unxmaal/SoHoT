@@ -45,6 +45,7 @@ class _Throttled(Exception):
 
 # ---- the cap, counted from the store's download rows ---------------------------------------------
 
+@pytest.mark.gauntlet("a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null", site="harness/egress.py:spent:downloads")
 def test_the_window_counts_only_the_last_24_h_of_every_row_including_removed_ones(conn):
     _spend(conn, 30, ago_s=3600)
     _spend(conn, 50, ago_s=3 * 86400)
@@ -149,6 +150,14 @@ def test_the_quota_warning_hf_prints_during_a_download_stops_the_day_though_it_l
     assert egress.stopped()
 
 
+@pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/egress.py:stopped:except")
+def test_an_unreadable_stop_file_is_not_read_as_no_stop(tmp_path):
+    assert egress.stopped(NOW) == ""
+    (tmp_path / egress.FILE).write_text("{not json", encoding="utf-8")
+    assert "unreadable" in egress.stopped(NOW)
+
+
+@pytest.mark.gauntlet("a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates", site="harness/egress.py:stop")
 def test_the_stop_lifts_at_midnight():
     egress.stop("429", now=NOW)
     assert egress.stopped(NOW + 60)
