@@ -77,6 +77,8 @@ class Evidence:
     recall: dict = field(default_factory=dict)
     planted: dict = field(default_factory=dict)
     weaker_name: str = ""
+    #: The sampled rows with their dates and source text, for a source whose rows the registry metadata does not carry.
+    rows: tuple = ()
 
 
 Sampler = Callable[[Source], Evidence]
@@ -108,7 +110,7 @@ def contamination(src: Source, ev: Evidence) -> tuple[str, str]:
         if share > RECALL_HITS:
             cuts.cut("holdout_sources_recall_hits", f"{src.id} rejected: {share:.2f} of probed rows recalled", kept=0, dropped=len(probed))
             bad.append(f"the incumbent continues {share:.0%} of {len(probed)} probed rows verbatim")
-    dated = sorted((r.date, r.id) for r in src.rows if r.date and ev.incumbent.get(r.id))
+    dated = sorted((r.date, r.id) for r in (src.rows or ev.rows) if r.date and ev.incumbent.get(r.id))
     if dated and len(dated) < 2 * MIN_DATED:
         cuts.cut("holdout_sources_min_dated", f"{src.id} date gap withheld on {len(dated)} dated rows", kept=0, dropped=len(dated))
     if len(dated) >= 2 * MIN_DATED:
@@ -139,11 +141,14 @@ def saturation(src: Source, ev: Evidence) -> tuple[str, str]:
 
 
 def discrimination(src: Source, ev: Evidence) -> tuple[str, str]:
-    ids = [r.id for r in src.rows] or list(ev.incumbent)
+    ids = [i for i in ([r.id for r in src.rows] or list(ev.incumbent)) if ev.incumbent.get(i) and ev.weaker.get(i)]
     inc, _ = _mean(ev.incumbent, ids)
     weak, nw = _mean(ev.weaker, ids)
     if weak is None or inc is None:
         return UNKNOWN, "no known-weaker model has draws on the sample"
+    if len(ids) < MIN_ROWS:
+        cuts.cut("holdout_sources_min_rows", f"{src.id} discrimination withheld on {len(ids)} rows", kept=0, dropped=len(ids))
+        return UNKNOWN, f"the incumbent and {ev.weaker_name or 'the weaker model'} share draws on {len(ids)} of the {MIN_ROWS} rows a gap needs"
     if inc - weak < WEAKER_GAP:
         cuts.cut("holdout_sources_weaker_gap", f"{src.id} rejected: weaker model {weak:.2f} against {inc:.2f}", kept=0, dropped=nw)
         return FAIL, f"{ev.weaker_name or 'the weaker model'} scores {weak:.2f} against the incumbent's {inc:.2f}"
@@ -225,20 +230,66 @@ def generators(lane: str, cases: Path | None = None) -> list[Source]:
             for s in importers.REGISTRY if s.lane == lane and s.name.endswith("_synth") and (root / s.name).is_dir()]
 
 
-def weaker_for(lane: str) -> str:
-    """The weaker model the canary already holds as known-worse in `lane`, else ''."""
+@dataclass(frozen=True)
+class Reference:
+    """A model known to do worse than the lane's incumbent: what runs it, the day it was recorded, and why it is weaker."""
+    spec: str
+    set_on: str
+    why: str
+    #: The queued canary job that has yet to prove the gap; while set, the spec is not used to screen or sample.
+    job: int = 0
+
+
+#: The weaker reference per text lane. A lane without one cannot pass discrimination; its source waits, and says so.
+REFERENCES = {
+    "extract": Reference("mlx-community/Qwen2.5-1.5B-Instruct-4bit", "2026-12-01",
+                         "the 7B of its own family, which holds the lane; the 1.5B scored 2 of 9 and 3 of 6 on the svg and web lanes it once held"),
+    "pii": Reference("pii-regex", "2026-12-01", "the lane's previous incumbent: 74% of the holdout against the privacy filter's 86% (#603, #2222)"),
+    "code": Reference("LiquidAI/LFM2.5-350M", "2026-12-01", "the canary's code-known-worse pair: it loses to the incumbent on a stored paired run (run 378)"),
+    "web": Reference("mlx-community/Qwen2.5-1.5B-Instruct-4bit", "2026-12-01", "the lane's previous default, which scored 3 of 6"),
+    "svg": Reference("mlx-community/Qwen2.5-1.5B-Instruct-4bit", "2026-12-01", "the lane's previous default, which scored 2 of 9"),
+    "agent": Reference("mlx-community/Qwen3-4B-Instruct-2507-4bit", "2026-12-01",
+                       "stored as q3-4b: 0.06 against the incumbent's 0.67 on the 1174 current cases over 8 runs, far past the incumbent's 0.10 run-to-run spread"),
+    "decide": Reference("llamacpp:Qwen3.5-0.8B-Q4_K_M", "2026-12-01",
+                        "no stored model separates: every 4B decider sits within 0.08 of the incumbent and Nimble-9B-v2's 0.05 is crashed rows; the 0.8B of the incumbent's own base family is queued", job=4450),
+    "claims": Reference("llamacpp:Qwen3.5-0.8B-Q4_K_M", "2026-12-01",
+                        "no stored model is weaker: eval-4b and the 14B score 0.22 above the incumbent and eval-7b is the incumbent renamed; the 0.8B is queued", job=4451),
+    "retrieval": Reference("embed:sentence-transformers/all-MiniLM-L6-v2", "2026-12-01",
+                           "only bm25 and a better reranker are stored; the smallest sentence embedder is queued, and if it beats bm25 on the synonym cases no model is weaker there", job=4452),
+}
+#: Lanes that no source can grow, each with the day and reason the owner gave.
+NO_SOURCE = {
+    "music": ("2026-11-27", "dropped by the owner in #2182: its checks see adherence to the prompt, not quality, so more cases would not separate models"),
+}
+#: A text model that continues a row's words when the incumbent cannot (a token tagger or a pattern engine).
+PROBE_FALLBACK = "mlx-community/Qwen2.5-7B-Instruct-4bit"
+
+
+def reference_for(lane: str) -> Reference | None:
+    """The lane's recorded weaker reference, else the model the canary already holds as known-worse in it."""
+    if lane in REFERENCES:
+        return REFERENCES[lane]
     from harness import canary
     for p in canary.PLANTS:
         if p.lane == lane and p.name.endswith("-known-worse"):
-            return getattr(p, "challenger", "")
-    return ""
+            return Reference(getattr(p, "challenger", ""), "", "the canary's known-worse plant")
+    return None
+
+
+def weaker_for(lane: str) -> str:
+    ref = reference_for(lane)
+    return ref.spec if ref and not ref.job else ""
 
 
 def stored_sampler(conn) -> Sampler:
-    """Evidence from draws already in the store: the incumbent's and the known-weaker model's on a generator's cases; an HF source has none."""
+    """Evidence from the night's sample of the source when there is one, else the draws already in the store (a generator's cases only)."""
+    from harness import holdout_sample
+    taken = holdout_sample.samples()
+
     def sample(src: Source) -> Evidence:
+        got = holdout_sample.evidence(taken.get(src.id))
         if src.kind != GEN or not src.rows:
-            return Evidence()
+            return got or Evidence()
         from harness import lane_gate, power
         ids = {r.id for r in src.rows}
         try:
@@ -250,14 +301,17 @@ def stored_sampler(conn) -> Sampler:
             weak = power.served_profile(conn, src.lane, weak_name)[0] if weak_name else {}
         except Exception:  # noqa: BLE001
             weak = {}
-        return Evidence({i: v for i, v in inc.items() if i in ids}, {i: v for i, v in weak.items() if i in ids},
-                        weaker_name=weak_name)
+        inc = {i: v for i, v in inc.items() if i in ids}
+        weak = {i: v for i, v in weak.items() if i in ids}
+        return Evidence(inc, {**weak, **(got.weaker if got else {})}, weaker_name=weak_name)
     return sample
 
 
 def draft(res: dict) -> dict:
     """The importer PR the owner approves for a proposed source: the evidence, and what the PR adds. Writes no case."""
     lines = [f"- {k}: {v['status']}: {v['why']}" for k, v in res["screens"].items()]
+    if res.get("sample"):
+        lines.append(f"- sample: {res['sample']}")
     name = re.sub(r"\W+", "_", res["source"].split(":", 1)[1]).strip("_").lower()
     what = (f"evals/importers/{name}.py (pinned revision, licence, convert) and its negative-control test"
             if res["kind"] == HF else f"more cases from evals/importers/{name}.py")
@@ -268,25 +322,41 @@ def draft(res: dict) -> dict:
 
 
 def propose(conn, lanes: list[str] | None = None, *, sampler: Sampler | None = None, search=hf_search,
-            gen=generators, gate: dict | None = None) -> dict:
+            gen=generators, gate: dict | None = None, keep: dict | None = None) -> dict:
     """For each closed lane, every candidate source screened; a proposed one carries its draft. No case is written."""
     from harness import lane_gate
     gate = gate if gate is not None else lane_gate.status(conn)
     closed = {g["lane"]: g for g in gate.get("closed") or []}
+    from harness import holdout_sample
     sampler = sampler or stored_sampler(conn)
+    taken = holdout_sample.samples()
     out = {}
     for lane in sorted(closed if lanes is None else [x for x in lanes if x in closed]):
         found = []
         for src in [*gen(lane), *search(lane)]:
+            if keep is not None:
+                keep[src.id] = src
             res = screen(src, sampler(src))
+            res["sample"] = holdout_sample.summary(taken.get(src.id))
             if res["state"] == PROPOSED:
                 res["draft"] = draft(res)
             found.append(res)
-        out[lane] = {"lacks": closed[lane].get("lacks", ""), "sources": found}
+        ref = reference_for(lane)
+        out[lane] = {"lacks": closed[lane].get("lacks", ""), "sources": found,
+                     "reference": {"spec": ref.spec, "set_on": ref.set_on, "why": ref.why, "job": ref.job} if ref else None}
+        if lane in NO_SOURCE and not found:
+            out[lane]["no_source"] = " ".join(NO_SOURCE[lane])
     return out
 
 
 def line(lane: str, got: dict) -> str:
     n = {s: sum(1 for r in got["sources"] if r["state"] == s) for s in (PROPOSED, PENDING, REJECTED)}
-    return (f"{lane}: {n[PROPOSED]} proposed, {n[PENDING]} pending a sample, {n[REJECTED]} rejected "
+    said = (f"{lane}: {n[PROPOSED]} proposed, {n[PENDING]} pending a sample, {n[REJECTED]} rejected "
             f"of {len(got['sources'])} source(s); lacks {got['lacks']}")
+    if got.get("no_source"):
+        said += f"; no source: {got['no_source']}"
+    if got["sources"] and not got.get("reference"):
+        said += "; no weaker reference recorded, so no source can pass discrimination"
+    elif got["sources"] and got["reference"].get("job"):
+        said += f"; weaker reference pending canary job {got['reference']['job']}, so no source can pass discrimination yet"
+    return said
