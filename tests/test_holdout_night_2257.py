@@ -152,6 +152,7 @@ def test_the_night_samples_a_pending_source_stores_the_draws_and_the_screen_read
     assert hs.screen(SRC, hs.stored_sampler(None)(SRC))["state"] == hs.PROPOSED
 
 
+@pytest.mark.gauntlet("a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates", site="harness/holdout_sample.py:_write")
 def test_a_fresh_sample_is_not_drawn_again_and_a_stale_one_is():
     calls, few = [], (lambda src, n=None: _raw(5))
     _night({"extract": [SRC]}, calls, few)
@@ -194,6 +195,20 @@ def test_a_lane_with_no_recorded_reference_is_not_sampled_and_says_so():
     assert calls == [] and got["sampled"] == [] and hsm.samples() == {}
     got = hs.propose(None, gate={"closed": [{"lane": "ocr", "lacks": "x"}]}, search=lambda lane: [other], gen=lambda lane: [])
     assert "no weaker reference recorded" in hs.line("ocr", got["ocr"])
+
+
+@pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/holdout_sample.py:sample:none-message")
+def test_a_source_with_no_rows_and_a_failed_read_are_told_apart():
+    empty = _night({"extract": [SRC]}, fetch=lambda src, n=None: [])
+    assert empty["proposed"] == []
+    said = hsm.summary(hsm.samples()["hf:org/logs"])
+    assert "none of 0 rows" in said and "failed" not in said
+    hsm._write(hsm.SAMPLES, {})
+
+    def boom(src, **kw):
+        raise RuntimeError("datasets-server answered 502")
+    _night({"extract": [SRC]}, draw_one=boom)
+    assert "sample failed" in hsm.summary(hsm.samples()["hf:org/logs"]) and "none of" not in hsm.summary(hsm.samples()["hf:org/logs"])
 
 
 def test_a_failed_sample_is_recorded_and_the_source_stays_pending():
