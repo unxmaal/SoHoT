@@ -221,7 +221,7 @@ def harness_errors(conn, name: str) -> int:
     streak = 0
     # This machine's screens: another's harness is not the one that failed here.
     for v in conn.execute("SELECT v.failure_class FROM verdicts v JOIN proposals p ON p.id = v.proposal_id "
-                          "WHERE p.name = ? AND v.tier = ? AND v.machine_id IS ? ORDER BY v.id DESC",
+                          "WHERE p.name = ? AND v.tier = ? AND v.machine_id IS ? AND v.reopen_kind = '' ORDER BY v.id DESC",
                           (name, ms.SCREEN, ms.machine_row(conn))):
         if v["failure_class"] != reasons.HARNESS_ERROR:
             break
@@ -240,6 +240,47 @@ def harness_stuck(conn, name: str, verdict):
     monitor.alert("service", {"MONIT_SERVICE": "screen", "MONIT_DESCRIPTION": why[:400]})
     return screen.Verdict("declined", why, reasons.LIMIT,
                           f"limit:{knobs.limit('screen_harness_errors', HARNESS_ERRORS, 'screens')}", reasons.HARNESS_ERROR)
+
+
+def missing_in_snapshot(conn, name: str, candidate: str, verdict, listing=None, card=None):
+    """A harness_error naming a file our snapshot lacks: refetched when the repo ships it, else the repo's own layout. #2275."""
+    from harness import download_state, downloads, fetching, screen
+    miss = reasons.snapshot_miss(verdict.detail) if verdict.failure_class == reasons.HARNESS_ERROR else None
+    if not miss:
+        return verdict
+    repo, rel = miss
+    try:
+        shipped = {str(s.get("rfilename", "")) for s in fetching._siblings(repo, listing or fetching._listing)}
+    except Exception:  # noqa: BLE001 - an unread listing leaves the verdict as the harness's
+        return verdict
+    if not shipped:
+        return verdict
+    if rel in shipped:
+        if repo != name:
+            downloads.stand_down(conn, repo, download_state.REFETCH_CLASS)
+        return screen.decide_class(reasons.INCOMPLETE_COPY, f"{repo} ships {rel} and our snapshot lacks it",
+                                   candidate, evidence=verdict.detail, card=card)
+    return screen.decide_class(reasons.LOAD_FAILED_LAYOUT, f"{repo} ships no {rel}, which its runner opens first",
+                               candidate, evidence=verdict.detail, card=card)
+
+
+def reopen_lockouts(conn, delivered: str, home=None) -> list[str]:
+    """Another screen was delivered: each candidate locked at screen_harness_errors reopens and the screen alert closes. #2275."""
+    from harness import memory_store as ms
+    from harness import monitor
+    rows = conn.execute("SELECT p.name FROM proposals p JOIN verdicts v ON v.id = p.state_verdict_id "
+                        "WHERE p.state = 'declined' AND v.tier = ? AND v.until LIKE ? AND v.machine_id IS ? "
+                        "AND p.name != ? ORDER BY p.name",
+                        (ms.SCREEN, "limit:screen_harness_errors>%", ms.machine_row(conn), delivered)).fetchall()
+    names = [r["name"] for r in rows]
+    for name in names:
+        ms.retract(conn, name, f"{delivered} was screened, so the harness delivers again; screened once more", tier=ms.SCREEN)
+    if names:
+        conn.commit()
+    if monitor.open_failure("screen", home):
+        monitor.alert("recovered", {"MONIT_SERVICE": "screen",
+                                    "MONIT_DESCRIPTION": f"{delivered} was screened; the harness delivers again"}, home=home)
+    return names
 
 
 def server_back(base: str, conn=None) -> bool:
@@ -565,6 +606,7 @@ def _screen_one(a, store, r: dict) -> tuple[bool, str | None, int | None]:
     if verdict.failure_class in reasons.SERVER_DIED:
         # One that kills the server on every screen is no harness fault to requeue nightly. #1544.
         verdict = repeat_kill(store, r["name"], r["candidate"], verdict, (stored or {}).get("environment"))
+    verdict = missing_in_snapshot(store, r["name"], r["candidate"], verdict, card=r)
     # A harness fault that never clears is paged once, not requeued every night. #2012.
     verdict = harness_stuck(store, r["name"], verdict)
     tier = ms.SCREEN
@@ -583,6 +625,8 @@ def _screen_one(a, store, r: dict) -> tuple[bool, str | None, int | None]:
     ms.decide_or_skip(store, r["name"], got, tier=tier, detail=screen_detail(why, proc.stderr, summary)[:600],
                       run_id=(stored or {}).get("run_id"), reason=verdict.reason, until=verdict.until,
                       candidate_id=cid, failure_class=verdict.failure_class)
+    if summary is not None and verdict.failure_class != reasons.HARNESS_ERROR:
+        reopen_lockouts(store, r["name"])
     router.release_spec(r["candidate"], f"screened {r['name']}")
     mlx_server.release_spec(r["candidate"], f"screened {r['name']}")
     audio_models.release_spec(r["candidate"], f"screened {r['name']}")
