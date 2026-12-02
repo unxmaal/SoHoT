@@ -24,7 +24,7 @@ import contextlib
 import functools
 import re
 import sys
-import threading
+from threading import local as _Local
 from pathlib import Path
 from typing import NamedTuple
 
@@ -357,7 +357,7 @@ def no_runner(spec: str) -> str:
 CASES = Path(__file__).resolve().parent.parent / "evals" / "cases"
 
 
-_held = threading.local()
+_held = _Local()
 
 
 @contextlib.contextmanager

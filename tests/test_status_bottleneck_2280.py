@@ -96,7 +96,7 @@ def test_a_stale_page_is_served_at_once_and_rebuilt_behind_the_viewer(monkeypatc
         return {"generated": now, "n": 2}
     monkeypatch.setattr(sp, "_memoed", slow)
     sp.cached(1000.0, lambda now: {"generated": now, "n": 1})
-    got = sp.cached(1000.0 + sp.REFRESH_S + 1, serve_stale=True)
+    got = sp.cached(1000.0 + sp.REFRESH_S + 1)
     assert got["n"] == 1 and not built.is_set()
     gate.set()
     assert built.wait(5)
@@ -113,7 +113,7 @@ def test_forget_discards_a_rebuild_already_running(monkeypatch):
     gate = threading.Event()
     monkeypatch.setattr(sp, "_memoed", lambda now: gate.wait(5) and {"generated": now, "n": 2})
     sp.cached(1000.0, lambda now: {"generated": now, "n": 1})
-    sp.cached(1000.0 + sp.REFRESH_S + 1, serve_stale=True)
+    sp.cached(1000.0 + sp.REFRESH_S + 1)
     sp.forget()
     gate.set()
     _settled(sp)

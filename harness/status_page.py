@@ -420,12 +420,12 @@ def _memoed(now: float) -> dict:
     return gather(now, memo=True)
 
 
-def cached(now: float | None = None, gather_=None, serve_stale: bool = False) -> dict:
-    """The last gather while it is younger than REFRESH_S, else a new one; one gather at a time. With `serve_stale` an older copy is returned at once and rebuilt in the background. #2280."""
+def cached(now: float | None = None, gather_=None) -> dict:
+    """The last gather while it is younger than REFRESH_S, else a new one; one gather at a time. Without `gather_`, an older copy is returned at once and rebuilt in the background. #2280."""
     now = time.time() if now is None else now
     with _lock:
         got = _cache.get("r")
-        if got is not None and serve_stale and gather_ is None and now - got["generated"] >= REFRESH_S:
+        if got is not None and gather_ is None and now - got["generated"] >= REFRESH_S:
             _rebuild()
             return got
         if got is None or now - got["generated"] >= REFRESH_S:

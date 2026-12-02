@@ -473,7 +473,7 @@ async def _status(request, as_json: bool):
     from starlette.responses import HTMLResponse, Response
 
     from harness import status_page
-    r = await run_in_threadpool(status_page.cached, serve_stale=True)
+    r = await run_in_threadpool(status_page.cached)
     if as_json:
         return Response(status_page.as_json(r), media_type="application/json")
     from harness import owner_actions
@@ -510,7 +510,7 @@ async def status_action_route(request):
     body = await request.body()
     form = {} if len(body) > owner_actions.BODY_MAX else {
         k: v[-1] for k, v in parse_qs(body.decode("utf-8", "replace"), keep_blank_values=True).items()}
-    r = await run_in_threadpool(status_page.cached, serve_stale=True)
+    r = await run_in_threadpool(status_page.cached)
     code, text = await run_in_threadpool(owner_actions.press, _peer(request), request.headers, form, r)
     return HTMLResponse(text, status_code=code, headers={"cache-control": "no-store"})
 
