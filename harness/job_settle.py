@@ -51,7 +51,7 @@ def _settle_exit(job: dict, rc, conn=None) -> bool:
         else:
             note = f"cancelled by soh jobs cancel at {time.strftime(wq._STAMP)}; stopped" if why == js.CANCEL else None
             if to == js.FAILED:
-                note = f"exited with code {rc}"  # not an earlier item's note. #2273
+                note = f"exited {rc}"  # not an earlier item's note. #2273
             if why == js.CHECKPOINTED:
                 from harness import paused_jobs
                 why, note = paused_jobs.cause(c, job)
