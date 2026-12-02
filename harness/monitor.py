@@ -477,26 +477,33 @@ def growers(home: Path | None = None) -> list[tuple[str, Path]]:
     from harness import runtime_trials
     home = Path(home or paths.home())
     cache = repo.cache_root()
+    checkout = Path(paths.REPO)
+    agents = [*sorted(checkout.parent.glob(f"{checkout.name}-*")), checkout / ".claude" / "worktrees"]
     return [("runs", home / "runs"), ("repo worktrees", cache / "work"), ("repo cache", cache),
-            ("queue", home / "queue"), ("runtime trials", home / runtime_trials.TRIALS_DIR)]
+            ("queue", home / "queue"), ("runtime trials", home / runtime_trials.TRIALS_DIR),
+            ("nimble models", home / "nimble" / "models"), ("test postgres", home / "test-pg"),
+            ("uv cache", Path.home() / ".cache" / "uv"), ("repo tmp", checkout / "tmp"),
+            ("agent worktrees", [p for p in agents if p.is_dir()])]
 
 
 def du(found: list[tuple[str, Path]], timeout: float, popen=None,
        clock=time.monotonic, sleep=time.sleep) -> list[dict]:
-    """KiB under each grower by du -sk, all at once and stopped at `timeout`; a du cut short says so."""
+    """KiB under each grower by du -skc (the last line is the total), all at once and stopped at `timeout`; a du cut short says so."""
     popen = popen or subprocess.Popen
     procs = []
     for name, path in found:
-        if not Path(path).is_dir():
+        dirs = [Path(p) for p in (path if isinstance(path, list) else [path]) if Path(p).is_dir()]
+        if not dirs:
             procs.append((name, path, None))
             continue
-        procs.append((name, path, popen(["du", "-sk", str(path)], stdout=subprocess.PIPE,
+        procs.append((name, path, popen(["du", "-skc", *map(str, dirs)], stdout=subprocess.PIPE,
                                         stderr=subprocess.DEVNULL, text=True)))
     deadline, out = clock() + timeout, []
     while clock() < deadline and any(p is not None and p.poll() is None for _, _, p in procs):
         sleep(0.05)
     for name, path, proc in procs:
-        row = {"name": name, "path": str(path), "kib": None, "why": "absent"}
+        row = {"name": name, "path": " ".join(map(str, path)) if isinstance(path, list) else str(path),
+               "kib": None, "why": "absent"}
         if proc is not None and proc.poll() is None:
             proc.kill()
             proc.communicate()
@@ -504,7 +511,7 @@ def du(found: list[tuple[str, Path]], timeout: float, popen=None,
             from harness import cuts
             cuts.cut("harness/monitor.py:DU_TIMEOUT_S", f"du of {name} on a disk alert", value=timeout)
         elif proc is not None:
-            fields = (proc.communicate()[0] or "").split()
+            fields = ((proc.communicate()[0] or "").strip().splitlines() or [""])[-1].split()
             row.update(kib=int(fields[0]), why="") if fields and fields[0].isdigit() else row.update(why="no answer")
         out.append(row)
     return out
