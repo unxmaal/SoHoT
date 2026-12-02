@@ -103,6 +103,7 @@ capabilities:
       - harness/screen_race.py
       - harness/memtest.py
       - harness/commands/memtest.py
+      - harness/unlaned.py
 
   - name: fetch-weights
     summary: Fetching the weights a test is about to run, removing what no test is about to run, and what may be obtained or fit.
@@ -359,6 +360,9 @@ capabilities:
       - harness/holdout.py
       - harness/contamination.py
       - harness/commands/cases.py
+      - harness/holdout_sources.py
+      - harness/commands/holdout_sources.py
+      - harness/holdout_sample.py
 
   - name: repo-lane
     summary: The repo lane's executor, screen, report and routing, its SWE-bench calibration, and its gate on code adoption.

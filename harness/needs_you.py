@@ -136,6 +136,13 @@ def read_confirms(conn, now: float) -> dict:
     return {"rows": [{"verdict": v, "paused": n} for v, n in sorted(wq.confirm_counts(conn, (wq.PAUSED,)).items()) if n > 1]}
 
 
+def read_proposals() -> dict:
+    """Holdout case sources the night's screens proposed: each is an owner decision with its evidence. #2257."""
+    from harness import holdout_sample
+    return {"rows": [{"source": r["source"], "lane": r["lane"], "line": r["draft"]["line"]} for r in holdout_sample.proposals()
+                     if r.get("draft")]}
+
+
 def read_gate() -> dict:
     from harness import merge_gate
     return {"rows": [{"head": h, "text": v["text"], "tries": v["tries"]} for h, v in merge_gate.stranded().items()]}
@@ -241,6 +248,13 @@ def _discovery(r: dict, held: bool) -> list[dict]:
                         since=sp_.get("last_run_at"), source="discovery", fix=on,
                         line=f"discovery screens nothing: no screen or measure since {sp._t(sp_.get('last_run_at'))} "
                              f"while {sp_['waiting']} candidate(s) wait"))
+    if sp.decision_stalled(sp_) and not held:
+        last = sp_.get("last_decision_at")
+        why = (f"{sp_['cycles_since']} discovery cycle(s) finished since the last verdict that was not queued (last "
+               f"{sp._t(last)})")
+        out.append(cond("discovery-no-decision", "Discovery decides nothing", why, since=last, source="discovery",
+                        none="the lane gate, runner gaps or memory hold every candidate: soh lane-gate status, soh funnel",
+                        line=f"discovery decides nothing: {why}"))
     for f in (d.get("feeds") or {}).get("dead") or []:
         why = f"{f['failures']} reads in a row failed: {f['last_error']}"[:300]
         out.append(cond(f"feed-dead-{f['name']}", f"Discovery source {f['name']} is dead", why,
@@ -327,6 +341,13 @@ def _confirm_pile(r: dict) -> list[dict]:
                  fix=[("confirm_cleanup", "")])]
 
 
+def _proposals(r: dict) -> list[dict]:
+    rows = ((r.get("stops") or {}).get("proposals") or {}).get("rows") or []
+    return [cond(f"holdout-source-{re.sub(r'[^a-z0-9]+', '-', x['source'].lower()).strip('-')}",
+                 f"A {x['lane']} holdout case source passes all four screens", x["line"], source="proposals",
+                 fix=[("holdout_pr", x["source"])], line=x["line"]) for x in rows]
+
+
 def _paused_deploys(r: dict) -> list[dict]:
     row = next((x for x in (r.get("features") or {}).get("rows") or [] if x.get("kind") == "switch" and x.get("name") == "deploys"
                 and x.get("state") == "paused"), None)
@@ -396,7 +417,7 @@ def _machine(r: dict) -> list[dict]:
 def conditions(r: dict) -> list[dict]:
     """Every condition that stops work in the gathered status `r`, oldest first; each from the source its CLI reads."""
     held = bool(_holds_of(r, "benchmarks"))
-    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _router(r) + _incumbent(r) + _gateway(r) + _gate(r) + _monit(r) + _picks(r))
+    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _router(r) + _incumbent(r) + _gateway(r) + _gate(r) + _proposals(r) + _monit(r) + _picks(r))
     out += [cond(f"unread-{k}", f"{k.capitalize()} was not read", r[k]["error"], source=k, alert=False,
                  line=f"{k} not read: {r[k]['error']}") for k in ("store", "queue", "deploy", "discovery", "services", "ratio",
                                                                   "timeline") if (r.get(k) or {}).get("error")]
