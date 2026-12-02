@@ -125,6 +125,7 @@ capabilities:
       - harness/worktrees.py
       - harness/commands/worktrees.py
       - harness/refetch.py
+      - harness/egress.py
       - harness/wip.py
       - harness/prefilter.py
 

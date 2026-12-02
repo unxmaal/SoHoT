@@ -136,6 +136,14 @@ def read_confirms(conn, now: float) -> dict:
     return {"rows": [{"verdict": v, "paused": n} for v, n in sorted(wq.confirm_counts(conn, (wq.PAUSED,)).items()) if n > 1]}
 
 
+def read_egress(conn, now: float) -> dict:
+    """Used and cap of the 24 h download window, and the day's stop. #2245."""
+    from harness import egress
+    if conn is None:
+        return {"windows": [], "stopped": "", "why": "store down: downloads not read"}
+    return egress.status(conn, now)
+
+
 def read_proposals() -> dict:
     """Holdout case sources the night's screens proposed: each is an owner decision with its evidence. #2257."""
     from harness import holdout_sample
@@ -357,6 +365,21 @@ def _paused_deploys(r: dict) -> list[dict]:
                  fix=[("deploy_resume", "")])]
 
 
+def _egress(r: dict) -> list[dict]:
+    """A Needs-you line when Hugging Face stopped the day, and one per download window at the alert line. No button: the window rolls. #2245."""
+    e = (r.get("stops") or {}).get("egress") or {}
+    out = []
+    if e.get("stopped"):
+        out.append(cond("egress-stopped", "Fetching is stopped for the day", e["stopped"], source="egress",
+                        none="it lifts at midnight; a quota warning means Hugging Face may block the account"))
+    for w in e.get("windows") or []:
+        if w.get("alert"):
+            out.append(cond(f"egress-{w['name'].replace(' ', '')}", f"The {w['name']} download cap is {w['pct']}% used",
+                            f"{w['used']:g} of {w['cap']:g} GiB; fetching waits at the cap", source="egress",
+                            none="the window rolls; raise the cap with the knob only if Hugging Face allows"))
+    return out
+
+
 def _gate(r: dict) -> list[dict]:
     rows = ((r.get("stops") or {}).get("gate") or {}).get("rows") or []
     if not rows:
@@ -417,7 +440,7 @@ def _machine(r: dict) -> list[dict]:
 def conditions(r: dict) -> list[dict]:
     """Every condition that stops work in the gathered status `r`, oldest first; each from the source its CLI reads."""
     held = bool(_holds_of(r, "benchmarks"))
-    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _router(r) + _incumbent(r) + _gateway(r) + _gate(r) + _proposals(r) + _monit(r) + _picks(r))
+    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _router(r) + _incumbent(r) + _gateway(r) + _gate(r) + _egress(r) + _proposals(r) + _monit(r) + _picks(r))
     out += [cond(f"unread-{k}", f"{k.capitalize()} was not read", r[k]["error"], source=k, alert=False,
                  line=f"{k} not read: {r[k]['error']}") for k in ("store", "queue", "deploy", "discovery", "services", "ratio",
                                                                   "timeline") if (r.get(k) or {}).get("error")]

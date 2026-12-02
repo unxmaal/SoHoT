@@ -536,7 +536,7 @@ def resident_bytes(spec: str, file_bytes: int) -> int | None:
 
 def fetch(repo: str, filename: str, hf_download=None, conn=None) -> str:
     """Download one ds4 file into the ds4 models dir and record it. By hand only."""
-    from harness import download_state, downloads, env
+    from harness import download_state, downloads, egress, env
     if not any(m.repo.lower() == repo.lower() and m.file == filename for m in MODELS):
         raise ValueError(f"ds4 lists no {filename} in {repo} at {pinned_rev()[:7]}: "
                          f"{', '.join(m.file for m in MODELS if m.repo == repo)}")
@@ -547,7 +547,7 @@ def fetch(repo: str, filename: str, hf_download=None, conn=None) -> str:
             return hf_hub_download(repo_id=repo, filename=filename, local_dir=local_dir)
     dest = models_dir()
     dest.mkdir(parents=True, exist_ok=True)
-    with downloads.store(conn) as c:
+    with downloads.store(conn) as c, egress.watching(c, repo):
         rid = downloads.start(c, repo, downloads.GGUF, dest / filename, file=filename,
                               origin=downloads.SCRIPT, reason=download_state.REFETCH)
         try:
