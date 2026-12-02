@@ -72,7 +72,7 @@ def test_the_shipped_lanes_split_where_they_can():
     assert not decide.too_small and len(decide.holdout) >= 3
     svg = holdout.for_lane("svg")
     assert not svg.too_small and len(svg.holdout) >= 130
-    assert holdout.for_lane("video").too_small
+    assert holdout.for_lane("music").too_small
 
 
 # --- the adopt gate decides on holdout only --------------------------------

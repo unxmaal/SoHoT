@@ -82,6 +82,8 @@ capabilities:
       - harness/lane_gate.py
       - harness/commands/lane_gate.py
       - harness/measure_slices.py
+      - harness/lane_bottleneck.py
+      - harness/commands/lane_bottleneck.py
 
   - name: screen
     summary: The rung between a ranked queue and a measurement, and the queue's ranking by what is worth learning.
@@ -99,6 +101,7 @@ capabilities:
       - harness/remote_code.py
       - harness/inspect.py
       - harness/screen_race.py
+      - harness/unlaned.py
 
   - name: fetch-weights
     summary: Fetching the weights a test is about to run, removing what no test is about to run, and what may be obtained or fit.
@@ -356,6 +359,9 @@ capabilities:
       - harness/holdout.py
       - harness/contamination.py
       - harness/commands/cases.py
+      - harness/holdout_sources.py
+      - harness/commands/holdout_sources.py
+      - harness/holdout_sample.py
 
   - name: repo-lane
     summary: The repo lane's executor, screen, report and routing, its SWE-bench calibration, and its gate on code adoption.
