@@ -151,7 +151,7 @@ def test_a_pr_call_that_finds_the_lock_free_tests_its_own_tree_and_a_call_withou
     assert [(r["state"], r.get("cached")) for r in rows] == [(mg.SUCCESS, None)]
 
 
-def test_the_command_waits_for_a_pr_by_default_and_exits_1_with_no_verdict(monkeypatch, capsys):
+def test_the_foreground_command_waits_for_a_pr_by_default_and_exits_1_with_no_verdict(monkeypatch, capsys):
     seen = {}
 
     def fake(repo, **kw):
@@ -159,7 +159,7 @@ def test_the_command_waits_for_a_pr_by_default_and_exits_1_with_no_verdict(monke
         return []
 
     monkeypatch.setattr(mg, "run_pass", fake)
-    ns = dict(pr=7, repo="x", again=False, queue=False, wait=None)
+    ns = dict(pr=7, repo="x", again=False, queue=False, wait=None, foreground=True, stats=False, last=30)
     assert cmd.cmd_merge_gate(argparse.Namespace(**ns)) == 1 and seen["wait"] == mg.WAIT_S
     assert cmd.cmd_merge_gate(argparse.Namespace(**{**ns, "pr": None})) == 0 and seen["wait"] == 0.0
     assert cmd.cmd_merge_gate(argparse.Namespace(**{**ns, "wait": 5.0})) == 1 and seen["wait"] == 5.0

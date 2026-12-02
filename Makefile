@@ -6,6 +6,7 @@ IMAGE_TAG ?= 0.1.0
 NAMESPACE ?= lh
 #: xdist workers for every parallel suite; on a shared machine pass PYTEST_N=6 (#1722).
 PYTEST_N ?= auto
+BASE ?= origin/main
 #: native: scripts/test-pg.sh's cluster on a Unix socket, no TCP; docker: a container per worktree. #2210
 PG_BACKEND ?= native
 
@@ -22,7 +23,7 @@ test:                     ## unit tests (fast; excludes the model-loading ones),
 
 test-changed:             ## the tests this branch reaches against origin/main; the whole suite when a shared file changed (#2034)
 	@mkdir -p .logs
-	SOHOT_FAST_PATH=1 SOHOT_SKIP_NIGHTLY=1 uv run --group mcp python -m tests.gauntlet.scope --base origin/main \
+	SOHOT_FAST_PATH=1 SOHOT_SKIP_NIGHTLY=1 uv run --group mcp python -m tests.gauntlet.scope --base $(BASE) \
 	  --out .logs/changed-tests.txt --run python -m pytest tests/ -q -n $(PYTEST_N)
 
 test-slow:                ## the metrics tests: loads multi-GB scorers, minutes

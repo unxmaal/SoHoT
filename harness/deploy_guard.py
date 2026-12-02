@@ -78,6 +78,10 @@ def _scan(sha: str, argv: list[str], gh, what: str) -> tuple[str, str]:
     return state, f"{JOB} did not pass for {sha[:12]}: " + "; ".join(w for _, w in failed)
 
 
+#: Closes the description of a verdict reached on the tests a pull request's changes reach, which names no tree main may deploy. #2263
+CHANGED_NOTE = "(changed tests)"
+
+
 def stamp(tree: str) -> str:
     """How a gate status names the tree it tested."""
     return f"tree {tree}"
@@ -100,7 +104,10 @@ def gated(sha: str, gh=None, repo=None, git=None) -> tuple[str, str]:
         heads.append(out("rev-parse", "FETCH_HEAD^{commit}"))
     for head in heads:
         for s in json.loads(gh(["api", f"repos/{{owner}}/{{repo}}/commits/{head}/statuses?per_page=100"]) or "[]"):
-            if s.get("context") == GATE and (s.get("description") or "").split()[:2] == ["tree", tree]:
+            said = s.get("description") or ""
+            if s.get("context") == GATE and said.split()[:2] == ["tree", tree]:
+                if s.get("state") == "success" and said.endswith(CHANGED_NOTE):
+                    break
                 state = {"success": PASSED, "pending": WAITING}.get(s.get("state"), FAILED)
                 return state, f"{GATE} is {s.get('state')} for tree {tree[:12]}, posted on {head[:12]}"
     return NONE, f"no {GATE} status names {sha[:12]}'s tree {tree[:12]}"

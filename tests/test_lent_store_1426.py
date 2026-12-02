@@ -85,12 +85,13 @@ MODIFIERS = {
     "context --main-only", "reverify --retry-incumbent",
     "morning --no-model", "claude-news --no-record", "benchmarks --force", "benchmarks --passages",
     "cases --reextract", "jobs --night", "jobs --despite-hold","disk --yes", "adopt --unscreened",
-    "adopt --all-machines", "adopt --apply", "merge-gate --again", "merge-gate --queue",
+    "adopt --all-machines", "adopt --apply", "merge-gate --again", "merge-gate --queue", "merge-gate --foreground",
     "judge --all-machines", "ask --live-home", "spans --live-home", "digest --live-home", "digest --no-model", "kb-filter --no-model", "kb-filter --rebuild",
     "kb-filter --strict", "residency-sim --no-jobs",
 }
 #: Flags whose mode writes, downloads, runs a model or reads the network by design, so it is not run here.
 NOT_RUN = {
+    "merge-gate --stats": "reads GitHub commit statuses over gh and writes nothing (#2263)",
     "needs-you --alert": "gathers the status page's sections and writes monit alert lines, never the store; pinned in tests/test_needs_you_2134.py",
     "fix --plan-only": "runs claude -p and gh against the network; it writes no store row (#2035)",
     "worktrees --prune": "runs git and gh on the checkout's worktrees, never the store; pinned in tests/test_worktrees_2114.py",

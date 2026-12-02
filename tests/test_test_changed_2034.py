@@ -42,7 +42,8 @@ def test_the_make_target_selects_against_origin_main_and_runs_the_suite_on_it():
     recipe = re.search(r"^test-changed:.*\n((?:\t.*\n)+)", text, re.M)
     assert recipe, "Makefile has no test-changed target"
     body = recipe.group(1)
-    assert "tests.gauntlet.scope --base origin/main" in body and "--run" in body
+    assert re.search(r"^BASE \?= origin/main$", text, re.M)
+    assert "tests.gauntlet.scope --base $(BASE)" in body and "--run" in body
     assert "pytest tests/" in body and "$(PYTEST_N)" in body
 
 
