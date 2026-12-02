@@ -22,6 +22,8 @@ CONTEXT = guard.GATE
 #: Who a queued pass says asked for it; one waits or runs at a time.
 REQUESTER = "merge-gate"
 PENDING, SUCCESS, FAILURE, ERROR = "pending", "success", "failure", "error"
+#: What a pass ran: the whole suite, or the tests a pull request's changes reach. #2263
+FULL, CHANGED = "full", "changed"
 #: A verdict on a tree that stands until the tree changes; a pending or errored one is tested again.
 FINAL = (SUCCESS, FAILURE)
 #: GitHub cuts a status description here.
@@ -32,6 +34,15 @@ TIMED_OUT = 124
 #: Passes that start a tree and die before its verdict, after which the poll stops queueing another for it. #2140
 RETRY_MAX = 3
 _SEAM = re.compile(r"^\s*seam='(.+)'\s*$", re.M)
+
+
+#: A `--pr` call that has no verdict after this long says where its tree stands in the queue and returns; an agent's tool call is cut at 600 s. #2263
+CALL_WAIT_S = 480.0
+VERDICT_POLL_S = 20.0
+TIMES_KEPT = 20
+#: What one tree takes when this machine has not yet recorded any.
+GUESS_TREE_S = 600.0
+STILL_QUEUED = 75
 
 
 class GateError(RuntimeError):
@@ -167,6 +178,7 @@ def shown(path: Path, home: Path | None = None) -> str:
 
 def _run(argv: list[str], cwd: Path, env: dict, capture: bool = False, log: Path | None = None) -> tuple[int, str]:
     from harness import cuts
+    began = time.monotonic()
     sink = open(log, "a", encoding="utf-8") if log else None
     if sink:
         sink.write(f"$ {' '.join(argv)}\n")
@@ -186,33 +198,46 @@ def _run(argv: list[str], cwd: Path, env: dict, capture: bool = False, log: Path
     out = got.stdout or ""
     if log:
         with open(log, "a", encoding="utf-8") as f:
-            f.write(f"{out}-> rc {got.returncode}\n")
+            f.write(f"{out}-> rc {got.returncode} in {time.monotonic() - began:.0f}s\n")
     return got.returncode, out
 
 
-def suite(work: Path, base: str, home: Path, run=None, log: Path | None = None) -> str:
-    """'' when the suite, the Postgres suite a store change needs and the changed functions' mutation run pass in `work`; else the step that did not. Each step's output goes to `log`."""
+def suite(work: Path, base: str, home: Path, run=None, log: Path | None = None, full: bool = True) -> tuple[str, str]:
+    """('', scope) when the registration ratchets, the suite, the Postgres suite a store change needs and the changed functions' mutation run pass in `work`; else (the step that did not, scope).
+
+    A pull request's tree runs the tests its changes reach (`make test-changed`, the whole suite when a shared file changed), main's tip the whole suite. #2263
+    """
     env = _env(home)
     def go(argv, capture=False):
         return (run or functools.partial(_run, log=log))(list(argv), work, env, capture)
-    if go([*MAKE, "check"])[0]:
-        return "make check"
+    if go([*MAKE, "precheck"])[0]:
+        return "make precheck", FULL
+    if full:
+        scope = FULL
+        if go([*MAKE, "check"])[0]:
+            return "make check", scope
+    else:
+        if go(["make", "lint"])[0]:
+            return "make lint", CHANGED
+        if go([*MAKE, "test-changed", f"BASE={base}"])[0]:
+            return "make test-changed", CHANGED
+        scope = CHANGED if (work / ".logs" / "changed-tests.txt").exists() else FULL
     changed = _out(work, "diff", "--name-only", f"{base}...HEAD").splitlines()
     seam = _SEAM.search((work / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
     if seam is None or any(re.search(seam.group(1), f) for f in changed):
         if go([*MAKE, "test-postgres"])[0]:
-            return "make test-postgres"
+            return "make test-postgres", scope
     rc, listed = go(["uv", "run", "python", "-m", "tests.gauntlet.mutation", "changed", "--base", base], capture=True)
     if rc:
-        return "the mutation plan"
+        return "the mutation plan", scope
     for line in listed.splitlines():
         module, _, fns = line.partition("\t")
         if not module.strip():
             continue
         args = " ".join(["--module", module.strip(), *(w for f in fns.split() for w in ("--function", f))])
         if go(["make", "mutation", f"MUTATION_ARGS={args}"])[0]:
-            return f"mutation of {module.strip()}"
-    return ""
+            return f"mutation of {module.strip()}", scope
+    return "", scope
 
 
 def _clear(repo, work: Path) -> None:
@@ -236,8 +261,8 @@ def _stop_cluster(work: Path, home: Path, log: Path | None = None) -> None:
                 f.write(f"-> the test cluster did not stop: {exc}\n")
 
 
-def tested(repo, item: dict, run=None) -> str:
-    """Run the suite on the item's tree in a fresh worktree whose commit has base and head as parents; '' when it passed."""
+def tested(repo, item: dict, run=None) -> tuple[str, str]:
+    """Run the suite on the item's tree in a fresh worktree whose commit has base and head as parents; ('', scope) when it passed."""
     work = root() / item["head"][:12]
     _clear(repo, work)
     log_path(item["head"]).unlink(missing_ok=True)
@@ -245,7 +270,7 @@ def tested(repo, item: dict, run=None) -> str:
                   item["tree"], "-p", item["base"], "-p", item["head"], "-m", f"merge gate: {item['key']}")
     _out(repo, "worktree", "add", "-q", "--detach", str(work / "tree"), commit)
     try:
-        return suite(work / "tree", item["base"], work / "home", run, log_path(item["head"]))
+        return suite(work / "tree", item["base"], work / "home", run, log_path(item["head"]), full=item["pr"] is None)
     finally:
         _stop_cluster(work, work / "home", log_path(item["head"]))
         _clear(repo, work)
@@ -258,10 +283,12 @@ def _settle(repo, item: dict, gh, run) -> dict:
         post(item["head"], FAILURE, f"{where}: does not merge onto main", gh)
         return item
     post(item["head"], PENDING, f"{where}: running", gh, started=True)
+    began = time.monotonic()
     try:
-        failed = tested(repo, item, run)
+        failed, scope = tested(repo, item, run)
         item["state"], said = ((FAILURE, f"{failed} failed, log {shown(log_path(item['head']))}") if failed
-                               else (SUCCESS, "passed"))
+                               else (SUCCESS, "passed" if scope == FULL else f"passed {guard.CHANGED_NOTE}"))
+        _timed(time.monotonic() - began)
     except (GateError, guard.GhError, OSError, subprocess.SubprocessError) as exc:
         item["state"], said = ERROR, f"not tested: {exc}"
     post(item["head"], item["state"], f"{where}: {said}", gh)
@@ -359,7 +386,7 @@ def _pass(repo, only, again, gh, run, say, wait=0.0, sleep=time.sleep, clock=tim
                     post(i["head"], PENDING, f"{i['key']} on {i['base'][:12]}: queued", gh)
             if not todo:
                 break
-            item = min(todo, key=lambda i: (i["pr"] is not None, i["since"], (i["pr"] or {}).get("number", 0)))
+            item = min(todo, key=_order)
             tried.add((item["head"], item["key"]))
             rows.append(_settle(repo, item, gh, run))
         return True, rows
@@ -367,6 +394,108 @@ def _pass(repo, only, again, gh, run, say, wait=0.0, sleep=time.sleep, clock=tim
         if held:
             exclusive._release(fd)
         os.close(fd)
+
+
+def _order(i: dict) -> tuple:
+    """Pull requests longest-waiting first, then main's tip, which only a deploy waits on. #2263"""
+    return (i["pr"] is None, i["since"], (i["pr"] or {}).get("number", 0))
+
+
+def _times_path() -> Path:
+    return root() / "times.json"
+
+
+def timings() -> list[float]:
+    """Wall seconds of the last trees this machine tested, oldest first."""
+    try:
+        got = json.loads(_times_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [float(x) for x in got] if isinstance(got, list) else []
+
+
+def _timed(seconds: float) -> None:
+    from harness import atomic_file
+    tmp = _times_path().with_suffix(".tmp")
+    tmp.write_text(json.dumps([*timings(), round(seconds)][-TIMES_KEPT:]), encoding="utf-8")
+    atomic_file.replace(tmp, _times_path())
+
+
+def eta(ahead: int) -> float:
+    """Seconds until a tree with `ahead` trees before it has its verdict, at the median of the last trees."""
+    got = sorted(timings())
+    each = got[len(got) // 2] if got else GUESS_TREE_S
+    return (ahead + 1) * each
+
+
+def position(repo, number: int, gh) -> dict | None:
+    """Where pull request `number` stands: the trees ahead of it and about how long its verdict takes; None when it is not a candidate."""
+    prs = candidates(gh)
+    mine = next((p for p in prs if p["number"] == number), None)
+    if mine is None:
+        return None
+    items = [plan(repo, p, gh) for p in prs]
+    me = next(i for i in items if i["pr"]["number"] == number)
+    ahead = sum(1 for i in items if i is not me and i["state"] not in FINAL and _order(i) < _order(me))
+    return {"ahead": ahead, "eta_s": eta(ahead), "state": me["state"], "running": _holder()}
+
+
+def start(repo) -> bool:
+    """Start a pass that outlives the call that asked for it, unless one holds the lock; True when one was started."""
+    from harness import deploy
+    if _holder():
+        return False
+    with open(root() / "pass.log", "a", encoding="utf-8") as out:
+        subprocess.Popen([*deploy.SOH, "merge-gate", "--repo", str(repo)], cwd=str(repo), stdin=subprocess.DEVNULL,
+                         stdout=out, stderr=out, start_new_session=True)
+    return True
+
+
+def await_verdict(repo, number: int, wait: float, gh, say, sleep=time.sleep, clock=time.monotonic) -> dict | None:
+    """The verdict on pull request `number`'s current tree once a pass has posted it, polling for up to `wait` seconds; None when there is none yet."""
+    from harness import cuts
+    end = clock() + wait
+    try:
+        with cuts.timeout("merge_gate_call_wait", "a merge gate call waiting for its verdict"):
+            while True:
+                got = _recorded(repo, number, gh, say)
+                if got:
+                    return got[0]
+                if clock() >= end:
+                    raise TimeoutError(f"no verdict in {int(wait)} s")
+                sleep(VERDICT_POLL_S)
+    except TimeoutError:
+        return None
+
+
+def _median(values: list[float]) -> float | None:
+    return sorted(values)[len(values) // 2] if values else None
+
+
+def stats(gh, last: int = 30) -> dict:
+    """What the last `last` merged pull requests waited: head commit to verdict, a tree's own run, trees per head, verdicts per hour. #2263"""
+    from datetime import datetime
+    def at(text):
+        return datetime.fromisoformat(text.replace("Z", "+00:00"))
+    prs = json.loads(gh(["pr", "list", "--state", "merged", "--base", "main", "--limit", str(last),
+                         "--json", "number,headRefOid,commits"]) or "[]")
+    waits, runs, trees, finals = [], [], [], []
+    for pr in prs:
+        rows = sorted((s for s in json.loads(gh(["api", f"repos/{{owner}}/{{repo}}/commits/{pr['headRefOid']}/statuses?per_page=100"]) or "[]")
+                       if s.get("context") == CONTEXT), key=lambda s: s["created_at"])
+        done = [s for s in rows if s["state"] in FINAL]
+        if not done or not pr.get("commits"):
+            continue
+        starts = [s for s in rows if (s.get("description") or "").endswith(": running")]
+        trees.append(len(starts))
+        finals.append(at(done[-1]["created_at"]))
+        waits.append((at(done[-1]["created_at"]) - at(pr["commits"][-1]["committedDate"])).total_seconds())
+        if starts and at(starts[0]["created_at"]) < at(done[-1]["created_at"]):
+            runs.append((at(done[-1]["created_at"]) - at(starts[0]["created_at"])).total_seconds())
+    span = (max(finals) - min(finals)).total_seconds() / 3600 if len(finals) > 1 else 0.0
+    return {"prs": len(waits), "commit_to_verdict_s": _median(waits), "commit_to_verdict_max_s": max(waits, default=None),
+            "tree_run_s": _median(runs), "trees_per_head": _median(trees), "heads_tested_more_than_once": sum(1 for n in trees if n > 1),
+            "verdicts_per_hour": round(len(finals) / span, 2) if span else None}
 
 
 def _refs(src) -> str:
