@@ -171,12 +171,59 @@ def reconcile_monit(live: dict | None, home: Path | None = None) -> list[dict]:
     return monitor.reconcile({k for k, ok in _passing(live).items() if ok}, home)
 
 
-def read_monit(now: float, home: Path | None = None, live: dict | None = None) -> dict:
-    """The monit alerts still open in the log whose service monit does not now report passing. #2143."""
-    from harness import monitor
+#: How each alert kind stops being open; closed() applies the rule, a kind with none fails a test. #2274.
+RECOVERED_BY, DEPLOYED_BY, WINDOW_BY, SUPERSEDED_BY, SYNCED_BY = "recovered", "deployed", "window", "superseded", "synced"
+CLOSE = {"disk": RECOVERED_BY, "disk-pause": RECOVERED_BY, "disk-held": RECOVERED_BY, "volume": RECOVERED_BY,
+         "volume-low": RECOVERED_BY, "memory": RECOVERED_BY, "service": RECOVERED_BY, "store": RECOVERED_BY,
+         "store-backup": RECOVERED_BY, "queue-stale": RECOVERED_BY, "gateway-degraded": RECOVERED_BY,
+         "deploy": DEPLOYED_BY, "gpu-refused": WINDOW_BY, "needs-you": SYNCED_BY, "recovered": RECOVERED_BY}
+#: The services a `service` alert names that no monit check watches; each says what closes its alert.
+SERVICE_CLOSE = {"queue": WINDOW_BY, "interactive": WINDOW_BY, "screen": RECOVERED_BY, "gateway-switch": RECOVERED_BY}
+#: needs-you keys whose alert a newer alert for the same resource replaces.
+SUPERSEDED_PREFIXES = ("monit-", "check-")
+STOP_WINDOW_S = FAILED_WINDOW_S
+_JOB_LINE = re.compile(r"^job (\d+) .*refused, never started")
+
+
+def _job_failed(conn, job_id: int) -> bool | None:
+    from harness import job_state as js
+    row = conn.execute("SELECT state FROM jobs WHERE id = ?", (job_id,)).fetchone()
+    return None if row is None else row[0] == js.FAILED
+
+
+def closed(a: dict, found: list[dict], now: float, deployed_at: float | None = None, conn=None) -> str:
+    """Why the open alert `a` no longer holds, '' while it does: its kind's close condition, read from the log and the store. #2274."""
+    kind, svc, at = a.get("kind"), str(a.get("service")), float(a.get("at") or 0)
+    if kind == "deploy":
+        return "a later deploy succeeded" if deployed_at is not None and deployed_at > at else ""
+    if kind == "needs-you" and svc.removeprefix(SERVICE).startswith(SUPERSEDED_PREFIXES):
+        target = svc.removeprefix(SERVICE).split("-", 1)[1]
+        if any(b.get("service") == target and float(b.get("at") or 0) > at for b in found):
+            return f"a newer {target} alert replaces it"
+        return ""
+    window = kind == "gpu-refused" or (kind == "service" and SERVICE_CLOSE.get(svc) == WINDOW_BY)
+    if not window:
+        return ""
+    if now - at > STOP_WINDOW_S:
+        return f"older than {STOP_WINDOW_S / 3600:g} h"
+    refused = _JOB_LINE.match(str(a.get("description") or ""))
+    if kind == "service" and svc == "queue" and refused and conn is not None:
+        if _job_failed(conn, int(refused.group(1))) is False:
+            return f"job {refused.group(1)} is no longer refused"
+    return ""
+
+
+def read_monit(now: float, home: Path | None = None, live: dict | None = None, conn=None) -> dict:
+    """The monit alerts still open in the log whose service monit does not now report passing and whose own close condition has not been met. #2143, #2274."""
+    from harness import deploy, monitor
     state = _passing(live)
+    found = [a for a in monitor.still_open(monitor.alerts(0, home)) if not state.get(a.get("service"), False)]
+    try:
+        at = deploy.deployed_at(conn) if conn is not None else None
+    except Exception:  # noqa: BLE001 - an unreadable deploy history closes nothing
+        at = None
     return {"open": [{k: a.get(k) for k in ("at", "kind", "service", "description")}
-                     for a in monitor.still_open(monitor.alerts(0, home)) if not state.get(a.get("service"), False)]}
+                     for a in found if not closed(a, found, now, at, conn)]}
 
 
 def _age(t, now: float) -> str:
