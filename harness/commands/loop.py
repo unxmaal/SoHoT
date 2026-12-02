@@ -449,8 +449,10 @@ def _tier(a, label: str, attr: str, failed: list) -> int:
     flags = {f: f == attr for _, f, _ in LOOP_STEPS}
     # INSPECT WHAT THE SWEEP FOUND, not the crowd: without --from-store the queue stays unsized and fetch skips it.
     extra = {"from_store": True, "top": LOOP_INSPECT} if attr == "inspect" else {}
-    sub = _ap.Namespace(**{**vars(a), **flags, **extra, "loop": False})
-    return _step(label, discover_cmd.cmd_discover(sub), failed)
+    sub = _ap.Namespace(**{**vars(a), **flags, **extra, "loop": False, "tier_failures": failed})
+    seen = len(failed)
+    got = discover_cmd.cmd_discover(sub)
+    return got if got and len(failed) > seen else _step(label, got, failed)
 
 
 def _report(a, failed: list) -> int:
@@ -635,12 +637,15 @@ def _measure(a, sweep, failed: list, rc: int = 0) -> int:
     finally:
         store.close()
     hold = sweep.remaining() if sweep is not None and queued else 0.0
+    done: list[int] = []
     try:
         with screen_window.idle_release(hold, "the measure step", keep=_pinned_incumbents(queued)):
-            return _measure_queued(a, sweep, failed, rc, want, top)
+            done.append(_measure_queued(a, sweep, failed, rc, want, top))
+            return done[0]
     except screen_window.Refused as exc:
         print(f"  window: {exc}", flush=True)
-        return _step("restore the interactive server's pinned set", 1, failed) or rc
+        # The measure work ran: a restore that failed after it is the window's alert, not this step's failure. #2272.
+        return done[0] if done else _step("restore the interactive server's pinned set", 1, failed) or rc
 
 
 def _queued_lanes(store, want: str, top: int) -> set[str]:
