@@ -34,7 +34,7 @@ def load(model: str, revision: str | None = None, device: str = "gpu"):
     from mlx_vlm import load as mlx_load
     if device == "cpu":
         from mlx_vlm.generate import dispatch
-        # mlx-vlm 0.7.10 sizes a Metal wired limit from a key the CPU device does not report.
+        # mlx-vlm sizes a Metal wired limit from a key the CPU device does not report.
         dispatch.wired_limit = lambda model, streams=None: contextlib.nullcontext()
     net, proc = mlx_load(model, revision=revision)
     cache: dict[str, str] = {}
