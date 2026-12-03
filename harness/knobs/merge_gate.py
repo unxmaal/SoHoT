@@ -4,6 +4,8 @@ from harness.knobs.base import _k
 KNOBS = [
     _k("merge_gate_call_wait", ["harness/merge_gate.py:CALL_WAIT_S"], [240, 480, 540], unit="s",
        note="how long a --pr call waits for its verdict before it reports the queue position and returns; an agent's tool call is cut at 600 s (#2263)"),
+    _k("merge_gate_main_wait", ["harness/merge_gate.py:MAIN_WAIT_S"], [1800.0, 3600.0, 7200.0], unit="s",
+       note="Main's tip is tested after the open pull requests until its commit is this old; then it goes first, so the newest main commit has a whole-suite verdict within this plus one tree and its own run (#2303)"),
     _k("merge_gate_retries", ["harness/merge_gate.py:RETRY_MAX"], [3], unit="passes",
        note="Passes that start a tree and die before its verdict before the deploy poll stops queueing another for it; the Needs-you button still can (#2140)"),
     _k("merge_gate_step_timeout", ["harness/merge_gate.py:STEP_TIMEOUT_S"], [3600.0], unit="s",
@@ -19,4 +21,8 @@ NOT_GATING = {
     "harness/merge_gate.py:VERDICT_POLL_S": "read by no verdict: how often a waiting call looks, the ETA it prints, the trees its median covers, an exit code (#2263)",
     "harness/merge_gate.py:GUESS_TREE_S": "read by no verdict: how often a waiting call looks, the ETA it prints, the trees its median covers, an exit code (#2263)",
     "harness/merge_gate.py:TIMES_KEPT": "read by no verdict: how often a waiting call looks, the ETA it prints, the trees its median covers, an exit code (#2263)",
+}
+
+NEVER_CUTS = {
+    "harness/merge_gate.py:MAIN_WAIT_S": "only orders main's tip ahead of the pull requests once it is that old; no tree is cut or dropped by it (#2303)",
 }
