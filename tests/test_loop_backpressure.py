@@ -67,6 +67,7 @@ def test_a_long_same_need_deferral_stops_writing_a_verdict_each_night(tmp_path, 
     monkeypatch.setattr(memory, "check_model", lambda *a, **k: (False, _TIGHT))
     monkeypatch.setattr(memory, "available_gb", lambda: 31.4)
     monkeypatch.setattr(memory, "need_gb", lambda *a, **k: 26.5)
+    monkeypatch.setattr(memory, "never_fits", lambda need: "")
     before = _verdicts("org/photo")
     cli._report_screen(argparse.Namespace(lane="", top=3, limit=3, run=True, json=False))
     assert _verdicts("org/photo") - before == wrote
