@@ -93,9 +93,10 @@ def _record_prefilter(want: str) -> None:
     from harness import memory_store as ms
     store = ms.connect()
     try:
-        held = prefilter.split(store, loop_cmd._queueable(store, want)[0])[1]
-        if held:
-            prefilter.record(store, held)
+        passed = {}
+        held = prefilter.split(store, loop_cmd._queueable(store, want)[0], overridden=passed)[1]
+        if held or passed:
+            prefilter.record(store, held, passed)
     finally:
         store.close()
 

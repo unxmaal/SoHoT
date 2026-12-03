@@ -14,7 +14,7 @@ def _store(repo: str, path: str = "") -> dict:
     import sqlite3
     from pathlib import Path
 
-    from harness import live_audit, memory_store as ms, store
+    from harness import live_audit, memory_store as ms, prefilter, store
     db = Path(path) if path else ms.db_path()
     if not store.exists(db):
         return {"found": False, "why": f"no store at {db}"}
@@ -27,12 +27,15 @@ def _store(repo: str, path: str = "") -> dict:
         seen = {r["source"]: r["n"] for r in conn.execute(
             "SELECT source, COUNT(*) AS n FROM sightings WHERE proposal_id = ? GROUP BY source ORDER BY source",
             (row["id"],))}
+        held = conn.execute("SELECT detail FROM verdicts WHERE proposal_id = ? AND tier = 'fetch' AND event = ? "
+                            "ORDER BY id DESC LIMIT 1", (row["id"], prefilter.EVENT)).fetchone()
     except sqlite3.Error as exc:
         return {"found": False, "why": f"store unreadable: {exc}"}
     finally:
         conn.close()
     return {"found": True, "name": row["name"], "registry": row["registry"], "kind": row["kind"],
-            "sightings": seen, "state": row["state"]}
+            "sightings": seen, "state": row["state"],
+            "prefilter": (held[0] if held else "")}
 
 
 def cmd_discover_why(a) -> int:
@@ -52,6 +55,8 @@ def cmd_discover_why(a) -> int:
         note(f"{repo}: in the store as {store['kind']} ({store['registry'] or 'no registry'}), sighted by "
              + (", ".join(f"{s} x{n}" for s, n in store["sightings"].items()) or "no source"))
         note(f"  state: {store['state']}")
+        if store["prefilter"]:
+            note(f"  held before fetch: {store['prefilter']}")
     else:
         note(f"{repo}: not in the store ({store['why']})")
     note(f"  github-crowd: {got['crowd']} members read"
