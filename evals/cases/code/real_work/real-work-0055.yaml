@@ -1,0 +1,34 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0055
+modality: code
+prompt: "Here is a function from a project:\n\n```python\ndef format_pairs(rows):\n    return \"\\n\"\
+  .join(f\"{name}: {value}\" for name, value in rows)\n```\n\nAdd keyword parameters `sep` (default `':\
+  \ '`) used between name and value, and `title` (default None). When a title is given, start the output\
+  \ with the title line and then a line of `-` as long as the title.\n\nReturn the complete updated function\
+  \ and nothing else."
+assert:
+  checks:
+  - 'format_pairs([(''a'', 1), (''bb'', 2)]) == ''a: 1\nbb: 2'''
+  - format_pairs([('a', 1)], sep=' = ') == 'a = 1'
+  - 'format_pairs([(''x'', ''y'')], title=''Report'') == ''Report\n------\nx: y'''
+  - format_pairs([('k', 1), ('m', 2)], sep='=', title='Settings 2') == 'Settings 2\n----------\nk=1\nm=2'
+  - format_pairs([], title='Empty') == 'Empty\n-----'
+  - format_pairs([]) == ''
+  - 'format_pairs([(''n'', 0)], title=''T'') == ''T\n-\nn: 0'''
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '55'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: edit-render
+  shape: edit
+  origin: synthetic

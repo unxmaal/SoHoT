@@ -436,7 +436,11 @@ def run_step(a) -> int:
         _RUNNING.reset(entered)
     seen = list((heartbeat.read() or {}).get(FAILED) or []) + failed
     heartbeat.note(FAILED, seen)
-    return _next(a, me, cycle, sweep, seen, rc)
+    rc = _next(a, me, cycle, sweep, seen, rc)
+    if rc:
+        print(f"the {name} step of sweep {cycle} exited {rc}: {', '.join(failed) or 'a step'} reported a failure (see above)",
+              file=sys.stderr, flush=True)
+    return rc
 
 
 def _worn(seen: list) -> str:

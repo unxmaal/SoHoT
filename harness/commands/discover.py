@@ -962,7 +962,10 @@ def _report_sweep(a) -> int:
         sub = argparse.Namespace(**{**vars(a), **flags, "sweep": False})
         if not a.json:
             print(f"\n=== {tier} ===")
-        rc = cmd_discover(sub) or rc
+        got = cmd_discover(sub)
+        if got and isinstance(getattr(a, "tier_failures", None), list):
+            a.tier_failures.append(f"sweep {tier} tier")
+        rc = got or rc
     return rc
 
 
