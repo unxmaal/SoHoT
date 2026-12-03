@@ -24,9 +24,9 @@ def test_format_bytes_8():
     assert format_bytes(5000000000000) == '5.0 TB'
 
 def test_format_bytes_9():
+    caught = False
     try:
         format_bytes(-1)
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"

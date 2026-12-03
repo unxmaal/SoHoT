@@ -9,44 +9,44 @@ def test_read_span_3():
     assert read_span('45m') == 2700
 
 def test_read_span_4():
+    caught = False
     try:
         read_span('s')
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"
 
 def test_read_span_5():
+    caught = False
     try:
         read_span('')
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"
 
 def test_read_span_6():
+    caught = False
     try:
         read_span('abc')
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"
 
 def test_read_span_7():
+    caught = False
     try:
         read_span('10m5')
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"
 
 def test_read_span_8():
+    caught = False
     try:
         read_span('1x')
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"
 
 def test_read_span_9():
     assert read_span('12m3s') == 723

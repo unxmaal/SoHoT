@@ -18,12 +18,12 @@ def test_batched_6():
     assert batched([1, 2, 3], 1) == [[1], [2], [3]]
 
 def test_batched_7():
+    caught = False
     try:
         batched([1, 2, 3], 0)
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"
 
 def test_batched_8():
     assert batched([1, 2, 3, 4, 5, 6, 7], 3) == [[1, 2, 3], [4, 5, 6], [7]]

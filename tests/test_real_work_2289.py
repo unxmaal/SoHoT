@@ -97,7 +97,8 @@ def test_the_real_work_cases_are_in_neither_dev_nor_holdout_and_run_as_their_own
     every = [c for c in load_cases(importers.CASES / "code" / "code_synth")[:40]] + CASES
     assert {c.id for c in holdout.only(every, "real")} == ids
     assert not ids & ({c.id for c in holdout.only(every, "holdout")} | {c.id for c in holdout.only(every, "dev")})
-    assert ids <= {c.id for c in holdout.only(every, "all")}
+    assert not ids & {c.id for c in holdout.only(every, "all")}
+    assert ids <= {c.id for c in holdout.only(every, "all+real")}
 
 
 def test_the_other_cases_keep_the_side_they_had_before_the_real_work_cases_existed():
@@ -142,3 +143,36 @@ def test_the_agreement_command_reads_two_results_files_and_refuses_an_empty_spli
     assert split_agreement.main([str(tmp_path / "h.json"), str(tmp_path / "r.json"), "--incumbent", "a", "--challenger", "b"]) == 0
     assert "same direction on both splits: yes" in capsys.readouterr().out
     assert split_agreement.main([str(tmp_path / "h.json"), str(tmp_path / "e.json"), "--incumbent", "a", "--challenger", "b"]) == 1
+
+
+# --- `all` is the exam it was before these cases existed ------------------------------------------
+
+def _plan(split):
+    from evals import run
+    args = run.parse_args(["--modality", "code", "--split", split, "--repeat", "1"])
+    return run._plan(args)
+
+
+def test_all_leaves_the_separate_cases_out_and_the_code_exam_digest_for_all_is_what_it_was():
+    from evals.core import SHIPPED, cases_digest
+    before = [c for c in load_cases(SHIPPED / "code") if c.source.parent.name not in holdout.SEPARATE]
+    assert len(before) > len(CASES) and len(before) + len(CASES) == len(load_cases(SHIPPED / "code"))
+    side, _, chosen = _plan("all")
+    assert side == "all" and cases_digest(chosen) == cases_digest(before)
+    assert not {c.id for c in chosen} & {c.id for c in CASES}
+    assert holdout.only(CASES + before[:5], "all") == before[:5]
+
+
+def test_real_runs_only_the_separate_cases_and_all_plus_real_runs_both():
+    from evals.core import cases_digest
+    ids = {c.id for c in CASES}
+    assert {c.id for c in _plan("real")[2]} == ids
+    both = {c.id for c in _plan("all+real")[2]}
+    assert ids < both and len(both) == len({c.id for c in _plan("all")[2]}) + len(ids)
+    assert cases_digest(_plan("all+real")[2]) != cases_digest(_plan("all")[2])
+
+
+def test_the_case_loader_without_a_split_leaves_the_separate_cases_out():
+    from evals import run
+    got = run.load_selected(run.parse_args(["--modality", "code"]))
+    assert got and not {c.id for c in got} & {c.id for c in CASES}

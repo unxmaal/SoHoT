@@ -18,9 +18,9 @@ def test_restrict_6():
     assert restrict(-2, -2, -2) == -2
 
 def test_restrict_7():
+    caught = False
     try:
         restrict(6, 6, -2)
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"

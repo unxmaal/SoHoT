@@ -25,6 +25,8 @@ SIDES = ("all", "dev", "holdout")
 #: Case folders that are a split of their own: in neither dev nor holdout, run with --split real. #2289.
 SEPARATE = ("real_work",)
 REAL = "real"
+#: Every case, the separate folders included. #2289.
+ALL_REAL = "all+real"
 #: Lanes whose holdout caps one case family's share; the excess goes to dev, never the reverse. #671.
 FAMILY_CAPPED = ("decide",)
 #: The largest share of a capped lane's holdout one family may hold. #671.
@@ -239,10 +241,12 @@ def for_lane(lane: str, root=None) -> Split:
 
 def only(cases, side: str):
     """The cases on one side, splitting each lane among `cases` on its own."""
-    if side == "all":
+    if side == ALL_REAL:
         return cases
+    if side == "all":
+        return [c for c in cases if not separate(c)]
     if side not in (*SIDES, REAL):
-        raise ValueError(f"unknown split {side!r}; known: {', '.join((*SIDES, REAL))}")
+        raise ValueError(f"unknown split {side!r}; known: {', '.join((*SIDES, REAL, ALL_REAL))}")
     by: dict[str, list] = {}
     for c in cases:
         by.setdefault(c.modality, []).append(c)

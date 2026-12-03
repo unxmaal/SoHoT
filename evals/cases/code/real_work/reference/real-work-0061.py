@@ -18,9 +18,9 @@ def test_clip_value_6():
     assert clip_value(-3, -3, -3) == -3
 
 def test_clip_value_7():
+    caught = False
     try:
         clip_value(3, 3, -3)
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"

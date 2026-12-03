@@ -15,12 +15,12 @@ def test_moving_average_5():
     assert moving_average([1, 2, 4, 8, 16], 3) == [2.33, 4.67, 9.33]
 
 def test_moving_average_6():
+    caught = False
     try:
         moving_average([1, 2], 0)
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"
 
 def test_moving_average_7():
     assert moving_average([5], 1) == [5.0]

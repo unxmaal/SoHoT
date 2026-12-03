@@ -18,12 +18,12 @@ def test_chunks_6():
     assert chunks([1, 2, 3], 1) == [[1], [2], [3]]
 
 def test_chunks_7():
+    caught = False
     try:
         chunks([1, 2, 3], 0)
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"
 
 def test_chunks_8():
     assert chunks([1, 2, 3, 4, 5, 6, 7], 3) == [[1, 2, 3], [4, 5, 6], [7]]

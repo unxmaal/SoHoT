@@ -468,8 +468,8 @@ def _body(fn: str, args: str, ns: dict, k: int) -> str:
         got = _eval(f"{fn}({args})", ns)
     except Exception as e:
         name = type(e).__name__
-        return (f"def test_{fn}_{k}():\n    try:\n        {fn}({args})\n    except {name}:\n        pass\n    else:\n"
-                f"        assert False, \"expected {name}\"\n")
+        return (f"def test_{fn}_{k}():\n    caught = False\n    try:\n        {fn}({args})\n    except {name}:\n"
+                f"        caught = True\n    assert caught, \"expected {name}\"\n")
     return f"def test_{fn}_{k}():\n    assert {fn}({args}) == {got!r}\n"
 
 

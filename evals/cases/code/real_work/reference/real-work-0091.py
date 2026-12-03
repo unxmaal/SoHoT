@@ -18,9 +18,9 @@ def test_bound_6():
     assert bound(-1, -1, -1) == -1
 
 def test_bound_7():
+    caught = False
     try:
         bound(3, 3, -1)
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"

@@ -9,44 +9,44 @@ def test_parse_duration_3():
     assert parse_duration('45m') == 2700
 
 def test_parse_duration_4():
+    caught = False
     try:
         parse_duration('s')
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"
 
 def test_parse_duration_5():
+    caught = False
     try:
         parse_duration('')
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"
 
 def test_parse_duration_6():
+    caught = False
     try:
         parse_duration('abc')
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"
 
 def test_parse_duration_7():
+    caught = False
     try:
         parse_duration('10m5')
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"
 
 def test_parse_duration_8():
+    caught = False
     try:
         parse_duration('1x')
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"
 
 def test_parse_duration_9():
     assert parse_duration('12m3s') == 723

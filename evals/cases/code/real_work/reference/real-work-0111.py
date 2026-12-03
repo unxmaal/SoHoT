@@ -15,12 +15,12 @@ def test_window_means_5():
     assert window_means([1, 2, 4, 8, 16], 3) == [2.33, 4.67, 9.33]
 
 def test_window_means_6():
+    caught = False
     try:
         window_means([1, 2], 0)
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"
 
 def test_window_means_7():
     assert window_means([5], 1) == [5.0]

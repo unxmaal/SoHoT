@@ -18,12 +18,12 @@ def test_slices_of_6():
     assert slices_of([1, 2, 3], 1) == [[1], [2], [3]]
 
 def test_slices_of_7():
+    caught = False
     try:
         slices_of([1, 2, 3], 0)
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"
 
 def test_slices_of_8():
     assert slices_of([1, 2, 3, 4, 5, 6, 7], 3) == [[1, 2, 3], [4, 5, 6], [7]]

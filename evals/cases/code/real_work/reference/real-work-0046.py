@@ -24,9 +24,9 @@ def test_human_size_8():
     assert human_size(5000000000000) == '5.0 TB'
 
 def test_human_size_9():
+    caught = False
     try:
         human_size(-1)
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"

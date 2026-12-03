@@ -18,12 +18,12 @@ def test_group_by_size_6():
     assert group_by_size([1, 2, 3], 1) == [[1], [2], [3]]
 
 def test_group_by_size_7():
+    caught = False
     try:
         group_by_size([1, 2, 3], 0)
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"
 
 def test_group_by_size_8():
     assert group_by_size([1, 2, 3, 4, 5, 6, 7], 3) == [[1, 2, 3], [4, 5, 6], [7]]

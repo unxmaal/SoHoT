@@ -15,12 +15,12 @@ def test_sliding_avg_5():
     assert sliding_avg([1, 2, 4, 8, 16], 3) == [2.33, 4.67, 9.33]
 
 def test_sliding_avg_6():
+    caught = False
     try:
         sliding_avg([1, 2], 0)
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"
 
 def test_sliding_avg_7():
     assert sliding_avg([5], 1) == [5.0]

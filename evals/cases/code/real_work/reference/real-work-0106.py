@@ -24,9 +24,9 @@ def test_byte_label_8():
     assert byte_label(5000000000000) == '5.0 TB'
 
 def test_byte_label_9():
+    caught = False
     try:
         byte_label(-1)
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"

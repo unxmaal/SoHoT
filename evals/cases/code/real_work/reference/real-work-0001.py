@@ -18,9 +18,9 @@ def test_limit_to_range_6():
     assert limit_to_range(2, 2, 2) == 2
 
 def test_limit_to_range_7():
+    caught = False
     try:
         limit_to_range(10, 10, 2)
     except ValueError:
-        pass
-    else:
-        assert False, "expected ValueError"
+        caught = True
+    assert caught, "expected ValueError"
