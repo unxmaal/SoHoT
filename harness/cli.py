@@ -439,6 +439,11 @@ def build_parser() -> argparse.ArgumentParser:
                         "here, before anything is downloaded")
     d.add_argument("--repos", nargs="*", default=[],
                    help="with --inspect, specific repos instead of the crowd")
+    d.add_argument("--try", nargs="+", default=[], dest="try_repos", metavar="REPO",
+                   help="an owner request: put these HuggingFace models through inspect and the prefilter, tagged "
+                        "owner-requested, ranked first for the fetch, screen and measure; --lane files them (#2291)")
+    d.add_argument("--active-b", type=float, default=0.0, dest="active_b", help="with --try, billions of parameters active per token (an MoE's)")
+    d.add_argument("--params-b", type=float, default=0.0, dest="params_b", help="with --try --active-b, billions of parameters in all")
     d.add_argument("--from-store", action="store_true",
                    help="with --inspect, take candidates the sweep already "
                         "found and nothing has answered, most-corroborated "

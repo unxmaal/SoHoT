@@ -33,6 +33,8 @@ def cmd_discover(a) -> int:
         return loop_cmd._report_loop(a)
     if getattr(a, "sweep", False):
         return _report_sweep(a)
+    if getattr(a, "try_repos", None):
+        return _report_try(a)
     if getattr(a, "inspect", False):
         return _report_inspect(a)
     if getattr(a, "judge", False) and getattr(a, "from_store", False):
@@ -437,6 +439,39 @@ def _follow_quants(store, repo: str, fit) -> str:
     except ins.Deferred as exc:
         ins.PACE.stop(str(exc))
         return f"    {base}: quantized repos not listed ({exc}); left for the next sweep"
+
+
+def _report_try(a) -> int:
+    """Put named models through the normal pipeline as the owner's request: read, prefiltered, ranked first. #2291."""
+    from harness import fetching, lanes, owner_request, prefilter
+    from harness import memory_store as ms
+    want = lanes.canonical(getattr(a, "lane", "") or "")
+    store = ms.connect()
+    try:
+        for repo in a.try_repos:
+            owner_request.request(store, repo, want, getattr(a, "active_b", 0.0), getattr(a, "params_b", 0.0))
+    finally:
+        store.close()
+    a.repos, a.inspect = list(a.try_repos), True
+    code = _report_inspect(a)
+    store = ms.connect()
+    try:
+        for repo in a.try_repos:
+            if want:
+                ms.set_lane(store, repo, want, source=owner_request.SOURCE)
+                store.commit()
+            row = next(iter(fetching.queued(store, name=repo)), None)
+            if row is None:
+                print(f"  {repo}: not in the fetch queue (declined, on disk, or not a fetchable weight); see the inspect verdict above")
+                continue
+            held = prefilter.split(store, [row])[1].get(row["name"])
+            lane = row.get("lane") or want
+            also = ", ".join(sorted(lanes.testable_in(lane))) if lane else "no lane"
+            print(f"  {repo}: queued as owner-requested in {lane or 'no lane'}, measured in {also}; "
+                  + (f"held by the prefilter: {held[1]}" if held else "past the prefilter, first in the fetch and screen order"))
+    finally:
+        store.close()
+    return code
 
 
 def _report_inspect(a) -> int:

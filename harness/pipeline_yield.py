@@ -33,15 +33,25 @@ def kind_of(outcome: str, event: str = "", reason: str = "", failure_class: str 
     return LOST if outcome == "declined" and reason == reasons.CANDIDATE else "other"
 
 
-def _gpu(conn, since: float) -> list[dict]:
-    """Each finished gpu job as {lane weights, step, at, hours}; a job's hours split over its runs' lanes."""
+def _owner_runs(conn) -> set[int]:
+    """The runs a verdict on an owner-requested model came from. #2291."""
+    from harness import owner_request
+    mine = owner_request.ids(conn)
+    return {int(r["run_id"]) for r in conn.execute("SELECT proposal_id, run_id FROM verdicts WHERE run_id IS NOT NULL")
+            if int(r["proposal_id"]) in mine}
+
+
+def _gpu(conn, since: float, owner: set[int] = frozenset()) -> list[dict]:
+    """Each finished gpu job as {lane weights, step, at, hours}; a job's hours split over its runs' lanes, an owner's apart."""
+    from harness import owner_request
     from harness import resources
     from harness.commands import loop_steps
     here, mine = df._mine(conn, "jobs.claimed")
     runs: dict[int, list] = defaultdict(list)
     ran, mine_r = df._mine(conn, "runs.ran_here")
     for r in conn.execute(f"SELECT id, lane, job_id FROM runs WHERE job_id IS NOT NULL AND recorded_at >= ? AND {ran}", (since - DAY, *mine_r)):
-        runs[int(r["job_id"])].append((int(r["id"]), r["lane"] or NO_LANE))
+        runs[int(r["job_id"])].append((int(r["id"]), (owner_request.label(r["lane"] or NO_LANE) if int(r["id"]) in owner
+                                                       else r["lane"] or NO_LANE)))
     out = []
     for r in conn.execute("SELECT id, argv, kind, resource, requested_by, started_at, finished_at FROM jobs WHERE finished_at >= ? "
                           f"AND started_at IS NOT NULL AND resource IN ('gpu', '') AND {here} ORDER BY id", (since, *mine)):
@@ -59,20 +69,26 @@ def _gpu(conn, since: float) -> list[dict]:
 
 
 def _verdicts(conn, since: float) -> list[dict]:
+    from harness import owner_request
     here, mine = df._mine(conn, "verdicts.decided_here")
+    owner = owner_request.ids(conn)
     out = []
-    for r in conn.execute("SELECT v.run_id, v.outcome, v.event, v.reason, v.failure_class, v.decided_at, COALESCE(NULLIF(v.lane, ''), p.lane, '') AS lane "
+    for r in conn.execute("SELECT v.proposal_id, v.run_id, v.outcome, v.event, v.reason, v.failure_class, v.decided_at, COALESCE(NULLIF(v.lane, ''), p.lane, '') AS lane "
                           "FROM verdicts v LEFT JOIN proposals p ON p.id = v.proposal_id WHERE v.tier = 'adopt' AND v.decided_at >= ? "
                           f"AND {here.replace('machine_id', 'v.machine_id')}", (since, *mine)):
-        out.append({"lane": r["lane"] or NO_LANE, "run": r["run_id"], "at": float(r["decided_at"]),
+        lane = r["lane"] or NO_LANE
+        out.append({"lane": owner_request.label(lane) if r["proposal_id"] in owner else lane, "run": r["run_id"], "at": float(r["decided_at"]),
                     "kind": kind_of(r["outcome"], r["event"], r["reason"], r["failure_class"])})
     return out
 
 
 def _downloads(conn, since: float) -> list[dict]:
+    from harness import owner_request
+    owner = owner_request.ids(conn)
     fetched = df._fetched(conn, since)
     gone = {id(d) for d in df.wasted(conn, fetched)}
-    lanes = {int(r[0]): r[1] or NO_LANE for r in conn.execute("SELECT id, lane FROM proposals")}
+    lanes = {int(r[0]): owner_request.label(r[1] or NO_LANE) if int(r[0]) in owner else r[1] or NO_LANE
+             for r in conn.execute("SELECT id, lane FROM proposals")}
     return [{"lane": lanes.get(d["proposal_id"], NO_LANE), "at": float(d["started_at"] or 0), "gib": d["bytes"] / GIB,
              "wasted": id(d) in gone, "undecided": id(d) in gone and d["undecided"],
              "again": id(d) in gone and d["again"]} for d in fetched]
@@ -108,7 +124,8 @@ def window(rows: tuple[list, list, list], since: float, until: float, lane: str 
     names = sorted({x["lane"] for x in jobs + verdicts + downloads if not lane or x["lane"] == lane} | ({lane} if lane else set()))
     pick = lambda xs, ln: [x for x in xs if x["lane"] == ln]  # noqa: E731
     out = [_row(ln, pick(jobs, ln), pick(verdicts, ln), pick(downloads, ln)) for ln in names]
-    sel = (lambda xs: pick(xs, lane)) if lane else (lambda xs: xs)
+    from harness import owner_request
+    sel = (lambda xs: pick(xs, lane)) if lane else (lambda xs: [x for x in xs if not x["lane"].endswith(owner_request.SUFFIX)])
     return {"since": since, "until": until, "lanes": out, "total": _row("all", sel(jobs), sel(verdicts), sel(downloads))}
 
 
@@ -118,7 +135,7 @@ def gather(conn, now: float, days: tuple[int, ...] = WINDOWS, lane: str = "") ->
         return {"error": "store down: discovery yield not read"}
     longest = max(days)
     since = now - longest * DAY
-    rows = (_gpu(conn, since), _verdicts(conn, since), _downloads(conn, since))
+    rows = (_gpu(conn, since, _owner_runs(conn)), _verdicts(conn, since), _downloads(conn, since))
     return {"now": now, "lane": lane, "windows": {str(n): window(rows, now - n * DAY, now + 1, lane) for n in days}}
 
 
@@ -149,10 +166,10 @@ def render(r: dict) -> list[str]:
     out = []
     for days, w in r["windows"].items():
         out.append(f"last {days} d")
-        out.append(f"{'lane':<10} {'gpu h':>7} {'GiB':>8} {'wasted':>8} {'w.undec':>7} {'w.again':>7} {'decided':>7} {'undec':>6} {'h/dec':>7} {'h/adopt':>8} {'undec share':>12}")
+        out.append(f"{'lane':<14} {'gpu h':>7} {'GiB':>8} {'wasted':>8} {'w.undec':>7} {'w.again':>7} {'decided':>7} {'undec':>6} {'h/dec':>7} {'h/adopt':>8} {'undec share':>12}")
         for x in [*w["lanes"], w["total"]]:
             share = "-" if x["undecided_share"] is None else f"{x['undecided_share']:.0%}{' RED' if x['red'] else ''}"
-            out.append(f"{x['lane'] or '(none)':<10} {x['gpu_hours']:>7.1f} {x['gib']:>8.1f} {x['wasted_gib']:>8.1f} {x['wasted_undecided_gib']:>7.1f} {x['wasted_again_gib']:>7.1f} {x['decided']:>7} "
+            out.append(f"{x['lane'] or '(none)':<14} {x['gpu_hours']:>7.1f} {x['gib']:>8.1f} {x['wasted_gib']:>8.1f} {x['wasted_undecided_gib']:>7.1f} {x['wasted_again_gib']:>7.1f} {x['decided']:>7} "
                        f"{x['undecided']:>6} {_n(x['hours_per_decided']):>7} {_n(x['hours_per_adoption']):>8} {share:>12}")
         steps = w["total"]["steps"]
         out.append("steps     " + ", ".join(f"{s} {h:.1f} h" for s, h in steps.items()))
