@@ -227,6 +227,14 @@ def splits(root=None) -> dict:
     return _splits(_roots(root))
 
 
+def shipped_cases(root) -> tuple:
+    """Every case under one shipped root, from the parse the splits share and the stamps this block already read. #2305."""
+    for r, private, stamp in getattr(_pin, "roots", None) or ():
+        if r == str(root):
+            return _cases(r, private, stamp)
+    return _cases(str(root), False, _stamp(Path(root)))
+
+
 def lane_cases(lane: str, root=None) -> list:
     """Every case of one lane, shipped and local-only, from the same per-root cache. #1358."""
     key = (lane or "").strip().lower()
