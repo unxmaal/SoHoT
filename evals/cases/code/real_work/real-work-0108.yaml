@@ -1,0 +1,63 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0108
+modality: code
+prompt: "Write a Python function `summarize_build(text)` that summarizes compiler output: diagnostics\
+  \ are `<file>:<line>:<col>: warning: <text>` or `... error: <text>`; other lines are noise. Return `{file:\
+  \ [warnings, errors]}` for each file with at least one diagnostic.\n\nExample input:\n\n```\nmake: entering\
+  \ directory 'build'\nsrc/main.c:254:33: error: implicit declaration of 'init'\n    int i = 0;\nlib/util.c:343:8:\
+  \ warning: implicit declaration of 'init'\nsrc/lexer.c:232:38: warning: expected ';' before '}' token\n\
+  src/lexer.c:61:27: warning: implicit declaration of 'init'\n    int i = 0;\nsrc/lexer.c:360:12: error:\
+  \ comparison of integers of different signs\nlib/table.c:117:58: warning: comparison of integers of\
+  \ different signs\n    int i = 0;\nlib/table.c:288:8: warning: expected ';' before '}' token\n```\n\n\
+  For that input it returns `{'src/main.c': [0, 1], 'lib/util.c': [1, 0], 'src/lexer.c': [2, 1], 'lib/table.c':\
+  \ [2, 0]}`.\n\nReturn only the code."
+assert:
+  checks:
+  - 'summarize_build("make: entering directory ''build''\n") == {}'
+  - 'summarize_build("make: entering directory ''build''\nlib/util.c:284:7: warning: implicit declaration
+    of ''init''\nsrc/main.c:35:45: warning: comparison of integers of different signs\nsrc/main.c:91:46:
+    warning: comparison of integers of different signs\nsrc/lexer.c:133:1: warning: comparison of integers
+    of different signs\n    int i = 0;\n") == {''lib/util.c'': [1, 0], ''src/main.c'': [2, 0], ''src/lexer.c'':
+    [1, 0]}'
+  - 'summarize_build("make: entering directory ''build''\nsrc/main.c:59:60: warning: expected '';'' before
+    ''}'' token\nsrc/parser.c:354:39: error: unused variable ''i''\n    int i = 0;\nlib/table.c:188:9:
+    error: expected '';'' before ''}'' token\nsrc/lexer.c:205:20: warning: expected '';'' before ''}''
+    token\nlib/table.c:343:28: error: unused variable ''i''\nsrc/parser.c:46:38: error: expected '';''
+    before ''}'' token\nsrc/main.c:229:6: error: expected '';'' before ''}'' token\n") == {''src/main.c'':
+    [1, 1], ''src/parser.c'': [0, 2], ''lib/table.c'': [0, 2], ''src/lexer.c'': [1, 0]}'
+  - 'summarize_build("make: entering directory ''build''\nlib/table.c:376:36: warning: implicit declaration
+    of ''init''\nsrc/main.c:38:30: warning: comparison of integers of different signs\n    int i = 0;\nlib/util.c:377:28:
+    warning: expected '';'' before ''}'' token\n    int i = 0;\nlib/util.c:204:36: warning: unused variable
+    ''i''\nsrc/main.c:194:58: warning: unused variable ''i''\nsrc/lexer.c:166:16: warning: expected '';''
+    before ''}'' token\n    int i = 0;\nsrc/lexer.c:3:45: warning: unused variable ''i''\nlib/util.c:83:29:
+    error: implicit declaration of ''init''\nsrc/lexer.c:210:48: warning: comparison of integers of different
+    signs\nsrc/main.c:330:5: error: implicit declaration of ''init''\n") == {''lib/table.c'': [1, 0],
+    ''src/main.c'': [2, 1], ''lib/util.c'': [2, 1], ''src/lexer.c'': [3, 0]}'
+  - 'summarize_build("make: entering directory ''build''\nlib/table.c:398:23: error: implicit declaration
+    of ''init''\nsrc/parser.c:35:12: error: expected '';'' before ''}'' token\nlib/util.c:393:4: error:
+    expected '';'' before ''}'' token\nsrc/main.c:142:3: warning: comparison of integers of different
+    signs\nsrc/lexer.c:111:31: warning: unused variable ''i''\n    int i = 0;\nsrc/lexer.c:202:32: warning:
+    comparison of integers of different signs\nsrc/main.c:147:55: error: implicit declaration of ''init''\nsrc/lexer.c:166:21:
+    warning: expected '';'' before ''}'' token\nsrc/parser.c:289:26: warning: expected '';'' before ''}''
+    token\nsrc/main.c:110:48: error: implicit declaration of ''init''\n    int i = 0;\nlib/table.c:380:43:
+    warning: expected '';'' before ''}'' token\n    int i = 0;\nlib/util.c:220:28: error: comparison of
+    integers of different signs\n    int i = 0;\nsrc/parser.c:57:41: warning: expected '';'' before ''}''
+    token\n    int i = 0;\n") == {''lib/table.c'': [1, 1], ''src/parser.c'': [2, 1], ''lib/util.c'': [0,
+    2], ''src/main.c'': [1, 2], ''src/lexer.c'': [3, 0]}'
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '108'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: log-compiler
+  shape: log
+  origin: synthetic

@@ -1,0 +1,42 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0073
+modality: code
+prompt: "Here is a function from a project:\n\n```python\ndef leaderboard(rows):\n    return sorted(rows,\
+  \ key=lambda row: row[\"score\"], reverse=True)\n```\n\nOrder by `score` from high to low and break\
+  \ ties by `name` ascending. Rows whose `score` is None go last, also ordered by `name`.\n\nReturn the\
+  \ complete updated function and nothing else."
+assert:
+  checks:
+  - 'leaderboard([{''name'': ''cy'', ''score'': 5}, {''name'': ''flo'', ''score'': 3}, {''name'': ''bo'',
+    ''score'': -2}, {''name'': ''ed'', ''score'': 5}, {''name'': ''ann'', ''score'': None}]) == [{''name'':
+    ''cy'', ''score'': 5}, {''name'': ''ed'', ''score'': 5}, {''name'': ''flo'', ''score'': 3}, {''name'':
+    ''bo'', ''score'': -2}, {''name'': ''ann'', ''score'': None}]'
+  - 'leaderboard([{''name'': ''cy'', ''score'': 5}, {''name'': ''ann'', ''score'': 5}, {''name'': ''flo'',
+    ''score'': 3}, {''name'': ''bo'', ''score'': None}, {''name'': ''di'', ''score'': 0}, {''name'': ''gus'',
+    ''score'': 3}]) == [{''name'': ''ann'', ''score'': 5}, {''name'': ''cy'', ''score'': 5}, {''name'':
+    ''flo'', ''score'': 3}, {''name'': ''gus'', ''score'': 3}, {''name'': ''di'', ''score'': 0}, {''name'':
+    ''bo'', ''score'': None}]'
+  - 'leaderboard([{''name'': ''ann'', ''score'': 3}, {''name'': ''flo'', ''score'': -2}, {''name'': ''bo'',
+    ''score'': 3}, {''name'': ''gus'', ''score'': 5}]) == [{''name'': ''gus'', ''score'': 5}, {''name'':
+    ''ann'', ''score'': 3}, {''name'': ''bo'', ''score'': 3}, {''name'': ''flo'', ''score'': -2}]'
+  - 'leaderboard([{''name'': ''zed'', ''score'': None}, {''name'': ''amy'', ''score'': 0}, {''name'':
+    ''kim'', ''score'': -1}]) == [{''name'': ''amy'', ''score'': 0}, {''name'': ''kim'', ''score'': -1},
+    {''name'': ''zed'', ''score'': None}]'
+  - leaderboard([]) == []
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '73'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: edit-sort
+  shape: edit
+  origin: synthetic
