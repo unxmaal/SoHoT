@@ -495,7 +495,7 @@
   },
   {
    "candidate": "mflux:Boogu/Boogu-Image-0.1-Edit",
-   "decided_at": "2026-12-01T20:35:56Z",
+   "decided_at": "2026-12-02T22:09:27Z",
    "detail": "not screened: needs 35.8 GiB but at most 24.2 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them",
    "exam": null,
    "outcome": "queued",
@@ -510,8 +510,8 @@
   },
   {
    "candidate": "mflux:Qwen/Qwen-Image-2.1",
-   "decided_at": "2026-12-02T18:19:17Z",
-   "detail": "prefilter: refetch: Qwen/Qwen-Image-2.1 was downloaded 1.6 h ago (30.9 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
+   "decided_at": "2026-12-02T22:07:44Z",
+   "detail": "prefilter: refetch: Qwen/Qwen-Image-2.1 was downloaded 5.4 h ago (30.9 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
    "exam": null,
    "outcome": "queued",
    "proposal": "Qwen/Qwen-Image-2.1",
@@ -540,8 +540,8 @@
   },
   {
    "candidate": "mflux:Tongyi-MAI/Z-Image",
-   "decided_at": "2026-12-02T18:19:18Z",
-   "detail": "prefilter: refetch: Tongyi-MAI/Z-Image was downloaded 1.5 h ago (19.1 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
+   "decided_at": "2026-12-02T22:07:45Z",
+   "detail": "prefilter: refetch: Tongyi-MAI/Z-Image was downloaded 5.3 h ago (19.1 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
    "exam": {
     "about": "by Tongyi-MAI",
     "candidate": "mflux/Tongyi-MAI/Z-Image-q8",
@@ -576,7 +576,7 @@
    "until": ""
   }
  ],
- "cursor": 1796230329654336,
+ "cursor": 1796249367599339,
  "events": [
   {
    "at": "2026-09-18T22:18:09Z",
@@ -3817,6 +3817,21 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-02T22:09:27Z",
+   "candidate": "Boogu/Boogu-Image-0.1-Edit",
+   "chosen": null,
+   "detail": "not screened: needs 35.8 GiB but at most 24.2 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them",
+   "how": "",
+   "id": 1796249367599339,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -4152,7 +4167,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-12-02T21:27:07Z",
+ "generated_at": "2026-12-03T03:55:25Z",
  "knobs": [],
  "lane": {
   "cases": 584,
