@@ -128,6 +128,9 @@ capabilities:
       - harness/egress.py
       - harness/wip.py
       - harness/prefilter.py
+      - harness/public_prior.py
+      - harness/prior_replay.py
+      - harness/commands/prior_replay.py
 
   - name: discovery-sources
     summary: Feeds, registries, papers, posts and neighbours that propose candidates, techniques and benchmarks.
@@ -149,6 +152,7 @@ capabilities:
       - harness/technique_triage.py
       - harness/candidates.py
       - harness/owner_request.py
+      - harness/labs.py
 
   - name: discovery-loop
     summary: The nightly sweep chaining the tiers, its heartbeat, its sweep check and where each proposal waits.

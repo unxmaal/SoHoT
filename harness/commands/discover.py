@@ -67,6 +67,8 @@ def cmd_discover(a) -> int:
         return _report_quants(a)
     if getattr(a, "papers", False):
         return _report_papers(a)
+    if getattr(a, "labs", False):
+        return _report_labs(a)
     if getattr(a, "posts", False):
         return _report_posts(a)
     if getattr(a, "triage", False):
@@ -873,7 +875,7 @@ def _report_sources(a) -> int:
 #: Every source family, in the order a sweep reads them. Each entry is the
 #: attribute cmd_discover dispatches on, so adding a source family here is the
 #: only edit needed to put it in the sweep.
-SOURCE_TIERS = ("feeds", "neighbors", "benchmarks", "papers", "posts", "quants")
+SOURCE_TIERS = ("feeds", "neighbors", "benchmarks", "papers", "posts", "quants", "labs")
 
 
 def _report_benchmarks(a) -> int:
@@ -901,6 +903,23 @@ def _report_quants(a) -> int:
     if row.get("last_status") == "failed":
         err(f"{quants.SOURCE}: {row.get('last_error') or 'failed'}")
         return 1
+    return 0
+
+
+def _report_labs(a) -> int:
+    """The top-labs tier of a sweep: each lab's newest base releases, sighted directly. #2287."""
+    from harness import labs
+    from harness import memory_store as ms
+    conn = ms.connect()
+    try:
+        found = labs.sweep(conn, force=bool(getattr(a, "force", False)))
+        row = ms.source_row(conn, labs.SOURCE) or {}
+    finally:
+        conn.close()
+    if row.get("last_status") == "failed":
+        err(f"{labs.SOURCE}: {row.get('last_error') or 'failed'}")
+        return 1
+    print(f"  {len(found)} release(s) from {len(labs.LABS)} labs" if found else "  no lab release was due")
     return 0
 
 
