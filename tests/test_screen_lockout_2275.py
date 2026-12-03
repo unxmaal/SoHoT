@@ -41,6 +41,8 @@ def store():
 def test_the_missing_file_is_read_from_the_loaders_error():
     assert reasons.snapshot_miss(WARM) == ("kishida/Q3-8B-KVA-Projector", "config.json")
     assert reasons.snapshot_miss("No such file or directory: '/x/run.py'") is None
+    assert reasons.snapshot_miss("") is None and reasons.snapshot_miss(None) is None
+    assert reasons.snapshot_miss("NO SUCH FILE OR DIRECTORY: '/h/models--a--b/snapshots/c/d/e.json'") == ("a/b", "d/e.json")
 
 
 def test_a_file_the_repo_does_not_ship_is_its_layout_not_a_harness_error(store):

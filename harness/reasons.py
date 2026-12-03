@@ -304,7 +304,7 @@ _MISSED_FILE = re.compile(r"no such file or directory: '[^']*/models--([^/'-]+)-
 
 def snapshot_miss(text: str) -> tuple[str, str] | None:
     """(repo, file) of the first file a failure says our hub snapshot lacks, else None. #2275."""
-    got = _MISSED_FILE.search(text or "")
+    got = _MISSED_FILE.search(text) if text else None
     return (f"{got.group(1)}/{got.group(2)}", got.group(3)) if got else None
 
 
