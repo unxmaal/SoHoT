@@ -102,6 +102,7 @@ def test_kendall_and_inversions():
     assert A.inversions(measured, predicted, 0.5) == []
 
 
+@pytest.mark.gauntlet("a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null", site="evals/code_anchor.py:extract:runs")
 def test_extract_pools_every_run_and_drops_rows_that_never_ran(monkeypatch):
     conn = sqlite3.connect(":memory:")
     conn.row_factory = sqlite3.Row
@@ -191,3 +192,14 @@ def test_a_clear_loser_still_exits_the_anchor_race_long_before_the_cap():
         if race.add(c, CELLS["LiquidAI/LFM2.5-350M"][c] >= 0.5):
             break
     assert race.decision == screen_race.DECLINE and race.cases <= anchors["n"] // 4
+
+
+def test_an_engine_screen_deadline_covers_the_anchor_race_too(monkeypatch):
+    from harness import engine_timeout, engines, screen
+    seen = []
+    monkeypatch.setattr(engines, "names", lambda: ["fakeengine"])
+    monkeypatch.setattr(engines, "resolve", lambda spec: spec)
+    monkeypatch.setattr(engine_timeout, "for_cases", lambda engine, cases: seen.append(cases) or 1.0)
+    screen.deadline_s("fakeengine:x", "code")
+    screen.deadline_s("fakeengine:x", "svg")
+    assert seen == [N, ev.SCREEN_CASES]
