@@ -21,7 +21,6 @@ waiting, and the screen run fetches it when its turn comes.
 from __future__ import annotations
 
 import contextlib
-import functools
 import re
 import sys
 from threading import local as _Local
@@ -377,8 +376,8 @@ def _cases(root: str) -> tuple:
     seen = getattr(_held, "seen", None)
     if seen is not None and root in seen:
         return seen[root]
-    from evals.core import files
-    got = _loaded(root, tuple(files(root)))
+    from harness import holdout
+    got = holdout.shipped_cases(root)
     if seen is not None:
         seen[root] = got
     return got
@@ -393,13 +392,6 @@ def _lane_cases(root: str, lane: str) -> list:
     if seen is not None:
         seen[key] = got
     return got
-
-
-@functools.lru_cache(maxsize=4)
-def _loaded(root: str, stamp: tuple) -> tuple:
-    # Keyed on every file's mtime and size, so a case added while the process runs is seen. #1776.
-    from evals.core import load_cases
-    return tuple(load_cases(root))
 
 
 def case_gap(lane: str, spec: str) -> str:
