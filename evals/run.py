@@ -1226,9 +1226,10 @@ def _parser():
                          "sample per prompt ranks noise; 3 is the usual "
                          "minimum for an image comparison you would act on. "
                          f"Default 1, or {ARM_REPEAT} when a candidate is a claude-code arm (context=)")
-    ap.add_argument("--split", choices=("all", "dev", "holdout"), default="all",
+    ap.add_argument("--split", choices=("all", "dev", "holdout", "real"), default="all",
                     help="which side of the per-lane holdout split to run; the "
-                         "screen always runs dev (#479)")
+                         "screen always runs dev (#479); real is the code lane's real-work "
+                         "cases, a split of their own (#2289)")
     ap.add_argument("--size", choices=("all", "small", "large"), default="all",
                     help="repo lane: only history tasks of this size stratum; small is the #888 "
                          "pilot cap the local models were sized for (#997)")

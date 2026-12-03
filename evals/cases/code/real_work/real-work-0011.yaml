@@ -1,0 +1,51 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0011
+modality: code
+prompt: "A function from our codebase has no tests.\n\n```python\ndef unique_by(items, key=None):\n  \
+  \  seen = set()\n    out = []\n    for item in items:\n        k = item if key is None else key(item)\n\
+  \        if k in seen:\n            continue\n        seen.add(k)\n        out.append(item)\n    return\
+  \ out\n```\n\nWrite tests for it: functions named `test_*` that use plain `assert` statements and need\
+  \ no imports or fixtures. They will be run against this implementation, which they must pass, and against\
+  \ variants with one bug each, where at least one test must fail. Return only the code."
+assert:
+  checks:
+  - _rw_run(globals(), 'def unique_by(items, key=None):\n    seen = set()\n    out = []\n    for item
+    in items:\n        k = item if key is None else key(item)\n        if k in seen:\n            continue\n        seen.add(k)\n        out.append(item)\n    return
+    out\n')
+  - _rw_kills(globals(), 'def unique_by(items, key=None):\n    seen = set()\n    out = []\n    for item
+    in items:\n        k = item if key is None else key(item)\n        if k in seen:\n            continue\n        seen.add(k)\n        out.append(item)\n    return
+    out\n', 'def unique_by(items, key=None):\n    seen = set()\n    out = []\n    for item in items:\n        k
+    = item if key is None else key(item)\n        if k in seen:\n            break\n        seen.add(k)\n        out.append(item)\n    return
+    out\n')
+  - _rw_kills(globals(), 'def unique_by(items, key=None):\n    seen = set()\n    out = []\n    for item
+    in items:\n        k = item if key is None else key(item)\n        if k in seen:\n            continue\n        seen.add(k)\n        out.append(item)\n    return
+    out\n', 'def unique_by(items, key=None):\n    seen = set()\n    out = []\n    for item in items:\n        k
+    = item if key is None else key(item)\n        if k in seen:\n            continue\n        seen.add(k)\n        out.append(k)\n    return
+    out\n')
+  - _rw_kills(globals(), 'def unique_by(items, key=None):\n    seen = set()\n    out = []\n    for item
+    in items:\n        k = item if key is None else key(item)\n        if k in seen:\n            continue\n        seen.add(k)\n        out.append(item)\n    return
+    out\n', 'def unique_by(items, key=None):\n    seen = set()\n    out = []\n    for item in items:\n        k
+    = item\n        if k in seen:\n            continue\n        seen.add(k)\n        out.append(item)\n    return
+    out\n')
+  - _rw_kills(globals(), 'def unique_by(items, key=None):\n    seen = set()\n    out = []\n    for item
+    in items:\n        k = item if key is None else key(item)\n        if k in seen:\n            continue\n        seen.add(k)\n        out.append(item)\n    return
+    out\n', 'def unique_by(items, key=None):\n    seen = set()\n    out = []\n    for item in items:\n        k
+    = item if key is None else key(item)\n        if k in seen:\n            continue\n        pass\n        out.append(item)\n    return
+    out\n')
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '11'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: tests-dedupe
+  shape: tests
+  origin: synthetic
