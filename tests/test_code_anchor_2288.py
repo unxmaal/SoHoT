@@ -17,6 +17,7 @@ from harness import holdout, screen_race
 
 FIXTURE = A.load_fixture()
 CELLS = FIXTURE["cells"]
+N = A.load_anchors()["n"]
 
 
 def _synthetic(models=14, cases=30, seed=1):
@@ -30,15 +31,16 @@ def _synthetic(models=14, cases=30, seed=1):
 
 
 def test_the_committed_validation_passes_on_the_stored_runs():
-    report = A.validate(CELLS, sizes=(A.CASES,))
-    s = report["sizes"][A.CASES]
+    report = A.validate(CELLS)
+    n = A.smallest(report)
+    s = report["sizes"][n]
     assert report["models"] >= 9 and report["cases"] == len(FIXTURE["core"])
-    assert A.passes(report)
+    assert n == A.load_anchors()["n"] and 0 < n < report["cases"] and A.passes(report, n)
     assert s["max_error_mean"] <= A.ERROR_BAR and not s["inversions_mean"] and s["tau_mean"] >= 0.9
 
 
 def test_every_model_with_a_full_run_is_predicted_within_the_bar():
-    rows = A.validate(CELLS, sizes=(A.CASES,))["sizes"][A.CASES]["rows"]
+    rows = A.validate(CELLS, sizes=(N,))["sizes"][N]["rows"]
     assert len(rows) >= 9
     assert all(abs(r["mean"] - r["measured"]) <= A.ERROR_BAR for r in rows)
     assert A.kendall([r["measured"] for r in rows], [r["mean"] for r in rows]) >= 0.9
@@ -47,7 +49,8 @@ def test_every_model_with_a_full_run_is_predicted_within_the_bar():
 def test_the_committed_anchors_are_what_the_fixture_picks_and_validates_to():
     got = A.load_anchors()
     assert got == A.make_anchors(FIXTURE)
-    assert got["n"] == A.CASES == len(got["cases"]) and got["validation"]["passed"]
+    assert got["n"] == N == len(got["cases"]) == got["validation"]["n"] and got["validation"]["passed"]
+    assert [r["n"] for r in got["validation"]["sweep"]] == list(A.GRID)
     assert set(A.active()) == set(got["cases"])
 
 
@@ -64,8 +67,17 @@ def test_a_failed_validation_activates_nothing():
 
 def test_a_subset_that_cannot_predict_fails_the_gate():
     cells = _synthetic()
-    report = A.validate(cells, n=3, draws=5, sizes=(3,))
+    report = A.validate(cells, draws=5, sizes=(3, 4))
     assert report["sizes"][3]["max_error_mean"] > A.ERROR_BAR and not A.passes(report, 3)
+    assert A.smallest(report) == 0
+
+
+def test_the_smallest_size_must_hold_for_every_larger_size_too():
+    ok = {"max_error_mean": 0.0, "inversions_mean": []}
+    bad = {"max_error_mean": 1.0, "inversions_mean": []}
+    report = {"cases": 50, "error_bar": 0.05, "sizes": {10: ok, 20: bad, 30: ok, 40: ok, 50: ok}}
+    assert A.smallest(report) == 30
+    assert A.smallest({**report, "sizes": {10: ok, 20: ok, 30: bad}}) == 0
 
 
 def test_picking_holds_out_a_whole_model_family():
@@ -79,6 +91,7 @@ def test_pick_is_deterministic_and_sized():
     cases = sorted(next(iter(cells.values())))
     first = A.pick(cells, cases, 10)
     assert first == A.pick(cells, cases, 10) and len(first) == 10 and set(first) <= set(cases)
+    assert set(first) <= set(A.pick(cells, cases, 20)), "subsets nest, so one ranking serves every size"
 
 
 def test_kendall_and_inversions():
@@ -130,10 +143,10 @@ def test_the_screen_races_the_anchor_subset_not_six_dev_cases(code_cases, monkey
     pool = ev.screen_pool(code_cases)
     plan = ev.race_plan(_args(), pool)
     anchors = set(A.active())
-    assert set(plan.order) == anchors and plan.cap == len(anchors) == A.CASES
+    assert set(plan.order) == anchors and plan.cap == len(anchors) == N
     got = ev._screen_each(pool, {}, plan)
-    assert {holdout.base_id(c.id) for c in got} == anchors and len(got) == A.CASES
-    assert ev.screen_cap("code") == A.CASES and ev.screen_cap("svg") == ev.SCREEN_CASES
+    assert {holdout.base_id(c.id) for c in got} == anchors and len(got) == N
+    assert ev.screen_cap("code") == N and ev.screen_cap("svg") == ev.SCREEN_CASES
 
 
 def test_without_validated_anchors_the_screen_is_the_six_case_race(code_cases, monkeypatch, tmp_path):
@@ -165,4 +178,16 @@ def test_the_screen_deadline_covers_the_anchor_race(monkeypatch):
     monkeypatch.setattr(screen, "llm_deadline_s", lambda modality, cases: seen.append((modality, cases)) or 1.0)
     screen.deadline_s("llamacpp:Some-Model-Q4_K_M", "code")
     screen.deadline_s("llamacpp:Some-Model-Q4_K_M", "svg")
-    assert seen == [("code", A.CASES), ("svg", ev.SCREEN_CASES)]
+    assert seen == [("code", N), ("svg", ev.SCREEN_CASES)]
+
+
+def test_a_clear_loser_still_exits_the_anchor_race_long_before_the_cap():
+    anchors = A.load_anchors()
+    ids, inc = anchors["cases"], CELLS["llamacpp:Ornith-1.5-35B-Q4_K_M"]
+    plan = screen_race.Plan("code", tuple(ids), {c: inc[c] for c in ids}, 0.10, screen_race.SCREEN_FUTILITY,
+                            screen_race.SCREEN_PROMISE, anchors["n"])
+    race = screen_race.Race(plan)
+    for c in ids:
+        if race.add(c, CELLS["LiquidAI/LFM2.5-350M"][c] >= 0.5):
+            break
+    assert race.decision == screen_race.DECLINE and race.cases <= anchors["n"] // 4

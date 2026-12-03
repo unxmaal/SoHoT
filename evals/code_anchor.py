@@ -11,8 +11,8 @@ import hashlib
 from pathlib import Path
 
 LANE = "code"
-#: Cases the anchor subset holds.
-CASES = 100
+#: The subset sizes the validation tries: the smallest that passes it, and every larger one in the grid too, is the screen's size.
+GRID = tuple(range(10, 136, 5))
 #: A holdout case joins the core when this many stored models ran it; the subset is drawn from the core.
 CORE_MIN_MODELS = 10
 #: Largest gap between predicted and measured full pass rate the validation accepts: half the +0.10 gain the lane adopts for.
@@ -24,8 +24,6 @@ DRAWS = 200
 SEED = 2288
 #: A model joins the fixture with at least this many core cases, so a partial run still informs the fit.
 MIN_CELLS = 20
-#: The sizes the validation sweeps; the first is the screen's current case cap.
-SWEEP = (6, 20, 40, 60, 80, 100)
 FIXTURE = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "code_anchor_matrix_2288.json"
 ANCHORS = Path(__file__).resolve().parent / "cases" / "code" / "screen_anchors.json"
 _STRATEGY = re.compile(r"^(plan|best-of-\d+|deepen|neutral|t-[^/]+)/")
@@ -92,20 +90,27 @@ def completed(cells: dict, cases: list[str], ability: dict, hard: dict) -> dict:
     return {m: {c: rates[c] if c in rates else _sig(ability[m] - hard[c]) for c in cases} for m, rates in cells.items()}
 
 
-def pick(cells: dict, cases: list[str], n: int = CASES, fitted: tuple | None = None) -> list[str]:
-    """The `n` cases whose mean pass rate tracks the full mean of every fitted model: dropped one at a time, the one whose loss costs least. Ties by case id."""
+def ranking(cells: dict, cases: list[str], fitted: tuple | None = None) -> list[str]:
+    """Every case, the one a subset of any size should keep first: backward elimination on the Rasch-completed matrix, dropping the case whose loss moves the models' mean pass rates least. The sets nest."""
     ability, hard = fitted or fit(cells, cases)
     full = completed(cells, cases, ability, hard)
     keep = list(cases)
     total = {m: sum(r.values()) for m, r in full.items()}
     want = {m: t / len(cases) for m, t in total.items()}
-    while len(keep) > min(n, len(cases)):
+    dropped = []
+    while len(keep) > 1:
         left = len(keep) - 1
         best = min(keep, key=lambda c: (sum((((total[m] - full[m][c]) / left) - want[m]) ** 2 for m in full), c))
         keep.remove(best)
+        dropped.append(best)
         for m in full:
             total[m] -= full[m][best]
-    return sorted(keep)
+    return keep + dropped[::-1]
+
+
+def pick(cells: dict, cases: list[str], n: int, fitted: tuple | None = None) -> list[str]:
+    """The `n` cases that track the full mean of every fitted model, sorted."""
+    return sorted(ranking(cells, cases, fitted)[:min(n, len(cases))])
 
 
 def predict(hard: dict, cases: list[str], anchors: list[str], rates: dict) -> dict:
@@ -143,22 +148,23 @@ def _held_out(cells: dict, model: str) -> dict:
     return {m: r for m, r in cells.items() if family(m) != gone}
 
 
-def validate(cells: dict, n: int = CASES, error_bar: float = ERROR_BAR, draws: int = DRAWS, seed: int = SEED,
-             sizes: tuple = SWEEP) -> dict:
-    """Leave-one-model-out over every full-run model: the anchors and the Rasch fit see none of the model's family, then predict its measured pass rate."""
+def validate(cells: dict, sizes: tuple = GRID, error_bar: float = ERROR_BAR, draws: int = DRAWS, seed: int = SEED) -> dict:
+    """Leave-one-model-out over every full-run model: the anchors and the Rasch fit see none of the model's family, then predict its measured pass rate, at each size."""
     cases = core(cells)
     full = full_models(cells, cases)
     measured = {m: statistics.fmean(cells[m][c] for c in cases) for m in full}
     rng = random.Random(seed)
+    ranked = {}
+    for m in full:
+        train = _held_out(cells, m)
+        fitted = fit(train, cases)
+        ranked[m] = (ranking(train, cases, fitted), fitted[1])
     out = {"cases": len(cases), "models": len(full), "error_bar": error_bar, "sizes": {}}
-    for k in sorted({*sizes, n}):
-        k = min(k, len(cases))
+    for k in sorted({min(k, len(cases)) for k in sizes}):
         rows, preds_mean, preds_irt = [], {}, {}
         for m in full:
-            train = _held_out(cells, m)
-            fitted = fit(train, cases)
-            anchors = pick(train, cases, k, fitted)
-            got = predict(fitted[1], cases, anchors, cells[m])
+            order, hard = ranked[m]
+            got = predict(hard, cases, sorted(order[:k]), cells[m])
             preds_mean[m], preds_irt[m] = got["mean"], got["irt"]
             rows.append({"model": m, "measured": round(measured[m], 4), "mean": round(got["mean"], 4),
                          "irt": round(got["irt"], 4), "error_mean": round(abs(got["mean"] - measured[m]), 4),
@@ -167,14 +173,12 @@ def validate(cells: dict, n: int = CASES, error_bar: float = ERROR_BAR, draws: i
         for _ in range(draws):
             sub = rng.sample(cases, k)
             base.append(max(abs(statistics.fmean(cells[m][c] for c in sub) - measured[m]) for m in full))
-        order = sorted(full)
+        names = sorted(full)
         out["sizes"][k] = {
             "rows": rows,
             "max_error_mean": max(r["error_mean"] for r in rows), "max_error_irt": max(r["error_irt"] for r in rows),
-            "mean_error_mean": round(statistics.fmean(r["error_mean"] for r in rows), 4),
-            "mean_error_irt": round(statistics.fmean(r["error_irt"] for r in rows), 4),
-            "tau_mean": round(kendall([measured[m] for m in order], [preds_mean[m] for m in order]), 4),
-            "tau_irt": round(kendall([measured[m] for m in order], [preds_irt[m] for m in order]), 4),
+            "tau_mean": round(kendall([measured[m] for m in names], [preds_mean[m] for m in names]), 4),
+            "tau_irt": round(kendall([measured[m] for m in names], [preds_irt[m] for m in names]), 4),
             "inversions_mean": inversions(measured, preds_mean, error_bar),
             "inversions_irt": inversions(measured, preds_irt, error_bar),
             "random_max_error_median": round(statistics.median(base), 4),
@@ -182,10 +186,20 @@ def validate(cells: dict, n: int = CASES, error_bar: float = ERROR_BAR, draws: i
     return out
 
 
-def passes(report: dict, n: int = CASES, estimator: str = "mean") -> bool:
-    """The gate: every full-run model's predicted pass rate within the error bar, and no pair measured further apart than it reversed."""
+def passes(report: dict, n: int, estimator: str = "mean") -> bool:
+    """The gate at size n: every full-run model's predicted pass rate within the error bar, and no pair measured further apart than it reversed."""
     s = report["sizes"].get(min(n, report["cases"]))
     return bool(s) and s[f"max_error_{estimator}"] <= report["error_bar"] and not s[f"inversions_{estimator}"]
+
+
+def smallest(report: dict) -> int:
+    """The smallest size that passes the gate and under which every larger size tried passes too, so a lucky size between failures never wins; 0 when none does."""
+    got = 0
+    for k in sorted(report["sizes"], reverse=True):
+        if not passes(report, k):
+            break
+        got = k
+    return got
 
 
 def load_fixture(path: Path | None = None) -> dict:
@@ -212,19 +226,23 @@ def extract(conn) -> dict:
     return {"core": cases, "cells": {m: d for m, d in cells.items() if len(d) >= MIN_CELLS}}
 
 
-def summary(report: dict, n: int = CASES) -> dict:
+def row(report: dict, n: int) -> dict:
     s = report["sizes"][min(n, report["cases"])]
-    return {"passed": passes(report, n), "estimator": "mean", "models": report["models"], "core": report["cases"],
-            "error_bar": report["error_bar"], "max_error": s["max_error_mean"], "tau": s["tau_mean"],
+    return {"n": n, "passed": passes(report, n), "max_error": s["max_error_mean"], "tau": s["tau_mean"],
             "inversions": len(s["inversions_mean"]), "random_max_error_median": s["random_max_error_median"]}
 
 
-def make_anchors(fixture: dict, n: int = CASES) -> dict:
-    """The anchors file for a fixture: the picked cases and the validation they pass or fail on."""
+def make_anchors(fixture: dict, report: dict | None = None) -> dict:
+    """The anchors file for a fixture: the smallest size that passes the gate, its cases, its validation row and the whole sweep; no cases when none passes."""
     cells = fixture["cells"]
-    chosen = pick(cells, core(cells), n)
-    return {"lane": LANE, "n": len(chosen), "cases": chosen, "fixture": FIXTURE.name,
-            "validation": summary(validate(cells, n, sizes=(n,)), n)}
+    cases = core(cells)
+    report = report or validate(cells)
+    n = smallest(report)
+    chosen = pick(cells, cases, n) if n else []
+    return {"lane": LANE, "n": n, "cases": chosen, "fixture": FIXTURE.name,
+            "validation": {"passed": bool(n), "estimator": "mean", "models": report["models"], "core": report["cases"],
+                           "error_bar": report["error_bar"], **(row(report, n) if n else {"n": 0}),
+                           "sweep": [row(report, k) for k in sorted(report["sizes"])]}}
 
 
 @functools.lru_cache(maxsize=4)

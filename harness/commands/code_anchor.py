@@ -12,7 +12,6 @@ def add_parser(sub) -> None:
     p.add_argument("action", choices=["extract", "validate", "anchors"],
                    help="extract: write the fixture from the store; validate: print the table; anchors: write the subset and its validation")
     p.add_argument("--fixture", default="", help="the fixture file (default: the committed one)")
-    p.add_argument("--n", type=int, default=0, help="subset size (default: code anchor cases)")
     p.set_defaults(func=cmd_code_anchor)
 
 
@@ -28,7 +27,6 @@ def table(report: dict) -> str:
 def cmd_code_anchor(a) -> int:
     from evals import code_anchor
     path = Path(a.fixture) if a.fixture else code_anchor.FIXTURE
-    n = a.n or code_anchor.CASES
     if a.action == "extract":
         from harness import store
         got = code_anchor.extract(store.open_ro())
@@ -40,12 +38,13 @@ def cmd_code_anchor(a) -> int:
         return err(f"no fixture at {path}; run soh code-anchor extract")
     fixture = code_anchor.load_fixture(path)
     if a.action == "validate":
-        report = code_anchor.validate(fixture["cells"], n)
-        note(table(report))
-        emit(code_anchor.passes(report, n), report=report)
-        return 0 if code_anchor.passes(report, n) else 1
-    got = code_anchor.make_anchors(fixture, n)
+        report = code_anchor.validate(fixture["cells"])
+        n = code_anchor.smallest(report)
+        note(table(report) + f"\nsmallest size passing the gate: {n or 'none'}")
+        emit(bool(n), report=report, n=n)
+        return 0 if n else 1
+    got = code_anchor.make_anchors(fixture)
     code_anchor.ANCHORS.write_text(json.dumps(got, indent=1) + "\n", encoding="utf-8")
-    note(f"{got['n']} anchors, validation {'PASSED' if got['validation']['passed'] else 'FAILED'}: {got['validation']}")
+    note(f"{got['n']} anchors, validation {'PASSED' if got['validation']['passed'] else 'FAILED'} at n={got['n']}")
     emit(got["validation"]["passed"], **got["validation"])
     return 0
