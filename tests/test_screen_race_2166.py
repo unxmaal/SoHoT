@@ -170,6 +170,7 @@ def test_a_shrunk_case_is_never_raced(monkeypatch):
     _stored(monkeypatch, rates)
     args = run.parse_args(["--screen"])
     args.modality = "code"
+    monkeypatch.setattr("evals.code_anchor.active", lambda anchors=None: [])
     assert run.race_plan(args, _cases(4, width=1024)) is None
     assert run.race_plan(args, _cases(4, width=128)) is not None
 
