@@ -18,6 +18,7 @@ from harness import paths
 LOCK_POLL_S = 5.0
 WAIT_S = 14400.0
 STEP_TIMEOUT_S = 3600.0
+MAIN_WAIT_S = 3600.0
 CONTEXT = guard.GATE
 #: Who a queued pass says asked for it; one waits or runs at a time.
 REQUESTER = "merge-gate"
@@ -145,7 +146,8 @@ def plan(repo, pr: dict | None, gh) -> dict:
         tree = _out(repo, "rev-parse", f"{main}^{{tree}}")
         state = {guard.PASSED: SUCCESS, guard.FAILED: FAILURE}.get(guard.gated(main, gh, repo)[0], "")
         return {"pr": None, "head": main, "base": _out(repo, "rev-parse", f"{main}^"), "tree": tree,
-                "key": guard.stamp(tree), "state": state, "since": 0}
+                "key": guard.stamp(tree), "state": state,
+                "since": int(_out(repo, "log", "-1", "--format=%ct", main))}
     head = pr["headRefOid"]
     _out(repo, "fetch", "-q", "--no-tags", "origin", f"refs/pull/{pr['number']}/head")
     tree = merged(repo, main, head)
@@ -360,7 +362,10 @@ def _pass(repo, only, again, gh, run, say, wait=0.0, sleep=time.sleep, clock=tim
         except (GateError, guard.GhError, ValueError, LookupError, TypeError) as exc:
             say(f"not planned, {'main' if pr is None else '#' + str(pr.get('number'))}: {exc}")
             return None
+        if pr is None:
+            tip.append(item["head"])
         return item if again or item["state"] not in FINAL else None
+    tip: list[str] = []
     fd = os.open(root() / "lock", os.O_RDWR | os.O_CREAT, 0o644)
     held = _lock(fd, wait, say, sleep, clock)
     try:
@@ -376,10 +381,15 @@ def _pass(repo, only, again, gh, run, say, wait=0.0, sleep=time.sleep, clock=tim
                     raise GateError(f"#{only} is not an open, non-draft pull request on main from this repository's own branch")
                 break
             first = False
+            if _moved_on():
+                say("a deploy moved the release this pass runs from: leaving the rest to a pass from the new one")
+                _again_path().touch()
+                return False, rows
+            tip.clear()
             todo = [i for i in map(due, ([None] if only is None else []) + wanted) if i and (i["head"], i["key"]) not in tried]
             if only is None:
                 for head in set(opened()) - {pr["headRefOid"] for pr in wanted} - {i["head"] for i in todo}:
-                    _track(head, FAILURE, "")
+                    _supersede(head, tip[-1] if tip else "", gh, say)
             for i in todo:
                 if i["tree"] and (i["head"], i["key"]) not in queued:
                     queued.add((i["head"], i["key"]))
@@ -396,9 +406,27 @@ def _pass(repo, only, again, gh, run, say, wait=0.0, sleep=time.sleep, clock=tim
         os.close(fd)
 
 
-def _order(i: dict) -> tuple:
-    """Pull requests longest-waiting first, then main's tip, which only a deploy waits on. #2263"""
-    return (i["pr"] is None, i["since"], (i["pr"] or {}).get("number", 0))
+def _moved_on() -> bool:
+    """True when a deploy moved the release link off the release this code runs from."""
+    from harness import job_release
+    here, now = job_release.here(), job_release.target()
+    return here is not None and now is not None and here != now
+
+
+def _supersede(head: str, tip: str, gh, say) -> None:
+    """A pending status whose commit is no longer main's tip or an open pull request's head gets a final one saying so. #2303"""
+    text = (f"superseded before it was tested: main's tip is {tip[:12]}" if tip and tip != head
+            else "superseded before it was tested: no longer the head of an open pull request")
+    try:
+        post(head, ERROR, text, gh)
+    except guard.GhError as exc:
+        say(f"not closed, {head[:12]}: {exc}")
+
+
+def _order(i: dict, now: float | None = None) -> tuple:
+    """Pull requests longest-waiting first, then main's tip, which only a deploy waits on, unless the tip has waited MAIN_WAIT_S: then it goes first. #2263 #2303"""
+    due = i["pr"] is None and (time.time() if now is None else now) - i["since"] >= MAIN_WAIT_S
+    return (not due, i["pr"] is None, i["since"], (i["pr"] or {}).get("number", 0))
 
 
 def _times_path() -> Path:
