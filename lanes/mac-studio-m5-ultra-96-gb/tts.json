@@ -479,33 +479,33 @@
   },
   {
    "candidate": "tts:nvidia/magpie_tts_multilingual_357m",
-   "decided_at": "2026-12-01T21:27:50Z",
-   "detail": "not screened: needs 2.2 GB but only -0.6 GB is safely available (17.4 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: no engine bounds the screen, so the window could not be given an end",
+   "decided_at": "2026-12-02T21:43:15Z",
+   "detail": "unknown: runners wanted: its weights are .gguf, .nemo, and no tts runner here loads that format",
    "exam": null,
    "outcome": "queued",
    "proposal": "nvidia/magpie_tts_multilingual_357m",
-   "reason": "memory",
+   "reason": "harness",
    "receipt_key": "magpie_tts_multilingual_357m",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>2.2"
+   "tier": "inspect",
+   "until": "format:.gguf|.nemo"
   },
   {
    "candidate": "tts:owensong/Inflect-Nano-v1",
-   "decided_at": "2026-12-01T21:27:51Z",
-   "detail": "not screened: needs 0.0 GB but only -0.2 GB is safely available (17.8 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: no engine bounds the screen, so the window could not be given an end",
+   "decided_at": "2026-12-02T21:43:15Z",
+   "detail": "unknown: runners wanted: its weights are .pt, and no tts runner here loads that format",
    "exam": null,
    "outcome": "queued",
    "proposal": "owensong/Inflect-Nano-v1",
-   "reason": "memory",
+   "reason": "harness",
    "receipt_key": "Inflect-Nano-v1",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>0.0"
+   "tier": "inspect",
+   "until": "format:.pt"
   }
  ],
  "cursor": 1796160471636906,
@@ -1623,7 +1623,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-02T02:50:13Z",
+ "generated_at": "2026-12-03T03:55:33Z",
  "knobs": [],
  "lane": {
   "cases": 1310,
