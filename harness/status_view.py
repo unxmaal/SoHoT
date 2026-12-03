@@ -378,18 +378,20 @@ def _flow(fl: dict, now: float, needs: list) -> str:
 
 def _yield(y: dict, now: float) -> str:
     """Discovery yield: per lane, GPU hours per decided verdict and per adoption, GiB wasted and the undecided share of measure hours. #2163."""
+    from harness import pipeline_yield
     out = [f"<section class='panel' data-panel='yield'><h2>Discovery yield <span class='asof'>as of {_when(y.get('as_of'), now)}</span></h2>"]
     if y.get("error"):
         return "".join(out) + f"<p class='head'>{_badge(UNKNOWN)} not read</p></section>"
     wins = y.get("windows") or {}
     f = lambda v, spec=".1f": "-" if v is None else format(v, spec)  # noqa: E731
-    head = "".join(f"<th>{esc(d)} d h/decided</th><th>{esc(d)} d h/adoption</th>" for d in wins)
+    head = "".join(f"<th>{esc(d)} d h/decided</th><th>{esc(d)} d h/adoption</th><th>{esc(d)} d adopted of plausible</th>" for d in wins)
     rows = []
     for lane in sorted({x["lane"] for w in wins.values() for x in w["lanes"]}):
         cells, red, last = [], False, None
         for w in wins.values():
             x = next((x for x in w["lanes"] if x["lane"] == lane), None)
-            cells.append(f"<td>{f(x and x['hours_per_decided'])}</td><td>{f(x and x['hours_per_adoption'])}</td>")
+            cells.append(f"<td>{f(x and x['hours_per_decided'])}</td><td>{f(x and x['hours_per_adoption'])}</td>"
+                         f"<td class='pl' data-plausible='{x['plausible'] if x else 0}'>{esc(pipeline_yield.adopted_of(x) if x else '-')}</td>")
             last = x or last
         red = bool(last and last["red"])
         share = "-" if not last or last["undecided_share"] is None else f"{last['undecided_share']:.0%}"
