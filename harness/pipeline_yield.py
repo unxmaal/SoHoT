@@ -10,10 +10,10 @@ DAY = 86400.0
 WINDOWS = (7, 30)
 GIB = df.GIB
 MEASURE = "measure"
-#: The measure step ended these ways; the first two decided the candidate, the rest left it undecided.
-ADOPTED, LOST = "adopted", "lost"
-DECIDED = (ADOPTED, LOST)
-KINDS = (ADOPTED, LOST, "lane_too_small", "underpowered", "confirming", "futile", "harness", "other")
+#: A futility stop keeps the incumbent, a loss by early stop: it is decided, in its own column (#2286).
+ADOPTED, LOST, FUTILE = "adopted", "lost", "futile"
+DECIDED = (ADOPTED, LOST, FUTILE)
+KINDS = (ADOPTED, LOST, "lane_too_small", "underpowered", "confirming", FUTILE, "harness", "other")
 #: More than this share of a lane's measure hours ending undecided marks it red.
 RED_SHARE = 0.5
 NO_LANE = ""
@@ -27,7 +27,7 @@ def kind_of(outcome: str, event: str = "", reason: str = "", failure_class: str 
     if failure_class in (reasons.LANE_TOO_SMALL, reasons.UNDERPOWERED, reasons.CONFIRMING):
         return failure_class
     if event == adopt.FUTILITY:
-        return "futile"
+        return FUTILE
     if reason == reasons.HARNESS:
         return "harness"
     return LOST if outcome == "declined" and reason == reasons.CANDIDATE else "other"
@@ -109,7 +109,7 @@ def _row(lane: str, jobs: list[dict], verdicts: list[dict], downloads: list[dict
             "gib": round(sum(d["gib"] for d in downloads), 1), "wasted_gib": round(sum(d["gib"] for d in downloads if d["wasted"]), 1),
             "wasted_undecided_gib": round(sum(d["gib"] for d in downloads if d["undecided"]), 1),
             "wasted_again_gib": round(sum(d["gib"] for d in downloads if d["again"]), 1),
-            "verdicts": kinds, "decided": decided, "undecided": sum(kinds.values()) - decided, "adopted": adopted,
+            "verdicts": kinds, "futile": kinds[FUTILE], "decided": decided, "undecided": sum(kinds.values()) - decided, "adopted": adopted,
             "hours_per_decided": round(hours / decided, 2) if decided else None,
             "hours_per_adoption": round(hours / adopted, 2) if adopted else None,
             "measure_hours": round(spent, 2), "undecided_measure_hours": round(undecided, 2),
@@ -166,11 +166,11 @@ def render(r: dict) -> list[str]:
     out = []
     for days, w in r["windows"].items():
         out.append(f"last {days} d")
-        out.append(f"{'lane':<14} {'gpu h':>7} {'GiB':>8} {'wasted':>8} {'w.undec':>7} {'w.again':>7} {'decided':>7} {'undec':>6} {'h/dec':>7} {'h/adopt':>8} {'undec share':>12}")
+        out.append(f"{'lane':<14} {'gpu h':>7} {'GiB':>8} {'wasted':>8} {'w.undec':>7} {'w.again':>7} {'decided':>7} {'futile':>6} {'undec':>6} {'h/dec':>7} {'h/adopt':>8} {'undec share':>12}")
         for x in [*w["lanes"], w["total"]]:
             share = "-" if x["undecided_share"] is None else f"{x['undecided_share']:.0%}{' RED' if x['red'] else ''}"
             out.append(f"{x['lane'] or '(none)':<14} {x['gpu_hours']:>7.1f} {x['gib']:>8.1f} {x['wasted_gib']:>8.1f} {x['wasted_undecided_gib']:>7.1f} {x['wasted_again_gib']:>7.1f} {x['decided']:>7} "
-                       f"{x['undecided']:>6} {_n(x['hours_per_decided']):>7} {_n(x['hours_per_adoption']):>8} {share:>12}")
+                       f"{x['futile']:>6} {x['undecided']:>6} {_n(x['hours_per_decided']):>7} {_n(x['hours_per_adoption']):>8} {share:>12}")
         steps = w["total"]["steps"]
         out.append("steps     " + ", ".join(f"{s} {h:.1f} h" for s, h in steps.items()))
         out.append("verdicts  " + ", ".join(f"{k} {n}" for k, n in w["total"]["verdicts"].items() if n))

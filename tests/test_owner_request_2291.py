@@ -130,3 +130,13 @@ def test_try_files_the_repo_as_the_owners_inspects_it_and_names_where_it_stands(
         assert owner_request.active_b(conn, REPO) == 3.4
     finally:
         conn.close()
+
+
+def test_is_owner_request_reads_the_sighting_and_not_the_row():
+    conn = ms.connect()
+    try:
+        _owner(conn)
+        assert owner_request.is_owner_request({"name": REPO}, conn)
+        assert not owner_request.is_owner_request({"name": "acme/swept", "owner_requested": True}, conn)
+    finally:
+        conn.close()

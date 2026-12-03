@@ -68,3 +68,8 @@ def first(rows: list[dict], conn) -> list[dict]:
     except (sqlite3.Error, AttributeError):  # a store that cannot say ranks as it did before the tag
         return rows
     return [r for r in rows if r.get("name") in mine] + [r for r in rows if r.get("name") not in mine] if mine else rows
+
+
+def is_owner_request(row: dict, conn) -> bool:
+    """Whether `row` (a proposal or fetch row) is one the owner asked for by name."""
+    return row.get("name") in names(conn)
