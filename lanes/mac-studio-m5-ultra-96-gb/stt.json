@@ -590,8 +590,8 @@
   },
   {
    "candidate": "stt:microsoft/VibeVoice-ASR-Streaming-7B",
-   "decided_at": "2026-12-02T22:09:17Z",
-   "detail": "not screened: needs 16.2 GB but only 12.0 GB is safely available (30.0 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "decided_at": "2026-12-03T04:18:41Z",
+   "detail": "not screened: needs 16.2 GB but only 10.4 GB is safely available (28.4 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
    "exam": {
     "about": "7B params",
     "candidate": "VibeVoice-ASR-Streaming-7B",
@@ -641,7 +641,7 @@
    "until": ""
   }
  ],
- "cursor": 1796249357204402,
+ "cursor": 1796271521077444,
  "events": [
   {
    "at": "2026-09-08T02:00:21Z",
@@ -1617,6 +1617,21 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-03T04:18:41Z",
+   "candidate": "microsoft/VibeVoice-ASR-Streaming-7B",
+   "chosen": null,
+   "detail": "not screened: needs 16.2 GB but only 10.4 GB is safely available (28.4 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "how": "",
+   "id": 1796271521077444,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -2038,7 +2053,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-12-03T03:55:33Z",
+ "generated_at": "2026-12-03T10:07:49Z",
  "knobs": [],
  "lane": {
   "cases": 1420,
