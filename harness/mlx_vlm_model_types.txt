@@ -1,9 +1,10 @@
-# mlx-vlm==0.7.10
+# mlx-vlm==0.8.2
 afm7
 afmoe
 apertus
 aya_vision
 baichuan_m1
+bailing_hybrid
 bailing_moe
 bailing_moe_linear
 bert
@@ -20,6 +21,8 @@ cohere_compass
 colidefics3
 colqwen2_5
 d1
+d1_lfm3_omni
+d1_lfm3_vl
 d1_omni
 dbrx
 decider2
@@ -32,6 +35,7 @@ deepseek_v41
 deepseek_vl_v2
 deepseekocr
 deepseekocr_2
+depth_pro_2
 diffusion_gemma
 dinov2
 dinov2_with_registers
@@ -41,6 +45,7 @@ embedding_gemma2
 ernie4_5
 ernie4_5_moe
 ernie4_5_moe_vl
+ernie5_5_moe
 ernie_image
 exaone
 exaone4
@@ -83,6 +88,7 @@ granite
 granite-vision
 granite4-vision
 granite4_vision
+granite_docling
 granite_vision
 granitemoe
 granitemoehybrid
@@ -95,8 +101,11 @@ hy_v4
 idefics2
 idefics3
 ideogram4
+idol
 indic_ocr
 inkling
+inkling2
+inkling2_loop
 inkling_mm_model
 internlm2
 internlm3
@@ -125,6 +134,10 @@ lfm2_embedding
 lfm2_encoder
 lfm2_moe
 lfm2_vl
+lfm3
+lfm3_audio
+lfm3_omni
+lfm3_vl
 lille-130m
 lille_130m
 limite
@@ -140,6 +153,7 @@ llava-qwen2
 llava_bunny
 llava_next
 llava_onevision
+llava_onevision2
 llava_qwen2
 llmjpvl
 locateanything
@@ -157,11 +171,14 @@ mimo_v2_flash
 ming_image
 minicpm
 minicpm3
+minicpm_ocr
+minicpm_ocr_jev
 minicpmo
 minicpmv4_6
 minicpmv4_7
 minimax
 minimax_h3
+minimax_h3_image
 minimax_m2
 minimax_m3
 minimax_m3_vl
@@ -170,7 +187,9 @@ ministral3_embedding
 mistral
 mistral3
 mistral4
+mistral_contrastive
 mistral_large3
+mistral_large4
 mixtral
 mllama
 modernbert
@@ -196,14 +215,17 @@ nemotron_h_puzzle
 nemotron_labs_diffusion
 nemotron_nas
 nemotron_parse
+nemotron_parse_v3_5
 nemotron_voicechat
 nemotronh_nano_omni_reasoning_v3
 olmo
 olmo2
 olmo3
 olmoe
+omoikane
 openai_privacy_filter
 openelm
+oxr
 paddleocr_vl
 paligemma
 phi
@@ -240,10 +262,13 @@ qwen3_vl
 qwen3_vl_embedding
 qwen3_vl_moe
 qwen4_exp
+qwen_audio_jev
 qwen_image
+raon1_mini
 recurrent_gemma
 rf-detr
 rfdetr
+ricursive
 rt_detr_v2
 rwkv7
 sam3
@@ -254,6 +279,7 @@ sam3d_body
 sam3d_objects
 sapiens2
 seed_oss
+sensenova_loop
 siglip
 smollm3
 smolvlm

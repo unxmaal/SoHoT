@@ -1145,6 +1145,9 @@ def load_selected(args) -> list[Case]:
     shipped = Path(args.cases).resolve() == core.SHIPPED.resolve()
     local = Path(args.local_cases) if getattr(args, "local_cases", None) else core.local_root()
     loaded = core.load_suite(args.cases, local, args.modality) if shipped else core.load_cases(args.cases)
+    from harness import holdout
+    if getattr(args, "split", "all") not in (holdout.REAL, holdout.ALL_REAL):
+        loaded = [c for c in loaded if not holdout.separate(c)]
     return select_cases(loaded, args.modality)
 
 
@@ -1226,9 +1229,10 @@ def _parser():
                          "sample per prompt ranks noise; 3 is the usual "
                          "minimum for an image comparison you would act on. "
                          f"Default 1, or {ARM_REPEAT} when a candidate is a claude-code arm (context=)")
-    ap.add_argument("--split", choices=("all", "dev", "holdout"), default="all",
+    ap.add_argument("--split", choices=("all", "dev", "holdout", "real", "all+real"), default="all",
                     help="which side of the per-lane holdout split to run; the "
-                         "screen always runs dev (#479)")
+                         "screen always runs dev (#479); real is the code lane's real-work "
+                         "cases, a split of their own, left out of all; all+real is both (#2289)")
     ap.add_argument("--size", choices=("all", "small", "large"), default="all",
                     help="repo lane: only history tasks of this size stratum; small is the #888 "
                          "pilot cap the local models were sized for (#997)")

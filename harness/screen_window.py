@@ -112,6 +112,17 @@ def _unrestored(missing: list[str], why: str, say, errors: dict | None = None) -
         say(f"   WARN window: the alert could not be sent: {exc}")
 
 
+def _restored(say) -> None:
+    """Close the open 'did not load back' alert: this window put the pinned set back. #2274."""
+    from harness import monitor
+    try:
+        if monitor.open_failure("interactive"):
+            monitor.alert(monitor.RECOVERED, {"MONIT_SERVICE": "interactive", "MONIT_EVENT": "restored",
+                                              "MONIT_DESCRIPTION": "a later window restored the pinned set"})
+    except Exception as exc:  # noqa: BLE001 - closing an alert never fails the window
+        say(f"   WARN window: the recovery could not be recorded: {exc}")
+
+
 def _grantable(hold_s: float | None, keep=(), get=None) -> tuple[str, dict, list[str], str, dict | None]:
     """(why a window could not open now or "", the plan, its stems, the server base, its statuses). Changes nothing."""
     if not hold_s:
@@ -172,6 +183,7 @@ def opened(hold_s: float | None, why: str, *, keep=(), get=None, post=None, slee
             _unrestored(missing, why, say, errors)
         else:
             say(f"   window: restored {', '.join(gone)}")
+            _restored(say)
     if missing:
         raise Refused(f"{', '.join(missing)} did not load back in {interactive.WARM_WAIT_S:g} s")
 
