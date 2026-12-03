@@ -1200,6 +1200,25 @@ def deployed_at(conn) -> float | None:
     return float(row[0]) if row and row[0] is not None else None
 
 
+def serves(conn, sha: str, link: Path | None = None) -> bool:
+    """Is `sha`, or a commit built on it, what this machine's newest deployed release serves now. #2306."""
+    here, args = _here(conn)
+    row = conn.execute(f"SELECT * FROM deploys WHERE outcome = ? AND {here} ORDER BY id DESC", (DEPLOYED, *args)).fetchone()
+    link = link if link is not None else paths.deploy_link()
+    if row is None or link is None or view(dict(row), link=link)["serves"] != ds.RELEASE:
+        return False
+    live = str(row["sha"] or "")
+    if not sha or not live:
+        return False
+    if live.startswith(sha) or sha.startswith(live):
+        return True
+    try:
+        _git(link, "merge-base", "--is-ancestor", sha, live)
+    except DeployError:
+        return False
+    return True
+
+
 def activity(now: float, deploy_id=None, alive=job_procs.alive) -> dict | None:
     """The record of deploy `deploy_id` (the newest when None): whether its job or switch still works, when it ended. #2153."""
     if deploy_id is None:
