@@ -16,7 +16,6 @@ SIZE_CEILING = 0.5
 MIN_LOSSES = 5
 SCORE, LINEAGE, SIZE = "score", "lineage", "size"
 _QUANT = re.compile(r"(-(gguf|mlx|awq|gptq|fp8|nvfp4|mxfp4|[0-9]+bit|bf16|q[0-9]\w*|a[0-9]+(\.[0-9]+)?b))+$", re.I)
-_LOOK = re.compile(r"(\d+) gained(?: against |, )(\d+) lost")
 _CLAIM = re.compile(r"livecodebench|humaneval|mbpp|swe-?bench|aider|evalplus|bigcodebench|terminal-?bench", re.I)
 
 
@@ -35,7 +34,7 @@ class Verdict:
 class Context:
     incumbent: str = ""
     scores: dict = field(default_factory=dict)
-    #: (name, size ratio to the incumbent, won or looked ahead of it) per stored paired verdict in the lane.
+    #: (name, size ratio to the incumbent, won) per stored paired verdict in the lane.
     trials: list = field(default_factory=list)
     standing: object = None
     as_of: str = ""
@@ -67,13 +66,12 @@ def context(conn, lane: str = LANE, *, scores: dict | None = None) -> Context:
     ctx.standing = family.standing(conn)
     inc = rank.params_b(ctx.incumbent)
     for r in conn.execute(
-            "SELECT p.name, v.outcome, v.detail FROM verdicts v JOIN proposals p ON p.id = v.proposal_id "
+            "SELECT p.name, v.outcome FROM verdicts v JOIN proposals p ON p.id = v.proposal_id "
             "WHERE v.tier = ? AND COALESCE(NULLIF(v.lane, ''), p.lane) = ? AND v.reason = ? AND v.outcome IN ('measured', 'declined') "
             "ORDER BY v.id", (TIER, lane, reasons.CANDIDATE)):
         size = rank.params_b(r[0])
         if inc and size:
-            ahead = _LOOK.search(r[2] or "")
-            ctx.trials.append((r[0], size / inc, r[1] == "measured" or bool(ahead and int(ahead[1]) > int(ahead[2]))))
+            ctx.trials.append((r[0], size / inc, r[1] == "measured"))
     return ctx
 
 

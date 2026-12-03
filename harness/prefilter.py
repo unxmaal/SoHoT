@@ -7,6 +7,8 @@ from harness import memory_store as ms
 RUNNER, WINDOW, DEPENDENCY, FAMILY, REFETCH, PRIOR = "runner", "window", "dependency", "family", "refetch", "prior"
 #: What a recorded prefilter verdict starts its detail with, so the funnel and a reader know whose word it is.
 SAID = "prefilter: "
+#: The event a recorded prefilter verdict carries, which a reader selects it by.
+EVENT = "prefilter"
 _REASON = {RUNNER: reasons.HARNESS, WINDOW: reasons.MACHINE, DEPENDENCY: reasons.LIMIT, FAMILY: reasons.CANDIDATE,
            REFETCH: reasons.LIMIT, PRIOR: reasons.CANDIDATE}
 
@@ -96,11 +98,11 @@ def record(conn, held: dict[str, tuple[str, str]], overridden: dict[str, str] | 
     """Each row left out keeps its place as a queued fetch verdict naming why, which `soh funnel` reads; an overridden prior is said once."""
     for name, (kind, why) in held.items():
         ms.decide_or_skip(conn, name, "queued", tier=ms.FETCH, detail=f"{SAID}{said((kind, why))}"[:600],
-                          reason=_REASON[kind], commit=False)
+                          reason=_REASON[kind], event=EVENT, commit=False)
         if kind == PRIOR:
             from harness import public_prior
             public_prior.cut(why.split(":", 1)[0], f"{name} held before fetch", conn=conn)
     for name, why in (overridden or {}).items():
         ms.decide_or_skip(conn, name, "queued", tier=ms.FETCH, detail=f"{SAID}prior overridden by an owner request, "
-                          f"it would have refused ({why})"[:600], reason=reasons.CANDIDATE, commit=False)
+                          f"it would have refused ({why})"[:600], reason=reasons.CANDIDATE, event=EVENT, commit=False)
     conn.commit()

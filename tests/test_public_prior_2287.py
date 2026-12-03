@@ -4,6 +4,7 @@ import pytest
 from harness import family, prefilter, prior_replay, public_prior as pp, rank
 from harness import memory_store as ms
 from harness.commands import discover_why
+from tests.test_final_look_2101 import _look, _rows, code_lane  # noqa: F401  (code_lane patches the holdout split)
 
 INC = "llamacpp:Ornith-1.5-35B-Q4_K_M"
 SCORES = {"swe_bench_verified": {"ornith-1.5-35b": 79.0, "qwen3.6-35b": 73.4, "qwen3.5-9b": 53.2}}
@@ -115,20 +116,18 @@ def test_override_is_recorded_once_by_the_prefilter(tmp_path):
     c.close()
 
 
-def test_replay_refuses_none_that_looked_ahead_and_learns_nothing_from_a_candidates_own_verdict(tmp_path):
+def test_replay_refuses_none_that_looked_ahead_when_a_win_stands_in_its_size_band(tmp_path):
     c = ms.connect()
     for i in range(pp.MIN_LOSSES + 1):
         _paired(c, f"org/Small{i}-3B", "declined", "futility: look 1 at 9/9 holdout cells: 0 gained, 9 lost")
-    _paired(c, "org/Winner-3B", "declined", "futility: look 1 at 9/9 holdout cells: 9 gained, 2 lost")
-    _paired(c, "org/Winner2-3B", "declined", "futility: look 1 at 9/9 holdout cells: 5 gained, 4 lost")
-    for n in ("org/Small0-3B", "org/Winner-3B"):
-        c.execute("INSERT INTO verdicts (proposal_id, outcome, tier, decided_at) SELECT id, 'screened', 'screen', ? "
-                  "FROM proposals WHERE name = ?", (9e9, n))
-    c.commit()
+    _paired(c, "org/Winner-3B", "measured", "won the holdout")
+    _paired(c, "org/Ahead-3B", "declined", "futility: look 1 at 9/9 holdout cells: 9 gained, 2 lost")
+    for n in ("org/Small0-3B", "org/Ahead-3B"):
+        _read_only_verdict(c, n, "screen", "screened")
     got = prior_replay.replay(c, days=0, ctx=pp.context(c))
     assert got["considered"] == 8 and got["fetched"] == 2
-    assert got["promising"] == 2 and got["refused_promising"] == []
-    assert got["refused"] == []
+    assert got["promising"] == 1 and got["refused_promising"] == []
+    assert "org/Ahead-3B" not in {r["name"] for r in got["refused"]}
     c.close()
 
 
@@ -136,9 +135,9 @@ def test_replay_reports_a_lone_outlier_it_could_not_have_predicted(tmp_path):
     c = ms.connect()
     for i in range(pp.MIN_LOSSES + 1):
         _paired(c, f"org/Small{i}-3B", "declined", "futility: look 1 at 9/9 holdout cells: 0 gained, 9 lost")
-    _paired(c, "org/Winner-3B", "declined", "futility: look 1 at 9/9 holdout cells: 9 gained, 2 lost")
+    _paired(c, "org/Ahead-3B", "declined", "futility: look 1 at 9/9 holdout cells: 9 gained, 2 lost")
     got = prior_replay.replay(c, days=0, ctx=pp.context(c))
-    assert [r["name"] for r in got["refused_promising"]] == ["org/Winner-3B"]
+    assert [r["name"] for r in got["refused_promising"]] == ["org/Ahead-3B"]
     c.close()
 
 
@@ -177,4 +176,64 @@ def test_the_labs_feed_sights_a_recent_base_release_and_skips_quants_and_old_one
     assert [s.name for s in got] == ["Qwen/Qwen9-40B"]
     assert c.execute("SELECT source FROM sightings").fetchone()[0] == labs.SOURCE
     assert ms.source_row(c, labs.SOURCE)["last_status"] == "ok"
+    c.close()
+
+
+def _read_only_verdict(c, name, tier, outcome, detail="", event="", lane=""):
+    c.execute("INSERT INTO verdicts (proposal_id, outcome, tier, detail, event, lane, decided_at) "
+              "SELECT id, ?, ?, ?, ?, ?, ? FROM proposals WHERE name = ?", (outcome, tier, detail, event, lane, 9e9, name))
+    c.commit()
+
+
+@pytest.mark.gauntlet("a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null", site="harness/commands/discover_why.py:_store:verdicts")
+def test_discover_why_reads_only_the_named_proposals_prefilter_event(tmp_path):
+    c = ms.connect()
+    _store(c, "org/a-9B")
+    _store(c, "org/b-9B")
+    prefilter.record(c, {"org/b-9B": (prefilter.PRIOR, "score: another model's")})
+    _read_only_verdict(c, "org/a-9B", "fetch", "queued", "prefilter: looks like a hold but is not the event")
+    assert discover_why._store("org/a-9B", str(ms.db_path()))["prefilter"] == ""
+    assert "another model's" in discover_why._store("org/b-9B", str(ms.db_path()))["prefilter"]
+    c.close()
+
+
+@pytest.mark.gauntlet("a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null", site="harness/public_prior.py:context:verdicts")
+def test_the_learned_size_prior_reads_only_the_lanes_own_paired_verdicts(tmp_path):
+    c = ms.connect()
+    for lane, n in (("code", 2), ("image", 3)):
+        for i in range(n):
+            _store(c, f"org/{lane}{i}-3B", lane=lane)
+            ms.decide(c, f"org/{lane}{i}-3B", "declined", tier=ms.ADOPT, reason="candidate", lane=lane, detail="lost")
+    assert sorted(t[0] for t in pp.context(c).trials) == ["org/code0-3B", "org/code1-3B"]
+    c.close()
+
+
+def _lane_store(c):
+    _store(c, "org/c-9B")
+    _store(c, "org/i-9B", lane="image")
+    for n in ("org/c-9B", "org/i-9B"):
+        _read_only_verdict(c, n, "screen", "screened")
+
+
+@pytest.mark.gauntlet("a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null", site="harness/prior_replay.py:_rows:verdicts")
+@pytest.mark.gauntlet("a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null", site="harness/prior_replay.py:replay:verdicts")
+def test_replay_considers_and_counts_fetches_of_the_code_lane_only(tmp_path):
+    c = ms.connect()
+    _lane_store(c)
+    got = prior_replay.replay(c, days=1, now=9e9, ctx=_ctx())
+    assert (got["considered"], got["fetched"]) == (1, 1)
+    c.close()
+
+
+@pytest.mark.gauntlet("a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null", site="harness/prior_replay.py:_first_look:verdicts")
+@pytest.mark.gauntlet("a-decision-read-back-out-of-a-sentence-the-code-wrote", site="harness/prior_replay.py:_first_look:detail")
+def test_the_replays_first_look_reads_what_the_looks_writer_wrote_for_that_proposal(tmp_path):
+    text = _look(_rows(40, gained=8, lost=6))[0].text
+    c = ms.connect()
+    _store(c, "org/c-9B")
+    _store(c, "org/d-9B")
+    _read_only_verdict(c, "org/c-9B", "adopt", "declined", f"code: futility: {text}")
+    _read_only_verdict(c, "org/d-9B", "adopt", "declined", "code: futility: look 1 at 9/9 holdout cells: 0 gained, 9 lost")
+    pid = c.execute("SELECT id FROM proposals WHERE name = 'org/c-9B'").fetchone()[0]
+    assert prior_replay._first_look(c, pid) == (8, 6)
     c.close()

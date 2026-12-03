@@ -1,12 +1,13 @@
 """Replay the public-evidence prior over stored code candidates (#2287)."""
 from __future__ import annotations
 
+import re
 import time
 
 from harness import public_prior
 
 DAY = 86400.0
-_LOOK = public_prior._LOOK
+_LOOK = re.compile(r"(\d+) gained, (\d+) lost")
 
 
 def _rows(conn, since: float) -> list[dict]:

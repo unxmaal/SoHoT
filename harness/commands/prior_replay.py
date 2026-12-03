@@ -1,7 +1,7 @@
 """`soh prior-replay`: what the public-evidence prior would have refused of the stored code candidates; the store read-only. #2287."""
 from __future__ import annotations
 
-from harness.commands.common import emit
+from harness.commands.common import emit, note
 
 
 def add_parser(sub) -> None:
@@ -22,6 +22,6 @@ def cmd_prior_replay(a) -> int:
     finally:
         conn.close()
     for line in prior_replay.lines(got):
-        print(line)
+        note(line)
     emit(not got["refused_promising"], **got)
     return 1 if got["refused_promising"] else 0
