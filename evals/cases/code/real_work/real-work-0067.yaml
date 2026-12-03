@@ -1,0 +1,36 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0067
+modality: code
+prompt: "Apply this refactor to the module below and return the complete resulting code (every function\
+  \ in it). Move the literal 604800 into a module constant named `TTL_SECONDS`. Behaviour must not change.\n\
+  \nCurrent code:\n\n```python\ndef too_old(age_s, grace_s=0):\n    return age_s > 604800 + grace_s\n\
+  ```\n\nDiff to apply:\n\n```diff\n--- a/module.py\n+++ b/module.py\n@@ -1,2 +1,5 @@\n+TTL_SECONDS =\
+  \ 604800\n+\n+\n def too_old(age_s, grace_s=0):\n-    return age_s > 604800 + grace_s\n+    return age_s\
+  \ > TTL_SECONDS + grace_s\n```"
+assert:
+  checks:
+  - too_old(604800) == False
+  - too_old(604801) == True
+  - too_old(604795) == False
+  - too_old(604800, 30) == False
+  - too_old(604820, grace_s=30) == False
+  - too_old(0) == False
+  - globals().get('TTL_SECONDS') == 604800
+  - 604800 not in too_old.__code__.co_consts
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '67'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: refactor-const
+  shape: refactor
+  origin: synthetic

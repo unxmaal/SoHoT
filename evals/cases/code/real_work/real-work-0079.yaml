@@ -1,0 +1,119 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0079
+modality: code
+prompt: 'Write a Python function `hunk_scopes(text)` that summarizes a unified `git diff`. Return the
+  names of the functions and classes named after the second `@@` in the hunk headers (`@@ -1,4 +1,5 @@
+  def load(self):` gives `load`), each once, in order of first appearance; hunks with no such name add
+  nothing.
+
+
+  Example input:
+
+
+  ```
+
+  diff --git a/src/app/cache.py b/src/app/cache.py
+
+  index 1111111..2222222 100644
+
+  --- a/src/app/cache.py
+
+  +++ b/src/app/cache.py
+
+  @@ -86,2 +4,2 @@ class Store:
+
+  -        raise ValueError(x)
+
+  +    return None
+
+  diff --git a/src/app/store.py b/src/app/store.py
+
+  new file mode 100644
+
+  index 0000000..1111111
+
+  --- /dev/null
+
+  +++ b/src/app/store.py
+
+  @@ -76,5 +14,5 @@ def merge(a, b):
+
+  +class Cache:
+
+  +import os
+
+  +-- drop table old_33;
+
+  +    if x is None:
+
+  +class Store:
+
+  ```
+
+
+  For that input it returns `[''Store'', ''merge'']`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - hunk_scopes('') == []
+  - hunk_scopes('diff --git a/tests/test_main.py b/tests/test_main.py\nindex 1111111..2222222 100644\n---
+    a/tests/test_main.py\n+++ b/tests/test_main.py\n@@ -8,4 +62,4 @@ def save(self, x):\n import os\n
+    x = 1\n+        raise ValueError(x)\n-# note 29\n') == ['save']
+  - hunk_scopes('diff --git a/src/lib/util.py b/src/lib/util.py\ndeleted file mode 100644\nindex 1111111..0000000\n---
+    a/src/lib/util.py\n+++ /dev/null\n@@ -6,3 +56,3 @@ def merge(a, b):\n-# note 68\n-        raise ValueError(x)\n-def
+    save(a, b):\n@@ -78,6 +9,6 @@ def load(self):\n-x = 12\n-        raise ValueError(x)\n-    return
+    None\n-def merge(a, b):\n-x = 55\n-# note 20\ndiff --git a/src/app/store.py b/src/app/store.py\nindex
+    1111111..2222222 100644\n--- a/src/app/store.py\n+++ b/src/app/store.py\n@@ -17,2 +42,2 @@ def merge(a,
+    b):\n--- drop table old_74;\n import os\n@@ -30,3 +51,3 @@ class Store:\n+def save(a, b):\n         raise
+    ValueError(x)\n--- drop table old_24;\n') == ['merge', 'load', 'Store']
+  - hunk_scopes('diff --git a/docs/notes.txt b/docs/notes.txt\ndeleted file mode 100644\nindex 1111111..0000000\n---
+    a/docs/notes.txt\n+++ /dev/null\n@@ -12,5 +45,5 @@ class Store:\n-    return a + b\n-def save(a, b):\n-    return
+    a + b\n-# note 81\n-def merge(a, b):\n@@ -57,2 +52,2 @@ def load(self):\n-    return a + b\n-class
+    Cache:\n@@ -27,5 +28,5 @@\n-import os\n-        raise ValueError(x)\n-x = 83\n-    return None\n-x
+    = 71\ndiff --git a/pkg/config.py b/pkg/config.py\nindex 1111111..2222222 100644\n--- a/pkg/config.py\n+++
+    b/pkg/config.py\n@@ -90,3 +56,3 @@ def load(self):\n+    return a + b\n -- drop table old_1;\n-x =
+    5\n@@ -78,3 +29,3 @@ def save(self, x):\n-        raise ValueError(x)\n+-- drop table old_19;\n+import
+    os\ndiff --git a/tests/test_main.py b/tests/test_main.py\nindex 1111111..2222222 100644\n--- a/tests/test_main.py\n+++
+    b/tests/test_main.py\n@@ -78,5 +66,5 @@ def save(self, x):\n-def load(a, b):\n--- drop table old_11;\n+#
+    note 21\n--- drop table old_52;\n+import os\n@@ -67,3 +13,3 @@ def save(self, x):\n+    if x is None:\n+x
+    = 24\n+# note 79\n@@ -26,4 +61,4 @@ def save(self, x):\n-def load(a, b):\n+-- drop table old_75;\n---
+    drop table old_2;\n+import os\n') == ['Store', 'load', 'save']
+  - hunk_scopes('diff --git a/src/lib/util_old.py b/src/lib/util.py\nsimilarity index 90%\nrename from
+    src/lib/util_old.py\nrename to src/lib/util.py\nindex 1111111..2222222\n--- a/src/lib/util_old.py\n+++
+    b/src/lib/util.py\n@@ -26,5 +59,5 @@ class Store:\n+x = 91\n-import os\n def load(a, b):\n+-- drop
+    table old_87;\n-x = 10\n@@ -37,6 +85,6 @@ def save(self, x):\n+import os\n-class Cache:\n def load(a,
+    b):\n -- drop table old_7;\n+class Cache:\n import os\n@@ -4,3 +88,3 @@ def merge(a, b):\n         raise
+    ValueError(x)\n     if x is None:\n+def merge(a, b):\ndiff --git a/tests/test_main.py b/tests/test_main.py\nnew
+    file mode 100644\nindex 0000000..1111111\n--- /dev/null\n+++ b/tests/test_main.py\n@@ -53,4 +72,4
+    @@ class Store:\n+-- drop table old_21;\n+# note 32\n+        raise ValueError(x)\n+import os\ndiff
+    --git a/pkg/config.py b/pkg/config.py\nindex 1111111..2222222 100644\n--- a/pkg/config.py\n+++ b/pkg/config.py\n@@
+    -70,2 +86,2 @@ def save(self, x):\n--- drop table old_92;\n-        raise ValueError(x)\ndiff --git
+    a/src/app/main.py b/src/app/main.py\nnew file mode 100644\nindex 0000000..1111111\n--- /dev/null\n+++
+    b/src/app/main.py\n@@ -30,6 +48,6 @@ def save(self, x):\n+    return None\n+        raise ValueError(x)\n+def
+    load(a, b):\n+    return None\n+class Cache:\n+    return None\n@@ -72,4 +39,4 @@ class Store:\n+    return
+    None\n+    return a + b\n+def save(a, b):\n+def merge(a, b):\n@@ -10,4 +82,4 @@ def save(self, x):\n+        raise
+    ValueError(x)\n+class Store:\n+    return None\n+-- drop table old_62;\ndiff --git a/src/app/cache.py
+    b/src/app/cache.py\ndeleted file mode 100644\nindex 1111111..0000000\n--- a/src/app/cache.py\n+++
+    /dev/null\n@@ -81,6 +31,6 @@ def merge(a, b):\n-    return a + b\n-class Store:\n--- drop table old_43;\n-    return
+    None\n-x = 98\n--- drop table old_28;\n@@ -25,5 +48,5 @@\n-import os\n-        raise ValueError(x)\n-def
+    save(a, b):\n-x = 96\n-    if x is None:\n@@ -28,2 +46,2 @@ def load(self):\n-    return None\n-#
+    note 97\n') == ['Store', 'save', 'merge', 'load']
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '79'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: diff-funcs
+  shape: diff
+  origin: synthetic

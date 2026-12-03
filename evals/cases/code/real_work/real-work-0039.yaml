@@ -1,0 +1,77 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0039
+modality: code
+prompt: "Write a Python function `changed_files(text)` that summarizes a unified `git diff`. Return `{path:\
+  \ status}` for every file where status is `added` (new file mode), `deleted` (deleted file mode), `renamed`\
+  \ (rename to) or `modified`; the path is the new path.\n\nExample input:\n\n```\ndiff --git a/docs/notes.txt\
+  \ b/docs/notes.txt\nnew file mode 100644\nindex 0000000..1111111\n--- /dev/null\n+++ b/docs/notes.txt\n\
+  @@ -78,2 +5,2 @@ def merge(a, b):\n+    return a + b\n+import os\ndiff --git a/src/lib/util.py b/src/lib/util.py\n\
+  index 1111111..2222222 100644\n--- a/src/lib/util.py\n+++ b/src/lib/util.py\n@@ -26,5 +48,5 @@ def merge(a,\
+  \ b):\n--- drop table old_38;\n+class Store:\n         raise ValueError(x)\n+class Cache:\n+x = 25\n\
+  @@ -70,5 +77,5 @@\n-class Cache:\n+    if x is None:\n-    return a + b\n-def load(a, b):\n        \
+  \ raise ValueError(x)\n@@ -32,6 +13,6 @@ class Store:\n+-- drop table old_8;\n     return a + b\n --\
+  \ drop table old_98;\n     return a + b\n+    return None\n+class Cache:\ndiff --git a/src/app/store.py\
+  \ b/src/app/store.py\nnew file mode 100644\nindex 0000000..1111111\n--- /dev/null\n+++ b/src/app/store.py\n\
+  @@ -46,3 +59,3 @@ def merge(a, b):\n+        raise ValueError(x)\n+    return a + b\n+def save(a, b):\n\
+  @@ -21,4 +10,4 @@ def merge(a, b):\n+x = 58\n+    return a + b\n+x = 42\n+    return a + b\n@@ -23,2\
+  \ +86,2 @@ class Store:\n+    return a + b\n+class Store:\n```\n\nFor that input it returns `{'docs/notes.txt':\
+  \ 'added', 'src/lib/util.py': 'modified', 'src/app/store.py': 'added'}`.\n\nReturn only the code."
+assert:
+  checks:
+  - changed_files('') == {}
+  - 'changed_files(''diff --git a/pkg/config.py b/pkg/config.py\nindex 1111111..2222222 100644\n--- a/pkg/config.py\n+++
+    b/pkg/config.py\n@@ -68,2 +5,2 @@\n         raise ValueError(x)\n+class Store:\n@@ -29,4 +16,4 @@
+    def merge(a, b):\n+# note 71\n def save(a, b):\n+        raise ValueError(x)\n # note 67\n@@ -13,6
+    +55,6 @@ def merge(a, b):\n+-- drop table old_57;\n+-- drop table old_25;\n     if x is None:\n-#
+    note 51\n+-- drop table old_91;\n-    return None\n'') == {''pkg/config.py'': ''modified''}'
+  - 'changed_files(''diff --git a/src/app/main.py b/src/app/main.py\ndeleted file mode 100644\nindex 1111111..0000000\n---
+    a/src/app/main.py\n+++ /dev/null\n@@ -20,2 +17,2 @@ def merge(a, b):\n-# note 27\n-def save(a, b):\n@@
+    -23,3 +35,3 @@\n-    return None\n-# note 5\n--- drop table old_64;\ndiff --git a/tests/test_main.py
+    b/tests/test_main.py\nindex 1111111..2222222 100644\n--- a/tests/test_main.py\n+++ b/tests/test_main.py\n@@
+    -15,2 +83,2 @@ class Store:\n+        raise ValueError(x)\n-x = 74\n@@ -55,4 +78,4 @@ def save(self,
+    x):\n+# note 2\n-def load(a, b):\n--- drop table old_89;\n-        raise ValueError(x)\n'') == {''src/app/main.py'':
+    ''deleted'', ''tests/test_main.py'': ''modified''}'
+  - 'changed_files(''diff --git a/scripts/run.sh b/scripts/run.sh\nindex 1111111..2222222 100644\n---
+    a/scripts/run.sh\n+++ b/scripts/run.sh\n@@ -53,3 +49,3 @@\n+    if x is None:\n -- drop table old_88;\n-        raise
+    ValueError(x)\n@@ -35,3 +6,3 @@ def save(self, x):\n # note 19\n+import os\n-def merge(a, b):\n@@
+    -45,3 +85,3 @@ def load(self):\n+    return a + b\n     if x is None:\n+def merge(a, b):\ndiff --git
+    a/pkg/config.py b/pkg/config.py\nindex 1111111..2222222 100644\n--- a/pkg/config.py\n+++ b/pkg/config.py\n@@
+    -87,6 +55,6 @@ class Store:\n-# note 65\n+# note 86\n import os\n+def merge(a, b):\n+-- drop table
+    old_32;\n+class Cache:\ndiff --git a/tests/test_main.py b/tests/test_main.py\nnew file mode 100644\nindex
+    0000000..1111111\n--- /dev/null\n+++ b/tests/test_main.py\n@@ -15,3 +62,3 @@ def load(self):\n+        raise
+    ValueError(x)\n+    return a + b\n+    return None\n@@ -16,5 +4,5 @@\n+import os\n+    if x is None:\n+    return
+    a + b\n+    if x is None:\n+    return a + b\n'') == {''scripts/run.sh'': ''modified'', ''pkg/config.py'':
+    ''modified'', ''tests/test_main.py'': ''added''}'
+  - 'changed_files(''diff --git a/scripts/run.sh b/scripts/run.sh\nindex 1111111..2222222 100644\n---
+    a/scripts/run.sh\n+++ b/scripts/run.sh\n@@ -44,3 +65,3 @@ def load(self):\n # note 76\n-    if x is
+    None:\n class Cache:\ndiff --git a/docs/notes.txt b/docs/notes.txt\nnew file mode 100644\nindex 0000000..1111111\n---
+    /dev/null\n+++ b/docs/notes.txt\n@@ -84,2 +89,2 @@ def load(self):\n+import os\n+x = 65\n@@ -79,3
+    +58,3 @@ def merge(a, b):\n+        raise ValueError(x)\n+    return None\n+    if x is None:\n@@
+    -74,5 +5,5 @@ def load(self):\n+    return a + b\n+-- drop table old_27;\n+import os\n+-- drop table
+    old_44;\n+    return None\ndiff --git a/src/app/cache.py b/src/app/cache.py\nindex 1111111..2222222
+    100644\n--- a/src/app/cache.py\n+++ b/src/app/cache.py\n@@ -9,3 +19,3 @@\n+    return a + b\n-        raise
+    ValueError(x)\n -- drop table old_29;\ndiff --git a/pkg/config_old.py b/pkg/config.py\nsimilarity
+    index 90%\nrename from pkg/config_old.py\nrename to pkg/config.py\nindex 1111111..2222222\n--- a/pkg/config_old.py\n+++
+    b/pkg/config.py\n@@ -74,2 +11,2 @@ def save(self, x):\n+import os\n     return a + b\ndiff --git a/src/app/main_old.py
+    b/src/app/main.py\nsimilarity index 90%\nrename from src/app/main_old.py\nrename to src/app/main.py\nindex
+    1111111..2222222\n--- a/src/app/main_old.py\n+++ b/src/app/main.py\n@@ -7,5 +85,5 @@ def load(self):\n-    return
+    None\n-    return a + b\n-import os\n+# note 17\n-def merge(a, b):\n'') == {''scripts/run.sh'': ''modified'',
+    ''docs/notes.txt'': ''added'', ''src/app/cache.py'': ''modified'', ''pkg/config.py'': ''renamed'',
+    ''src/app/main.py'': ''renamed''}'
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '39'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: diff-status
+  shape: diff
+  origin: synthetic

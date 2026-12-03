@@ -1,0 +1,33 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0082
+modality: code
+prompt: "Apply this refactor to the module below and return the complete resulting code (every function\
+  \ in it). Add type hints to the signature, with no other change. Behaviour must not change.\n\nCurrent\
+  \ code:\n\n```python\ndef count_hits(text, sep):\n    left, _, right = text.partition(sep)\n    return\
+  \ left, right\n```\n\nDiff to apply:\n\n```diff\n--- a/module.py\n+++ b/module.py\n@@ -1,3 +1,3 @@\n\
+  -def count_hits(text, sep):\n+def count_hits(text: str, sep: str) -> tuple[str, str]:\n     left, _,\
+  \ right = text.partition(sep)\n     return left, right\n```"
+assert:
+  checks:
+  - count_hits('a=b', '=') == ('a', 'b')
+  - count_hits('ab', '=') == ('ab', '')
+  - count_hits('', ',') == ('', '')
+  - count_hits('x,y,z', ',') == ('x', 'y,z')
+  - 'count_hits.__annotations__ == {''text'': str, ''sep'': str, ''return'': tuple[str, str]}'
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '82'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: refactor-hints
+  shape: refactor
+  origin: synthetic

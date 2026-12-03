@@ -1,0 +1,37 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0042
+modality: code
+prompt: "Apply this refactor to the module below and return the complete resulting code (every function\
+  \ in it). Make `sep`, `upper` and `limit` keyword-only; `parts` stays positional. Behaviour must not\
+  \ change.\n\nCurrent code:\n\n```python\ndef make_label(parts, sep, upper, limit):\n    items = [p for\
+  \ p in parts if p]\n    if limit is not None:\n        items = items[:limit]\n    text = sep.join(items)\n\
+  \    return text.upper() if upper else text\n```\n\nDiff to apply:\n\n```diff\n--- a/module.py\n+++\
+  \ b/module.py\n@@ -1,4 +1,4 @@\n-def make_label(parts, sep, upper, limit):\n+def make_label(parts, *,\
+  \ sep, upper, limit):\n     items = [p for p in parts if p]\n     if limit is not None:\n         items\
+  \ = items[:limit]\n```"
+assert:
+  checks:
+  - make_label(['a', '', 'b'], sep='-', upper=False, limit=None) == 'a-b'
+  - make_label(['a', 'b', 'c'], sep='/', upper=True, limit=2) == 'A/B'
+  - make_label([], sep=',', upper=False, limit=1) == ''
+  - make_label(['x'], sep='.', upper=True, limit=0) == ''
+  - make_label(['p', 'q'], sep='', upper=False, limit=5) == 'pq'
+  - make_label.__code__.co_argcount == 1
+  - make_label.__code__.co_kwonlyargcount == 3
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '42'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: refactor-kwonly
+  shape: refactor
+  origin: synthetic

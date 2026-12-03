@@ -1,0 +1,146 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0109
+modality: code
+prompt: 'Write a Python function `functions_in_diff(text)` that summarizes a unified `git diff`. Return
+  the names of the functions and classes named after the second `@@` in the hunk headers (`@@ -1,4 +1,5
+  @@ def load(self):` gives `load`), each once, in order of first appearance; hunks with no such name
+  add nothing.
+
+
+  Example input:
+
+
+  ```
+
+  diff --git a/src/app/cache.py b/src/app/cache.py
+
+  deleted file mode 100644
+
+  index 1111111..0000000
+
+  --- a/src/app/cache.py
+
+  +++ /dev/null
+
+  @@ -52,5 +67,5 @@
+
+  -class Store:
+
+  -class Cache:
+
+  -    return a + b
+
+  -class Cache:
+
+  -def save(a, b):
+
+  @@ -15,3 +87,3 @@ class Store:
+
+  -    return a + b
+
+  -class Store:
+
+  -x = 20
+
+  diff --git a/scripts/run.sh b/scripts/run.sh
+
+  new file mode 100644
+
+  index 0000000..1111111
+
+  --- /dev/null
+
+  +++ b/scripts/run.sh
+
+  @@ -37,3 +9,3 @@ def load(self):
+
+  +x = 51
+
+  +    return a + b
+
+  +import os
+
+  @@ -76,3 +5,3 @@ def save(self, x):
+
+  +    if x is None:
+
+  +    return None
+
+  +        raise ValueError(x)
+
+  ```
+
+
+  For that input it returns `[''Store'', ''load'', ''save'']`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - functions_in_diff('') == []
+  - functions_in_diff('diff --git a/src/app/cache.py b/src/app/cache.py\ndeleted file mode 100644\nindex
+    1111111..0000000\n--- a/src/app/cache.py\n+++ /dev/null\n@@ -10,6 +51,6 @@\n-class Store:\n-        raise
+    ValueError(x)\n--- drop table old_96;\n-def merge(a, b):\n-# note 97\n--- drop table old_91;\n@@ -71,2
+    +31,2 @@ def merge(a, b):\n-    return None\n-    return a + b\n@@ -33,5 +19,5 @@\n-    return None\n-x
+    = 5\n-    if x is None:\n-import os\n-# note 99\n') == ['merge']
+  - 'functions_in_diff(''diff --git a/src/app/store.py b/src/app/store.py\nindex 1111111..2222222 100644\n---
+    a/src/app/store.py\n+++ b/src/app/store.py\n@@ -51,6 +58,6 @@ class Store:\n+    return a + b\n+        raise
+    ValueError(x)\n     if x is None:\n+-- drop table old_33;\n+    return a + b\n-    return a + b\n@@
+    -7,6 +68,6 @@ def save(self, x):\n         raise ValueError(x)\n+        raise ValueError(x)\n+import
+    os\n     return a + b\n     return a + b\n+    return a + b\n@@ -17,3 +14,3 @@ def load(self):\n #
+    note 87\n import os\n+x = 17\ndiff --git a/src/app/cache_old.py b/src/app/cache.py\nsimilarity index
+    90%\nrename from src/app/cache_old.py\nrename to src/app/cache.py\nindex 1111111..2222222\n--- a/src/app/cache_old.py\n+++
+    b/src/app/cache.py\n@@ -45,6 +86,6 @@ def merge(a, b):\n+-- drop table old_24;\n-    return None\n-class
+    Store:\n+x = 7\n x = 28\n+        raise ValueError(x)\n@@ -90,4 +16,4 @@ def merge(a, b):\n-# note
+    95\n+        raise ValueError(x)\n     return a + b\n+x = 11\n'') == [''Store'', ''save'', ''load'',
+    ''merge'']'
+  - functions_in_diff('diff --git a/pkg/config.py b/pkg/config.py\nnew file mode 100644\nindex 0000000..1111111\n---
+    /dev/null\n+++ b/pkg/config.py\n@@ -19,5 +50,5 @@ class Store:\n+        raise ValueError(x)\n+    return
+    None\n+    if x is None:\n+    return a + b\n+x = 9\n@@ -25,4 +53,4 @@ def save(self, x):\n+    return
+    None\n+import os\n+# note 45\n+x = 34\ndiff --git a/scripts/run.sh b/scripts/run.sh\ndeleted file
+    mode 100644\nindex 1111111..0000000\n--- a/scripts/run.sh\n+++ /dev/null\n@@ -12,4 +7,4 @@\n-class
+    Cache:\n-import os\n-import os\n-        raise ValueError(x)\n@@ -89,4 +41,4 @@ def save(self, x):\n-#
+    note 49\n-class Store:\n-import os\n-import os\n@@ -72,4 +7,4 @@\n-x = 62\n-        raise ValueError(x)\n-x
+    = 84\n-    return a + b\ndiff --git a/tests/test_main.py b/tests/test_main.py\nindex 1111111..2222222
+    100644\n--- a/tests/test_main.py\n+++ b/tests/test_main.py\n@@ -17,5 +52,5 @@ def save(self, x):\n+    return
+    a + b\n     return a + b\n+    if x is None:\n-    return a + b\n-# note 65\n@@ -90,6 +60,6 @@ def
+    load(self):\n+        raise ValueError(x)\n     return None\n+def merge(a, b):\n+# note 95\n-    return
+    a + b\n-x = 64\n@@ -61,2 +54,2 @@ class Store:\n+import os\n-        raise ValueError(x)\n') == ['Store',
+    'save', 'load']
+  - functions_in_diff('diff --git a/src/lib/util.py b/src/lib/util.py\ndeleted file mode 100644\nindex
+    1111111..0000000\n--- a/src/lib/util.py\n+++ /dev/null\n@@ -84,5 +27,5 @@ class Store:\n-class Cache:\n-    if
+    x is None:\n-    return a + b\n--- drop table old_37;\n-    return a + b\n@@ -57,5 +89,5 @@\n-    if
+    x is None:\n-x = 88\n-    return a + b\n-    if x is None:\n--- drop table old_49;\ndiff --git a/docs/notes.txt
+    b/docs/notes.txt\nnew file mode 100644\nindex 0000000..1111111\n--- /dev/null\n+++ b/docs/notes.txt\n@@
+    -88,2 +85,2 @@ def save(self, x):\n+class Cache:\n+# note 31\n@@ -58,4 +29,4 @@ class Store:\n+        raise
+    ValueError(x)\n+-- drop table old_98;\n+    return None\n+import os\n@@ -89,6 +16,6 @@\n+x = 43\n+class
+    Cache:\n+    return a + b\n+def merge(a, b):\n+-- drop table old_8;\n+-- drop table old_24;\ndiff
+    --git a/src/app/cache_old.py b/src/app/cache.py\nsimilarity index 90%\nrename from src/app/cache_old.py\nrename
+    to src/app/cache.py\nindex 1111111..2222222\n--- a/src/app/cache_old.py\n+++ b/src/app/cache.py\n@@
+    -75,2 +70,2 @@ def save(self, x):\n -- drop table old_26;\n+# note 87\ndiff --git a/src/app/store.py
+    b/src/app/store.py\nnew file mode 100644\nindex 0000000..1111111\n--- /dev/null\n+++ b/src/app/store.py\n@@
+    -13,6 +88,6 @@\n+        raise ValueError(x)\n+    return None\n+class Store:\n+-- drop table old_96;\n+class
+    Cache:\n+# note 88\n@@ -20,6 +56,6 @@ def merge(a, b):\n+def save(a, b):\n+def merge(a, b):\n+-- drop
+    table old_56;\n+import os\n+    return a + b\n+-- drop table old_80;\ndiff --git a/scripts/run_old.sh
+    b/scripts/run.sh\nsimilarity index 90%\nrename from scripts/run_old.sh\nrename to scripts/run.sh\nindex
+    1111111..2222222\n--- a/scripts/run_old.sh\n+++ b/scripts/run.sh\n@@ -65,5 +12,5 @@ def merge(a, b):\n-def
+    merge(a, b):\n-        raise ValueError(x)\n+    return None\n+    if x is None:\n class Cache:\n@@
+    -50,3 +74,3 @@ def save(self, x):\n     return None\n-import os\n+        raise ValueError(x)\n')
+    == ['Store', 'save', 'merge']
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '109'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: diff-funcs
+  shape: diff
+  origin: synthetic

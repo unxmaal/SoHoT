@@ -1,0 +1,74 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0114
+modality: code
+prompt: "Write a Python function `diff_stat(text)` that summarizes a unified `git diff`. Return a line\
+  \ like git's shortstat: `3 files changed, 10 insertions(+), 4 deletions(-)`. Use the singular for exactly\
+  \ one (`1 file changed, 1 insertion(+)`), leave out an insertions or deletions part that is zero, and\
+  \ count only lines inside hunks.\n\nExample input:\n\n```\ndiff --git a/src/app/store.py b/src/app/store.py\n\
+  index 1111111..2222222 100644\n--- a/src/app/store.py\n+++ b/src/app/store.py\n@@ -6,3 +22,3 @@ class\
+  \ Store:\n+    return None\n-    return a + b\n+-- drop table old_41;\ndiff --git a/docs/notes.txt b/docs/notes.txt\n\
+  index 1111111..2222222 100644\n--- a/docs/notes.txt\n+++ b/docs/notes.txt\n@@ -48,5 +20,5 @@ def save(self,\
+  \ x):\n         raise ValueError(x)\n+def save(a, b):\n+# note 11\n+-- drop table old_44;\n class Cache:\n\
+  ```\n\nFor that input it returns `'2 files changed, 5 insertions(+), 1 deletion(-)'`.\n\nReturn only\
+  \ the code."
+assert:
+  checks:
+  - diff_stat('') == '0 files changed'
+  - diff_stat('diff --git a/scripts/run.sh b/scripts/run.sh\nindex 1111111..2222222 100644\n--- a/scripts/run.sh\n+++
+    b/scripts/run.sh\n@@ -29,4 +79,4 @@ class Store:\n-    return None\n+-- drop table old_91;\n+    if
+    x is None:\n import os\n@@ -62,6 +29,6 @@ def load(self):\n+# note 82\n     return a + b\n+    return
+    a + b\n+    return None\n+    if x is None:\n class Store:\n') == '1 file changed, 6 insertions(+),
+    1 deletion(-)'
+  - diff_stat('diff --git a/src/lib/util.py b/src/lib/util.py\nindex 1111111..2222222 100644\n--- a/src/lib/util.py\n+++
+    b/src/lib/util.py\n@@ -54,6 +5,6 @@ def load(self):\n-import os\n+import os\n class Cache:\n-        raise
+    ValueError(x)\n+class Store:\n+    if x is None:\ndiff --git a/src/app/cache.py b/src/app/cache.py\nindex
+    1111111..2222222 100644\n--- a/src/app/cache.py\n+++ b/src/app/cache.py\n@@ -15,3 +71,3 @@ def merge(a,
+    b):\n+    if x is None:\n+class Cache:\n         raise ValueError(x)\n@@ -31,6 +41,6 @@ def merge(a,
+    b):\n x = 57\n+class Cache:\n+import os\n-# note 59\n+class Cache:\n     return a + b\n') == '2 files
+    changed, 8 insertions(+), 3 deletions(-)'
+  - diff_stat('diff --git a/src/app/cache.py b/src/app/cache.py\ndeleted file mode 100644\nindex 1111111..0000000\n---
+    a/src/app/cache.py\n+++ /dev/null\n@@ -1,6 +58,6 @@ def merge(a, b):\n-x = 13\n--- drop table old_75;\n-    if
+    x is None:\n-class Cache:\n-import os\n--- drop table old_11;\ndiff --git a/src/lib/util.py b/src/lib/util.py\nindex
+    1111111..2222222 100644\n--- a/src/lib/util.py\n+++ b/src/lib/util.py\n@@ -61,6 +67,6 @@ class Store:\n+import
+    os\n+import os\n+x = 37\n+x = 76\n--- drop table old_62;\n     return None\ndiff --git a/tests/test_main.py
+    b/tests/test_main.py\ndeleted file mode 100644\nindex 1111111..0000000\n--- a/tests/test_main.py\n+++
+    /dev/null\n@@ -71,4 +25,4 @@ class Store:\n--- drop table old_89;\n-        raise ValueError(x)\n-        raise
+    ValueError(x)\n-class Store:\n@@ -61,6 +4,6 @@\n-def save(a, b):\n-class Cache:\n-        raise ValueError(x)\n-x
+    = 91\n-        raise ValueError(x)\n-# note 18\n') == '3 files changed, 4 insertions(+), 17 deletions(-)'
+  - diff_stat('diff --git a/src/app/store.py b/src/app/store.py\ndeleted file mode 100644\nindex 1111111..0000000\n---
+    a/src/app/store.py\n+++ /dev/null\n@@ -30,2 +87,2 @@ def merge(a, b):\n-        raise ValueError(x)\n-import
+    os\n@@ -68,6 +73,6 @@ class Store:\n-        raise ValueError(x)\n-        raise ValueError(x)\n-#
+    note 3\n-        raise ValueError(x)\n-import os\n-        raise ValueError(x)\n@@ -52,6 +72,6 @@
+    def save(self, x):\n--- drop table old_2;\n--- drop table old_90;\n-        raise ValueError(x)\n-class
+    Store:\n-class Store:\n-def load(a, b):\ndiff --git a/docs/notes.txt b/docs/notes.txt\ndeleted file
+    mode 100644\nindex 1111111..0000000\n--- a/docs/notes.txt\n+++ /dev/null\n@@ -59,4 +42,4 @@ def load(self):\n-    return
+    None\n-def load(a, b):\n-# note 85\n-    if x is None:\n@@ -86,4 +58,4 @@ def merge(a, b):\n-class
+    Cache:\n-    return None\n-# note 6\n-import os\n@@ -36,6 +35,6 @@ class Store:\n--- drop table old_42;\n-import
+    os\n-class Cache:\n--- drop table old_22;\n-x = 80\n--- drop table old_70;\ndiff --git a/src/app/cache.py
+    b/src/app/cache.py\nnew file mode 100644\nindex 0000000..1111111\n--- /dev/null\n+++ b/src/app/cache.py\n@@
+    -6,4 +72,4 @@ def merge(a, b):\n+x = 90\n+x = 22\n+        raise ValueError(x)\n+-- drop table old_48;\n@@
+    -64,2 +7,2 @@ class Store:\n+-- drop table old_31;\n+    return a + b\ndiff --git a/src/app/main.py
+    b/src/app/main.py\nindex 1111111..2222222 100644\n--- a/src/app/main.py\n+++ b/src/app/main.py\n@@
+    -71,6 +13,6 @@ def save(self, x):\n-def load(a, b):\n+    return None\n+class Store:\n+import os\n+    if
+    x is None:\n+    return a + b\n@@ -2,4 +30,4 @@ def load(self):\n+def load(a, b):\n+x = 28\n def load(a,
+    b):\n-    return None\n@@ -9,3 +69,3 @@ def save(self, x):\n-def merge(a, b):\n+class Cache:\n-# note
+    85\ndiff --git a/scripts/run.sh b/scripts/run.sh\nindex 1111111..2222222 100644\n--- a/scripts/run.sh\n+++
+    b/scripts/run.sh\n@@ -36,4 +51,4 @@ def load(self):\n     if x is None:\n+class Cache:\n+class Store:\n     return
+    None\n') == '5 files changed, 16 insertions(+), 32 deletions(-)'
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '114'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: diff-stat
+  shape: diff
+  origin: synthetic

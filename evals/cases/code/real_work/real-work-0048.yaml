@@ -1,0 +1,78 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0048
+modality: code
+prompt: 'Write a Python function `read_test_log(text)` that summarizes a test run: one line per test,
+  `<test id> <RESULT>` where RESULT is PASSED, FAILED, SKIPPED or ERROR (test ids contain `::`); other
+  lines are noise. Return `{"passed": n, "failed": [ids sorted], "error": [ids sorted], "skipped": n}`.
+
+
+  Example input:
+
+
+  ```
+
+  tests/test_cache.py::test_save_0 PASSED
+
+  tests/test_queue.py::test_load_1 PASSED
+
+  tests/test_store.py::test_load_2 SKIPPED
+
+  tests/test_cache.py::test_merge_3 PASSED
+
+  collected 5 items
+
+  tests/test_report.py::test_save_4 PASSED
+
+  ==== 0 failed, 4 passed in 25.4s ====
+
+  ```
+
+
+  For that input it returns `{''passed'': 4, ''failed'': [], ''error'': [], ''skipped'': 1}`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - 'read_test_log(''collected 0 items\n==== 0 failed, 0 passed in 30.2s ====\n'') == {''passed'': 0,
+    ''failed'': [], ''error'': [], ''skipped'': 0}'
+  - 'read_test_log(''tests/test_cache.py::test_retry_0 ERROR\ntests/test_config.py::test_retry_1 FAILED\ntests/test_parser.py::test_save_2
+    PASSED\ntests/test_parser.py::test_flush_3 PASSED\ncollected 4 items\n==== 1 failed, 2 passed in 74.2s
+    ====\n'') == {''passed'': 2, ''failed'': [''tests/test_config.py::test_retry_1''], ''error'': [''tests/test_cache.py::test_retry_0''],
+    ''skipped'': 0}'
+  - 'read_test_log(''tests/test_queue.py::test_retry_0 PASSED\ntests/test_report.py::test_merge_1 ERROR\ntests/test_cache.py::test_flush_2
+    PASSED\ntests/test_queue.py::test_flush_3 SKIPPED\ntests/test_parser.py::test_retry_4 PASSED\ntests/test_store.py::test_load_5
+    PASSED\ncollected 7 items\ntests/test_report.py::test_flush_6 PASSED\n==== 0 failed, 5 passed in 69.7s
+    ====\n'') == {''passed'': 5, ''failed'': [], ''error'': [''tests/test_report.py::test_merge_1''],
+    ''skipped'': 1}'
+  - 'read_test_log(''tests/test_config.py::test_save_0 SKIPPED\ntests/test_parser.py::test_load_1 SKIPPED\ntests/test_queue.py::test_save_2
+    PASSED\ncollected 10 items\ntests/test_cache.py::test_load_3 PASSED\ntests/test_cache.py::test_merge_4
+    PASSED\ntests/test_cache.py::test_load_5 SKIPPED\ntests/test_report.py::test_merge_6 SKIPPED\ntests/test_store.py::test_load_7
+    PASSED\ntests/test_store.py::test_flush_8 SKIPPED\ntests/test_store.py::test_retry_9 SKIPPED\n====
+    0 failed, 4 passed in 71.6s ====\n'') == {''passed'': 4, ''failed'': [], ''error'': [], ''skipped'':
+    6}'
+  - 'read_test_log(''tests/test_cache.py::test_merge_0 PASSED\ntests/test_parser.py::test_merge_1 PASSED\ntests/test_queue.py::test_merge_2
+    FAILED\ntests/test_store.py::test_save_3 PASSED\ntests/test_queue.py::test_parse_4 PASSED\ncollected
+    13 items\ntests/test_report.py::test_retry_5 PASSED\ntests/test_parser.py::test_merge_6 PASSED\ntests/test_store.py::test_retry_7
+    ERROR\ntests/test_parser.py::test_merge_8 PASSED\ntests/test_config.py::test_load_9 FAILED\ntests/test_parser.py::test_load_10
+    SKIPPED\ntests/test_cache.py::test_flush_11 SKIPPED\ntests/test_report.py::test_load_12 PASSED\n====
+    2 failed, 8 passed in 54.5s ====\n'') == {''passed'': 8, ''failed'': [''tests/test_config.py::test_load_9'',
+    ''tests/test_queue.py::test_merge_2''], ''error'': [''tests/test_store.py::test_retry_7''], ''skipped'':
+    2}'
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '48'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: log-pytest
+  shape: log
+  origin: synthetic

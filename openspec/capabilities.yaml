@@ -362,6 +362,7 @@ capabilities:
       - harness/holdout_sources.py
       - harness/commands/holdout_sources.py
       - harness/holdout_sample.py
+      - evals/split_agreement.py
 
   - name: repo-lane
     summary: The repo lane's executor, screen, report and routing, its SWE-bench calibration, and its gate on code adoption.
