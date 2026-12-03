@@ -7,7 +7,7 @@ import time
 import pytest
 
 from harness import memory_store as ms
-from harness import owner_request, pipeline_yield as py, power, runs
+from harness import fetching, owner_request, pipeline_yield as py, power, runs
 from harness.commands import discover
 from tests.test_pipeline_yield_2163 import NOW, _download, _lanes, _measure, _proposal
 
@@ -93,6 +93,7 @@ def test_a_challenger_inspect_sized_is_priced_by_size_and_not_at_the_floor():
         conn.close()
 
 
+@pytest.mark.gauntlet("a-decision-read-back-out-of-a-sentence-the-code-wrote", site="harness/owner_request.py:active_b:why")
 def test_stated_active_parameters_price_a_moe_below_its_size():
     conn = ms.connect()
     try:
@@ -102,6 +103,59 @@ def test_stated_active_parameters_price_a_moe_below_its_size():
         s, source, basis = power.challenger_seconds(conn, "code", REPO, incumbent="x/Big-35B-A3B", incumbent_s=100.0,
                                                     settings=None, machines=runs.here(conn))
         assert source == "active parameters" and s == pytest.approx(100.0 * 3.4 / 3.0) and "3.4B active" in basis
+    finally:
+        conn.close()
+
+
+SCOPE = "a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null"
+TWO = "two-durable-writes-with-no-repair-for-the-gap"
+
+
+@pytest.mark.gauntlet(SCOPE, site="harness/owner_request.py:names:sightings")
+@pytest.mark.gauntlet(SCOPE, site="harness/owner_request.py:ids:sightings")
+@pytest.mark.gauntlet(SCOPE, site="harness/owner_request.py:active_b:sightings")
+@pytest.mark.gauntlet(SCOPE, site="harness/pipeline_yield.py:_owner_runs:verdicts")
+def test_the_tag_is_the_stores_whoever_wrote_it_and_whichever_machine_ran_the_verdict():
+    conn = ms.connect()
+    try:
+        pid = _owner(conn, active_b=3.4, total_b=26.4)
+        conn.execute("UPDATE sightings SET machine_id = NULL WHERE proposal_id = ?", (pid,))
+        conn.execute("INSERT INTO runs (path, lane, tier, recorded_at) VALUES (?,?,?,?)", ("/runs/x", "code", "screen", NOW))
+        rid = conn.execute("SELECT id FROM runs ORDER BY id DESC LIMIT 1").fetchone()[0]
+        conn.execute("INSERT INTO verdicts (proposal_id, tier, outcome, run_id, decided_at, machine_id) VALUES (?,?,?,?,?,NULL)",
+                     (pid, "screen", "queued", rid, NOW))
+        assert owner_request.names(conn) == {REPO} and owner_request.ids(conn) == {pid}
+        assert owner_request.active_b(conn, REPO) == 3.4
+        assert py._owner_runs(conn) == {rid}
+    finally:
+        conn.close()
+
+
+@pytest.mark.gauntlet(TWO, site="harness/commands/loop.py:_loop_spend")
+@pytest.mark.gauntlet(TWO, site="harness/commands/loop.py:_run_steps")
+def test_a_try_stopped_after_the_tag_is_finished_by_asking_again(monkeypatch):
+    def dies(a):
+        raise RuntimeError("killed after the tag")
+
+    monkeypatch.setattr(discover, "_report_inspect", dies)
+    a = argparse.Namespace(try_repos=[REPO], lane="code", active_b=0.0, params_b=0.0, json=False)
+    with pytest.raises(RuntimeError):
+        discover._report_try(a)
+
+    def inspect(a):
+        conn = ms.connect()
+        try:
+            ms.decide(conn, REPO, "queued", tier=ms.INSPECT, size_bytes=1 << 30, reason="candidate", detail="fits")
+        finally:
+            conn.close()
+        return 0
+
+    monkeypatch.setattr(discover, "_report_inspect", inspect)
+    assert discover._report_try(a) == 0
+    conn = ms.connect()
+    try:
+        row = next(iter(fetching.queued(conn, name=REPO)))
+        assert row["lane"] == "code" and owner_request.names(conn) == {REPO}
     finally:
         conn.close()
 

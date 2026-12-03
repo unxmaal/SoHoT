@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import re
-import sqlite3
 
 from harness import memory_store as ms
+from harness import store
 
 #: The sighting source an owner request writes; nothing else writes it.
 SOURCE = "owner"
@@ -65,7 +65,7 @@ def first(rows: list[dict], conn) -> list[dict]:
     """`rows` with the owner's requests ahead of the rest, each group in its own order."""
     try:
         mine = names(conn)
-    except (sqlite3.Error, AttributeError):  # a store that cannot say ranks as it did before the tag
+    except (store.Error, AttributeError):  # a store that cannot say ranks as it did before the tag
         return rows
     return [r for r in rows if r.get("name") in mine] + [r for r in rows if r.get("name") not in mine] if mine else rows
 

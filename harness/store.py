@@ -32,6 +32,8 @@ SQLITE, POSTGRES = "sqlite", "postgres"
 BACKEND_ENV = "LOCALHARNESS_STORE"
 #: A unique or foreign-key refusal on either backend; PostgresConnection raises it for psycopg's too.
 IntegrityError = sqlite3.IntegrityError
+#: Any refusal or failure either backend raises; PostgresConnection raises sqlite3's for psycopg's.
+Error = sqlite3.Error
 
 #: Postgres REAL is float4. A unix timestamp needs ten significant digits and
 #: float4 carries about seven, so `first_seen` would silently round to the
