@@ -55,6 +55,24 @@ def owner_items(conds: list[dict]) -> list[dict]:
     return [c for c in conds if c.get("fix") or c.get("pairs") is not None]
 
 
+def read_runtimes(conn) -> dict:
+    """Runtime releases the trial held (every incumbent held) whose pin in the repo has not moved. #2295."""
+    from harness import runtime_trials
+    if conn is None:
+        return {"rows": [], "why": "store down: runtime trials not read"}
+    return {"rows": runtime_trials.held_for_move(conn)}
+
+
+def _runtimes(r: dict) -> list[dict]:
+    out = []
+    for x in ((r.get("stops") or {}).get("runtimes") or {}).get("rows") or []:
+        out.append(cond(f"runtime-pin-{x['runtime']}", f"Move the {x['runtime']} pin to {x['version']}", x["detail"],
+                        since=x.get("at"), source="runtimes",
+                        none=f"set {x['name']} in {x['file']} (now {x['pin']}) and regenerate its model-type snapshot; the stop clears once the repo pins {x['version']}",
+                        line=f"{x['runtime']} {x['pin']} -> {x['version']} held: the pin can move"))
+    return out
+
+
 def read_holds(conn, now: float) -> dict:
     from harness import hold
     if conn is None:
@@ -487,7 +505,7 @@ def _machine(r: dict) -> list[dict]:
 def conditions(r: dict) -> list[dict]:
     """Every condition that stops work in the gathered status `r`, oldest first; each from the source its CLI reads."""
     held = bool(_holds_of(r, "benchmarks"))
-    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _router(r) + _incumbent(r) + _gateway(r) + _gate(r) + _egress(r) + _proposals(r) + _monit(r) + _picks(r))
+    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _router(r) + _incumbent(r) + _runtimes(r) + _gateway(r) + _gate(r) + _egress(r) + _proposals(r) + _monit(r) + _picks(r))
     out += [cond(f"unread-{k}", f"{k.capitalize()} was not read", r[k]["error"], source=k, alert=False,
                  line=f"{k} not read: {r[k]['error']}") for k in ("store", "queue", "deploy", "discovery", "services", "ratio",
                                                                   "timeline") if (r.get(k) or {}).get("error")]
