@@ -209,11 +209,17 @@ def _job_failed(conn, job_id: int) -> bool | None:
     return None if row is None else row[0] == js.FAILED
 
 
-def closed(a: dict, found: list[dict], now: float, deployed_at: float | None = None, conn=None) -> str:
+_SHA = re.compile(r"\b[0-9a-f]{12,40}\b")
+
+
+def closed(a: dict, found: list[dict], now: float, deployed_at: float | None = None, conn=None, serves=None) -> str:
     """Why the open alert `a` no longer holds, '' while it does: its kind's close condition, read from the log and the store. #2274."""
     kind, svc, at = a.get("kind"), str(a.get("service")), float(a.get("at") or 0)
     if kind == "deploy":
-        return "a later deploy succeeded" if deployed_at is not None and deployed_at > at else ""
+        if deployed_at is not None and deployed_at > at:
+            return "a later deploy succeeded"
+        named = _SHA.findall(str(a.get("description") or ""))
+        return "the commit it names is serving" if serves and any(serves(s) for s in named) else ""
     if kind == "needs-you" and svc.removeprefix(SERVICE).startswith(SUPERSEDED_PREFIXES):
         target = svc.removeprefix(SERVICE).split("-", 1)[1]
         if any(b.get("service") == target and float(b.get("at") or 0) > at for b in found):
@@ -240,8 +246,13 @@ def read_monit(now: float, home: Path | None = None, live: dict | None = None, c
         at = deploy.deployed_at(conn) if conn is not None else None
     except Exception:  # noqa: BLE001 - an unreadable deploy history closes nothing
         at = None
+    def serves(sha: str) -> bool:
+        try:
+            return deploy.serves(conn, sha)
+        except Exception:  # noqa: BLE001 - an unreadable deploy state closes nothing
+            return False
     return {"open": [{k: a.get(k) for k in ("at", "kind", "service", "description")}
-                     for a in found if not closed(a, found, now, at, conn)]}
+                     for a in found if not closed(a, found, now, at, conn, serves if conn is not None else None)]}
 
 
 def _age(t, now: float) -> str:
