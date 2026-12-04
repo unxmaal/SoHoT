@@ -3992,7 +3992,7 @@
   },
   {
    "candidate": "Cloudflare/clef-flash",
-   "decided_at": "2026-12-02T22:07:44Z",
+   "decided_at": "2026-12-03T23:30:48Z",
    "detail": "prefilter: family: 2 of the qwen3.5-9b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": {
     "about": "family Qwen/Qwen3.5-9B, 9B params, by Cloudflare",
@@ -4030,7 +4030,7 @@
   },
   {
    "candidate": "Cloudflare/clef-flash,temperature=0",
-   "decided_at": "2026-12-02T22:07:44Z",
+   "decided_at": "2026-12-03T23:30:48Z",
    "detail": "prefilter: family: 2 of the qwen3.5-9b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": {
     "about": "family Qwen/Qwen3.5-9B, 9B params, by Cloudflare",
@@ -13829,7 +13829,7 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-12-03T03:55:32Z",
+ "generated_at": "2026-12-04T03:03:27Z",
  "knobs": [],
  "lane": {
   "cases": 2800,
