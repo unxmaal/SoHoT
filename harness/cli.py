@@ -769,10 +769,13 @@ def build_parser() -> argparse.ArgumentParser:
     mor.set_defaults(func=morning_cmd.cmd_morning)
     mon = sub.add_parser("monitor", help="machine monitoring through monit: render or install its config, its "
                          "status, and the alert action monit runs (#1485)")
-    mon.add_argument("action", choices=("render", "install", "status", "alert"))
+    mon.add_argument("action", choices=("render", "install", "status", "alert", "replay"))
     mon.add_argument("kind", nargs="?", default="", help="with alert: what monit saw (disk, disk-pause, volume, "
                      "volume-low, memory, service, gpu-refused, recovered)")
     mon.add_argument("--problems", action="store_true", help="with status: one line per problem, nothing when well")
+    mon.add_argument("--days", type=float, default=7.0, help="with replay: how many days of monit.log and the alert log to run through the policy")
+    mon.add_argument("--also", action="append", default=[], metavar="KIND:SERVICE=START[,END]",
+                     help="with replay: an alert the logs do not hold, from START to END (local ISO times); repeatable")
     mon.set_defaults(func=monitor_cmd.cmd_monitor)
     swc = sub.add_parser("sweep-check", help="whether tonight's discovery sweep is running and progressing, "
                          "read from launchd and the loop heartbeat; --notify records a row and notifies on a change")

@@ -53,7 +53,7 @@ NOT_OWNER = {
                      "funnel", "yield", "families", "availability", "knobs", "measure-order", "lane-feed", "otel",
                      "needs-you", "worktrees", "disk", "memory", "benchmarks", "audit", "discover-why",
                      "specs", "votes", "gate status", "hold status", "jobs list", "deploy status",
-                     "monitor render", "monitor status", "volume status", "store pg-status",
+                     "monitor render", "monitor status", "monitor replay", "volume status", "store pg-status",
                      "store pg-check", "store dry-run", "interactive", "ci-times", "burndown", "fetch",
                      "kb-filter", "review stats", "blame", "gauntlet", "yield-stop", "climb", "lane-gate status", "lane-gate replay", "lane-bottleneck", "owner-picks list", "prior-replay"], READ),
     **dict.fromkeys(["label-score", "label-select", "rubric", "vision", "craft", "judge", "repo-screen",

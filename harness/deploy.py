@@ -146,6 +146,27 @@ def _env(extra=None) -> dict:
 SUPERSEDED = "superseded by "
 
 
+def _tip_red() -> Path:
+    return wq.root() / "deploy-tip-red"
+
+
+def tip_mark() -> dict | None:
+    """{sha, why, since}: main's newest commit has had no passing result since `since`, as deploy.poll last judged it. #2310."""
+    import json
+    try:
+        got = json.loads(_tip_red().read_text(encoding="utf-8"))
+        return {"sha": str(got["sha"]), "why": str(got["why"]), "since": float(got["since"])}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def _tip_mark_set(sha: str, why: str, now: float) -> None:
+    """Record the refusal; `since` stays the first refusal of this unbroken run, whichever commit is newest."""
+    import json
+    old = tip_mark()
+    _tip_red().write_text(json.dumps({"sha": sha, "why": why[:400], "since": old["since"] if old else now}), encoding="utf-8")
+
+
 def _wait_alerted() -> Path:
     return wq.root() / "deploy-wait-alerted"
 
@@ -411,6 +432,7 @@ def _queue(conn, now, *, src, sha: str, force: bool, green, environ) -> dict:
         return {"queued": None, "why": str(exc), "superseded": []}
     deployed = head_of(src)
     if want == deployed and not force:
+        _tip_red().unlink(missing_ok=True)
         return {"queued": None, "why": f"{want[:12]} is already deployed", "superseded": []}
     wants = [want] if sha or want == deployed else newer(src, want, deployed)
     with wq._store(conn) as c:
@@ -432,7 +454,9 @@ def _queue(conn, now, *, src, sha: str, force: bool, green, environ) -> dict:
             refused.append(why)
         else:
             more = f"; nor did the {len(wants) - 1} older main commit(s) since live {deployed[:12]}" if len(wants) > 1 else ""
+            _tip_mark_set(wants[0], refused[0], time.time() if now is None else now)
             return {"queued": None, "why": refused[0] + more, "superseded": []}
+        _tip_red().unlink(missing_ok=True)
         superseded = [wq.label(r["id"]) for r in c.execute(
             "SELECT id FROM jobs WHERE kind = ? AND state = ? AND output != ?", (KIND, wq.PENDING, want)).fetchall()
             if js.move(c, r["id"], wq.PENDING, wq.CANCELLED, js.SUPERSEDED, f"{SUPERSEDED}{want[:12]}",

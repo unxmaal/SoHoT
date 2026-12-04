@@ -424,7 +424,7 @@ def test_the_command_from_a_scratch_home_sends_nothing_and_writes_only_its_own_h
     assert cli.main(["needs-you", "--alert"]) == 0
     got = [a for a in monitor.alerts(0, paths_home()) if a["kind"] == needs_you.KIND]
     assert any("Benchmarks held" in a["description"] for a in got)
-    assert all(a["desktop"].startswith("not sent") and a["webhook"] in ("no webhook set",) or a["webhook"].startswith("not sent") for a in got)
+    assert all(a["desktop"].startswith("not sent") and a["webhook"].startswith(("not sent", "digest: ", "held: ")) for a in got)
     assert "Benchmarks held" in capsys.readouterr().out
 
 
