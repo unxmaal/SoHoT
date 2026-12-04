@@ -7,25 +7,25 @@
    "exam": {
     "about": "",
     "candidate": "hf-pii/privacy-filter",
-    "cases": 1199,
-    "first_s": 12.643,
-    "median_s": 5.109,
+    "cases": 80,
+    "first_s": 8.159,
+    "median_s": 3.814,
     "metrics": {
-     "pii_f1": 0.8922,
-     "pii_precision": 0.9004,
-     "pii_recall": 0.8842
+     "pii_f1": 0.5231,
+     "pii_precision": 0.528,
+     "pii_recall": 0.5183
     },
     "model": "hf-pii/privacy-filter",
     "not_run": "",
-    "pass_rate": 0.829,
-    "passed": 358,
-    "peak_gb": 4.01,
+    "pass_rate": 0.325,
+    "passed": 26,
+    "peak_gb": 3.99,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-01T21:11:52Z",
+    "run_at": "2026-12-04T03:24:29Z",
     "served_as": "",
     "source": "",
-    "total": 432,
+    "total": 80,
     "ttft_median_s": null,
     "ttft_p95_s": null
    },
@@ -287,6 +287,39 @@
   }
  ],
  "exams": [
+  {
+   "cases": 80,
+   "differs": [],
+   "first_run_at": "2026-12-04T03:24:29Z",
+   "repeat": 1,
+   "rows": [
+    {
+     "about": "",
+     "candidate": "hf-pii/privacy-filter",
+     "first_s": 8.159,
+     "median_s": 3.814,
+     "metrics": {
+      "pii_f1": 0.5231,
+      "pii_precision": 0.528,
+      "pii_recall": 0.5183
+     },
+     "model": "hf-pii/privacy-filter",
+     "not_run": "",
+     "pass_rate": 0.325,
+     "passed": 26,
+     "peak_gb": 3.99,
+     "reference": false,
+     "run_at": "2026-12-04T03:24:29Z",
+     "served_as": "",
+     "source": "",
+     "total": 80,
+     "ttft_median_s": null,
+     "ttft_p95_s": null
+    }
+   ],
+   "run_at": "2026-12-04T03:24:29Z",
+   "runs": 1
+  },
   {
    "cases": 1199,
    "differs": [],
@@ -657,7 +690,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-02T02:50:11Z",
+ "generated_at": "2026-12-04T04:09:43Z",
  "knobs": [],
  "lane": {
   "cases": 1696,
@@ -676,17 +709,17 @@
   "adopted_at": "2026-11-28T20:55:06Z",
   "adopted_how": "measured",
   "incumbent": "pii-regex",
-  "measured_at": "2026-12-01T21:11:52Z",
-  "median_s": 5.109,
+  "measured_at": "2026-12-04T03:24:29Z",
+  "median_s": 3.814,
   "metrics": {
-   "pii_f1": 0.8922,
-   "pii_precision": 0.9004,
-   "pii_recall": 0.8842
+   "pii_f1": 0.5231,
+   "pii_precision": 0.528,
+   "pii_recall": 0.5183
   },
   "not_run": "",
   "parked": "",
   "parked_until": "",
-  "pass_rate": 0.829,
+  "pass_rate": 0.325,
   "serves": "hf-pii:openai/privacy-filter",
   "serves_model": "hf-pii:openai/privacy-filter",
   "stale": false
