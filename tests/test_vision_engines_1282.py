@@ -479,3 +479,8 @@ def test_a_run_limited_to_one_film_labels_only_its_frames(tmp_path, capsys):
 
 def test_no_test_here_reads_a_private_frame():
     assert FRAME.is_relative_to(SHIPPED) and os.path.getsize(FRAME) < 10_000
+
+
+def test_the_mlx_vlm_prefilter_passes_inkling2_loop_and_holds_an_unknown_type():
+    assert runner_gaps.mlx_vlm_builds("inkling2_loop")
+    assert not runner_gaps.mlx_vlm_builds("not_a_model_type_2295")

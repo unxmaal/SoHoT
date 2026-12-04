@@ -1,6 +1,7 @@
 """The merge gate keeps each step's output in a log and a failing verdict names it, so a red test-postgres can be diagnosed. #2203."""
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -19,7 +20,7 @@ def test_a_step_writes_its_output_and_its_rc_to_the_log_and_the_next_step_append
     assert (rc, out) == (0, "listed\n")
     text = log.read_text(encoding="utf-8")
     assert "to stdout" in text and "to stderr" in text and "-> rc 3" in text
-    assert text.index("-> rc 3") < text.index("listed") and text.endswith("-> rc 0\n")
+    assert text.index("-> rc 3") < text.index("listed") and re.search(r"-> rc 0 in \d+s\n$", text)
 
 
 def test_a_step_without_a_log_writes_none(tmp_path, capfd):
@@ -49,7 +50,7 @@ def test_a_failing_pass_names_the_log_of_the_head_it_tested_and_the_log_holds_th
     log = mg.log_path(head)
     assert rows[0]["state"] == mg.FAILURE and seen == [log]
     assert log.parent == paths.home() / "merge-gate" and log.name == f"{head[:12]}.log"
-    assert world["hub"].said(head)[-1][1].endswith(f"make check failed, log {mg.shown(log)}")
+    assert world["hub"].said(head)[-1][1].endswith(f"make precheck failed, log {mg.shown(log)}")
     assert "FAILED tests/test_x.py::test_y" in log.read_text(encoding="utf-8")
 
 

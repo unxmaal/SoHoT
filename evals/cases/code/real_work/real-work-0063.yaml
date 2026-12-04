@@ -1,0 +1,61 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0063
+modality: code
+prompt: "Write a Python function `diag_counts(text)` that summarizes compiler output: diagnostics are\
+  \ `<file>:<line>:<col>: warning: <text>` or `... error: <text>`; other lines are noise. Return `{file:\
+  \ [warnings, errors]}` for each file with at least one diagnostic.\n\nExample input:\n\n```\nmake: entering\
+  \ directory 'build'\nsrc/main.c:155:33: warning: comparison of integers of different signs\n    int\
+  \ i = 0;\nsrc/lexer.c:69:47: warning: implicit declaration of 'init'\nlib/util.c:245:42: warning: expected\
+  \ ';' before '}' token\nsrc/parser.c:400:12: warning: expected ';' before '}' token\nlib/util.c:59:1:\
+  \ warning: implicit declaration of 'init'\n    int i = 0;\n```\n\nFor that input it returns `{'src/main.c':\
+  \ [1, 0], 'src/lexer.c': [1, 0], 'lib/util.c': [2, 0], 'src/parser.c': [1, 0]}`.\n\nReturn only the\
+  \ code."
+assert:
+  checks:
+  - 'diag_counts("make: entering directory ''build''\n") == {}'
+  - 'diag_counts("make: entering directory ''build''\nsrc/parser.c:386:35: error: comparison of integers
+    of different signs\nsrc/lexer.c:129:1: error: comparison of integers of different signs\n    int i
+    = 0;\nlib/table.c:335:17: warning: expected '';'' before ''}'' token\nsrc/main.c:67:30: warning: expected
+    '';'' before ''}'' token\n") == {''src/parser.c'': [0, 1], ''src/lexer.c'': [0, 1], ''lib/table.c'':
+    [1, 0], ''src/main.c'': [1, 0]}'
+  - 'diag_counts("make: entering directory ''build''\nlib/table.c:131:41: warning: unused variable ''i''\n    int
+    i = 0;\nsrc/parser.c:66:52: error: implicit declaration of ''init''\n    int i = 0;\nsrc/main.c:210:9:
+    error: comparison of integers of different signs\nsrc/parser.c:325:49: warning: expected '';'' before
+    ''}'' token\nsrc/parser.c:295:51: warning: comparison of integers of different signs\n    int i =
+    0;\nlib/table.c:228:40: warning: expected '';'' before ''}'' token\nlib/util.c:141:34: warning: expected
+    '';'' before ''}'' token\n") == {''lib/table.c'': [2, 0], ''src/parser.c'': [2, 1], ''src/main.c'':
+    [0, 1], ''lib/util.c'': [1, 0]}'
+  - 'diag_counts("make: entering directory ''build''\nlib/table.c:286:2: error: implicit declaration of
+    ''init''\nsrc/main.c:73:16: warning: implicit declaration of ''init''\nlib/util.c:297:52: warning:
+    expected '';'' before ''}'' token\n    int i = 0;\nsrc/parser.c:171:28: warning: unused variable ''i''\n    int
+    i = 0;\nlib/util.c:48:21: warning: implicit declaration of ''init''\nsrc/lexer.c:56:39: warning: unused
+    variable ''i''\nlib/util.c:88:50: warning: unused variable ''i''\nlib/table.c:294:8: error: implicit
+    declaration of ''init''\nsrc/lexer.c:137:56: error: unused variable ''i''\nsrc/main.c:128:45: error:
+    unused variable ''i''\n") == {''lib/table.c'': [0, 2], ''src/main.c'': [1, 1], ''lib/util.c'': [3,
+    0], ''src/parser.c'': [1, 0], ''src/lexer.c'': [1, 1]}'
+  - 'diag_counts("make: entering directory ''build''\nsrc/lexer.c:378:56: warning: unused variable ''i''\nsrc/lexer.c:251:29:
+    warning: unused variable ''i''\nsrc/main.c:347:52: warning: comparison of integers of different signs\nlib/table.c:249:22:
+    warning: expected '';'' before ''}'' token\nsrc/main.c:260:33: warning: expected '';'' before ''}''
+    token\nsrc/parser.c:227:39: error: unused variable ''i''\nlib/table.c:282:32: error: implicit declaration
+    of ''init''\nlib/util.c:155:36: warning: unused variable ''i''\nlib/util.c:248:47: warning: expected
+    '';'' before ''}'' token\nlib/util.c:108:36: warning: unused variable ''i''\nsrc/main.c:103:32: error:
+    implicit declaration of ''init''\nsrc/lexer.c:212:53: error: comparison of integers of different signs\nlib/util.c:324:6:
+    error: unused variable ''i''\n") == {''src/lexer.c'': [2, 1], ''src/main.c'': [2, 1], ''lib/table.c'':
+    [1, 1], ''src/parser.c'': [0, 1], ''lib/util.c'': [3, 1]}'
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '63'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: log-compiler
+  shape: log
+  origin: synthetic

@@ -22,6 +22,11 @@ MIN_DEV = 3
 #: An incumbent passing at least this share of holdout leaves nothing to separate.
 SATURATED = 0.95
 SIDES = ("all", "dev", "holdout")
+#: Case folders that are a split of their own: in neither dev nor holdout, run with --split real. #2289.
+SEPARATE = ("real_work",)
+REAL = "real"
+#: Every case, the separate folders included. #2289.
+ALL_REAL = "all+real"
 #: Lanes whose holdout caps one case family's share; the excess goes to dev, never the reverse. #671.
 FAMILY_CAPPED = ("decide",)
 #: The largest share of a capped lane's holdout one family may hold. #671.
@@ -35,10 +40,13 @@ class Split:
     holdout: tuple
     too_small: bool
     version: str = VERSION
+    real: tuple = ()
 
     def side(self, case_id: str) -> str:
-        """'holdout', 'dev' or '' for a case id, with or without its #repeat."""
+        """'holdout', 'dev', 'real' or '' for a case id, with or without its #repeat."""
         base = base_id(case_id)
+        if base in self.real:
+            return REAL
         if base in self.holdout:
             return "holdout"
         return "dev" if base in self.dev else ""
@@ -52,9 +60,10 @@ class Split:
                 f"{MIN_HOLDOUT + MIN_DEV}), so it was decided on all cases")
 
     def as_dict(self) -> dict:
-        return {"lane": self.lane, "version": self.version,
-                "too_small": self.too_small, "dev": list(self.dev),
-                "holdout": list(self.holdout)}
+        got = {"lane": self.lane, "version": self.version,
+               "too_small": self.too_small, "dev": list(self.dev),
+               "holdout": list(self.holdout)}
+        return {**got, "real": list(self.real)} if self.real else got
 
 
 def base_id(case_id: str) -> str:
@@ -126,9 +135,18 @@ def _assign_tasks(lane: str, cases) -> Split:
     return Split(lane, dev, hold, False, version(lane))
 
 
+def separate(case) -> bool:
+    """A case from a folder that is its own split; it never counts toward dev or holdout. #2289."""
+    return Path(getattr(case, "source", None) or "").parent.name in SEPARATE
+
+
 def assign(lane: str, cases) -> Split:
-    """Holdout is every case drawing under FRACTION, floored at MIN_HOLDOUT; history tasks split whole."""
+    """Holdout is every case drawing under FRACTION, floored at MIN_HOLDOUT; history tasks split whole; SEPARATE folders stand apart."""
     cases = list(cases)
+    apart = tuple(sorted(c.id for c in cases if separate(c)))
+    if apart:
+        import dataclasses
+        return dataclasses.replace(assign(lane, [c for c in cases if not separate(c)]), real=apart)
     if any(task_of(c) for c in cases):
         return _assign_tasks(lane, cases)
     drawn = sorted(((_draw(c), c.id) for c in cases), key=lambda t: (t[0], t[1]))
@@ -223,10 +241,12 @@ def for_lane(lane: str, root=None) -> Split:
 
 def only(cases, side: str):
     """The cases on one side, splitting each lane among `cases` on its own."""
-    if side == "all":
+    if side == ALL_REAL:
         return cases
-    if side not in SIDES:
-        raise ValueError(f"unknown split {side!r}; known: {', '.join(SIDES)}")
+    if side == "all":
+        return [c for c in cases if not separate(c)]
+    if side not in (*SIDES, REAL):
+        raise ValueError(f"unknown split {side!r}; known: {', '.join((*SIDES, REAL, ALL_REAL))}")
     by: dict[str, list] = {}
     for c in cases:
         by.setdefault(c.modality, []).append(c)

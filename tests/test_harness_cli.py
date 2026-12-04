@@ -760,6 +760,8 @@ def test_a_sweep_reads_every_source_family(monkeypatch):
                         lambda a: read.append("quants") or 0)
     monkeypatch.setattr(discover_cmd, "_report_posts",
                         lambda a: read.append("posts") or 0)
+    monkeypatch.setattr(discover_cmd, "_report_labs",
+                        lambda a: read.append("labs") or 0)
     rc = cli.cmd_discover(argparse.Namespace(sweep=True, json=False))
     assert rc == 0
     assert read == list(cli.SOURCE_TIERS)
