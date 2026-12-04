@@ -4030,7 +4030,7 @@
   },
   {
    "candidate": "Cloudflare/clef-flash",
-   "decided_at": "2026-12-03T23:30:48Z",
+   "decided_at": "2026-12-04T23:42:32Z",
    "detail": "prefilter: family: 2 of the qwen3.5-9b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": {
     "about": "family Qwen/Qwen3.5-9B, 9B params, by Cloudflare",
@@ -4068,7 +4068,7 @@
   },
   {
    "candidate": "Cloudflare/clef-flash,temperature=0",
-   "decided_at": "2026-12-03T23:30:48Z",
+   "decided_at": "2026-12-04T23:42:32Z",
    "detail": "prefilter: family: 2 of the qwen3.5-9b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": {
     "about": "family Qwen/Qwen3.5-9B, 9B params, by Cloudflare",
@@ -4258,7 +4258,7 @@
   },
   {
    "candidate": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
-   "decided_at": "2026-12-04T03:26:54Z",
+   "decided_at": "2026-12-04T23:42:51Z",
    "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family TheOneWhoWill/Coding-Monkey-Gemma, by TheOneWhoWill",
@@ -4296,7 +4296,7 @@
   },
   {
    "candidate": "bartowski/FrogNano-4B-2609-GGUF",
-   "decided_at": "2026-12-04T15:11:58Z",
+   "decided_at": "2026-12-04T23:42:32Z",
    "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family microsoft/FrogNano-4B-2609, 4B params, by bartowski",
@@ -4334,7 +4334,7 @@
   },
   {
    "candidate": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
-   "decided_at": "2026-12-04T20:02:44Z",
+   "decided_at": "2026-12-04T23:42:33Z",
    "detail": "prefilter: prior: size: 9B is 0.26x the incumbent's 35B, and none of 9 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family SandyVeliz/acervo-extractor-qwen3.5-9b, 9B params, by daksh-neo",
@@ -4372,7 +4372,7 @@
   },
   {
    "candidate": "jackjusko/Qwen3.5-2B-RCOL",
-   "decided_at": "2026-12-04T15:11:58Z",
+   "decided_at": "2026-12-04T23:42:32Z",
    "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3.5-2B, 2B params, by jackjusko",
@@ -4410,7 +4410,7 @@
   },
   {
    "candidate": "jackjusko/Qwen3.5-2B-RCOL,temperature=0",
-   "decided_at": "2026-12-04T15:11:58Z",
+   "decided_at": "2026-12-04T23:42:32Z",
    "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3.5-2B, 2B params, by jackjusko",
@@ -4799,7 +4799,7 @@
   },
   {
    "candidate": "unsloth/Qwen3.5-4B-GGUF",
-   "decided_at": "2026-12-04T15:11:59Z",
+   "decided_at": "2026-12-04T23:42:32Z",
    "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3.5-4B, 4B params, by unsloth",
@@ -4837,7 +4837,7 @@
   },
   {
    "candidate": "unsloth/Qwen3.5-4B-GGUF,temperature=0",
-   "decided_at": "2026-12-04T15:11:59Z",
+   "decided_at": "2026-12-04T23:42:32Z",
    "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3.5-4B, 4B params, by unsloth",
@@ -14006,7 +14006,7 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-12-04T20:04:51Z",
+ "generated_at": "2026-12-04T23:43:42Z",
  "knobs": [],
  "lane": {
   "cases": 2800,
