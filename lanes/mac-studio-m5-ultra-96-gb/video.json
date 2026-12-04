@@ -54,7 +54,7 @@
   },
   {
    "candidate": "diffusers-video:FastVideo/FastVideo-FastH3-8-Step-V2",
-   "decided_at": "2026-12-03T23:30:49Z",
+   "decided_at": "2026-12-04T23:42:33Z",
    "detail": "prefilter: window: FastVideo/FastVideo-FastH3-8-Step-V2 needs 137.7 GiB, more than the 56.0 GiB a load can get here with the interactive server's pinned models released",
    "exam": null,
    "outcome": "queued",
@@ -69,7 +69,7 @@
   },
   {
    "candidate": "diffusers-video:TenStrip/LTX2.3-10Eros",
-   "decided_at": "2026-12-04T05:16:18Z",
+   "decided_at": "2026-12-04T23:42:51Z",
    "detail": "video lane closed to challengers: power 0.00 at +0.20 is under lane_gate_power 0.80, needs 346 more holdout cases (392 in all, 46 here); soh lane-gate open video overrides for a while",
    "exam": null,
    "outcome": "queued",
@@ -91,21 +91,21 @@
     "candidate": "h3/minimax-h3",
     "cases": 151,
     "first_s": 150.581,
-    "median_s": 182.947,
+    "median_s": 182.86,
     "metrics": {
      "motion": 0.03
     },
     "model": "h3/minimax-h3",
     "not_run": "",
     "pass_rate": 1.0,
-    "passed": 247,
+    "passed": 262,
     "peak_gb": 3.77,
     "reference": false,
     "repeat": 2,
-    "run_at": "2026-12-04T22:49:15Z",
+    "run_at": "2026-12-04T23:42:28Z",
     "served_as": "",
     "source": "",
-    "total": 247,
+    "total": 262,
     "ttft_median_s": null,
     "ttft_p95_s": null
    },
@@ -622,32 +622,32 @@
   {
    "cases": 151,
    "differs": [],
-   "first_run_at": "2026-12-04T22:49:15Z",
+   "first_run_at": "2026-12-04T23:42:28Z",
    "repeat": 2,
    "rows": [
     {
      "about": "",
      "candidate": "h3/minimax-h3",
      "first_s": 150.581,
-     "median_s": 182.947,
+     "median_s": 182.86,
      "metrics": {
       "motion": 0.03
      },
      "model": "h3/minimax-h3",
      "not_run": "",
      "pass_rate": 1.0,
-     "passed": 247,
+     "passed": 262,
      "peak_gb": 3.77,
      "reference": false,
-     "run_at": "2026-12-04T22:49:15Z",
+     "run_at": "2026-12-04T23:42:28Z",
      "served_as": "",
      "source": "",
-     "total": 247,
+     "total": 262,
      "ttft_median_s": null,
      "ttft_p95_s": null
     }
    ],
-   "run_at": "2026-12-04T22:49:15Z",
+   "run_at": "2026-12-04T23:42:28Z",
    "runs": 1
   },
   {
@@ -815,7 +815,7 @@
    "runs": 7
   }
  ],
- "generated_at": "2026-12-04T22:51:45Z",
+ "generated_at": "2026-12-04T23:43:40Z",
  "knobs": [],
  "lane": {
   "cases": 151,
@@ -1009,8 +1009,8 @@
   "adopted_at": "",
   "adopted_how": "",
   "incumbent": "",
-  "measured_at": "2026-12-04T22:49:15Z",
-  "median_s": 182.947,
+  "measured_at": "2026-12-04T23:42:28Z",
+  "median_s": 182.86,
   "metrics": {
    "motion": 0.03
   },
