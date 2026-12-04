@@ -545,21 +545,6 @@
    "until": "policy:trust_remote_code@hayai"
   },
   {
-   "candidate": "LessThanThreeAI/Qwen3.8-27B-Humanlike-Chat-2.0-FP8",
-   "decided_at": "2026-11-27T16:59:51Z",
-   "detail": "the screen exited -30",
-   "exam": null,
-   "outcome": "broken",
-   "proposal": "LessThanThreeAI/Qwen3.8-27B-Humanlike-Chat-2.0-FP8",
-   "reason": "candidate",
-   "receipt_key": "LessThanThreeAI/Qwen3.8-27B-Humanlike-Chat-2.0-FP8",
-   "run_id": null,
-   "serves": false,
-   "status": "rejected",
-   "tier": "screen",
-   "until": ""
-  },
-  {
    "candidate": "LiquidAI/LFM2.5-1.2B-Instruct",
    "decided_at": "2026-11-24T01:15:08Z",
    "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 71 lost against 3 gained, p=0.00; comparison 12 on this holdout, so alpha 0.05/12 = 0.0042; dev: not run, dev and holdou",
@@ -8187,6 +8172,21 @@
    "proposal": "Jiunsong/supergemma4-26b-uncensored-gguf-v2",
    "reason": "limit",
    "receipt_key": "Jiunsong/supergemma4-26b-uncensored-gguf-v2",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "LessThanThreeAI/Qwen3.8-27B-Humanlike-Chat-2.0-FP8",
+   "decided_at": "2026-12-04T17:11:38Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "LessThanThreeAI/Qwen3.8-27B-Humanlike-Chat-2.0-FP8",
+   "reason": "limit",
+   "receipt_key": "LessThanThreeAI/Qwen3.8-27B-Humanlike-Chat-2.0-FP8",
    "run_id": null,
    "serves": false,
    "status": "pending",
@@ -28016,7 +28016,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-04T15:14:11Z",
+ "generated_at": "2026-12-04T17:12:42Z",
  "knobs": [],
  "lane": {
   "cases": 2851,
