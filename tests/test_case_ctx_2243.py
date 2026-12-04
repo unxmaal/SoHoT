@@ -125,3 +125,14 @@ def test_ornith_keeps_its_slot_context_when_the_cases_ask_for_more(conn, tmp_pat
     _gguf(conn, tmp_path, context.ORNITH_STEM, "code", ORNITH)
     got = context.plan(conn, budget=int(40 * GIB), slots=4, kv_cap=100 * GIB)[0]
     assert got["ctx"] // got["slots"] == context.ORNITH_SLOT_CTX
+
+
+def test_the_cases_bound_survives_rewording_the_sentence(conn, tmp_path):
+    p = _gguf(conn, tmp_path, "Nine", "code")
+    meta, weights = context.read_meta(p), context._weights(p)
+    got = context.choose(meta, weights, 200 * GIB, 4, "f16", kv_cap=200 * GIB, need=1000)
+    assert got.by_cases
+    said = got._replace(why="memory: reworded")
+    assert context._bound(meta, weights, 200 * GIB, 200 * GIB, None, 4, "f16", 200 * GIB, said, need=1000) == "cases"
+    unsaid = got._replace(why="cases: looks like it", by_cases=False)
+    assert context._bound(meta, weights, 200 * GIB, 200 * GIB, None, 4, "f16", 200 * GIB, unsaid, need=1000) != "cases"

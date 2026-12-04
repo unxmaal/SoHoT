@@ -185,6 +185,8 @@ class Choice(NamedTuple):
     slot_ctx: int = 0
     #: Which limit refused it (SHAPE, WEIGHTS, SLOT_CAP, POOL, FLOOR_CUT, HEADER), "" when it was not refused. #1780.
     refused: str = ""
+    #: True when the longest case, not memory or the model, set the context. #2243.
+    by_cases: bool = False
 
 
 SHAPE, WEIGHTS, SLOT_CAP, POOL, FLOOR_CUT, HEADER = "shape", "weights", "slot_cap", "pool", "floor", "header"
@@ -332,7 +334,7 @@ def choose(meta: dict, weights: int, budget: int, slots: int = 1,
     if wanted and wanted < ctx:
         return Choice(wanted * slots, full, per, f"cases: {shape}{wanted} tokens cover the longest prompt and reply "
                       f"({min(fits, full)} would fit, trained {full}), {per * wanted * slots / 1024 ** 3:.1f} GiB of KV "
-                      "(#2243)", wanted)
+                      "(#2243)", wanted, by_cases=True)
     if ctx < full:
         return Choice(ctx * slots, full, per, f"memory: {shape}{fits} tokens fit in "
                       f"{room / 1024 ** 3:.1f} GiB of KV at {per} B/token "
@@ -513,7 +515,7 @@ def _bound(meta: dict, weights: int, alone: int, room: int, fixed, n: int, cache
     """The limit that made this plan smaller than the room allows: cap, floor, plan, pool, slots; "" for none."""
     if _sized(meta, weights, alone, room, fixed, n, cache_type, None, need=need)[1].ctx > got.ctx:
         return "cap"
-    if need and got.why.startswith("cases:"):
+    if need and got.by_cases:
         return "cases"
     if not got.ctx:
         if fixed:
