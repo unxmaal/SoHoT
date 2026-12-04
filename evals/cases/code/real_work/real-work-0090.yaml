@@ -1,0 +1,39 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0090
+modality: code
+prompt: "Here is a function from a project:\n\n```python\ndef repeated_lines(rows):\n    seen = {}\n \
+  \   for line in rows:\n        key = line.strip().lower()\n        if key:\n            seen[key] =\
+  \ seen.get(key, 0) + 1\n    return sorted(seen.items(), key=lambda kv: (-kv[1], kv[0]))\n```\n\nAdd\
+  \ an optional keyword parameter `limit` (default None). When it is an integer, return only that many\
+  \ of the highest-ranked entries; counting and ordering are unchanged.\n\nReturn the complete updated\
+  \ function and nothing else."
+assert:
+  checks:
+  - repeated_lines(['BETA', 'kappa', 'sigma', 'beta', 'beta', 'omega', 'KAPPA', 'kappa', 'delta']) ==
+    [('beta', 3), ('kappa', 3), ('delta', 1), ('omega', 1), ('sigma', 1)]
+  - repeated_lines(['omega', 'alpha', 'alpha', 'OMEGA', 'alpha', 'delta', 'kappa', 'alpha'], limit=2)
+    == [('alpha', 4), ('omega', 2)]
+  - repeated_lines(['gamma', 'kappa', 'theta', 'BETA', 'alpha', 'ALPHA', 'gamma', 'beta', 'omega', 'sigma'],
+    limit=1) == [('alpha', 2)]
+  - repeated_lines(['alpha', 'sigma', 'theta', 'GAMMA', 'ALPHA', 'omega'], limit=0) == []
+  - repeated_lines(['gamma', 'kappa', 'omega', 'DELTA', 'kappa', 'gamma', 'THETA', 'KAPPA', 'theta', 'alpha',
+    'sigma', 'kappa'], limit=3) == [('kappa', 4), ('gamma', 2), ('theta', 2)]
+  - repeated_lines([]) == []
+  - repeated_lines([' ', '']) == []
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '90'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: edit-limit
+  shape: edit
+  origin: synthetic

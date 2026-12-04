@@ -588,6 +588,23 @@ def verdicts(conn, since: float) -> list[dict]:
         "WHERE decided_at IS NOT NULL AND decided_at >= ? ORDER BY decided_at DESC, id DESC", (since,)).fetchall()]
 
 
+def held_for_move(conn, repo: Path | None = None) -> list[dict]:
+    """Each runtime whose newest held release is past the repo's pin: a verdict that says the pin can move and nothing has moved it. #2295."""
+    from harness import morning
+    if not morning._has(conn, "runtime_trials"):
+        return []
+    out = {}
+    for r in conn.execute("SELECT runtime, version, pinned, detail, decided_at FROM runtime_trials WHERE outcome = ? "
+                          "ORDER BY id", (HELD,)).fetchall():
+        rt = RUNTIMES.get(r["runtime"])
+        if rt is None or not newer(r["version"], repo_pin(rt, repo)):
+            continue
+        if r["runtime"] not in out or newer(r["version"], out[r["runtime"]]["version"]):
+            out[r["runtime"]] = {"runtime": r["runtime"], "version": r["version"], "pin": repo_pin(rt, repo),
+                                 "file": rt.pin_file, "name": rt.pin_name, "detail": r["detail"], "at": r["decided_at"]}
+    return sorted(out.values(), key=lambda x: x["runtime"])
+
+
 def line(r: dict) -> str:
     return f"{r['runtime']} {r['pinned']} -> {r['version']} {r['outcome']}: {r['detail']}"
 

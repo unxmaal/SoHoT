@@ -5,6 +5,8 @@ KNOBS = [
     _k("cut_write_wait", ["harness/cuts.py:WRITE_WAIT_S"], [0.05, 0.25, 1.0, 5.0],
        note="seconds a cut written on its own connection waits for the store's lock before it is spooled to "
             "limit_cuts.jsonl for the next write to move (#1087)"),
+    _k("feed_dead_after", ["harness/feeds.py:DEAD_AFTER"], [2, 3, 5, 8],
+       note="failed reads in a row before a source is named on Needs-you as dead; it only raises the line, no read is skipped (#2227)"),
 ]
 
 NOT_GATING = {
@@ -18,6 +20,7 @@ NEVER_CUTS = {
     "harness/checks/render.py:_remove_tree(delay)": "seconds between attempts to delete a render's profile directory",
     "harness/commands/measure.py:STOP_GRACE_S": "seconds a stopped eval child gets to exit before SIGKILL; the stop already decided",
     "harness/exclusive.py:POLL_SECONDS": "seconds between looks at a held machine lock; the deadline decides the wait",
+    "harness/feeds.py:DEAD_AFTER": "failed reads in a row before Needs-you names a source; every source is still read each sweep",
     "harness/feeds.py:RETRY_DELAY": "base seconds between feed retries; the retry count decides when it gives up",
     "harness/gateway_switch.py:BACKOFF_S": "base seconds between gateway switch attempts; RETRIES decides when it gives up",
     "harness/gateway_switch.py:POLL_S": "seconds between gateway probes; SERVE_WAIT_S and MAX_WAIT_S decide the wait",

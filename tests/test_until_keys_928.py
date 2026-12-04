@@ -135,10 +135,12 @@ def test_a_memory_deferral_waits_for_the_room_its_candidate_needs(monkeypatch, t
     assert ms.until_met(row["until"], studio)
 
 
-def test_a_candidate_this_machine_can_never_hold_never_reopens(monkeypatch, tmp_path):
+def test_a_candidate_this_machine_can_never_hold_is_declined_and_reopens_only_on_a_higher_ceiling(monkeypatch, tmp_path):
     row = _deferral(monkeypatch, tmp_path, free=13.4, ceiling=30.0)
     monkeypatch.setattr(memory, "available_gb", lambda: 90.0)
-    assert not ms.until_met(row["until"], {"memory_gb": 96.0, "ceiling_gb": 66.0})
+    assert (row["outcome"], row["reason"]) == ("declined", "machine")
+    assert not ms.until_met(row["until"], {"memory_gb": 96.0, "ceiling_gb": 30.0})
+    assert ms.until_met(row["until"], {"memory_gb": 96.0, "ceiling_gb": 66.0})
 
 
 def test_an_unknown_need_records_no_until():

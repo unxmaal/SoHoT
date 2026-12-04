@@ -1,4 +1,4 @@
-"""`soh worktrees`: every git worktree and whether its pull request merged; --prune removes the merged, clean ones (#2114)."""
+"""`soh worktrees`: every git worktree and whether its pull request merged; --prune removes the merged or closed, clean ones (#2114, #2266)."""
 from __future__ import annotations
 
 from harness.commands.common import emit, note
@@ -7,8 +7,9 @@ from harness.commands.common import emit, note
 def add_parser(sub) -> None:
     p = sub.add_parser("worktrees", help="list every git worktree with what --prune would do to it and why")
     p.add_argument("--prune", action="store_true",
-                   help="remove each worktree whose pull request merged and whose tracked files are unchanged: the "
-                        "folder, its untracked scratch and the git entry; the branch stays")
+                   help="remove each worktree whose pull request merged or closed, with no unpushed commit, no change to "
+                        "tracked files and no untracked file outside tmp/: the folder, its ignored files and the git "
+                        "entry; the branch stays")
     p.set_defaults(func=cmd_worktrees)
 
 

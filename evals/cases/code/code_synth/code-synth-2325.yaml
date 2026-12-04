@@ -1,0 +1,87 @@
+# SoHoT generated code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py).
+# Imported by evals/importers from generated:evals.importers.code_synth v1 seed 603@9a8082722465612b071875da7b79985eb7025c9a; re-import, do not edit.
+id: code-synth-2325
+modality: code
+prompt: 'Write a Python function `run_pipeline(s)` that takes a string and applies these steps in order,
+  each to the result of the one before:
+
+  1. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  2. Convert to uppercase.
+
+  3. Shift every letter forward by 4 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  4. Remove every digit.
+
+  5. Shift every letter forward by 10 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  6. Cut the text to at most 7 characters, then pad it on the right with ''.'' up to 7 characters.
+
+  7. Replace every ''n'' with ''s'' (lowercase only).
+
+  8. Remove every vowel (a, e, i, o, u, either case).
+
+  9. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  10. Keep only the first 2 whitespace-separated words, joined by single spaces.
+
+  11. Shift every letter forward by 1 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  12. Keep only the first occurrence of each character.
+
+  13. Keep only the first 3 whitespace-separated words, joined by single spaces.
+
+  14. Remove every vowel (a, e, i, o, u, either case).
+
+  15. Sort the characters in ascending code point order.
+
+  16. Swap the case of every letter.
+
+  17. Sort the characters in ascending code point order.
+
+  18. Cut the text to at most 6 characters, then pad it on the right with ''.'' up to 6 characters.
+
+  19. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  20. Cut the text to at most 6 characters, then pad it on the right with ''.'' up to 6 characters.
+
+  21. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  22. Replace runs of whitespace with a single space and strip both ends.
+
+  Then: Return the resulting string.
+
+
+  Example: `run_pipeline(''.bbAya2.2b0xx'') returns ''111.3112''`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - run_pipeline('  ') == '111.1117141.'
+  - run_pipeline('Rotor 99') == '111 111.21'
+  - run_pipeline('The 3 little pigs 33') == '111 3112'
+  - run_pipeline('Programming in Python') == '311d111g'
+  - run_pipeline('banana bandana') == '3112111c'
+  - run_pipeline('Quick brown fox') == '111 311q'
+attribution:
+  dataset: SoHoT generated code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py
+  license: generated
+  source: generated:evals.importers.code_synth v1 seed 603
+  revision: 9a8082722465612b071875da7b79985eb7025c9a
+  item: '2325'
+  date: '2026-11-27'
+  transform: a seeded spec; checks are the reference's answers on seeded inputs; the example in the prompt
+    is a further input; the wrong variant must fail at least one check
+  importer: evals.importers.code_synth
+  version: '1'
+  seed: 603
+  stratum: strs-22-steps

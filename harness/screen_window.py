@@ -9,6 +9,7 @@ from harness import cuts, gateway_switch, interactive, memory, node_state, route
 
 DRAIN_S = 120.0
 IDLE_S = 1800.0
+IDLE_ONLY = frozenset({"image"})
 
 
 class Refused(RuntimeError):
@@ -28,21 +29,25 @@ def quiet_s(now: float | None = None, conn=None) -> float:
     return float("inf") if last is None else max(now - last, 0.0)
 
 
-def wanted(need_gb: float | None, now: float | None = None, landing: float = 0.0) -> bool:
-    """Whether a refused load of `need_gb` fits once the pinned set is released, by the memory then free less what a fetch still to land takes: when only the pins hold it back, else when the set sat idle IDLE_S. #2087, #2161, #2202."""
-    if not isinstance(need_gb, (int, float)) or need_gb <= 0:
-        return False
-    if memory.held_back(need_gb):
-        return memory.can_load(need_gb, landing)[0] == "window"
-    room = memory.room_gb() - landing
-    if need_gb <= room + 1e-9 or need_gb > room + memory.pinned_gb() + 1e-9:
-        return False
+def _idle(need_gb: float, now: float | None) -> bool:
     quiet = quiet_s(now)
     if quiet < IDLE_S:
         cuts.cut("sweep_window_idle", f"a {need_gb:.1f} GiB load: the last interactive request ended {quiet:.0f} s ago",
                  value=IDLE_S, kept=0, dropped=1)
         return False
     return True
+
+
+def wanted(need_gb: float | None, now: float | None = None, landing: float = 0.0, modality: str | None = None) -> bool:
+    """Whether a refused load of `need_gb` fits once the pinned set is released, by the memory then free less what a fetch still to land takes: when only the pins hold it back, else when the set sat idle IDLE_S; an IDLE_ONLY modality takes it only then. #2087, #2161, #2202, #2237."""
+    if not isinstance(need_gb, (int, float)) or need_gb <= 0:
+        return False
+    if memory.held_back(need_gb):
+        return memory.can_load(need_gb, landing)[0] == "window" and (modality not in IDLE_ONLY or _idle(need_gb, now))
+    room = memory.room_gb() - landing
+    if need_gb <= room + 1e-9 or need_gb > room + memory.pinned_gb() + 1e-9:
+        return False
+    return _idle(need_gb, now)
 
 
 def still_short(need_gb: float | None) -> str:
@@ -63,10 +68,12 @@ def _poster(base: str, post=None):
     return post or (lambda p, b: router._post(p, b, base, **({"key": secret} if secret else {})))
 
 
-def restore(plan: dict, get=None, post=None, sleep=time.sleep, clock=time.monotonic, released=()) -> list[str]:
-    """Load the pinned set back and wait for it; the stems not loaded once WARM_WAIT_S is spent, a `released` one counting only once loaded after the router showed it gone. #2093."""
+def restore(plan: dict, get=None, post=None, sleep=time.sleep, clock=time.monotonic, released=(),
+            errors: dict | None = None) -> list[str]:
+    """Load the pinned set back and wait for it; the stems not loaded once WARM_WAIT_S is spent, each with the server's answer in `errors`. A `released` one, not yet seen gone, counts only once loaded after the router showed it gone. #2093."""
     stems = sorted({e["stem"] for e in (plan.get("lanes") or {}).values()})
     end, asked, released = clock() + interactive.WARM_WAIT_S, set(), set(released)
+    errors = {} if errors is None else errors
     while True:
         base, got = _status(plan, get)
         missing = [s for s in stems if (got or {}).get(s) != "loaded" or (s in released and s not in asked)]
@@ -74,8 +81,10 @@ def restore(plan: dict, get=None, post=None, sleep=time.sleep, clock=time.monoto
             return []
         want = [s for s in missing if got is not None and got.get(s) not in router.RESIDENT and s not in asked]
         if want:
-            asked.update(interactive.load(want, base, _poster(base, post)))
+            asked.update(interactive.load(want, base, _poster(base, post), errors))
         if clock() >= end:
+            for stem in missing:
+                errors.setdefault(stem, "router status " + (str((got or {}).get(stem)) if got is not None else "unreadable"))
             return missing
         sleep(interactive.WARM_POLL_S)
 
@@ -91,14 +100,27 @@ def _resident(plan: dict, stems, get=None, sleep=time.sleep, clock=time.monotoni
         sleep(interactive.WARM_POLL_S)
 
 
-def _unrestored(missing: list[str], why: str, say) -> None:
+def _unrestored(missing: list[str], why: str, say, errors: dict | None = None) -> None:
     from harness import monitor
     text = f"{', '.join(missing)} did not load back on the interactive server after {why}"
+    if errors:
+        text += ": " + "; ".join(f"{s}: {str(errors[s])[:100]}" for s in missing if s in errors)
     say(f"   WARN window: NOT restored: {text}")
     try:
         monitor.alert("service", {"MONIT_SERVICE": "interactive", "MONIT_DESCRIPTION": text[:400]})
     except Exception as exc:  # noqa: BLE001 - an alert that fails never hides the WARN
         say(f"   WARN window: the alert could not be sent: {exc}")
+
+
+def _restored(say) -> None:
+    """Close the open 'did not load back' alert: this window put the pinned set back. #2274."""
+    from harness import monitor
+    try:
+        if monitor.open_failure("interactive"):
+            monitor.alert(monitor.RECOVERED, {"MONIT_SERVICE": "interactive", "MONIT_EVENT": "restored",
+                                              "MONIT_DESCRIPTION": "a later window restored the pinned set"})
+    except Exception as exc:  # noqa: BLE001 - closing an alert never fails the window
+        say(f"   WARN window: the recovery could not be recorded: {exc}")
 
 
 def _grantable(hold_s: float | None, keep=(), get=None) -> tuple[str, dict, list[str], str, dict | None]:
@@ -124,14 +146,15 @@ def refusal(hold_s: float | None, keep=(), get=None) -> str:
 def opened(hold_s: float | None, why: str, *, keep=(), get=None, post=None, sleep=time.sleep, clock=time.monotonic,
            say=print):
     """Send interactive work to a node or the cloud, release the pinned set but `keep` for at most `hold_s`, then put it back."""
-    why, plan, stems, base, _ = _grantable(hold_s, keep, get)
-    if why:
-        raise Refused(why)
+    refused, plan, stems, base, _ = _grantable(hold_s, keep, get)
+    if refused:
+        raise Refused(refused)
     gone = [s for s in stems if s not in set(keep)]
     interactive.keep_in_window([s for s in stems if s not in gone])
     gateway_switch.start_drain(time.time() + DRAIN_S + float(hold_s) + interactive.WARM_WAIT_S, node=interactive.WINDOW)
     missing: list[str] = []
     released: list[str] = []
+    errors: dict = {}
     try:
         ask = interactive._ask(base, get) or (lambda path: router._get(path, base))
         start, busy = clock(), node_state._busy(ask, gone)
@@ -146,19 +169,21 @@ def opened(hold_s: float | None, why: str, *, keep=(), get=None, post=None, slee
                                   say=say, base=base, proven_idle=True)
         released = unloaded
         kept = _resident(plan, gone, get, sleep, clock)
+        released = [s for s in released if s in kept]
         if kept:
             raise Refused(f"{', '.join(kept)} stayed resident on the interactive server")
         say(f"   window: released {', '.join(gone)} for at most {float(hold_s):.0f} s; interactive work goes to "
             f"a node or the cloud")
         yield gone
     finally:
-        missing = restore(plan, get, post, sleep, clock, released=released)
+        missing = restore(plan, get, post, sleep, clock, released=released, errors=errors)
         gateway_switch.stop_drain(node=interactive.WINDOW)
         interactive.keep_in_window(None)
         if missing:
-            _unrestored(missing, why, say)
+            _unrestored(missing, why, say, errors)
         else:
             say(f"   window: restored {', '.join(gone)}")
+            _restored(say)
     if missing:
         raise Refused(f"{', '.join(missing)} did not load back in {interactive.WARM_WAIT_S:g} s")
 

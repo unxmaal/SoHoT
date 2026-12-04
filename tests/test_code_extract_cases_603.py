@@ -128,7 +128,7 @@ def test_every_generated_case_carries_its_source_license_date_and_a_unique_id():
         assert mod.LICENSE in importers.ALLOWED_LICENSES
         for c in cases:
             att = yaml.safe_load(c.source.read_text(encoding="utf-8"))["attribution"]
-            assert att["license"] == "generated" and att["date"] == "2026-11-27"
+            assert att["license"] == "generated" and att["date"] in ("2026-11-27", "2026-12-01")
             assert att["revision"] == mod.REVISION and re.fullmatch(r"[0-9a-f]{40}", att["revision"])
 
 

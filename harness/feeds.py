@@ -38,6 +38,8 @@ INTERVAL_ENV = "LOCALHARNESS_DISCOVERY_DAYS"
 #: Rapid repeat requests get 429 with an empty body.
 RETRIES = 4
 RETRY_DELAY = 20.0
+#: Consecutive failed reads of one source before the status page names it dead. #2227.
+DEAD_AFTER = 3
 #: A host that did not answer at all is tried this many more times, not RETRIES. #704.
 UNREACHABLE_RETRIES = 1
 
@@ -87,21 +89,25 @@ class Entry:
     body: str = ""
 
 
+#: Reddit refuses unauthenticated Atom for every subreddit path since mid-November 2026 (HTTP 404, Atom "Not Found" body); #2227.
+REDDIT_RETIRED = ("retired 2026-12-01 #2227: every unauthenticated subreddit Atom path answers HTTP 404; "
+                  "a working read needs a reddit OAuth app")
+
 #: Seeded defaults. Config overrides these; see load_sources().
 DEFAULT_SOURCES = [
     Source("reddit-sd-week",
            "https://www.reddit.com/r/StableDiffusion/top/.rss?t=week",
            lane="image",
-           note="what the community is actually running this week"),
+           enabled=False, note=REDDIT_RETIRED + "; was: what the community is actually running this week"),
     Source("reddit-sd-recap",
            "https://www.reddit.com/r/StableDiffusion/search.rss"
            "?q=%22Local+AI+News+You+Missed%22&restrict_sr=1&sort=new&t=year",
            lane="all",
-           note="monthly recap series; the whole body rides in <content>"),
+           enabled=False, note=REDDIT_RETIRED + "; was: monthly recap series; the whole body rides in <content>"),
     Source("reddit-localllama-week",
            "https://www.reddit.com/r/LocalLLaMA/top/.rss?t=week",
            lane="text",
-           note="text lane equivalent"),
+           enabled=False, note=REDDIT_RETIRED + "; was: text lane equivalent"),
     # The reddit feeds carry almost no Apple Silicon signal: measured 0/25 and
     # 1/25 on 2026-09-07 (issue #45). These do, because they are the releases of
     # the stack this project actually runs on.
@@ -149,6 +155,8 @@ DEFAULT_SOURCES = [
     # Practitioners' posts: prompt and process techniques appear here before any paper. #993.
     Source("simonwillison-entries", kind="techniques", url="https://simonwillison.net/atom/entries/",
            lane="all", note="techniques: each post is triaged for a prompt technique a lane can measure"),
+    Source("top-labs", kind="labs", url="https://huggingface.co/api/models", lane="all",
+           note="models: each top lab's newest base releases, read directly so a real contender is not left to a popularity feed (#2287)"),
     Source("diffusers-releases", kind="releases",
            url="https://github.com/huggingface/diffusers/releases.atom",
            lane="video", reaches=("video", "image"),
@@ -399,8 +407,13 @@ def staleness(sources: list[Source] | None = None, now: float | None = None,
                         "interval_days": days,
                         "failures": int(row.get("failures") or 0),
                         "last_error": row.get("last_error") or "",
-                        "stale": when is None or age > days})
+                        "stale": s.enabled and (when is None or age > days)})
     return out
+
+
+def dead(store=None) -> list[dict]:
+    """Enabled sources whose last DEAD_AFTER reads all failed, so a feed answering 404 for weeks is not silent. #2227."""
+    return [r for r in staleness(store=store) if r["enabled"] and r["failures"] >= DEAD_AFTER]
 
 
 def retired(store=None) -> list[dict]:

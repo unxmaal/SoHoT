@@ -93,7 +93,7 @@ def test_the_probe_asks_about_the_weights_reinstall_will_render_not_the_callers(
     callers.mkdir()
     bin_dir = tmp_path / "bin"
     (paths.home() / deploy_switch.INSTALL_ENV).write_text(
-        f"HF_HOME={recorded}\nPATH={bin_dir}{os.pathsep}/usr/bin:/bin:/usr/sbin:/sbin\n", encoding="utf-8")
+        f"HF_HOME={recorded}\nHF_MIN_FREE_GB=0\nPATH={bin_dir}{os.pathsep}/usr/bin:/bin:/usr/sbin:/sbin\n", encoding="utf-8")
     got = _probe(tmp_path, {"HF_HOME": str(callers)})
     assert got.returncode == 0, got.stderr
     assert f"can read {recorded}" in got.stdout

@@ -1,0 +1,56 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0081
+modality: code
+prompt: "A function from our codebase has no tests.\n\n```python\ndef moving_average(values, window):\n\
+  \    if window < 1:\n        raise ValueError(\"window must be at least 1\")\n    out = []\n    for\
+  \ i in range(len(values) - window + 1):\n        out.append(round(sum(values[i:i + window]) / window,\
+  \ 2))\n    return out\n```\n\nWrite tests for it: functions named `test_*` that use plain `assert` statements\
+  \ and need no imports or fixtures. They will be run against this implementation, which they must pass,\
+  \ and against variants with one bug each, where at least one test must fail. Return only the code."
+assert:
+  checks:
+  - _rw_run(globals(), 'def moving_average(values, window):\n    if window < 1:\n        raise ValueError("window
+    must be at least 1")\n    out = []\n    for i in range(len(values) - window + 1):\n        out.append(round(sum(values[i:i
+    + window]) / window, 2))\n    return out\n')
+  - _rw_kills(globals(), 'def moving_average(values, window):\n    if window < 1:\n        raise ValueError("window
+    must be at least 1")\n    out = []\n    for i in range(len(values) - window + 1):\n        out.append(round(sum(values[i:i
+    + window]) / window, 2))\n    return out\n', 'def moving_average(values, window):\n    if window <
+    1:\n        raise ValueError("window must be at least 1")\n    out = []\n    for i in range(len(values)
+    - window):\n        out.append(round(sum(values[i:i + window]) / window, 2))\n    return out\n')
+  - _rw_kills(globals(), 'def moving_average(values, window):\n    if window < 1:\n        raise ValueError("window
+    must be at least 1")\n    out = []\n    for i in range(len(values) - window + 1):\n        out.append(round(sum(values[i:i
+    + window]) / window, 2))\n    return out\n', 'def moving_average(values, window):\n    if window <
+    1:\n        raise ValueError("window must be at least 1")\n    out = []\n    for i in range(len(values)
+    - window + 1):\n        out.append(round(sum(values[i:i + window]) // window, 2))\n    return out\n')
+  - _rw_kills(globals(), 'def moving_average(values, window):\n    if window < 1:\n        raise ValueError("window
+    must be at least 1")\n    out = []\n    for i in range(len(values) - window + 1):\n        out.append(round(sum(values[i:i
+    + window]) / window, 2))\n    return out\n', 'def moving_average(values, window):\n    if window <
+    0:\n        raise ValueError("window must be at least 1")\n    out = []\n    for i in range(len(values)
+    - window + 1):\n        out.append(round(sum(values[i:i + window]) / window, 2))\n    return out\n')
+  - _rw_kills(globals(), 'def moving_average(values, window):\n    if window < 1:\n        raise ValueError("window
+    must be at least 1")\n    out = []\n    for i in range(len(values) - window + 1):\n        out.append(round(sum(values[i:i
+    + window]) / window, 2))\n    return out\n', 'def moving_average(values, window):\n    if window <
+    1:\n        raise ValueError("window must be at least 1")\n    out = []\n    for i in range(len(values)
+    - window + 1):\n        out.append(round(sum(values[i:i + window - 1]) / window, 2))\n    return out\n')
+  - _rw_kills(globals(), 'def moving_average(values, window):\n    if window < 1:\n        raise ValueError("window
+    must be at least 1")\n    out = []\n    for i in range(len(values) - window + 1):\n        out.append(round(sum(values[i:i
+    + window]) / window, 2))\n    return out\n', 'def moving_average(values, window):\n    if window <
+    1:\n        raise ValueError("window must be at least 1")\n    out = []\n    for i in range(len(values)
+    - window + 1):\n        out.append(int(sum(values[i:i + window]) / window, 2))\n    return out\n')
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '81'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: tests-moving
+  shape: tests
+  origin: synthetic

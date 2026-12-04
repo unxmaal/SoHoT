@@ -441,7 +441,7 @@ def _repairs(a) -> tuple:
     return ((_reopen_stale_too_big, ()), (_reopen_unranked, ()),
             (_reopen_upstream_committed, ()), (_reread_runtime_declines, (a,)),
             (_move_past_screen, ()), (_reopen_revisitable, ()),
-            (_rederive_attachments, ()), (_relane_vision, ()))
+            (_rederive_attachments, ()), (_relane_vision, ()), (_route_unlaned, ()))
 
 
 def _tier(a, label: str, attr: str, failed: list) -> int:
@@ -450,8 +450,10 @@ def _tier(a, label: str, attr: str, failed: list) -> int:
     flags = {f: f == attr for _, f, _ in LOOP_STEPS}
     # INSPECT WHAT THE SWEEP FOUND, not the crowd: without --from-store the queue stays unsized and fetch skips it.
     extra = {"from_store": True, "top": LOOP_INSPECT} if attr == "inspect" else {}
-    sub = _ap.Namespace(**{**vars(a), **flags, **extra, "loop": False})
-    return _step(label, discover_cmd.cmd_discover(sub), failed)
+    sub = _ap.Namespace(**{**vars(a), **flags, **extra, "loop": False, "tier_failures": failed})
+    seen = len(failed)
+    got = discover_cmd.cmd_discover(sub)
+    return got if got and len(failed) > seen else _step(label, got, failed)
 
 
 def _report(a, failed: list) -> int:
@@ -636,12 +638,15 @@ def _measure(a, sweep, failed: list, rc: int = 0) -> int:
     finally:
         store.close()
     hold = sweep.remaining() if sweep is not None and queued else 0.0
+    done: list[int] = []
     try:
         with screen_window.idle_release(hold, "the measure step", keep=_pinned_incumbents(queued)):
-            return _measure_queued(a, sweep, failed, rc, want, top)
+            done.append(_measure_queued(a, sweep, failed, rc, want, top))
+            return done[0]
     except screen_window.Refused as exc:
         print(f"  window: {exc}", flush=True)
-        return _step("restore the interactive server's pinned set", 1, failed) or rc
+        # The measure work ran: a restore that failed after it is the window's alert, not this step's failure. #2272.
+        return done[0] if done else _step("restore the interactive server's pinned set", 1, failed) or rc
 
 
 def _queued_lanes(store, want: str, top: int) -> set[str]:
@@ -1040,6 +1045,22 @@ def _relane_vision() -> list[dict]:
         print(f"  moved {len(moved)} image-text-to-text row(s) from code to vision")
     for m in moved:
         print(f"    {m['name']}: by {m['source']}, was {m['state']}")
+    return moved
+
+
+def _route_unlaned() -> list[dict]:
+    """Queued rows no lane names get a lane or a recorded reason none applies. #2254."""
+    from harness import memory_store as ms, unlaned
+    store = ms.connect()
+    try:
+        moved = unlaned.apply(store)
+        store.commit()
+    finally:
+        store.close()
+    if moved:
+        print(f"  routed {len(moved)} queued row(s) no lane named")
+    for m in moved:
+        print(f"    {m['name']}: {m['lane'] or m['source']}")
     return moved
 
 
