@@ -1145,6 +1145,9 @@ def load_selected(args) -> list[Case]:
     shipped = Path(args.cases).resolve() == core.SHIPPED.resolve()
     local = Path(args.local_cases) if getattr(args, "local_cases", None) else core.local_root()
     loaded = core.load_suite(args.cases, local, args.modality) if shipped else core.load_cases(args.cases)
+    from harness import holdout
+    if getattr(args, "split", "all") not in (holdout.REAL, holdout.ALL_REAL):
+        loaded = [c for c in loaded if not holdout.separate(c)]
     return select_cases(loaded, args.modality)
 
 
@@ -1226,9 +1229,10 @@ def _parser():
                          "sample per prompt ranks noise; 3 is the usual "
                          "minimum for an image comparison you would act on. "
                          f"Default 1, or {ARM_REPEAT} when a candidate is a claude-code arm (context=)")
-    ap.add_argument("--split", choices=("all", "dev", "holdout"), default="all",
+    ap.add_argument("--split", choices=("all", "dev", "holdout", "real", "all+real"), default="all",
                     help="which side of the per-lane holdout split to run; the "
-                         "screen always runs dev (#479)")
+                         "screen always runs dev (#479); real is the code lane's real-work "
+                         "cases, a split of their own, left out of all; all+real is both (#2289)")
     ap.add_argument("--size", choices=("all", "small", "large"), default="all",
                     help="repo lane: only history tasks of this size stratum; small is the #888 "
                          "pilot cap the local models were sized for (#997)")
@@ -1282,6 +1286,8 @@ def _parser():
     ap.add_argument("--order", default=None, metavar="ORDER.JSON",
                     help="a JSON list of case ids to run first, in that order, each repeat a pass over them; "
                          "a paired measure writes it from the incumbent's draws (harness/weedout.py, #1439)")
+    ap.add_argument("--only", default=None, metavar="CASES.JSON",
+                    help="a JSON list of case ids: run just those of the split; an incumbent fill of a closed lane's unmeasured holdout cases (#2229)")
     ap.add_argument("--reuse", default=None, metavar="REUSE.JSON",
                     help="incumbent cells a paired measure takes from stored draws under the same "
                          "content identity; not run here, refused if the identity changed (#1094)")
@@ -1470,12 +1476,25 @@ def _plan(args) -> tuple[str, list, list]:
     side = "dev" if args.screen else (getattr(args, "split", "") or "all")
     chosen = fix_sized(screen_subset(sized(load_selected(args), args), args), args)
     pool = screen_pool(chosen) if args.screen else holdout.only(chosen, side)
+    pool = only_ids(pool, getattr(args, "only", None))
     ran = rows_per_case(pool, args.repeat)
     if ran != args.repeat:
         print(f"--repeat {args.repeat} ignored: {args.modality} is deterministic, so each case runs once and the "
               f"receipt says repeat {ran} (#1272)", file=sys.stderr)
         args.repeat = ran
     return side, chosen, ordered(expand_cases(pool, args.repeat), getattr(args, "order", None))
+
+
+def only_ids(cases: list[Case], path) -> list[Case]:
+    """The cases whose base id the --only file names; all of them with no file. #2229."""
+    if not path:
+        return cases
+    from harness import holdout
+    try:
+        ids = {str(c) for c in json.loads(Path(path).read_text(encoding="utf-8"))}
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"--only {path}: {exc}") from None
+    return [c for c in cases if holdout.base_id(c.id) in ids]
 
 
 def ordered(cases: list[Case], path) -> list[Case]:

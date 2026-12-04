@@ -77,6 +77,8 @@ def client(monkeypatch, tmp_path):
     srv = pytest.importorskip("harness.mcp_server", reason="needs the `mcp` group: uv run --group mcp pytest")
     from starlette.testclient import TestClient
     monkeypatch.setattr(sp, "cached", lambda: gather(tmp_path))
+    page = sp.page
+    monkeypatch.setattr(sp, "page", lambda r, now=None, extra="", token="": page(r, NOW if now is None else now, extra, token))
     app = srv.SERVER.streamable_http_app(transport_security=srv.transport_security("0.0.0.0", 8899), host="0.0.0.0")
     return TestClient(app)
 

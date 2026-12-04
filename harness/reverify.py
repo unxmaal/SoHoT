@@ -397,7 +397,7 @@ def plan(conn, *, now: float, facts: dict, lane: str = "", force: bool = False) 
     """Every participating lane with its triggers and why it would not be queued."""
     from harness import runs
     want = L.canonical(lane)
-    machines = runs.here(conn)
+    machines = runs.served_for(conn, runs.here(conn))
     current = versions_now(facts)
     out = []
     for name, item in served(conn).items():
@@ -668,6 +668,7 @@ def check(conn, *, now: float | None = None, facts: dict | None = None, lane: st
     from harness import memory_store as ms
     from harness import workqueue as wq
     now = time.time() if now is None else now
+    want = L.canonical(lane)
     facts = facts if facts is not None else ms.this_machine()
     if not dry_run:
         ms.remember_machine(conn, facts)
@@ -681,5 +682,7 @@ def check(conn, *, now: float | None = None, facts: dict | None = None, lane: st
         for entry in planned:
             if entry["triggers"] and not entry["skip"]:
                 queued.append(_queue(conn, entry, now, add or wq.add))
+    from harness import incumbent_fill
+    filled = incumbent_fill.check(conn, now=now, dry_run=dry_run, add=add, held=held is not None, lane=want)
     return {"settled": settled, "resumed": resumed, "planned": planned, "queued": queued, "dry_run": dry_run,
-            "held": hold.line(held, now) if held else ""}
+            "held": hold.line(held, now) if held else "", "filled": filled}

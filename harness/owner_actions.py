@@ -125,6 +125,11 @@ def _gate(r: dict, key: str) -> list[tuple[str, str]]:
     return [(g["lane"], f"{g['lane']} (power {g['power']:.2f})") for g in rows if _NAME.match(str(g.get("lane") or ""))]
 
 
+def _proposed(r: dict) -> list[tuple[str, str]]:
+    rows = ((r.get("stops") or {}).get("proposals") or {}).get("rows") or []
+    return [(x["source"], f"{x['lane']}: {x['source']}") for x in rows]
+
+
 def _closed_lanes(r: dict) -> list[tuple[str, str]]:
     return _gate(r, "closed")
 
@@ -211,6 +216,8 @@ ACTIONS = (
            ("owner-picks", "pick", "{}"), _picks, True, True, False),
     Action("incumbent_retry", "Retry incumbent", "queues a re-run of the down incumbent's lane now; a pass clears the block on the lane",
            ("reverify", "--lane", "{}", "--retry-incumbent"), _down_lanes),
+    Action("holdout_pr", "Draft the importer PR", "queues an agent that writes the case importer of a proposed holdout source and opens a "
+           "draft pull request; it never merges", ("holdout-sources", "--draft-pr", "{}"), _proposed),
 )
 BY_NAME = {a.name: a for a in ACTIONS}
 

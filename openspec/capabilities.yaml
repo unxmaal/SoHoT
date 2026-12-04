@@ -82,6 +82,8 @@ capabilities:
       - harness/lane_gate.py
       - harness/commands/lane_gate.py
       - harness/measure_slices.py
+      - harness/lane_bottleneck.py
+      - harness/commands/lane_bottleneck.py
 
   - name: screen
     summary: The rung between a ranked queue and a measurement, and the queue's ranking by what is worth learning.
@@ -99,6 +101,7 @@ capabilities:
       - harness/remote_code.py
       - harness/inspect.py
       - harness/screen_race.py
+      - harness/unlaned.py
 
   - name: fetch-weights
     summary: Fetching the weights a test is about to run, removing what no test is about to run, and what may be obtained or fit.
@@ -122,8 +125,12 @@ capabilities:
       - harness/worktrees.py
       - harness/commands/worktrees.py
       - harness/refetch.py
+      - harness/egress.py
       - harness/wip.py
       - harness/prefilter.py
+      - harness/public_prior.py
+      - harness/prior_replay.py
+      - harness/commands/prior_replay.py
 
   - name: discovery-sources
     summary: Feeds, registries, papers, posts and neighbours that propose candidates, techniques and benchmarks.
@@ -144,6 +151,7 @@ capabilities:
       - harness/coverage.py
       - harness/technique_triage.py
       - harness/candidates.py
+      - harness/labs.py
 
   - name: discovery-loop
     summary: The nightly sweep chaining the tiers, its heartbeat, its sweep check and where each proposal waits.
@@ -169,6 +177,7 @@ capabilities:
       - harness/reverify.py
       - harness/commands/reverify.py
       - harness/verify.py
+      - harness/incumbent_fill.py
 
   - name: coherence-audit
     summary: Terminal verdicts re-decided when they contradict themselves, the live store audit and the blame audit.
@@ -354,6 +363,10 @@ capabilities:
       - harness/holdout.py
       - harness/contamination.py
       - harness/commands/cases.py
+      - harness/holdout_sources.py
+      - harness/commands/holdout_sources.py
+      - harness/holdout_sample.py
+      - evals/split_agreement.py
 
   - name: repo-lane
     summary: The repo lane's executor, screen, report and routing, its SWE-bench calibration, and its gate on code adoption.

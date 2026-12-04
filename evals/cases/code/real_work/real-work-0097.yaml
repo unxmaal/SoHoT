@@ -1,0 +1,36 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0097
+modality: code
+prompt: "Apply this refactor to the module below and return the complete resulting code (every function\
+  \ in it). Move the literal 86400 into a module constant named `CACHE_TTL_S`. Behaviour must not change.\n\
+  \nCurrent code:\n\n```python\ndef needs_refresh(age_s, grace_s=0):\n    return age_s > 86400 + grace_s\n\
+  ```\n\nDiff to apply:\n\n```diff\n--- a/module.py\n+++ b/module.py\n@@ -1,2 +1,5 @@\n+CACHE_TTL_S =\
+  \ 86400\n+\n+\n def needs_refresh(age_s, grace_s=0):\n-    return age_s > 86400 + grace_s\n+    return\
+  \ age_s > CACHE_TTL_S + grace_s\n```"
+assert:
+  checks:
+  - needs_refresh(86400) == False
+  - needs_refresh(86401) == True
+  - needs_refresh(86395) == False
+  - needs_refresh(86400, 30) == False
+  - needs_refresh(86420, grace_s=30) == False
+  - needs_refresh(0) == False
+  - globals().get('CACHE_TTL_S') == 86400
+  - 86400 not in needs_refresh.__code__.co_consts
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '97'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: refactor-const
+  shape: refactor
+  origin: synthetic

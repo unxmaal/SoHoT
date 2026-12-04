@@ -444,7 +444,7 @@ def refresh_router(expect=(), run=None, wait=None) -> str:
 
 def download(repo: str, filename: str, hf_download=None, refresh=None,
              conn=None, origin: str = "") -> str:
-    from harness import download_state, downloads
+    from harness import download_state, downloads, egress
     if hf_download is None:
         from huggingface_hub import hf_hub_download
 
@@ -452,7 +452,7 @@ def download(repo: str, filename: str, hf_download=None, refresh=None,
             return hf_hub_download(repo_id=repo, filename=filename,
                                    local_dir=local_dir)
     models_dir().mkdir(parents=True, exist_ok=True)
-    with downloads.store(conn) as c:
+    with downloads.store(conn) as c, egress.watching(c, repo):
         rid = downloads.start(c, repo, downloads.GGUF, models_dir() / filename,
                               file=filename, origin=origin or downloads.FETCH, reason=download_state.REFETCH)
         try:

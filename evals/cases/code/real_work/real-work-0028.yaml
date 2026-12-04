@@ -1,0 +1,36 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0028
+modality: code
+prompt: "Here is a function from a project:\n\n```python\ndef page_bounds(page, size, total):\n    start\
+  \ = page * size\n    return start, start + size\n```\n\nPages are numbered from 1. Clamp the end to\
+  \ `total`. Raise ValueError when `page` or `size` is below 1 or the page starts past the end of the\
+  \ data (page 1 of an empty `total` is fine and returns `(0, 0)`).\n\nReturn the complete updated function\
+  \ and nothing else."
+assert:
+  checks:
+  - page_bounds(1, 20, 45) == (0, 20)
+  - page_bounds(2, 20, 45) == (20, 40)
+  - page_bounds(3, 20, 45) == (40, 45)
+  - 'raises(lambda: page_bounds(4, 20, 45), exc=ValueError)'
+  - page_bounds(1, 10, 0) == (0, 0)
+  - 'raises(lambda: page_bounds(2, 10, 10), exc=ValueError)'
+  - 'raises(lambda: page_bounds(0, 10, 30), exc=ValueError)'
+  - 'raises(lambda: page_bounds(2, 0, 30), exc=ValueError)'
+  - page_bounds(3, 10, 25) == (20, 25)
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '28'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: edit-page
+  shape: edit
+  origin: synthetic

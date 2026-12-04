@@ -1,0 +1,75 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0024
+modality: code
+prompt: "Write a Python function `summary_line(text)` that summarizes a unified `git diff`. Return a line\
+  \ like git's shortstat: `3 files changed, 10 insertions(+), 4 deletions(-)`. Use the singular for exactly\
+  \ one (`1 file changed, 1 insertion(+)`), leave out an insertions or deletions part that is zero, and\
+  \ count only lines inside hunks.\n\nExample input:\n\n```\ndiff --git a/pkg/config.py b/pkg/config.py\n\
+  index 1111111..2222222 100644\n--- a/pkg/config.py\n+++ b/pkg/config.py\n@@ -57,4 +24,4 @@ class Store:\n\
+  +x = 53\n     return a + b\n+        raise ValueError(x)\n+# note 99\n@@ -50,5 +26,5 @@ def merge(a,\
+  \ b):\n+-- drop table old_98;\n+    if x is None:\n+-- drop table old_84;\n+-- drop table old_21;\n\
+  +-- drop table old_3;\n@@ -30,3 +50,3 @@ def save(self, x):\n-class Cache:\n+        raise ValueError(x)\n\
+  -import os\ndiff --git a/src/app/store_old.py b/src/app/store.py\nsimilarity index 90%\nrename from\
+  \ src/app/store_old.py\nrename to src/app/store.py\nindex 1111111..2222222\n--- a/src/app/store_old.py\n\
+  +++ b/src/app/store.py\n@@ -18,6 +24,6 @@ def load(self):\n+class Cache:\n -- drop table old_97;\n+def\
+  \ merge(a, b):\n+x = 3\n+    return a + b\n+-- drop table old_16;\n@@ -48,3 +86,3 @@ def merge(a, b):\n\
+  -def load(a, b):\n         raise ValueError(x)\n-import os\n```\n\nFor that input it returns `'2 files\
+  \ changed, 14 insertions(+), 4 deletions(-)'`.\n\nReturn only the code."
+assert:
+  checks:
+  - summary_line('') == '0 files changed'
+  - summary_line('diff --git a/src/app/cache.py b/src/app/cache.py\nindex 1111111..2222222 100644\n---
+    a/src/app/cache.py\n+++ b/src/app/cache.py\n@@ -80,5 +34,5 @@ def merge(a, b):\n-        raise ValueError(x)\n         raise
+    ValueError(x)\n+    return a + b\n--- drop table old_21;\n+    return None\n@@ -12,3 +18,3 @@ class
+    Store:\n def load(a, b):\n+    return a + b\n--- drop table old_34;\n@@ -89,4 +57,4 @@ def save(self,
+    x):\n+x = 2\n class Store:\n+x = 60\n--- drop table old_64;\n') == '1 file changed, 5 insertions(+),
+    4 deletions(-)'
+  - summary_line('diff --git a/tests/test_main.py b/tests/test_main.py\nnew file mode 100644\nindex 0000000..1111111\n---
+    /dev/null\n+++ b/tests/test_main.py\n@@ -10,4 +59,4 @@\n+class Store:\n+# note 62\n+        raise
+    ValueError(x)\n+        raise ValueError(x)\n@@ -65,6 +29,6 @@ class Store:\n+import os\n+    return
+    a + b\n+def load(a, b):\n+# note 85\n+-- drop table old_24;\n+import os\ndiff --git a/src/app/store.py
+    b/src/app/store.py\ndeleted file mode 100644\nindex 1111111..0000000\n--- a/src/app/store.py\n+++
+    /dev/null\n@@ -63,2 +44,2 @@ def merge(a, b):\n-def merge(a, b):\n-    return None\n') == '2 files
+    changed, 10 insertions(+), 2 deletions(-)'
+  - 'summary_line(''diff --git a/src/app/cache.py b/src/app/cache.py\nindex 1111111..2222222 100644\n---
+    a/src/app/cache.py\n+++ b/src/app/cache.py\n@@ -78,3 +70,3 @@ class Store:\n # note 90\n-class Store:\n     return
+    a + b\ndiff --git a/scripts/run.sh b/scripts/run.sh\nindex 1111111..2222222 100644\n--- a/scripts/run.sh\n+++
+    b/scripts/run.sh\n@@ -56,3 +64,3 @@ def merge(a, b):\n+x = 53\n-        raise ValueError(x)\n-# note
+    52\n@@ -83,3 +76,3 @@ def save(self, x):\n+# note 75\n # note 70\n+-- drop table old_25;\n@@ -81,3
+    +8,3 @@ def save(self, x):\n     if x is None:\n+x = 32\n+    return None\ndiff --git a/src/lib/util_old.py
+    b/src/lib/util.py\nsimilarity index 90%\nrename from src/lib/util_old.py\nrename to src/lib/util.py\nindex
+    1111111..2222222\n--- a/src/lib/util_old.py\n+++ b/src/lib/util.py\n@@ -15,4 +61,4 @@ def load(self):\n+class
+    Store:\n+        raise ValueError(x)\n-    return None\n -- drop table old_58;\n@@ -74,6 +51,6 @@
+    def save(self, x):\n+    return a + b\n+import os\n-# note 67\n     return a + b\n import os\n class
+    Cache:\n'') == ''3 files changed, 9 insertions(+), 5 deletions(-)'''
+  - 'summary_line(''diff --git a/pkg/config.py b/pkg/config.py\nindex 1111111..2222222 100644\n--- a/pkg/config.py\n+++
+    b/pkg/config.py\n@@ -75,2 +14,2 @@\n -- drop table old_91;\n-import os\ndiff --git a/src/app/store.py
+    b/src/app/store.py\nindex 1111111..2222222 100644\n--- a/src/app/store.py\n+++ b/src/app/store.py\n@@
+    -9,4 +73,4 @@ def save(self, x):\n -- drop table old_94;\n-def merge(a, b):\n-        raise ValueError(x)\n+import
+    os\ndiff --git a/src/lib/util.py b/src/lib/util.py\nnew file mode 100644\nindex 0000000..1111111\n---
+    /dev/null\n+++ b/src/lib/util.py\n@@ -23,2 +26,2 @@ def load(self):\n+import os\n+def merge(a, b):\n@@
+    -61,6 +51,6 @@ def merge(a, b):\n+    if x is None:\n+# note 99\n+        raise ValueError(x)\n+class
+    Store:\n+    return None\n+        raise ValueError(x)\ndiff --git a/tests/test_main.py b/tests/test_main.py\nindex
+    1111111..2222222 100644\n--- a/tests/test_main.py\n+++ b/tests/test_main.py\n@@ -60,2 +9,2 @@\n-        raise
+    ValueError(x)\n-    if x is None:\n@@ -50,2 +75,2 @@ class Store:\n x = 57\n+    return None\n@@ -60,2
+    +14,2 @@ def merge(a, b):\n # note 72\n+class Cache:\ndiff --git a/docs/notes.txt b/docs/notes.txt\nnew
+    file mode 100644\nindex 0000000..1111111\n--- /dev/null\n+++ b/docs/notes.txt\n@@ -42,6 +90,6 @@ class
+    Store:\n+x = 89\n+import os\n+    if x is None:\n+import os\n+    if x is None:\n+        raise ValueError(x)\n'')
+    == ''5 files changed, 17 insertions(+), 5 deletions(-)'''
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '24'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: diff-stat
+  shape: diff
+  origin: synthetic

@@ -1,0 +1,83 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0068
+modality: code
+prompt: 'Write a Python function `read_access_log(text)` that summarizes an access log: `<ip> - - [<timestamp>]
+  "<METHOD> <path>" <status> <bytes> <seconds>`. Return `{"requests": n, "by_class": {"2xx": n, ...} (classes
+  that occur), "slowest": [path, seconds] of the slowest request (the first on a tie), or None for no
+  requests}`.
+
+
+  Example input:
+
+
+  ```
+
+  192.0.2.36 - - [2026-03-22T23:29:00Z] "GET /login" 200 6615 1.0
+
+  192.0.2.28 - - [2026-03-25T00:07:07Z] "GET /health" 200 8536 1.0
+
+  192.0.2.6 - - [2026-03-26T03:21:14Z] "POST /api/items/7" 301 1813 0.2
+
+  192.0.2.52 - - [2026-03-07T15:48:21Z] "GET /api/items" 500 5241 0.3
+
+  192.0.2.10 - - [2026-03-10T17:58:28Z] "GET /api/items" 204 4276 0.2
+
+  ```
+
+
+  For that input it returns `{''requests'': 5, ''by_class'': {''2xx'': 3, ''3xx'': 1, ''5xx'': 1}, ''slowest'':
+  [''/login'', 1.0]}`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - 'read_access_log('''') == {''requests'': 0, ''by_class'': {}, ''slowest'': None}'
+  - 'read_access_log(''192.0.2.32 - - [2026-03-17T11:23:00Z] "GET /api/items/7" 200 4696 0.8\n192.0.2.19
+    - - [2026-03-24T05:15:07Z] "GET /api/items/7" 404 2686 0.6\n192.0.2.43 - - [2026-03-05T19:23:14Z]
+    "GET /static/app.js" 204 1930 0.2\n192.0.2.46 - - [2026-03-22T06:28:21Z] "POST /login" 503 5573 0.3\n'')
+    == {''requests'': 4, ''by_class'': {''2xx'': 2, ''4xx'': 1, ''5xx'': 1}, ''slowest'': [''/api/items/7'',
+    0.8]}'
+  - 'read_access_log(''192.0.2.8 - - [2026-03-23T17:22:00Z] "GET /api/items/7" 200 1420 0.3\n192.0.2.20
+    - - [2026-03-22T13:48:07Z] "GET /login" 500 4909 0.1\n192.0.2.18 - - [2026-03-24T13:01:14Z] "POST
+    /api/items" 200 647 0.4\n192.0.2.12 - - [2026-03-24T01:50:21Z] "POST /api/items/7" 404 3947 0.7\n192.0.2.41
+    - - [2026-03-25T09:26:28Z] "GET /health" 204 6755 0.3\n192.0.2.47 - - [2026-03-22T13:32:35Z] "GET
+    /api/items/7" 503 3971 0.3\n192.0.2.27 - - [2026-03-14T11:40:42Z] "POST /static/app.js" 204 8697 1.3\n'')
+    == {''requests'': 7, ''by_class'': {''2xx'': 4, ''5xx'': 2, ''4xx'': 1}, ''slowest'': [''/static/app.js'',
+    1.3]}'
+  - 'read_access_log(''192.0.2.27 - - [2026-03-03T09:11:00Z] "GET /health" 200 482 0.5\n192.0.2.16 - -
+    [2026-03-05T13:57:07Z] "GET /login" 200 6746 0.5\n192.0.2.58 - - [2026-03-15T06:05:14Z] "POST /api/items"
+    503 8986 0.6\n192.0.2.13 - - [2026-03-17T08:45:21Z] "GET /static/app.js" 301 6315 0.3\n192.0.2.23
+    - - [2026-03-10T05:56:28Z] "GET /health" 200 8807 0.4\n192.0.2.47 - - [2026-03-08T15:00:35Z] "GET
+    /api/items" 301 6599 1.2\n192.0.2.11 - - [2026-03-15T14:35:42Z] "POST /health" 200 3253 1.2\n192.0.2.18
+    - - [2026-03-05T13:03:49Z] "POST /api/items/7" 200 5008 0.6\n192.0.2.37 - - [2026-03-22T09:21:56Z]
+    "GET /static/app.js" 503 1018 1.2\n192.0.2.34 - - [2026-03-26T17:50:03Z] "GET /health" 200 2815 0.9\n'')
+    == {''requests'': 10, ''by_class'': {''2xx'': 6, ''5xx'': 2, ''3xx'': 2}, ''slowest'': [''/api/items'',
+    1.2]}'
+  - 'read_access_log(''192.0.2.13 - - [2026-03-24T14:37:00Z] "POST /api/items/7" 204 2434 0.5\n192.0.2.29
+    - - [2026-03-08T20:17:07Z] "GET /login" 500 2880 0.6\n192.0.2.19 - - [2026-03-14T20:54:14Z] "POST
+    /api/items" 204 8057 0.3\n192.0.2.30 - - [2026-03-13T02:49:21Z] "POST /api/items/7" 500 6516 0.5\n192.0.2.39
+    - - [2026-03-26T21:34:28Z] "POST /api/items" 301 341 0.9\n192.0.2.40 - - [2026-03-22T10:33:35Z] "GET
+    /static/app.js" 200 7650 0.2\n192.0.2.3 - - [2026-03-24T09:17:42Z] "GET /static/app.js" 404 667 1.3\n192.0.2.18
+    - - [2026-03-16T19:37:49Z] "GET /login" 200 2328 1.1\n192.0.2.28 - - [2026-03-26T16:04:56Z] "GET /api/items/7"
+    503 3164 0.9\n192.0.2.1 - - [2026-03-01T03:00:03Z] "POST /api/items/7" 200 8311 0.5\n192.0.2.38 -
+    - [2026-03-11T05:39:10Z] "GET /health" 404 3870 1.5\n192.0.2.23 - - [2026-03-13T10:04:17Z] "GET /login"
+    503 342 1.5\n192.0.2.47 - - [2026-03-27T08:43:24Z] "GET /api/items/7" 200 3737 0.5\n'') == {''requests'':
+    13, ''by_class'': {''2xx'': 6, ''5xx'': 4, ''3xx'': 1, ''4xx'': 2}, ''slowest'': [''/health'', 1.5]}'
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '68'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: log-access
+  shape: log
+  origin: synthetic

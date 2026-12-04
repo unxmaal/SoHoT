@@ -1,0 +1,43 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0077
+modality: code
+prompt: "Apply this refactor to the module below and return the complete resulting code (every function\
+  \ in it). Replace the if/elif chain with a module-level dict named `OPS` keyed by operation name. Behaviour\
+  \ must not change.\n\nCurrent code:\n\n```python\ndef calc(op, a, b):\n    if op == \"add\":\n     \
+  \   return a + b\n    elif op == \"sub\":\n        return a - b\n    elif op == \"mul\":\n        return\
+  \ a * b\n    elif op == \"max\":\n        return max(a, b)\n    raise ValueError(f\"unknown op {op}\"\
+  )\n```\n\nDiff to apply:\n\n```diff\n--- a/module.py\n+++ b/module.py\n@@ -1,10 +1,12 @@\n+OPS = {\n\
+  +    \"add\": lambda a, b: a + b,\n+    \"sub\": lambda a, b: a - b,\n+    \"mul\": lambda a, b: a *\
+  \ b,\n+    \"max\": max,\n+}\n+\n+\n def calc(op, a, b):\n-    if op == \"add\":\n-        return a\
+  \ + b\n-    elif op == \"sub\":\n-        return a - b\n-    elif op == \"mul\":\n-        return a\
+  \ * b\n-    elif op == \"max\":\n-        return max(a, b)\n-    raise ValueError(f\"unknown op {op}\"\
+  )\n+    if op not in OPS:\n+        raise ValueError(f\"unknown op {op}\")\n+    return OPS[op](a, b)\n\
+  ```"
+assert:
+  checks:
+  - calc('add', 2, 3) == 5
+  - calc('sub', 2, 3) == -1
+  - calc('mul', 4, 5) == 20
+  - calc('max', 4, 9) == 9
+  - calc('max', 9, 4) == 9
+  - 'raises(lambda: calc(''div'', 1, 2), exc=ValueError)'
+  - 'raises(lambda: calc('''', 1, 1), exc=ValueError)'
+  - isinstance(globals().get('OPS'), dict)
+  - set(globals().get('OPS', {})) == {'add', 'sub', 'mul', 'max'}
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '77'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: refactor-table
+  shape: refactor
+  origin: synthetic

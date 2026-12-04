@@ -155,6 +155,8 @@ DEFAULT_SOURCES = [
     # Practitioners' posts: prompt and process techniques appear here before any paper. #993.
     Source("simonwillison-entries", kind="techniques", url="https://simonwillison.net/atom/entries/",
            lane="all", note="techniques: each post is triaged for a prompt technique a lane can measure"),
+    Source("top-labs", kind="labs", url="https://huggingface.co/api/models", lane="all",
+           note="models: each top lab's newest base releases, read directly so a real contender is not left to a popularity feed (#2287)"),
     Source("diffusers-releases", kind="releases",
            url="https://github.com/huggingface/diffusers/releases.atom",
            lane="video", reaches=("video", "image"),

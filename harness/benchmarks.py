@@ -219,6 +219,8 @@ def _read_gh(lane: str, get) -> list[Benchmark]:
 def sweep(conn, lanes=None, get=None, now: float | None = None,
           force: bool = False) -> list[Benchmark]:
     """Read each lane's registries once per discovery interval and record every source found."""
+    import httpx
+
     from harness import memory_store as ms
     from harness.ratelimit import RateLimited
     get = get or _get_json
@@ -234,7 +236,8 @@ def sweep(conn, lanes=None, get=None, now: float | None = None,
                 continue
             try:
                 found = read(lane, get)
-            except RateLimited as exc:
+            except (RateLimited, OSError, httpx.TransportError) as exc:
+                # An upstream that did not answer in time is read again next sweep, as one that asked us to wait. #2272.
                 ms.record_source(conn, name, kind=KIND, deferred=True, error=str(exc), at=now)
                 continue
             except Exception as exc:  # noqa: BLE001

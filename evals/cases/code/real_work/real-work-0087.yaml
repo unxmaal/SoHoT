@@ -1,0 +1,36 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0087
+modality: code
+prompt: "Apply this refactor to the module below and return the complete resulting code (every function\
+  \ in it). Inline the helper `_plus_vat` into its one caller and delete it. Behaviour must not change.\n\
+  \nCurrent code:\n\n```python\ndef _plus_vat(amount):\n    return amount + amount * 25 // 100\n\n\ndef\
+  \ bill_cents(prices):\n    return sum(_plus_vat(p) for p in prices if p > 0)\n```\n\nDiff to apply:\n\
+  \n```diff\n--- a/module.py\n+++ b/module.py\n@@ -1,6 +1,2 @@\n-def _plus_vat(amount):\n-    return amount\
+  \ + amount * 25 // 100\n-\n-\n def bill_cents(prices):\n-    return sum(_plus_vat(p) for p in prices\
+  \ if p > 0)\n+    return sum(p + p * 25 // 100 for p in prices if p > 0)\n```"
+assert:
+  checks:
+  - bill_cents([100, 250, -5, 0]) == 437
+  - bill_cents([]) == 0
+  - bill_cents([7, 9, 11]) == 32
+  - bill_cents([1000]) == 1250
+  - bill_cents([3, -3, 33]) == 44
+  - '''_plus_vat'' not in globals()'
+  - '''_plus_vat'' not in bill_cents.__code__.co_names'
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '87'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: refactor-inline
+  shape: refactor
+  origin: synthetic
