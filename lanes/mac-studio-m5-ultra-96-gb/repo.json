@@ -706,8 +706,8 @@
   },
   {
    "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
-   "decided_at": "2026-12-01T20:00:50Z",
-   "detail": "fits: MLX-native, smallest variant model.safetensors: 2.1 GiB of 1 weight file",
+   "decided_at": "2026-12-04T03:26:54Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
     "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
@@ -738,18 +738,18 @@
    },
    "outcome": "queued",
    "proposal": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
-   "reason": "candidate",
+   "reason": "limit",
    "receipt_key": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "inspect",
+   "tier": "fetch",
    "until": ""
   },
   {
    "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit,temperature=0",
-   "decided_at": "2026-12-01T20:00:50Z",
-   "detail": "fits: MLX-native, smallest variant model.safetensors: 2.1 GiB of 1 weight file",
+   "decided_at": "2026-12-04T03:26:54Z",
+   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
     "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
@@ -780,12 +780,12 @@
    },
    "outcome": "queued",
    "proposal": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
-   "reason": "candidate",
+   "reason": "limit",
    "receipt_key": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "inspect",
+   "tier": "fetch",
    "until": ""
   }
  ],
@@ -4150,7 +4150,7 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-12-01T21:01:11Z",
+ "generated_at": "2026-12-04T04:09:43Z",
  "knobs": [
   {
    "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
