@@ -1667,21 +1667,6 @@
    "until": "limit:screen_cases>6"
   },
   {
-   "candidate": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
-   "decided_at": "2026-11-27T19:43:01Z",
-   "detail": "the screen exited 75 || paused on request, 4 case(s) left",
-   "exam": null,
-   "outcome": "broken",
-   "proposal": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
-   "reason": "candidate",
-   "receipt_key": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
-   "run_id": null,
-   "serves": false,
-   "status": "rejected",
-   "tier": "screen",
-   "until": ""
-  },
-  {
    "candidate": "ddalcu/Qwen3.8-27B-MLX-Serve-4bit",
    "decided_at": "2026-11-28T09:27:46Z",
    "detail": "extract: held for confirmation: no case outside the holdout ran, so the incumbent serves until a night run of the dev cases confirms it (beats mlx-community/Qwen2.5-7B-Instruct-4bit on the lane's metr",
@@ -2433,36 +2418,6 @@
    "status": "rejected",
    "tier": "screen",
    "until": "version:llama.cpp>11960"
-  },
-  {
-   "candidate": "llamacpp:acervo-extractor-qwen3.5-9b-Q4_K_M",
-   "decided_at": "2026-11-27T19:43:01Z",
-   "detail": "the screen exited 75 || paused on request, 4 case(s) left",
-   "exam": null,
-   "outcome": "broken",
-   "proposal": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
-   "reason": "candidate",
-   "receipt_key": "llamacpp:acervo-extractor-qwen3.5-9b-Q4_K_M",
-   "run_id": null,
-   "serves": false,
-   "status": "rejected",
-   "tier": "screen",
-   "until": ""
-  },
-  {
-   "candidate": "llamacpp:acervo-extractor-qwen3.5-9b-Q4_K_M,temperature=0",
-   "decided_at": "2026-11-27T19:43:01Z",
-   "detail": "the screen exited 75 || paused on request, 4 case(s) left",
-   "exam": null,
-   "outcome": "broken",
-   "proposal": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
-   "reason": "candidate",
-   "receipt_key": "llamacpp:acervo-extractor-qwen3.5-9b-Q4_K_M",
-   "run_id": null,
-   "serves": false,
-   "status": "rejected",
-   "tier": "screen",
-   "until": ""
   },
   {
    "candidate": "llamacpp:dspark-DeepSeek-V4-Flash-Vision-Exp-BF16",
@@ -8479,6 +8434,21 @@
    "until": ""
   },
   {
+   "candidate": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
+   "decided_at": "2026-12-04T20:02:44Z",
+   "detail": "prefilter: prior: size: 9B is 0.26x the incumbent's 35B, and none of 9 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
+   "reason": "candidate",
+   "receipt_key": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
    "candidate": "google/gemma-4-31B-it-qat-w4a16-ct",
    "decided_at": "2026-12-03T23:30:49Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:google/gemma-4-31B-it-qat-w4a16-ct",
@@ -8722,6 +8692,36 @@
    "proposal": "Jackrong/Qwopus3.6-27B-Coder-MTP-GGUF",
    "reason": "limit",
    "receipt_key": "llamacpp:Qwopus3.6-27B-Coder-MTP-Q4_K_M",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "llamacpp:acervo-extractor-qwen3.5-9b-Q4_K_M",
+   "decided_at": "2026-12-04T20:02:44Z",
+   "detail": "prefilter: prior: size: 9B is 0.26x the incumbent's 35B, and none of 9 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
+   "reason": "candidate",
+   "receipt_key": "llamacpp:acervo-extractor-qwen3.5-9b-Q4_K_M",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "llamacpp:acervo-extractor-qwen3.5-9b-Q4_K_M,temperature=0",
+   "decided_at": "2026-12-04T20:02:44Z",
+   "detail": "prefilter: prior: size: 9B is 0.26x the incumbent's 35B, and none of 9 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
+   "reason": "candidate",
+   "receipt_key": "llamacpp:acervo-extractor-qwen3.5-9b-Q4_K_M",
    "run_id": null,
    "serves": false,
    "status": "pending",
@@ -28016,7 +28016,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-04T17:12:42Z",
+ "generated_at": "2026-12-04T20:04:45Z",
  "knobs": [],
  "lane": {
   "cases": 2851,
