@@ -81,7 +81,8 @@ def test_an_outage_that_ends_inside_the_hold_posts_nothing_and_joins_the_digest(
     _fire("queue-stale", "queue_moves", "nothing has run", T)
     end = _fire(monitor.RECOVERED, "queue_moves", "moving", T + 1200)
     assert end["webhook"] == "its start never reached Discord" and _said() == []
-    assert [h["note"] for h in ap.load()[ap.DIGEST] if "back before the hold" in h["note"]] == ["queue was down 20m, back before the hold"]
+    assert [h["note"] for h in ap.load()[ap.DIGEST] if h["brief"]] == ["queue was down 20m, back before the hold"]
+    assert "brief outages: queue was down 20m, back before the hold" in ap.digest_line(ap.load()[ap.DIGEST], T + 7200)
     _due(T + 3600)
     assert not [x for x in _said() if "not working" in x or "working again" in x]
 

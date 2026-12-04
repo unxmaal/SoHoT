@@ -150,21 +150,38 @@ def _tip_red() -> Path:
     return wq.root() / "deploy-tip-red"
 
 
+def _tip_cleared() -> Path:
+    return wq.root() / "deploy-tip-cleared"
+
+
 def tip_mark() -> dict | None:
-    """{sha, why, since}: main's newest commit has had no passing result since `since`, as deploy.poll last judged it. #2310."""
+    """{sha, why, since}: main's newest commit has had no passing result since `since`, as deploy.poll last judged it; None when poll left no mark, DeployError when the mark is unreadable. #2310."""
     import json
+    if not _tip_red().exists():
+        return None
     try:
         got = json.loads(_tip_red().read_text(encoding="utf-8"))
         return {"sha": str(got["sha"]), "why": str(got["why"]), "since": float(got["since"])}
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise DeployError(f"the tip mark {_tip_red()} is unreadable: {exc}") from exc
 
 
 def _tip_mark_set(sha: str, why: str, now: float) -> None:
     """Record the refusal; `since` stays the first refusal of this unbroken run, whichever commit is newest."""
     import json
-    old = tip_mark()
-    _tip_red().write_text(json.dumps({"sha": sha, "why": why[:400], "since": old["since"] if old else now}), encoding="utf-8")
+    with atomic_file.lock(_tip_red().with_suffix(".lock")):
+        try:
+            since = tip_mark()["since"]
+        except (TypeError, DeployError):
+            since = now
+        _tip_red().write_text(json.dumps({"sha": sha, "why": why[:400], "since": since}), encoding="utf-8")
+
+
+def _tip_clear(now: float) -> None:
+    """A tip that passed: drop the refusal and note when, so the not-serving clock starts no earlier. #2313."""
+    with atomic_file.lock(_tip_red().with_suffix(".lock")):
+        _tip_red().unlink(missing_ok=True)
+    _tip_cleared().write_text(str(now), encoding="utf-8")
 
 
 def served_records(home=None) -> list[dict]:
@@ -188,16 +205,17 @@ def main_history(src, since: float) -> list[dict]:
 
 
 def unserved_mark(conn, src=None) -> dict | None:
-    """{sha, since}: main's tip passed the gate (no tip_mark), yet no release serves it; `since` is when main moved. #2313."""
+    """{sha, since}: main's tip passed the gate (no tip_mark), yet no release serves it. `since` is when the oldest main commit
+    no release holds merged, or when the tip last passed if later, so a stream of merges that never deploys keeps one clock. #2313."""
     src = Path(src) if src is not None else paths.deploy_checkout()
     if src is None or not (src / ".git").exists() or paused() or tip_mark() is not None:
         return None
-    try:
-        tip = _git(src, "rev-parse", "origin/main")
-        moved = float(_git(src, "show", "-s", "--format=%ct", tip))
-        return None if serves(conn, tip) else {"sha": tip, "since": moved}
-    except (DeployError, ValueError):
+    tip = _git(src, "rev-parse", "origin/main")
+    if serves(conn, tip):
         return None
+    oldest = newer(src, tip, head_of(src))[-1]
+    passed = float(_tip_cleared().read_text(encoding="utf-8")) if _tip_cleared().exists() else 0.0
+    return {"sha": tip, "since": max(float(_git(src, "show", "-s", "--format=%ct", oldest)), passed)}
 
 
 def _wait_alerted() -> Path:
@@ -489,7 +507,7 @@ def _queue(conn, now, *, src, sha: str, force: bool, green, environ) -> dict:
             more = f"; nor did the {len(wants) - 1} older main commit(s) since live {deployed[:12]}" if len(wants) > 1 else ""
             _tip_mark_set(wants[0], refused[0], time.time() if now is None else now)
             return {"queued": None, "why": refused[0] + more, "superseded": []}
-        _tip_red().unlink(missing_ok=True)
+        _tip_clear(time.time() if now is None else now)
         superseded = [wq.label(r["id"]) for r in c.execute(
             "SELECT id FROM jobs WHERE kind = ? AND state = ? AND output != ?", (KIND, wq.PENDING, want)).fetchall()
             if js.move(c, r["id"], wq.PENDING, wq.CANCELLED, js.SUPERSEDED, f"{SUPERSEDED}{want[:12]}",

@@ -18,7 +18,9 @@ REPO = HERE.parent.parent
 PIN_FILE = HERE / "mutation_survivors.json"
 
 MODULES = {
-    "harness/alert_policy.py": ["tests/test_alert_policy_2310.py"],
+    "harness/alert_policy.py": ["tests/test_alert_policy_2310.py", "tests/test_alert_policy_2313.py"],
+    "harness/deploy.py": ["tests/test_alert_policy_2310.py", "tests/test_alert_policy_2313.py", "tests/test_deploy_1506.py", "tests/test_deploy_fast_1684.py", "tests/test_deploy_guard_1802.py", "tests/test_deploy_newest_1702.py"],
+    "harness/needs_you.py": ["tests/test_alert_policy_2310.py", "tests/test_alert_policy_2313.py", "tests/test_needs_you_2134.py", "tests/test_needs_you_deploy_2153.py", "tests/test_needs_you_live_2143.py", "tests/test_stop_close_2274.py"],
     "harness/memory_store/transitions.py": [
         "tests/test_store_state.py", "tests/test_store_retest.py", "tests/test_harness_store_retraction.py",
         "tests/test_store_retract_screens.py", "tests/test_harness_memory_store.py",
@@ -87,7 +89,8 @@ MODULES = {
 # a constant or a type only, too slow, or crashes the forkserver (#596; test_mlx_backlog imports mlx, whose Metal
 # thread segfaults a forked worker). A new importer goes in one or the other (#840).
 LEFT_OUT = {
-    "harness/alert_policy.py": ("test_alert_policy_2313.py",),
+    "harness/needs_you.py": ("test_dead_feeds_2227.py", "test_holdout_night_2257.py", "test_incumbent_block_2168.py", "test_incumbent_down_2157.py", "test_item_overrun_2273.py", "test_monit_reconcile_2150.py", "test_needs_you_owner_2188.py", "test_owner_picks_2183.py"),
+    "harness/deploy.py": ("test_benchmark_hold_1564.py", "test_claimed_not_started_1895.py", "test_deploy_abandoned_1971.py", "test_deploy_crash_1752.py", "test_deploy_hold_1675.py", "test_deploy_hold_1805.py", "test_deploy_lifecycle_1731.py", "test_deploy_quiesce_1795.py", "test_deploy_reimport_2194.py", "test_deploy_release_switch_1786.py", "test_deploy_resume_1753.py", "test_deploy_rollback_raised_1916.py", "test_deploy_rollback_retry_1913.py", "test_deploy_store_ahead_1841.py", "test_deploy_store_ahead_auto_1879.py", "test_deploy_switch_crash_1610.py", "test_deploy_switch_lock_1515.py", "test_deploy_wait_1672.py", "test_disk_fill_2011.py", "test_disk_pause_2066.py", "test_ef_inventory_1783.py", "test_gguf_aux_1674.py", "test_job_state_1728.py", "test_lifecycle_stateful_1766.py", "test_machine_scope_1769.py", "test_measure_slices_2111.py", "test_merge_gate_2110.py", "test_needs_you_deploy_2153.py", "test_needs_you_owner_2188.py", "test_node_deploy_1692.py", "test_node_drain_1815.py", "test_node_install_2022.py", "test_node_role_1707.py", "test_node_verify_1791.py", "test_old_release_procs_1959.py", "test_owner_buttons_2138.py", "test_prune_live_1523.py", "test_queue_pause_who_2064.py", "test_smoke_introduced_1608.py", "test_smoke_verdict_1790.py", "test_store_down_refuse_1648.py", "test_store_home_1935.py", "test_store_postgres_1507.py", "test_sweep_spend_2083.py", "test_tcc_probe_1516.py"),
     "harness/memory_store/transitions.py": ("test_blame_audit.py", "test_live_audit.py", "test_lane_too_small_1049.py",
                                             "test_lane_until_1053.py", "test_loop_revisit_1055.py",
                                             "test_revisit_tier_1060.py", "test_revisitable_after_deploy_1361.py",

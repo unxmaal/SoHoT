@@ -83,12 +83,17 @@ def save(state: dict, home: Path | None = None) -> None:
     atomic_file.replace(tmp, path)
 
 
+def locked(home: Path | None = None):
+    """The lock to hold across a load..save of the state: two passes at once otherwise drop each other's entries."""
+    return atomic_file.lock(state_path(home).with_name(STATE + ".lock"))
+
+
 def _clock(t: float) -> str:
     return time.strftime("%m-%d %H:%M", time.localtime(t))
 
 
-def _held(state: dict, entry: dict, note: str) -> None:
-    state[DIGEST].append({"at": entry["at"], "kind": entry["kind"], "service": entry["service"], "note": note})
+def _held(state: dict, entry: dict, note: str, brief: bool = False) -> None:
+    state[DIGEST].append({"at": entry["at"], "kind": entry["kind"], "service": entry["service"], "note": note, "brief": brief})
     del state[DIGEST][:-DIGEST_KEEP]
 
 
@@ -123,7 +128,7 @@ def end(state: dict, service: str, now: float) -> str:
     if o.get("posted"):
         return f"SoHoT is working again: {o['what']}, after {_lasted(o, now)}"
     _held(state, {"at": now, "kind": o["kind"], "service": service},
-          f"{o['what']} was down {_lasted(o, now)}, back before the hold")
+          f"{o['what']} was down {_lasted(o, now)}, back before the hold", brief=True)
     return ""
 
 
@@ -159,7 +164,7 @@ def tick(state: dict, open_alerts: list[dict], now: float, *, complete: bool = T
 def digest_line(held: list[dict], now: float) -> str:
     """One line for what the policy held back: counts by kind, and each outage that ended before its hold."""
     counts = Counter(f"{h['kind']} {h['service']}" if h["kind"] == "service" else h["kind"] for h in held)
-    blips = [h["note"] for h in held if h.get("note") and "back before the hold" in h["note"]]
+    blips = [h["note"] for h in held if h.get("brief")]
     said = ", ".join(f"{k} x{n}" for k, n in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
     tail = f"; brief outages: {'; '.join(blips[:5])}" if blips else ""
     return f"SoHoT digest to {_clock(now)}: {len(held)} alert(s) held back, none an outage lasting {heartbeat.ago(HOLD_S)}: {said}{tail}"

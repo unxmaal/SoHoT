@@ -591,13 +591,14 @@ def alert(kind: str, environ=None, *, notify=None, send=None, pause=None, measur
                     f"{DISK_PAUSE_GIB + DISK_RESUME_GIB} GiB free, and a deploy still runs")
     entry["message"] = message
     entry["desktop"] = notify(TITLE, entry["message"])
-    state, text = alert_policy.load(home), ""
-    if kind == RECOVERED:
-        text = alert_policy.end(state, service, entry["at"]) if "held" not in entry else ""
-        entry["policy"] = "recovery posted" if text else entry.get("held") or "its start never reached Discord"
-    else:
-        entry["policy"] = alert_policy.begin(state, entry, _since(kind, environ, entry["at"]))
-    alert_policy.save(state, home)
+    with alert_policy.locked(home):
+        state, text = alert_policy.load(home), ""
+        if kind == RECOVERED:
+            text = alert_policy.end(state, service, entry["at"]) if "held" not in entry else ""
+            entry["policy"] = "recovery posted" if text else entry.get("held") or "its start never reached Discord"
+        else:
+            entry["policy"] = alert_policy.begin(state, entry, _since(kind, environ, entry["at"]))
+        alert_policy.save(state, home)
     entry["webhook"] = publish(text, home, send=send, clock=clock)["webhook"] if text else entry["policy"]
     record(entry, home)
     _bound(kind, f"monit {service}: {desc}")
@@ -608,11 +609,12 @@ def alert(kind: str, environ=None, *, notify=None, send=None, pause=None, measur
                  "webhook": "held: the line joins the disk outage's post"}
         record(after, home)
         entry["du"] = line
-        later = alert_policy.load(home)
-        if service in later[alert_policy.OPEN]:
-            o = later[alert_policy.OPEN][service]
-            o["text"] = f"{o['text']}; {line}"[:alert_policy.TEXT_CHARS * 2]
-            alert_policy.save(later, home)
+        with alert_policy.locked(home):
+            later = alert_policy.load(home)
+            if service in later[alert_policy.OPEN]:
+                o = later[alert_policy.OPEN][service]
+                o["text"] = f"{o['text']}; {line}"[:alert_policy.TEXT_CHARS * 2]
+                alert_policy.save(later, home)
     return entry
 
 
@@ -642,14 +644,15 @@ def publish(text: str, home: Path | None = None, send=None, clock=time.time) -> 
 
 def govern(open_alerts: list[dict], now: float, *, complete: bool = True, home: Path | None = None, send=None) -> list[dict]:
     """The Discord posts due at `now` for the alerts open in the log: starts held long enough, reminders, recoveries, the digest."""
-    state = alert_policy.load(home)
-    held = [o for o in state[alert_policy.OPEN].values() if not o.get("posted")]
-    texts = alert_policy.tick(state, open_alerts, now, complete=complete)
-    if held:
-        from harness import cuts
-        cuts.cut("harness/alert_policy.py:HOLD_S", f"{len(held)} outage(s) held back from Discord until they last "
-                 f"{alert_policy.HOLD_S:g} s", kept=len(texts), dropped=len(held))
-    alert_policy.save(state, home)
+    with alert_policy.locked(home):
+        state = alert_policy.load(home)
+        held = [o for o in state[alert_policy.OPEN].values() if not o.get("posted")]
+        texts = alert_policy.tick(state, open_alerts, now, complete=complete)
+        if held:
+            from harness import cuts
+            cuts.cut("harness/alert_policy.py:HOLD_S", f"{len(held)} outage(s) held back from Discord until they last "
+                     f"{alert_policy.HOLD_S:g} s", kept=len(texts), dropped=len(held))
+        alert_policy.save(state, home)
     return [publish(t, home, send=send, clock=lambda: now) for t in texts]
 
 
