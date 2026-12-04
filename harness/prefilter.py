@@ -22,7 +22,7 @@ def _stored_size(conn):
     return size
 
 
-def _why(conn, row: dict, standing, sizer, evidence=None, overridden=None) -> tuple[str, str] | None:
+def _why(conn, row: dict, standing, sizer, evidence=None, overridden=None, most: float | None = None) -> tuple[str, str] | None:
     """(kind, why) `row` is not testable here, or None; the first of runner, load, dependencies, refetch, family, prior."""
     from harness import fetching, memory, methods, refetch
     gap = fetching.runnable_gap(conn, row)
@@ -32,7 +32,7 @@ def _why(conn, row: dict, standing, sizer, evidence=None, overridden=None) -> tu
     lane = row.get("lane") or ""
     target = methods.weights_of(row["name"]) if methods.is_method(row["name"]) else name
     need = int(row.get("size_bytes") or 0) / fetching.GIB
-    most = memory.standing_gb() + memory.pinned_gb()
+    most = memory.standing_gb() + memory.pinned_gb() if most is None else most
     if need > most + 1e-9:
         return WINDOW, (f"{target} needs {need:.1f} GiB, more than the {max(most, 0.0):.1f} GiB a load can get here "
                         f"with the interactive server's pinned models released")
@@ -77,15 +77,18 @@ def split(conn, rows: list[dict], *, standing=None, overridden=None) -> tuple[li
     if standing is None:
         from harness import family
         standing = family.standing(conn)
+    from harness import memory, screen
     sizer = _stored_size(conn)
     evidence = _evidence(conn, rows)
     kept, held = [], {}
-    for r in rows:
-        got = _why(conn, r, standing, sizer, evidence, overridden)
-        if got:
-            held[r["name"]] = got
-        else:
-            kept.append(r)
+    with screen.cases_held():
+        most = memory.standing_gb() + memory.pinned_gb()
+        for r in rows:
+            got = _why(conn, r, standing, sizer, evidence, overridden, most)
+            if got:
+                held[r["name"]] = got
+            else:
+                kept.append(r)
     return kept, held
 
 

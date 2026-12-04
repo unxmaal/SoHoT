@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Callable
 
 from harness import env
+from harness import store as _store
 
 Argv = Callable[[str, Path, dict], list[str]]
 
@@ -247,6 +248,7 @@ def _mflux_repos(binary: str, entry_points: str, _mtime_ns: int) -> tuple[str, .
     return tuple(sorted({repo for path in sorted(family.rglob("*.py")) for repo in _repo_constants(path)}))
 
 
+@_store.scoped("engines.audio_root")
 def audio_root() -> Path | None:
     """The site-packages of the mlx-audio pin the tts server runs, in uv's cache; None when none is unpacked. #2012."""
     import os

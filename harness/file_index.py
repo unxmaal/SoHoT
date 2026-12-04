@@ -33,3 +33,20 @@ def write(name: str, version: int, entries: dict) -> bool:
     except OSError:
         return False
     return True
+
+
+def part_name(name: str, key: str) -> str:
+    import hashlib
+    return f"{name}.d/{hashlib.sha1(key.encode()).hexdigest()[:24]}"
+
+
+def prune_parts(name: str, older_than_s: float) -> None:
+    """Drop the parts of `name` not rewritten for `older_than_s`; an index of one file each never loses a live one to it."""
+    import time
+    here = file_for(f"{name}.d/x").parent
+    try:
+        stale = [p for p in here.iterdir() if p.stat().st_mtime < time.time() - older_than_s]
+    except OSError:
+        return
+    for p in stale:
+        p.unlink(missing_ok=True)
