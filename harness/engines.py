@@ -357,6 +357,9 @@ _H3_OPTIONS = {"steps", "layers", "reuse", "width", "height", "ssd_streaming"}
 # twelve minutes later and an eval case that asked for 8 fails its own
 # assertion. Below 5 it refuses outright (h3.c:514). Say so before the run.
 H3_MIN_FRAMES = 22
+#: h3 renders 5 + 17k frames and rounds any other request up to the next such count (h3_host.c). #2223.
+H3_FRAME_STEP = 17
+H3_FRAME_BASE = 5
 H3_FPS = 24
 #: Denoising passes when neither the spec nor the case names them; h3.c alone runs 20. #735.
 H3_STEPS = 4
@@ -405,6 +408,10 @@ def _h3(spec: str, model: str, options: dict) -> Engine:
         requested = p.get("frames")
         if requested is None and p.get("seconds") is not None:
             requested = int(p["seconds"]) * H3_FPS
+        if requested is not None and (int(requested) - H3_FRAME_BASE) % H3_FRAME_STEP and int(requested) >= H3_MIN_FRAMES:
+            raise ValueError(
+                f"h3: it renders {H3_FRAME_BASE} + {H3_FRAME_STEP}k frames (22, 39, 56, ...) and rounds up, "
+                f"asked for {requested}; the clip would arrive longer than requested.")
         if requested is not None and int(requested) < H3_MIN_FRAMES:
             from harness import cuts
             cuts.cut("harness/engines.py:H3_MIN_FRAMES", "h3: a clip under the minimum frames refused", kept=0, dropped=1)

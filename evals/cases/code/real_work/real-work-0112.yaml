@@ -1,0 +1,33 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0112
+modality: code
+prompt: "Apply this refactor to the module below and return the complete resulting code (every function\
+  \ in it). Add type hints to the signature, with no other change. Behaviour must not change.\n\nCurrent\
+  \ code:\n\n```python\ndef count_hits(ids, sep=','):\n    return sep.join(str(i) for i in ids)\n```\n\
+  \nDiff to apply:\n\n```diff\n--- a/module.py\n+++ b/module.py\n@@ -1,2 +1,2 @@\n-def count_hits(ids,\
+  \ sep=','):\n+def count_hits(ids: list[int], sep: str = ',') -> str:\n     return sep.join(str(i) for\
+  \ i in ids)\n```"
+assert:
+  checks:
+  - count_hits([1, 2, 3]) == '1,2,3'
+  - count_hits([7], sep='-') == '7'
+  - count_hits([]) == ''
+  - count_hits([10, 20], ' ') == '10 20'
+  - 'count_hits.__annotations__ == {''ids'': list[int], ''sep'': str, ''return'': str}'
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '112'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: refactor-hints
+  shape: refactor
+  origin: synthetic

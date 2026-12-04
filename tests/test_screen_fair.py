@@ -114,15 +114,19 @@ def test_an_image_screen_shrunk_below_its_cases_waits_on_the_screen_size():
     assert screen_until(image, picked, counts, image) == f"limit:screen_size>{SCREEN_PARAMS['width']}"
 
 
+def _one_video_case():
+    return [c for c in load_cases(REPO / "evals" / "cases" / "video") if c.id == "fox-run"]
+
+
 def test_a_video_screen_short_of_cases_waits_on_the_lane_gaining_one():
-    video = load_cases(REPO / "evals" / "cases" / "video")
+    video = _one_video_case()
     counts = screen_counts(video)
     picked = screen_cases(video, ["diffusers-video:o/x"], counts)
     until = screen_until(video, picked, counts, video)
     assert until == f"cases:video>{len(video)}", until
     assert revisit.until_met(until, {"cases": {"video": len(video) + 1}})
     assert not revisit.until_met(until, {"cases": {"video": len(video)}})
-    assert not revisit.until_met(until, {"limits": {"screen_size": 1024}})
+    assert not revisit.until_met(until, {"cases": {"video": len(video)}, "limits": {"screen_size": 1024}})
 
 
 def _stub_engine(case: Case, min_steps: int, min_size: int) -> dict:
@@ -225,7 +229,7 @@ def test_a_lane_with_exactly_the_cap_of_cases_and_needing_more_waits_on_the_lane
     assert until == f"cases:decide>{SCREEN_CASES}", until
 
 
-def _screen_run(monkeypatch, tmp_path, modality: str, candidate: str) -> dict:
+def _screen_run(monkeypatch, tmp_path, modality: str, candidate: str, cases: Path | None = None) -> dict:
     """evals.run --screen with every case failing, and the results.json it wrote."""
     import contextlib
 
@@ -239,14 +243,18 @@ def _screen_run(monkeypatch, tmp_path, modality: str, candidate: str) -> dict:
     monkeypatch.setattr(run, "_servable", lambda c: None)
     monkeypatch.setattr(run, "_served", lambda c: contextlib.nullcontext({}))
     out = tmp_path / "run"
+    extra = ["--cases", str(cases)] if cases else []
     run._execute(run.parse_args(["--modality", modality, "--screen", "--candidates", candidate,
-                                 "--out", str(out)]))
+                                 "--out", str(out), *extra]))
     return json.loads((out / "results.json").read_text(encoding="utf-8"))
 
 
 def test_the_screen_run_writes_the_until_its_zero_pass_waits_on_into_results_json(monkeypatch, tmp_path):
-    video = load_cases(REPO / "evals" / "cases" / "video")
-    got = _screen_run(monkeypatch, tmp_path, "video", "diffusers-video:o/x")
+    video = _one_video_case()
+    only = tmp_path / "cases"
+    (only / "video").mkdir(parents=True)
+    (only / "video" / "fox-run.yaml").write_bytes((REPO / "evals" / "cases" / "video" / "fox-run.yaml").read_bytes())
+    got = _screen_run(monkeypatch, tmp_path, "video", "diffusers-video:o/x", only)
     (entry,) = got["summary"].values()
     assert entry["screen_until"] == f"cases:video>{len(video)}", entry
     v = screen.outcome(0, got["summary"], candidate="diffusers-video:o/x", key=next(iter(got["summary"])))

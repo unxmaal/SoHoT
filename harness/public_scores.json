@@ -1,0 +1,17 @@
+{
+  "as_of": "2026-12-02",
+  "source": "Coding benchmark rows published on the Hugging Face model cards of ornith-ai/Ornith-1.5-35B-A3B and ornith-ai/Ornith-1.5-9B (comparison tables), Qwen/Qwen3.6-35B-A3B; copied by hand, not fetched at run time",
+  "benchmarks": {
+    "swe_bench_verified": {
+      "ornith-1.5-35b": 79.0,
+      "ornith-1.0-35b": 75.6,
+      "qwen3.6-35b": 73.4,
+      "qwen3.5-397b": 76.4,
+      "muse-glimmer-30b": 76.0,
+      "gemma-4-31b": 52.0,
+      "ornith-1.5-9b": 70.6,
+      "ornith-1.0-9b": 69.4,
+      "qwen3.5-9b": 53.2
+    }
+  }
+}

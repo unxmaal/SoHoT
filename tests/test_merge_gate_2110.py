@@ -125,7 +125,7 @@ def test_a_status_from_an_older_base_is_not_accepted(world):
     """The gate passed #7 merged onto A; #6 landed first, so main's commit for #7 holds a tree nobody tested."""
     head = world["pr"](7, {"x": "x\n"}, world["base"])
     on_a = world["tree"](head)
-    world["squash"]("add y (#6)", {"y": "y\n"})
+    world["squash"]("add y", {"y": "y\n"})
     sha = world["squash"]("add x (#7)", {"x": "x\n"})
     world["hub"].stamp(head, "success", on_a)
     assert g.gated(sha, world["hub"], world["live"])[0] == g.NONE
@@ -184,13 +184,13 @@ def test_a_gate_lookup_that_breaks_leaves_the_hosted_verdict_standing(world):
 
 def test_a_head_whose_suite_fails_gets_a_failing_status_and_the_guard_refuses_its_tree(world):
     head = world["pr"](7, {"x": "x\n"})
-    rows, suite = _pass(world, Suite(fails="make PYTEST_N=6 check"), only=7)
+    rows, suite = _pass(world, Suite(fails="test-changed"), only=7)
     assert [r["state"] for r in rows] == [mg.FAILURE]
     said = world["hub"].said(head)
     assert [s for s, _ in said] == ["pending", "pending", "failure"]
-    assert said[-1][1].split(": ", 1)[1].startswith("make check failed, log ") and said[-1][1].startswith(g.stamp(rows[0]["tree"]) + " on ")
+    assert said[-1][1].split(": ", 1)[1].startswith("make test-changed failed, log ") and said[-1][1].startswith(g.stamp(rows[0]["tree"]) + " on ")
     assert all(s["context"] == g.GATE for s in world["hub"].statuses[head])
-    assert suite.ran == ["make PYTEST_N=6 check"]
+    assert suite.ran == ["make PYTEST_N=6 precheck", "make lint", f"make PYTEST_N=6 test-changed BASE={world['base']}"]
     sha = world["squash"]("add x (#7)", {"x": "x\n"})
     assert g.judge(sha, world["hub"], repo=world["live"])[0] is False
 
@@ -207,7 +207,7 @@ def test_a_passing_suite_posts_success_on_the_merged_tree_and_the_guard_deploys_
 
 def test_the_suite_runs_in_a_clean_worktree_at_the_head_merged_onto_current_main(world, monkeypatch):
     head = world["pr"](7, {"x": "x\n"}, world["base"])
-    main = world["squash"]("add y (#6)", {"y": "y\n"})
+    main = world["squash"]("add y", {"y": "y\n"})
     monkeypatch.setenv(wq.JOB_ENV, "12")
     rows, suite = _pass(world, only=7)
     cwd, env, files, parents = suite.seen[0]
@@ -223,7 +223,7 @@ def test_main_moving_under_a_judged_head_tests_it_again_and_a_settled_tree_is_le
     first, _ = _pass(world, only=7)
     again, suite = _pass(world, only=7)
     assert again == [] and suite.ran == [] and len(world["hub"].said(head)) == 3
-    world["squash"]("add y (#6)", {"y": "y\n"})
+    world["squash"]("add y", {"y": "y\n"})
     moved, suite = _pass(world, only=7)
     assert suite.ran and moved[0]["tree"] != first[0]["tree"]
     assert [s for s, _ in world["hub"].said(head)][3:] == ["pending", "pending", "success"]
@@ -294,18 +294,18 @@ def test_a_pass_beside_a_running_one_does_nothing(world):
 
 
 @pytest.mark.parametrize("files, fails, steps, said", [
-    ({"x": "x\n"}, "", ["make PYTEST_N=6 check", "uv run python -m tests.gauntlet.mutation changed --base BASE"], ""),
-    ({"harness/store_x.py": "x\n"}, "", ["make PYTEST_N=6 check", "make PYTEST_N=6 test-postgres",
-                                         "uv run python -m tests.gauntlet.mutation changed --base BASE"], ""),
-    ({"harness/store_x.py": "x\n"}, "test-postgres", ["make PYTEST_N=6 check", "make PYTEST_N=6 test-postgres"],
+    ({"x": "x\n"}, "", ["make PYTEST_N=6 precheck", "make lint", "make PYTEST_N=6 test-changed BASE=<B>", "uv run python -m tests.gauntlet.mutation changed --base <B>"], ""),
+    ({"harness/store_x.py": "x\n"}, "", ["make PYTEST_N=6 precheck", "make lint", "make PYTEST_N=6 test-changed BASE=<B>", "make PYTEST_N=6 test-postgres",
+                                         "uv run python -m tests.gauntlet.mutation changed --base <B>"], ""),
+    ({"harness/store_x.py": "x\n"}, "test-postgres", ["make PYTEST_N=6 precheck", "make lint", "make PYTEST_N=6 test-changed BASE=<B>", "make PYTEST_N=6 test-postgres"],
      "make test-postgres"),
-    ({"x": "x\n"}, "mutation changed", ["make PYTEST_N=6 check",
-                                        "uv run python -m tests.gauntlet.mutation changed --base BASE"], "the mutation plan"),
+    ({"x": "x\n"}, "mutation changed", ["make PYTEST_N=6 precheck", "make lint", "make PYTEST_N=6 test-changed BASE=<B>",
+                                        "uv run python -m tests.gauntlet.mutation changed --base <B>"], "the mutation plan"),
 ])
 def test_a_store_change_adds_the_postgres_suite_and_each_failing_step_is_named(world, files, fails, steps, said):
     world["pr"](7, files)
     rows, suite = _pass(world, Suite(fails=fails), only=7)
-    assert suite.ran == [s.replace("BASE", world["base"]) for s in steps]
+    assert suite.ran == [s.replace("<B>", world["base"]) for s in steps]
     assert rows[0]["state"] == (mg.FAILURE if said else mg.SUCCESS)
     assert world["hub"].said(rows[0]["head"])[-1][1].split(": ", 1)[1].startswith(f"{said} failed" if said else "passed")
 
@@ -314,7 +314,7 @@ def test_each_changed_module_is_mutated_on_its_changed_functions_and_a_survivor_
     plan = "harness/a.py\tf g\n\nharness/b.py\th\n"
     world["pr"](7, {"x": "x\n"})
     rows, suite = _pass(world, Suite(plan=plan), only=7)
-    assert suite.ran[2:] == ["make mutation MUTATION_ARGS=--module harness/a.py --function f --function g",
+    assert suite.ran[4:] == ["make mutation MUTATION_ARGS=--module harness/a.py --function f --function g",
                              "make mutation MUTATION_ARGS=--module harness/b.py --function h"]
     assert rows[0]["state"] == mg.SUCCESS
     rows, suite = _pass(world, Suite(plan=plan, fails="harness/b.py"), only=7, again=True)
@@ -406,11 +406,11 @@ def test_a_head_later_in_the_pass_is_tested_on_the_main_that_moved_meanwhile(wor
     class Moving(Suite):
         def __call__(self, argv, cwd, env, capture=False):
             if not moved:
-                moved.append(world["squash"]("add y (#6)", {"y": "y\n"}))
+                moved.append(world["squash"]("add y", {"y": "y\n"}))
             return super().__call__(argv, cwd, env, capture)
-    rows, _ = _pass(world, Moving())
-    assert [r["base"] for r in rows[1:]] == [moved[0], moved[0]] and rows[0]["head"] == world["base"]
-    assert all("y" in files for _, _, files, _ in _.seen[2:])
+    rows, suite = _pass(world, Moving())
+    assert [r["base"] for r in rows[:3]] == [world["base"], moved[0], moved[0]] and rows[3]["head"] == moved[0]
+    assert all("y" in files for _, _, files, _ in suite.seen[4:])
 
 
 @pytest.mark.gauntlet("an-effect-reachable-from-a-run-that-is-not-the-live-deploy",

@@ -1,0 +1,68 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0106
+modality: code
+prompt: "A function from our codebase has no tests.\n\n```python\ndef byte_label(n):\n    if n < 0:\n\
+  \        raise ValueError(\"negative size\")\n    size = float(n)\n    for unit in [\"B\", \"KB\", \"\
+  MB\", \"GB\"]:\n        if size < 1000:\n            if unit == \"B\":\n                return f\"{int(size)}\
+  \ B\"\n            return f\"{size:.1f} {unit}\"\n        size /= 1000\n    return f\"{size:.1f} TB\"\
+  \n```\n\nWrite tests for it: functions named `test_*` that use plain `assert` statements and need no\
+  \ imports or fixtures. They will be run against this implementation, which they must pass, and against\
+  \ variants with one bug each, where at least one test must fail. Return only the code."
+assert:
+  checks:
+  - _rw_run(globals(), 'def byte_label(n):\n    if n < 0:\n        raise ValueError("negative size")\n    size
+    = float(n)\n    for unit in ["B", "KB", "MB", "GB"]:\n        if size < 1000:\n            if unit
+    == "B":\n                return f"{int(size)} B"\n            return f"{size:.1f} {unit}"\n        size
+    /= 1000\n    return f"{size:.1f} TB"\n')
+  - _rw_kills(globals(), 'def byte_label(n):\n    if n < 0:\n        raise ValueError("negative size")\n    size
+    = float(n)\n    for unit in ["B", "KB", "MB", "GB"]:\n        if size < 1000:\n            if unit
+    == "B":\n                return f"{int(size)} B"\n            return f"{size:.1f} {unit}"\n        size
+    /= 1000\n    return f"{size:.1f} TB"\n', 'def byte_label(n):\n    if n < 0:\n        raise ValueError("negative
+    size")\n    size = float(n)\n    for unit in ["B", "KB", "MB", "GB"]:\n        if size <= 1000:\n            if
+    unit == "B":\n                return f"{int(size)} B"\n            return f"{size:.1f} {unit}"\n        size
+    /= 1000\n    return f"{size:.1f} TB"\n')
+  - _rw_kills(globals(), 'def byte_label(n):\n    if n < 0:\n        raise ValueError("negative size")\n    size
+    = float(n)\n    for unit in ["B", "KB", "MB", "GB"]:\n        if size < 1000:\n            if unit
+    == "B":\n                return f"{int(size)} B"\n            return f"{size:.1f} {unit}"\n        size
+    /= 1000\n    return f"{size:.1f} TB"\n', 'def byte_label(n):\n    if n < 0:\n        raise ValueError("negative
+    size")\n    size = float(n)\n    for unit in ["B", "KB", "MB", "GB"]:\n        if size < 1000:\n            if
+    unit == "B":\n                return f"{int(size)} B"\n            return f"{size:.1f} {unit}"\n        size
+    /= 1024\n    return f"{size:.1f} TB"\n')
+  - _rw_kills(globals(), 'def byte_label(n):\n    if n < 0:\n        raise ValueError("negative size")\n    size
+    = float(n)\n    for unit in ["B", "KB", "MB", "GB"]:\n        if size < 1000:\n            if unit
+    == "B":\n                return f"{int(size)} B"\n            return f"{size:.1f} {unit}"\n        size
+    /= 1000\n    return f"{size:.1f} TB"\n', 'def byte_label(n):\n    if n < 0:\n        raise ValueError("negative
+    size")\n    size = float(n)\n    for unit in ["B", "KB", "MB", "GB"]:\n        if size < 1000:\n            if
+    unit == "B":\n                return f"{int(size)} B"\n            return f"{size:.0f} {unit}"\n        size
+    /= 1000\n    return f"{size:.1f} TB"\n')
+  - _rw_kills(globals(), 'def byte_label(n):\n    if n < 0:\n        raise ValueError("negative size")\n    size
+    = float(n)\n    for unit in ["B", "KB", "MB", "GB"]:\n        if size < 1000:\n            if unit
+    == "B":\n                return f"{int(size)} B"\n            return f"{size:.1f} {unit}"\n        size
+    /= 1000\n    return f"{size:.1f} TB"\n', 'def byte_label(n):\n    if n < 0:\n        raise ValueError("negative
+    size")\n    size = float(n)\n    for unit in ["B", "KB", "MB", "GB"]:\n        if size < 1001:\n            if
+    unit == "B":\n                return f"{int(size)} B"\n            return f"{size:.1f} {unit}"\n        size
+    /= 1000\n    return f"{size:.1f} TB"\n')
+  - _rw_kills(globals(), 'def byte_label(n):\n    if n < 0:\n        raise ValueError("negative size")\n    size
+    = float(n)\n    for unit in ["B", "KB", "MB", "GB"]:\n        if size < 1000:\n            if unit
+    == "B":\n                return f"{int(size)} B"\n            return f"{size:.1f} {unit}"\n        size
+    /= 1000\n    return f"{size:.1f} TB"\n', 'def byte_label(n):\n    if n < 0:\n        raise ValueError("negative
+    size")\n    size = float(n)\n    for unit in ["B", "KB", "MB", "GB"]:\n        if size < 1000:\n            if
+    unit == "B":\n                return f"{size:.1f} B"\n            return f"{size:.1f} {unit}"\n        size
+    /= 1000\n    return f"{size:.1f} TB"\n')
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '106'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: tests-bytes
+  shape: tests
+  origin: synthetic

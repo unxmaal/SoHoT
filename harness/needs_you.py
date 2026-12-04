@@ -55,6 +55,24 @@ def owner_items(conds: list[dict]) -> list[dict]:
     return [c for c in conds if c.get("fix") or c.get("pairs") is not None]
 
 
+def read_runtimes(conn) -> dict:
+    """Runtime releases the trial held (every incumbent held) whose pin in the repo has not moved. #2295."""
+    from harness import runtime_trials
+    if conn is None:
+        return {"rows": [], "why": "store down: runtime trials not read"}
+    return {"rows": runtime_trials.held_for_move(conn)}
+
+
+def _runtimes(r: dict) -> list[dict]:
+    out = []
+    for x in ((r.get("stops") or {}).get("runtimes") or {}).get("rows") or []:
+        out.append(cond(f"runtime-pin-{x['runtime']}", f"Move the {x['runtime']} pin to {x['version']}", x["detail"],
+                        since=x.get("at"), source="runtimes",
+                        none=f"set {x['name']} in {x['file']} (now {x['pin']}) and regenerate its model-type snapshot; the stop clears once the repo pins {x['version']}",
+                        line=f"{x['runtime']} {x['pin']} -> {x['version']} held: the pin can move"))
+    return out
+
+
 def read_holds(conn, now: float) -> dict:
     from harness import hold
     if conn is None:
@@ -136,6 +154,21 @@ def read_confirms(conn, now: float) -> dict:
     return {"rows": [{"verdict": v, "paused": n} for v, n in sorted(wq.confirm_counts(conn, (wq.PAUSED,)).items()) if n > 1]}
 
 
+def read_egress(conn, now: float) -> dict:
+    """Used and cap of the 24 h download window, and the day's stop. #2245."""
+    from harness import egress
+    if conn is None:
+        return {"windows": [], "stopped": "", "why": "store down: downloads not read"}
+    return egress.status(conn, now)
+
+
+def read_proposals() -> dict:
+    """Holdout case sources the night's screens proposed: each is an owner decision with its evidence. #2257."""
+    from harness import holdout_sample
+    return {"rows": [{"source": r["source"], "lane": r["lane"], "line": r["draft"]["line"]} for r in holdout_sample.proposals()
+                     if r.get("draft")]}
+
+
 def read_gate() -> dict:
     from harness import merge_gate
     return {"rows": [{"head": h, "text": v["text"], "tries": v["tries"]} for h, v in merge_gate.stranded().items()]}
@@ -156,12 +189,70 @@ def reconcile_monit(live: dict | None, home: Path | None = None) -> list[dict]:
     return monitor.reconcile({k for k, ok in _passing(live).items() if ok}, home)
 
 
-def read_monit(now: float, home: Path | None = None, live: dict | None = None) -> dict:
-    """The monit alerts still open in the log whose service monit does not now report passing. #2143."""
-    from harness import monitor
+#: How each alert kind stops being open; closed() applies the rule, a kind with none fails a test. #2274.
+RECOVERED_BY, DEPLOYED_BY, WINDOW_BY, SUPERSEDED_BY, SYNCED_BY = "recovered", "deployed", "window", "superseded", "synced"
+CLOSE = {"disk": RECOVERED_BY, "disk-pause": RECOVERED_BY, "disk-held": RECOVERED_BY, "volume": RECOVERED_BY,
+         "volume-low": RECOVERED_BY, "memory": RECOVERED_BY, "service": RECOVERED_BY, "store": RECOVERED_BY,
+         "store-backup": RECOVERED_BY, "queue-stale": RECOVERED_BY, "gateway-degraded": RECOVERED_BY,
+         "deploy": DEPLOYED_BY, "gpu-refused": WINDOW_BY, "needs-you": SYNCED_BY, "recovered": RECOVERED_BY}
+#: The services a `service` alert names that no monit check watches; each says what closes its alert.
+SERVICE_CLOSE = {"queue": WINDOW_BY, "interactive": WINDOW_BY, "screen": RECOVERED_BY, "gateway-switch": RECOVERED_BY}
+#: needs-you keys whose alert a newer alert for the same resource replaces.
+SUPERSEDED_PREFIXES = ("monit-", "check-")
+STOP_WINDOW_S = FAILED_WINDOW_S
+_JOB_LINE = re.compile(r"^job (\d+) .*refused, never started")
+
+
+def _job_failed(conn, job_id: int) -> bool | None:
+    from harness import job_state as js
+    row = conn.execute("SELECT state FROM jobs WHERE id = ?", (job_id,)).fetchone()
+    return None if row is None else row[0] == js.FAILED
+
+
+_SHA = re.compile(r"\b[0-9a-f]{12,40}\b")
+
+
+def closed(a: dict, found: list[dict], now: float, deployed_at: float | None = None, conn=None, serves=None) -> str:
+    """Why the open alert `a` no longer holds, '' while it does: its kind's close condition, read from the log and the store. #2274."""
+    kind, svc, at = a.get("kind"), str(a.get("service")), float(a.get("at") or 0)
+    if kind == "deploy":
+        if deployed_at is not None and deployed_at > at:
+            return "a later deploy succeeded"
+        named = _SHA.findall(str(a.get("description") or ""))
+        return "the commit it names is serving" if serves and any(serves(s) for s in named) else ""
+    if kind == "needs-you" and svc.removeprefix(SERVICE).startswith(SUPERSEDED_PREFIXES):
+        target = svc.removeprefix(SERVICE).split("-", 1)[1]
+        if any(b.get("service") == target and float(b.get("at") or 0) > at for b in found):
+            return f"a newer {target} alert replaces it"
+        return ""
+    window = kind == "gpu-refused" or (kind == "service" and SERVICE_CLOSE.get(svc) == WINDOW_BY)
+    if not window:
+        return ""
+    if now - at > STOP_WINDOW_S:
+        return f"older than {STOP_WINDOW_S / 3600:g} h"
+    refused = _JOB_LINE.match(str(a.get("description") or ""))
+    if kind == "service" and svc == "queue" and refused and conn is not None:
+        if _job_failed(conn, int(refused.group(1))) is False:
+            return f"job {refused.group(1)} is no longer refused"
+    return ""
+
+
+def read_monit(now: float, home: Path | None = None, live: dict | None = None, conn=None) -> dict:
+    """The monit alerts still open in the log whose service monit does not now report passing and whose own close condition has not been met. #2143, #2274."""
+    from harness import deploy, monitor
     state = _passing(live)
+    found = [a for a in monitor.still_open(monitor.alerts(0, home)) if not state.get(a.get("service"), False)]
+    try:
+        at = deploy.deployed_at(conn) if conn is not None else None
+    except Exception:  # noqa: BLE001 - an unreadable deploy history closes nothing
+        at = None
+    def serves(sha: str) -> bool:
+        try:
+            return deploy.serves(conn, sha)
+        except Exception:  # noqa: BLE001 - an unreadable deploy state closes nothing
+            return False
     return {"open": [{k: a.get(k) for k in ("at", "kind", "service", "description")}
-                     for a in monitor.still_open(monitor.alerts(0, home)) if not state.get(a.get("service"), False)]}
+                     for a in found if not closed(a, found, now, at, conn, serves if conn is not None else None)]}
 
 
 def _age(t, now: float) -> str:
@@ -241,6 +332,13 @@ def _discovery(r: dict, held: bool) -> list[dict]:
                         since=sp_.get("last_run_at"), source="discovery", fix=on,
                         line=f"discovery screens nothing: no screen or measure since {sp._t(sp_.get('last_run_at'))} "
                              f"while {sp_['waiting']} candidate(s) wait"))
+    if sp.decision_stalled(sp_) and not held:
+        last = sp_.get("last_decision_at")
+        why = (f"{sp_['cycles_since']} discovery cycle(s) finished since the last verdict that was not queued (last "
+               f"{sp._t(last)})")
+        out.append(cond("discovery-no-decision", "Discovery decides nothing", why, since=last, source="discovery",
+                        none="the lane gate, runner gaps or memory hold every candidate: soh lane-gate status, soh funnel",
+                        line=f"discovery decides nothing: {why}"))
     for f in (d.get("feeds") or {}).get("dead") or []:
         why = f"{f['failures']} reads in a row failed: {f['last_error']}"[:300]
         out.append(cond(f"feed-dead-{f['name']}", f"Discovery source {f['name']} is dead", why,
@@ -327,6 +425,13 @@ def _confirm_pile(r: dict) -> list[dict]:
                  fix=[("confirm_cleanup", "")])]
 
 
+def _proposals(r: dict) -> list[dict]:
+    rows = ((r.get("stops") or {}).get("proposals") or {}).get("rows") or []
+    return [cond(f"holdout-source-{re.sub(r'[^a-z0-9]+', '-', x['source'].lower()).strip('-')}",
+                 f"A {x['lane']} holdout case source passes all four screens", x["line"], source="proposals",
+                 fix=[("holdout_pr", x["source"])], line=x["line"]) for x in rows]
+
+
 def _paused_deploys(r: dict) -> list[dict]:
     row = next((x for x in (r.get("features") or {}).get("rows") or [] if x.get("kind") == "switch" and x.get("name") == "deploys"
                 and x.get("state") == "paused"), None)
@@ -334,6 +439,21 @@ def _paused_deploys(r: dict) -> list[dict]:
         return []
     return [cond("deploys-paused", "Deploys are paused: none is queued", row["by"], since=row.get("since"), source="deploy",
                  fix=[("deploy_resume", "")])]
+
+
+def _egress(r: dict) -> list[dict]:
+    """A Needs-you line when Hugging Face stopped the day, and one per download window at the alert line. No button: the window rolls. #2245."""
+    e = (r.get("stops") or {}).get("egress") or {}
+    out = []
+    if e.get("stopped"):
+        out.append(cond("egress-stopped", "Fetching is stopped for the day", e["stopped"], source="egress",
+                        none="it lifts at midnight; a quota warning means Hugging Face may block the account"))
+    for w in e.get("windows") or []:
+        if w.get("alert"):
+            out.append(cond(f"egress-{w['name'].replace(' ', '')}", f"The {w['name']} download cap is {w['pct']}% used",
+                            f"{w['used']:g} of {w['cap']:g} GiB; fetching waits at the cap", source="egress",
+                            none="the window rolls; raise the cap with the knob only if Hugging Face allows"))
+    return out
 
 
 def _gate(r: dict) -> list[dict]:
@@ -396,7 +516,7 @@ def _machine(r: dict) -> list[dict]:
 def conditions(r: dict) -> list[dict]:
     """Every condition that stops work in the gathered status `r`, oldest first; each from the source its CLI reads."""
     held = bool(_holds_of(r, "benchmarks"))
-    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _router(r) + _incumbent(r) + _gateway(r) + _gate(r) + _monit(r) + _picks(r))
+    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _router(r) + _incumbent(r) + _runtimes(r) + _gateway(r) + _gate(r) + _egress(r) + _proposals(r) + _monit(r) + _picks(r))
     out += [cond(f"unread-{k}", f"{k.capitalize()} was not read", r[k]["error"], source=k, alert=False,
                  line=f"{k} not read: {r[k]['error']}") for k in ("store", "queue", "deploy", "discovery", "services", "ratio",
                                                                   "timeline") if (r.get(k) or {}).get("error")]
