@@ -783,6 +783,10 @@ def stored_size(conn, key: str) -> int:
     row = conn.execute(
         "SELECT MAX(p.size_bytes) AS b FROM candidates c JOIN proposals p ON p.id = c.proposal_id "
         "WHERE c.receipt_key = ? OR c.spec = ?", (key, key)).fetchone()
+    if row and row["b"]:
+        return int(row["b"])
+    # A model inspect sized and nothing has built a candidate for yet. #2291.
+    row = conn.execute("SELECT MAX(size_bytes) AS b FROM proposals WHERE name = ? OR resolved = ?", (key, key)).fetchone()
     return int(row["b"] or 0) if row else 0
 
 
@@ -883,6 +887,12 @@ def challenger_seconds(conn, lane: str, key: str, *, incumbent: str, incumbent_s
     own = _median(_candidate_rows(conn, lane, key, ("screen", "measure")), lane, key, settings, machines)
     if own is not None:
         return own, "measured", "its own screen or measure rows here at the run's budget"
+    from harness import owner_request
+    mine_b, theirs_b = owner_request.active_b(conn, key), max(
+        filter(None, (owner_request.active_b(conn, k) for k in (incumbent, *incumbent_keys))), default=None)
+    if incumbent_s is not None and mine_b and theirs_b:
+        return (incumbent_s * mine_b / theirs_b, "active parameters",
+                f"the incumbent's {incumbent_s:.0f}s x {mine_b:g}B active over its {theirs_b:g}B active")
     mine, theirs = stored_size(conn, key), max(stored_size(conn, k) for k in (incumbent, *incumbent_keys))
     if incumbent_s is not None and mine and theirs:
         return incumbent_s * mine / theirs, "size ratio", f"the incumbent's {incumbent_s:.0f}s x weights {mine}/{theirs} bytes"
