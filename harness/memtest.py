@@ -67,8 +67,8 @@ def snapshot(label: str, started: float, clock: Callable[[], float] = time.monot
 def reading(samples: list[dict], completed: bool) -> dict:
     """What the samples say: worst pressure level, swap growth from the first sample, and whether the screen ran clean."""
     levels = [s["pressure_level"] for s in samples if s.get("pressure_level") is not None]
-    swaps = [s["swap_used_gb"] for s in samples if s.get("swap_used_gb") is not None]
-    growth = round(max(swaps) - swaps[0], 3) if swaps else None
+    swap_gbs = [s["swap_used_gb"] for s in samples if s.get("swap_used_gb") is not None]
+    growth = round(max(swap_gbs) - swap_gbs[0], 3) if swap_gbs else None
     worst = max(levels) if levels else None
     quiet = growth is not None and growth < SWAP_GROWTH_NONE_GIB and worst is not None and worst <= pressure.NORMAL
     return {"worst_pressure_level": worst, "swap_growth_gb": growth,

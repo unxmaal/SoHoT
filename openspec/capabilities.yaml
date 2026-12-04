@@ -101,12 +101,9 @@ capabilities:
       - harness/remote_code.py
       - harness/inspect.py
       - harness/screen_race.py
-<<<<<<< HEAD
       - harness/memtest.py
       - harness/commands/memtest.py
-=======
       - harness/unlaned.py
->>>>>>> origin/main
 
   - name: fetch-weights
     summary: Fetching the weights a test is about to run, removing what no test is about to run, and what may be obtained or fit.
