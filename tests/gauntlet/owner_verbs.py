@@ -59,7 +59,7 @@ NOT_OWNER = {
     **dict.fromkeys(["label-score", "label-select", "rubric", "vision", "craft", "judge", "repo-screen",
                      "staging", "degenerate", "floors", "coherence", "load-log", "cases", "weedout-replay",
                      "reuse-replay", "residency-sim", "route-trial", "canary", "verify", "sensitivity",
-                     "headless env", "headless exec", "atomic", "chaos"], MEASURE),
+                     "headless env", "headless exec", "atomic", "chaos", "memtest"], MEASURE),
     **dict.fromkeys(["scaffold", "fix", "review run"], DEV),
     "watchdog": UNIT,
 }
