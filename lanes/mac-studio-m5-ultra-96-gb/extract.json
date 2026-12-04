@@ -4144,8 +4144,8 @@
   },
   {
    "candidate": "Qwen/Qwen3-0.6b",
-   "decided_at": "2026-12-04T03:26:54Z",
-   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-12-04T15:12:00Z",
+   "detail": "prefilter: prior: size: 0.6B is 0.02x the incumbent's 35B, and none of 12 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3-0.6B-Base, 0.6B params, by Qwen",
     "candidate": "Qwen/Qwen3-0.6b",
@@ -4172,7 +4172,7 @@
    },
    "outcome": "queued",
    "proposal": "Qwen/Qwen3-0.6b",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "Qwen/Qwen3-0.6b",
    "run_id": null,
    "serves": false,
@@ -4182,8 +4182,8 @@
   },
   {
    "candidate": "Qwen/Qwen3-0.6b,temperature=0",
-   "decided_at": "2026-12-04T03:26:54Z",
-   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-12-04T15:12:00Z",
+   "detail": "prefilter: prior: size: 0.6B is 0.02x the incumbent's 35B, and none of 12 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3-0.6B-Base, 0.6B params, by Qwen",
     "candidate": "Qwen/Qwen3-0.6b",
@@ -4210,7 +4210,7 @@
    },
    "outcome": "queued",
    "proposal": "Qwen/Qwen3-0.6b",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "Qwen/Qwen3-0.6b",
    "run_id": null,
    "serves": false,
@@ -4220,8 +4220,8 @@
   },
   {
    "candidate": "Qwen/Qwen3-1.7B",
-   "decided_at": "2026-12-04T03:26:54Z",
-   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-12-04T15:12:00Z",
+   "detail": "prefilter: prior: size: 1.7B is 0.05x the incumbent's 35B, and none of 12 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3-1.7B-Base, 1.7B params, by Qwen",
     "candidate": "Qwen/Qwen3-1.7B",
@@ -4248,7 +4248,7 @@
    },
    "outcome": "queued",
    "proposal": "Qwen/Qwen3-1.7B",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "Qwen/Qwen3-1.7B",
    "run_id": null,
    "serves": false,
@@ -4258,8 +4258,8 @@
   },
   {
    "candidate": "Qwen/Qwen3-1.7B,temperature=0",
-   "decided_at": "2026-12-04T03:26:54Z",
-   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-12-04T15:12:00Z",
+   "detail": "prefilter: prior: size: 1.7B is 0.05x the incumbent's 35B, and none of 12 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3-1.7B-Base, 1.7B params, by Qwen",
     "candidate": "Qwen/Qwen3-1.7B",
@@ -4286,7 +4286,7 @@
    },
    "outcome": "queued",
    "proposal": "Qwen/Qwen3-1.7B",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "Qwen/Qwen3-1.7B",
    "run_id": null,
    "serves": false,
@@ -4334,8 +4334,8 @@
   },
   {
    "candidate": "bartowski/FrogNano-4B-2609-GGUF",
-   "decided_at": "2026-12-04T03:26:54Z",
-   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-12-04T15:11:58Z",
+   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family microsoft/FrogNano-4B-2609, 4B params, by bartowski",
     "candidate": "bartowski/FrogNano-4B-2609-GGUF",
@@ -4362,7 +4362,7 @@
    },
    "outcome": "queued",
    "proposal": "bartowski/FrogNano-4B-2609-GGUF",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "bartowski/FrogNano-4B-2609-GGUF",
    "run_id": null,
    "serves": false,
@@ -4372,8 +4372,8 @@
   },
   {
    "candidate": "jackjusko/Qwen3.5-2B-RCOL",
-   "decided_at": "2026-12-04T03:26:54Z",
-   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-12-04T15:11:58Z",
+   "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3.5-2B, 2B params, by jackjusko",
     "candidate": "jackjusko/Qwen3.5-2B-RCOL",
@@ -4400,7 +4400,7 @@
    },
    "outcome": "queued",
    "proposal": "jackjusko/Qwen3.5-2B-RCOL",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "jackjusko/Qwen3.5-2B-RCOL",
    "run_id": null,
    "serves": false,
@@ -4410,8 +4410,8 @@
   },
   {
    "candidate": "jackjusko/Qwen3.5-2B-RCOL,temperature=0",
-   "decided_at": "2026-12-04T03:26:54Z",
-   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-12-04T15:11:58Z",
+   "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3.5-2B, 2B params, by jackjusko",
     "candidate": "jackjusko/Qwen3.5-2B-RCOL",
@@ -4438,7 +4438,7 @@
    },
    "outcome": "queued",
    "proposal": "jackjusko/Qwen3.5-2B-RCOL",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "jackjusko/Qwen3.5-2B-RCOL",
    "run_id": null,
    "serves": false,
@@ -4531,8 +4531,8 @@
   },
   {
    "candidate": "mistralai/Mistral-7B-Instruct-v0.3",
-   "decided_at": "2026-12-04T03:26:54Z",
-   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-12-04T15:11:59Z",
+   "detail": "prefilter: prior: size: 7B is 0.20x the incumbent's 35B, and none of 11 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family mistralai/Mistral-7B-v0.3, 7B params, by mistralai",
     "candidate": "mistralai/Mistral-7B-Instruct-v0.3",
@@ -4559,7 +4559,7 @@
    },
    "outcome": "queued",
    "proposal": "mistralai/Mistral-7B-Instruct-v0.3",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "mistralai/Mistral-7B-Instruct-v0.3",
    "run_id": null,
    "serves": false,
@@ -4569,8 +4569,8 @@
   },
   {
    "candidate": "mistralai/Mistral-7B-Instruct-v0.3,temperature=0",
-   "decided_at": "2026-12-04T03:26:54Z",
-   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-12-04T15:11:59Z",
+   "detail": "prefilter: prior: size: 7B is 0.20x the incumbent's 35B, and none of 11 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family mistralai/Mistral-7B-v0.3, 7B params, by mistralai",
     "candidate": "mistralai/Mistral-7B-Instruct-v0.3",
@@ -4597,7 +4597,7 @@
    },
    "outcome": "queued",
    "proposal": "mistralai/Mistral-7B-Instruct-v0.3",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "mistralai/Mistral-7B-Instruct-v0.3",
    "run_id": null,
    "serves": false,
@@ -4645,8 +4645,8 @@
   },
   {
    "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
-   "decided_at": "2026-12-04T03:26:54Z",
-   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-12-04T15:11:59Z",
+   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
     "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
@@ -4674,7 +4674,7 @@
    },
    "outcome": "queued",
    "proposal": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
    "run_id": null,
    "serves": false,
@@ -4684,8 +4684,8 @@
   },
   {
    "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit,temperature=0",
-   "decided_at": "2026-12-04T03:26:54Z",
-   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-12-04T15:11:59Z",
+   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
     "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
@@ -4713,7 +4713,7 @@
    },
    "outcome": "queued",
    "proposal": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
    "run_id": null,
    "serves": false,
@@ -4723,8 +4723,8 @@
   },
   {
    "candidate": "mlx-community/Qwen3.5-9B-MLX-4bit",
-   "decided_at": "2026-12-04T03:26:54Z",
-   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-12-04T15:11:59Z",
+   "detail": "prefilter: prior: score: published swe_bench_verified 53.2 trails the incumbent's 79 by 25.8, over the 8 allowed (snapshot 2026-12-02)",
    "exam": {
     "about": "family Qwen/Qwen3.5-9B, 9B params, 4bit, by mlx-community",
     "candidate": "mlx-community/Qwen3.5-9B-MLX-4bit",
@@ -4751,7 +4751,7 @@
    },
    "outcome": "queued",
    "proposal": "mlx-community/Qwen3.5-9B-MLX-4bit",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "mlx-community/Qwen3.5-9B-MLX-4bit",
    "run_id": null,
    "serves": false,
@@ -4761,8 +4761,8 @@
   },
   {
    "candidate": "mlx-community/Qwen3.5-9B-MLX-4bit,temperature=0",
-   "decided_at": "2026-12-04T03:26:54Z",
-   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-12-04T15:11:59Z",
+   "detail": "prefilter: prior: score: published swe_bench_verified 53.2 trails the incumbent's 79 by 25.8, over the 8 allowed (snapshot 2026-12-02)",
    "exam": {
     "about": "family Qwen/Qwen3.5-9B, 9B params, 4bit, by mlx-community",
     "candidate": "mlx-community/Qwen3.5-9B-MLX-4bit",
@@ -4789,7 +4789,7 @@
    },
    "outcome": "queued",
    "proposal": "mlx-community/Qwen3.5-9B-MLX-4bit",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "mlx-community/Qwen3.5-9B-MLX-4bit",
    "run_id": null,
    "serves": false,
@@ -4799,8 +4799,8 @@
   },
   {
    "candidate": "unsloth/Qwen3.5-4B-GGUF",
-   "decided_at": "2026-12-04T03:26:54Z",
-   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-12-04T15:11:59Z",
+   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3.5-4B, 4B params, by unsloth",
     "candidate": "unsloth/Qwen3.5-4B-GGUF",
@@ -4827,7 +4827,7 @@
    },
    "outcome": "queued",
    "proposal": "unsloth/Qwen3.5-4B-GGUF",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "unsloth/Qwen3.5-4B-GGUF",
    "run_id": null,
    "serves": false,
@@ -4837,8 +4837,8 @@
   },
   {
    "candidate": "unsloth/Qwen3.5-4B-GGUF,temperature=0",
-   "decided_at": "2026-12-04T03:26:54Z",
-   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-12-04T15:11:59Z",
+   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3.5-4B, 4B params, by unsloth",
     "candidate": "unsloth/Qwen3.5-4B-GGUF",
@@ -4865,7 +4865,7 @@
    },
    "outcome": "queued",
    "proposal": "unsloth/Qwen3.5-4B-GGUF",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "unsloth/Qwen3.5-4B-GGUF",
    "run_id": null,
    "serves": false,
@@ -14006,7 +14006,7 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-12-04T04:09:44Z",
+ "generated_at": "2026-12-04T15:14:18Z",
  "knobs": [],
  "lane": {
   "cases": 2800,
