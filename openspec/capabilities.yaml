@@ -544,6 +544,8 @@ capabilities:
       - harness/commands/volume.py
       - harness/monitor.py
       - harness/commands/monitor.py
+      - harness/alert_policy.py
+      - harness/status_probe.py
 
   - name: machine-identity
     summary: What this machine can run, where its weights live and which accelerator it has.
