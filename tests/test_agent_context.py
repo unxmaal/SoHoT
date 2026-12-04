@@ -157,3 +157,9 @@ def test_the_store_answers_one_slot_of_a_sized_pool(tmp_path, monkeypatch):
     def down(url):
         raise OSError("refused")
     assert context.served_ctx(f"llamacpp:{context.ORNITH_STEM}", get=down) == 262144
+
+
+@pytest.fixture(autouse=True)
+def _no_case_bound(monkeypatch):
+    """These plans test the trained, memory and cap limits; the cases' own bound is tests/test_case_ctx_2243.py."""
+    monkeypatch.setattr(context, "lane_need", lambda lane: 0)
