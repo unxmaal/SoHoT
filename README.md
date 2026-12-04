@@ -209,7 +209,7 @@ GATEWAY_CONFIG=gateway/config.cuda.yaml ./scripts/serve-gateway.sh &
 
 The image and video generators need no server. `harness/engines.py` turns a
 spec into a command line and the two scripts build their own environment on
-first use, which keeps a 2.5 GB CUDA torch out of the venv the test suite
+first use, which keeps a multi-gigabyte CUDA torch out of the venv the test suite
 creates.
 
 **A result records what produced it.** `hw_model` identifies the GPU on Apple
@@ -396,8 +396,8 @@ spending a large one's context on a log.
 This is the unusual part, so here it is in full.
 
 Any tool like this is out of date the moment it ships. New models appear
-constantly, and so do new *techniques*: a way of chaining two steps, a 200 MB
-add-on file that makes a 20 GB model five times faster, a trick for running
+constantly, and so do new *techniques*: a way of chaining two steps, a small
+add-on file that makes a large model several times faster, a trick for running
 something that should not fit in memory. Left alone, you keep using
 whatever was good the week you set it up and never find out.
 
@@ -709,6 +709,13 @@ claude mcp add --transport http soh http://<host>.local:8899/mcp
 > **There is no authentication.** Anyone who can reach port 8899 can use this
 > machine's GPU. That is a deliberate choice for a home network. On any network
 > you do not control, bind to localhost instead: `MCP_HOST=127.0.0.1`.
+
+The same port serves a status page at `/status` (and `/status.json`) under any
+host name. Any device that reaches it sees a fixed list of owner actions on it:
+deploy now, the benchmarks and gate holds, queue pause and resume, continuous
+discovery on and off. A press is a POST with the page's token and a second
+confirming press; a forwarded request is refused. Every press is appended to
+`~/localharness/owner-actions.jsonl`.
 
 That exposes `svg`, `web`, `code`, `image` and `video` to the assistant. Each of those shells
 out to `soh`, so the CLI, the eval suite and the MCP server run identical
@@ -1778,7 +1785,7 @@ They live in `harness/knobs/monitor.py`, each with its range and evidence.
 An alert runs `scripts/monit-alert.sh`: a desktop notification
 (terminal-notifier; osascript when it is missing or fails), a line in `monit/alerts.jsonl` that
 `soh morning` shows, and a post to a Discord webhook. A disk alert then runs a
-`du` of runs, the repo cache, the queue and runtime trials, stopped after
+`du` of runs, the repo cache, the queue, runtime trials, the nimble models, the test database, the uv cache, the repo tmp and the agent worktrees, stopped after
 `monitor_du_timeout`, and posts what it found. The webhook is
 `SOH_ALERT_WEBHOOK=...` in `monitor.env` under the home, a file you create at
 owner-only mode. Nothing in the repo writes or prints it. Without it, alerts go to the
@@ -2956,6 +2963,21 @@ negative control: the page built from the spec passes, a bare page and the
 next case's page do not, and a hard kind's rows left as the prompt gives them
 fail.
 
+The code lane's second generated source is `code_synth` (#603): seeded specs
+(step pipelines over int lists and strings, record queries, and parameterised
+algorithm problems, some needing inputs too large for brute force), each with
+the reference that computed its checks and a deliberately wrong variant under
+`wrong/` that must fail one. The extract lane's is `extract_synth` (#603):
+seeded logs, invoices, mail threads, configs, tables, itineraries, changelogs,
+commit logs, spec sheets, stock lists and recipes, each asking for one value
+among near-miss distractors. Items past `extract_synth.BASE` (#2221) are
+lists whose asked-for value is followed on its line by the label the question names
+(stock, materials, agenda, prices, roster, deadlines, disk use); the value alone
+is the answer and the whole line is the planted wrong reply, a failure the
+incumbent made on 34 of its 35 synth misses. The sets are dated 2026-11-27 (those items 2026-12-01) and contain nothing
+published before it, so no model has trained on them. `soh cases control
+<source>` runs the negative controls.
+
 The agent lane's generated source is `agent_synth` (#603): `agent_synth.COUNT`
 seeded repos in the hand set's families and bundle format. Fix cases plant
 bugs in several modules of a package (or one bug behind a wrapper module whose test is the only
@@ -2968,6 +2990,23 @@ reference function, every bug is caught by a visible input, and read cases
 carry the repo's other values as decoys. Negative control: the reference
 passes, the untouched repo fails. The code is new, so no served model has seen
 these repos, though the helper functions are textbook ones.
+
+The agent lane's harder kinds (#2182), drawn after the first `agent_synth.BASE`
+items, are read cases whose answer no line of the repo states, because only
+running it gives the integer: an order total over a 24 to 90 row export with
+tiered discounts and regional surcharges, a call to a stateful pipeline of up
+to eight stages (a mutable default, a global counter or a cache), a capacity
+read after import-time patches whose order decides what each reader copied,
+and a task finish time over a dependency graph of up to 26 tasks. The answer
+is the repo run in a scratch copy; the decoys are what a dropped rule gives.
+
+The retrieval lane's generated source is `retrieval_synth` (#2182), since
+SQuAD is used up: seeded corpora of notes about invented systems, each note
+one (system, facet) fact, questions in three kinds (the facet word as the
+note spells it, a synonym sharing no content word with the note, and a
+neighbour's note that repeats the facet word and names the system). The gold
+note is the one written for the question; a ranking with it last fails every
+case, and BM25 passes about four in ten.
 
 `repair` costs nothing extra, so it is the one to understand. Everything already
 checks its own output. It runs the code it wrote, draws the SVG to see whether

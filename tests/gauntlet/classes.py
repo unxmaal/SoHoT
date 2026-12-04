@@ -20,10 +20,21 @@ INDEX = {
                      "tests/test_gauntlet_scanners.py::test_no_code_flips_the_offline_guard_except_through_env_online"]},
     "one-question-two-answers": {
         "detector": "duplicated_literals",
+        "waivers": {
+            "harness/exclusive.py:EXCLUSIVE":
+                "the lanes that hold a large local working set under the exclusive flock, not the lanes a screen shrinks (#314)",
+            "harness/lanes.py:PERCEPTUAL":
+                "the lanes whose output no metric rates as better, pinned by test_the_four_perceptual_lanes_hold (#2183)",
+            "evals/core.py:MEDIA_MODALITIES":
+                "the lanes a runner stores a file for; the same four as lanes.PERCEPTUAL by coincidence of the set (#2183)",
+            "harness/screen.py:MEDIA_LANES":
+                "the lanes whose screen shrinks a case, pinned by test_only_the_media_lanes_are_shrunk (#2166)",
+        },
         "instances": _i(38, 51, 115, 117, 140, 153, 155, 157, 187, 207, 224, 249, 345, 520, rules=(268,)),
         "scanners": ["tests/test_duplicated_policy.py::test_every_duplicated_policy_still_has_a_guard",
                      "tests/test_gauntlet_scanners.py::test_no_code_flips_the_offline_guard_except_through_env_online",
-                     "tests/test_gauntlet_scanners.py::test_no_code_adds_up_a_listing_outside_variants"]},
+                     "tests/test_gauntlet_scanners.py::test_no_code_adds_up_a_listing_outside_variants",
+                     "tests/test_gauntlet_scanners.py::test_every_owner_verb_of_the_real_parser_is_a_status_page_action_or_a_listed_exemption"]},
     "a-platform-primitive-assumed-universal": {
         "instances": _i(123, 126, 127, 129, 144, 150, 174, 255, 442, 552, rules=(192,)),
         "scanners": [
@@ -295,7 +306,8 @@ INDEX = {
         "detector": "one_sided_schema_check", "waivers": {},
         "instances": _i(rules=(1415, 1417, 1478)), "scanners": []},
     "an-effect-reachable-from-a-run-that-is-not-the-live-deploy": {
-        "detector": "effect_reachable", "waivers": {},
+        "detector": "effect_reachable",
+        "waivers": {"harness/status_page.py:_memoed:gather": "it only passes memo=True to the gather the served page already ran; no effect is new (#2188)"},
         "instances": _i(rules=(1510, 1530)), "scanners": []},
     "an-order-the-code-needs-but-does-not-check": {
         "detector": "unchecked_order", "waivers": {},

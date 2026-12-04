@@ -9,8 +9,9 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from evals import watch
-from harness import lanes, methods, paths, reasons, runs, test_weights
+from harness import incumbent_down, lane_gate, lanes, methods, overrun, paths, paused, reasons, refetch, runs, test_weights
 from harness.commands.common import emit, err, note
+from harness.measure_slices import case_s as _case_s, short_slice as _short_slice, slice_of as _slice
 from harness.commands import jobs as jobs_cmd
 
 #: The watchdog criteria whose pause frees memory rather than asking the sweep to stop. #1082.
@@ -215,7 +216,7 @@ def measurable(store, top: int, want: str = "", top_knob: str = "discover_top") 
     if not want:
         # A text survivor filed under code is the extract lane's challenger too. #2033.
         every = every + [{**r, "measure_lane": w} for r in every for w in lanes.also_in(r.get("lane"))]
-    rows = [r for r in every if takes(r, want)]
+    rows = lane_gate.keep(store, [r for r in every if takes(r, want)], lambda r: lane_for(r, want), say=print)[0]
     return cuts.take(rows, top, top_knob, "measurable survivors past --top", conn=store)
 
 
@@ -228,10 +229,10 @@ def takes(row: dict, want: str = "") -> bool:
 
 
 def resume_first(store, fresh: list[dict], want: str = "") -> list[dict]:
-    """Paused measurements before anything new, each once. #813."""
+    """Paused measurements before anything new, each once. #813, #2105."""
     from harness import paused
-    held = [r for r in ({"name": p["proposal"] or p["challenger"], "lane": p["lane"]} for p in paused.waiting(store))
-            if takes(r, want)]
+    every = [{"name": p["proposal"] or p["challenger"], "lane": p["lane"]} for p in paused.waiting(store)]
+    held = [r for i, r in enumerate(every) if takes(r, want) and r not in every[:i] and not lane_gate.hold_back(store, r["name"], r["lane"])]
     names = {r["name"] for r in held}
     return held + [r for r in fresh if r.get("name") not in names]
 
@@ -252,7 +253,7 @@ def room_for(row: dict) -> tuple[bool, float | None, str]:
     with runs.store() as store:
         try:
             spec = candidates.for_proposal(store, lanes.canonical(row.get("lane")), name,
-                                           row.get("attaches_to") or "") or ""
+                                           candidates.attachment(store, row)) or ""
         except Exception:  # noqa: BLE001 - an unbuildable spec is priced by its weights alone
             spec = ""
     need = memory.need_gb(target, spec=spec, parallel=1)
@@ -366,8 +367,15 @@ def _measure(a, row: dict, loaded: list, sweep=None) -> int:
         print(f"  {name}: its method does not run the {lane} lane, so it is not measured there (#1134)", flush=True)
         return 0
     with runs.store() as store:
-        spec = (screen.candidate_for(lane, name, row.get("attaches_to") or "", conn=store) if dry else
-                candidates.for_proposal(store, lane, name, row.get("attaches_to") or ""))
+        spec, gap = candidates.challenger(store, lane, row, dry)
+    if gap:
+        # An adapter no engine here loads is declined, never launched to fail every sweep. #2086.
+        print(f"  {name}: not measured: {gap}", flush=True)
+        if sweep is not None:
+            sweep.lines.append(f"{name}: not measured: {gap}")
+        if not dry:
+            _settle(name, "declined", f"not measured: {gap}", lane, reasons.RUNTIME)
+        return 0
     if not spec:
         return err(f"{name}: screened in the {lane} lane and no candidate "
                    f"spec can be built for it")
@@ -411,6 +419,7 @@ def _measure(a, row: dict, loaded: list, sweep=None) -> int:
     if held:
         # A resume runs the exam it started: the stored plan's repeat and side, this sweep's slice. #813.
         plan = _resumed_plan(held["plan"], plan) if held.get("plan") is not None else _recovered_plan(held, plan)
+        plan = overrun.observed_plan(plan, held.get("out"), inc_spec, spec)
     blank = None if held else adopt.undecidable(lane, inc_spec, spec, plan, split)
     if blank is not None:
         print(f"\n  {lane}: {name} against {incumbent}: not run, {blank.why}", flush=True)
@@ -426,7 +435,7 @@ def _measure(a, row: dict, loaded: list, sweep=None) -> int:
     unfetched = test_weights.refused(name, sweep)
     if unfetched is not None:
         return unfetched
-    started, spans, idle = time.time(), 1, 0
+    started, spans, idle, counted = time.time(), 1, 0, False
     while True:
         part, last = _slice(plan, time.time() - started)
         short = _short_slice(part) if last else ""
@@ -455,6 +464,9 @@ def _measure(a, row: dict, loaded: list, sweep=None) -> int:
             print(f"    {' '.join(argv)}", flush=True)
             if spec not in loaded:
                 loaded.append(spec)
+            if sweep is not None and sweep.pairs_left and not counted:
+                sweep.pairs_left -= 1
+                counted = True
             proc = _launch(argv, deadline_s=part.deadline_s)
             if proc.returncode == watch.STALE and held:
                 _stale(held, "the run's own checkpoint is another exam", name, sweep)
@@ -483,7 +495,7 @@ def _measure(a, row: dict, loaded: list, sweep=None) -> int:
             return rc
         from harness import job_procs
         if sweep is None and job_procs.item_s() is not None and job_procs.item_ended():
-            # Under the queue each look slice is one item; the next resumes this held run on the same models. #1618.
+            # Under a bare queue item each look slice is one item; the next resumes this held run on the same models. #1618, #2111.
             print(f"  {name}: item ended at a look; the next item resumes it", flush=True)
             loaded.clear()
             return watch.PAUSED
@@ -494,27 +506,27 @@ def _measure(a, row: dict, loaded: list, sweep=None) -> int:
         # Stopped from outside (the watchdog, a TERM): its rows are kept and the next sweep resumes it. #864.
         print(f"    stopped by a signal (exit {proc.returncode}); its checkpointed cases are kept", flush=True)
         return _paused(name, lane, inc_spec, spec, split, plan, out, held, ident, sweep)
+    if proc.returncode == watch.SILENT:
+        return incumbent_down.stopped(name, lane, inc_spec, proc.stderr or "", dry)
     if proc.returncode != 0:
         stem, why = reasons.plan_refusal(proc.stderr or "")
         if _plan_limit(name, lane, incumbent, stem, why, _names(spec, stem) and not _names(inc_spec, stem), sweep, dry):
             return 0
         err(proc.stderr.strip()[-400:] or "no stderr")
         return 1
+    incumbent_down.clear(lane) if not dry else None
     taken = (held or {}).get("looks") or []
     if held and held.get("id") is not None:
         # The run finished; whatever is read from it next, nothing is left to resume.
-        _settle_pause(held["id"], "done", f"finished after {len(taken)} pause(s)")
+        paused.settle_here(held["id"], "done", f"finished after {len(taken)} pause(s)")
     data = _receipt_at(out)
     if not data:
-        return err(f"{name}: the run stored no receipt for {out}, so nothing "
-                   f"can be adopted from it")
+        return err(f"{name}: the run stored no receipt for {out}, so nothing can be adopted from it")
     summary = data.get("summary") or {}
     rows = data.get("rows") or []
-    # The run's own specs map is the mapping; store it, then read keys back.
-    store = ms.connect()
+    store = ms.connect()  # the receipt's specs map is the mapping; store it, then read keys back
     try:
-        candidates.from_receipt(store, data.get("specs") or {}, lane=lane,
-                                proposals={spec: name})
+        candidates.from_receipt(store, data.get("specs") or {}, lane=lane, proposals={spec: name})
         inc_key = candidates.key_for(store, inc_spec)
         ch_key = candidates.key_for(store, spec)
         rows, summary, taken_from = _merge_reused(store, out, plan, rows, summary, inc_key)
@@ -570,7 +582,7 @@ def _measure(a, row: dict, loaded: list, sweep=None) -> int:
         store.close()
     spent = taken[-1]["spent"] if taken else 0.0
     verdict = adopt.decide(lane, inc_row, ch_row, rows, split=split, plan=plan, spec=spec,
-                           tested=tested, alpha=adopt.alpha_for(tested) - spent if taken else None)
+                           tested=tested, alpha=adopt.alpha_for() - spent if taken else None)
     verdict = _confirmed(verdict, rows, split, screened, _served(lane), inc_spec, spec, plan)
     if taken:
         verdict = replace(verdict, evidence={**verdict.evidence, "looks": taken})
@@ -587,13 +599,15 @@ def _plan(a, lane: str, inc_spec: str, spec: str = "", sweep=None):
     from dataclasses import replace
 
     from evals.run import STOCHASTIC_MODALITIES
-    from harness import adopt, holdout, looks, power, weedout
+    from harness import adopt, continuous, holdout, looks, power, weedout
 
     split = holdout.for_lane(lane)
     settings = _settings(lane, inc_spec, spec)
+    metric = continuous.metric_of(lane)
     with runs.store() as store:
         draws, median_s, calls, est = priced(store, lane, inc_spec, spec)
-        alpha = adopt.alpha_for(adopt.comparisons(store, lane, split.version))
+        scored = power.served_profile(store, lane, inc_spec, settings, runs.here(store), scored=True)[0] if metric else {}
+        alpha = adopt.alpha_for()
         secs = weedout.seconds_of(store, lane, inc_spec)
     estimated = ""
     if est["incumbent_source"] == "estimated":
@@ -604,23 +618,23 @@ def _plan(a, lane: str, inc_spec: str, spec: str = "", sweep=None):
         estimated = (f"seconds per call {est['incumbent_basis']}: no incumbent receipt on this "
                      f"machine at the {settings[0]}-token reply budget")
     rates, seen = power.rates_from(draws, split.holdout)
-    effect = getattr(a, "effect", None) or power.effect_for(lane)
+    effect = getattr(a, "effect", None) or (continuous.effect_for(lane) if metric else power.effect_for(lane))
     explicit = getattr(a, "repeat", None)
     plan = power.plan([rates[c] for c in split.holdout], effect,
                       stochastic=lane in STOCHASTIC_MODALITIES,
                       repeat=explicit, observed=seen, alpha=alpha,
                       unmeasured=not any(draws.values()),
-                      rho=power.icc([list(draws.values())]))
+                      rho=power.icc([list((scored if metric else draws).values())]),
+                      model=continuous.model_for(scored, split.holdout, metric) if metric else None)
     per = float(getattr(a, "power_budget_min", None) or power.BUDGET_MIN) * 60
     left = sweep.remaining() if sweep is not None else None
     budget = per if left is None else min(per, left)
     every = len(set(split.dev) | set(split.holdout))
-    full = power.projected_seconds(every, plan.repeat, median_s, calls)
     side, dev_skipped = "all", ""
-    if split.dev and full is not None and full > per:
+    if split.dev and split.holdout:
+        # The adopt decision reads only the holdout: dev runs after a verdict, and only for a report that needs it. #2167.
         side = "holdout"
-        dev_skipped = (f"dev: not run, dev and holdout at repeat {plan.repeat} would "
-                       f"take {power._hm(full)}, over the {power._hm(per)} budget")
+        dev_skipped = "dev: not run, the holdout decides; dev runs after a verdict, for a report that needs it"
     plan = power.within_budget(
         plan, [rates[c] for c in split.holdout],
         cases_run=every if side == "all" else len(split.holdout), median_s=median_s,
@@ -633,20 +647,24 @@ def _plan(a, lane: str, inc_spec: str, spec: str = "", sweep=None):
              if sweeps and sweeps > 1 else "")
     plan = replace(plan, side=side, dev_skipped=dev_skipped, estimate=est, budget_s=budget,
                    odds=power._cell_odds([rates[c] for c in split.holdout], plan.effect)
-                   if split.holdout else None, sweeps=sweeps,
+                   if split.holdout and not metric else None, sweeps=sweeps,
                    why="; ".join(x for x in (spans, plan.why, power.unseen_note(draws), estimated) if x))
     plan = replace(plan, deadline_s=power.deadline(plan))
+    each = _case_s(plan)
+    plan = replace(plan, look_cells=looks.every(sum(each) if all(each) else None) or None)
     run = list(split.holdout) if side == "holdout" else list(dict.fromkeys([*split.holdout, *split.dev]))
     if run:
-        plan = replace(plan, **weedout.planned(run, power.rates_from(draws, run)[0], secs, plan.effect))
+        plan = replace(plan, **weedout.planned(run, power.rates_from(draws, run)[0], secs,
+                                               power.effect_for(lane) if metric else plan.effect))
     print(f"    power: repeat {plan.repeat} over {len(split.holdout)} holdout "
-          f"case(s) gives {plan.power:.2f} to detect +{plan.effect:.2f} at "
+          f"case(s) gives {plan.power:.2f} to detect +{plan.effect:.2f}{power.unit_note(plan)} at "
           f"alpha {plan.alpha}{'; ' + plan.why if plan.why else ''}"
           f"{'; ' + split.caveat if split.caveat else ''}", flush=True)
     if plan.projected_s is not None:
         print(f"    time: {plan.cases_run} case(s) x repeat {plan.repeat} x {calls} "
               f"call(s) projected at {power._hm(plan.projected_s)}; the budget ends at {power._hm(plan.budget_s)}"
-              f"{f', a look every {power._hm(looks.LOOK_INTERVAL_S)}' if 0 < (looks.LOOK_INTERVAL_S or 0) < plan.budget_s else ''}",
+              f"{f', a look every {plan.look_cells} holdout cell(s)' if plan.look_cells else ''}"
+              f"{f', or every {power._hm(looks.LOOK_INTERVAL_S)}' if 0 < (looks.LOOK_INTERVAL_S or 0) < plan.budget_s else ''}",
               flush=True)
     if dev_skipped:
         print(f"    {dev_skipped}", flush=True)
@@ -825,45 +843,19 @@ def _screen_refusal(a, lane: str, spec: str) -> str:
         return repo_screen.refusal(store, [spec], identity.lane_cases(lane))
 
 
-def _slice(plan, elapsed: float):
-    """(this launch's share of the plan, whether it is the budget's last): one look interval of what is left. #1353."""
-    from harness import looks
-    if plan.budget_s is None:
-        return plan, True
-    left = max(0.0, plan.budget_s - elapsed)
-    step = float(looks.LOOK_INTERVAL_S or 0.0)
-    deadline = None if plan.deadline_s is None else max(0.0, plan.deadline_s - elapsed)
-    last = step <= 0 or step >= left
-    return replace(plan, budget_s=left if last else step, deadline_s=deadline), last
-
-
 def _between_looks(proc, out, last: bool, before: int, idle: int) -> bool:
     """Whether a slice stopped at its own look time with budget left, so the run goes on after a look; `idle` slices before it ran nothing. #1554."""
-    if last or getattr(proc, "timed_out", False) or proc.returncode != watch.PAUSED:
+    if getattr(proc, "timed_out", False) or proc.returncode != watch.PAUSED:
         return False
-    progress = watch.read_progress(out)
-    if watch.pause_kind(progress) != watch.STOP_TIME:
+    # A look after K cells goes on while the budget lasts, in the budget's last slice too; the next launch tests what is left. #2167.
+    kind = watch.pause_kind(watch.read_progress(out))
+    if kind != watch.STOP_LOOK and (last or kind != watch.STOP_TIME):
         return False
     return _rows_in(out) > before or idle + 1 < IDLE_SLICES
 
 
 def _rows_in(out) -> int:
     return len((watch.read(out) or ({}, []))[1])
-
-
-def _case_s(plan) -> list:
-    """The planned seconds of one case for the incumbent and the challenger, each None when unpriced."""
-    est = plan.estimate or {}
-    return [est.get(f"{who}_s") and est[f"{who}_s"] * (est.get(f"{who}_calls") or 1)
-            for who in ("incumbent", "challenger")]
-
-
-def _short_slice(plan) -> str:
-    """Why the budget's last slice is too short to launch: it ends before one planned case of each side; "" if not. #1553."""
-    each = _case_s(plan)
-    if plan.budget_s is None or not all(each) or plan.budget_s >= sum(each):
-        return ""
-    return f"its slice ends in {plan.budget_s:.0f}s, under one planned case of each side ({sum(each):.0f}s)"
 
 
 def _argv(lane: str, plan, out, inc_spec: str, spec: str, resume: bool = False,
@@ -878,6 +870,8 @@ def _argv(lane: str, plan, out, inc_spec: str, spec: str, resume: bool = False,
     if getattr(plan, "order", None):
         from harness import weedout
         argv += ["--order", str(Path(out) / weedout.ORDER_FILE)]
+    if getattr(plan, "look_cells", None):
+        argv += ["--stop-cells", str(plan.look_cells)]
     if plan.budget_s is not None:
         argv += ["--stop-at", f"{time.time() + max(plan.budget_s, cap_s or 0.0):.0f}"]
         if cap_s is not None and cap_s > plan.budget_s:
@@ -910,8 +904,11 @@ def _held(lane: str, inc_spec: str, spec: str, split, name: str, sweep):
                             split.version)
     with runs.store() as store:
         held = paused.find(store, lane, spec)
+        left = paused.under_another_spec(store, lane, name, spec)
         found = None if held else paused.abandoned(store, paths.home() / "runs", lane, inc_spec, spec)
         stopped = bool(held) and watchdog.overrun_stopped(store, held["out"])
+    for other in left:
+        _stale(other, f"the challenger is {spec} now, not {other['challenger']}", name, sweep)
     if stopped:
         _ended(name, held, held["out"], sweep)
         return None, ident
@@ -935,7 +932,7 @@ def _stale(held: dict, what: str, name: str, sweep) -> None:
     why = (f"stale: {what} since the pause at {held['done']}/{held['total']}; restarted, "
            f"the paused rows stay in {held['out']}")
     if held.get("id") is not None:
-        _settle_pause(held["id"], "stale", why)
+        paused.settle_here(held["id"], "stale", why)
     print(f"  {name}: {why}", flush=True)
     if sweep is not None:
         sweep.lines.append(f"{name}: {why}")
@@ -945,7 +942,7 @@ def _ended(name: str, held, out, sweep) -> int:
     """A run the watchdog stopped as an overrun: ended and flagged, its rows kept, never resumed. #1409."""
     why = f"stopped by the watchdog as an overrun: a suspected harness defect, not resumed; its rows stay in {out}"
     if held and held.get("id") is not None:
-        _settle_pause(held["id"], "defect", why)
+        paused.settle_here(held["id"], "defect", why)
     if sweep is not None:
         sweep.lines.append(f"{name}: {why}")
     return err(f"{name}: {why}")
@@ -969,18 +966,6 @@ def _dry_argv(lane: str, name: str, incumbent: str, plan, held, inc_spec: str, s
     return 0
 
 
-def _settle_pause(pause_id: int, state: str, why: str, looks: list | None = None) -> None:
-    from harness import paused
-    from harness import memory_store as ms
-    if ms.lent() is not None:
-        return
-    store = ms.connect()
-    try:
-        paused.settle(store, pause_id, state, why, looks)
-    finally:
-        store.close()
-
-
 def _resumed_plan(stored: dict, fresh):
     """The stored plan's exam (repeat, side, power) with this sweep's budget and deadline."""
     from dataclasses import fields
@@ -993,7 +978,8 @@ def _resumed_plan(stored: dict, fresh):
     if got.order is not None:
         got = replace(got, order=tuple(got.order))
     # The exam is kept; its price is this sweep's, or a stale screen price judges the run. #864.
-    return replace(got, budget_s=fresh.budget_s, deadline_s=fresh.deadline_s, estimate=fresh.estimate)
+    return replace(got, budget_s=fresh.budget_s, deadline_s=fresh.deadline_s, estimate=fresh.estimate,
+                   look_cells=fresh.look_cells)
 
 
 def _recovered_plan(held: dict, fresh):
@@ -1034,7 +1020,7 @@ def _paused(name: str, lane: str, inc_spec: str, spec: str, split, plan, out, he
     finally:
         store.close()
     look, verdict = looks.look(rows, lane=lane, inc_key=inc_key, ch_key=ch_key, split=split,
-                               plan=plan.as_dict(), alpha=adopt.alpha_for(tested),
+                               plan=plan.as_dict(), alpha=adopt.alpha_for(),
                                spent_before=taken[-1]["spent"] if taken else 0.0, n=len(taken) + 1,
                                spec=spec, tested=tested)
     if verdict is not None:
@@ -1051,7 +1037,7 @@ def _paused(name: str, lane: str, inc_spec: str, spec: str, split, plan, out, he
         print(f"    {'ADOPTED' if verdict.adopt else 'kept the incumbent'}: {verdict.why}", flush=True)
         _record(verdict, spec, progress.get("run_id"), out)
         if held and held.get("id") is not None:
-            _settle_pause(held["id"], "done", look.text, taken)
+            paused.settle_here(held["id"], "done", look.text, taken)
         if sweep is not None:
             sweep.lines.append(f"{name}: {look.text}")
         return 0
@@ -1145,7 +1131,7 @@ def _confirm_job(vid: int) -> int:
     from harness import memory_store as ms
     store = ms.connect()
     try:
-        row = store.execute("SELECT v.failure_class, v.power, v.lane, v.decided_at, p.name, p.state_verdict_id "
+        row = store.execute("SELECT v.failure_class, v.power, v.lane, v.decided_at, v.run_id, p.name, p.state_verdict_id "
                             "FROM verdicts v "
                             "LEFT JOIN proposals p ON p.id = v.proposal_id WHERE v.id = ?", (vid,)).fetchone()
     finally:
@@ -1173,7 +1159,10 @@ def _confirm_job(vid: int) -> int:
     if data:
         print(f"    {out} finished without a verdict; recording it from its receipt (verdict {vid})", flush=True)
     else:
-        missing = test_weights.fetched(name)
+        missing = test_weights.fetched(name, via=f"{refetch.CONFIRM_VIA}{vid}")
+        if missing and refetch.NOT_AGAIN in missing:
+            # The refusal is the same when a successor would run again, so none is queued. #2201.
+            return err(f"verdict {vid}: its weights cannot be fetched again: {missing}")
         if missing:
             return _confirm_paused(vid, lane, inc_spec, spec, None, why=f"its weights could not be fetched: {missing}")
         plan = _confirm_order(lane, inc_spec, split, repeat, frozenset(held.get("screened") or ()))
@@ -1216,6 +1205,8 @@ def _confirm_job(vid: int) -> int:
     if verdict.failure_class == reasons.CONFIRMING:
         return err(f"verdict {vid}: the confirmation run has no case outside the screened ones, so it decides nothing")
     print(f"    {'ADOPTED' if verdict.adopt else 'kept the incumbent'}: {verdict.why}", flush=True)
+    if row["run_id"] is not None:
+        verdict = replace(verdict, evidence={**verdict.evidence, "pick_runs": [row["run_id"]]})
     _record(verdict, spec, data.get("run_id"), out)
     return 0
 
@@ -1369,6 +1360,8 @@ def _record(verdict, spec: str, run_id, out) -> None:
         store.execute("UPDATE verdicts SET planned_s_per_case = ?, observed_s_per_case = ? WHERE id = ?",
                       (planned, seen, vid))
         store.commit()
+        if verdict.adopt and lanes.perceptual(verdict.lane):
+            print(f"    a {verdict.lane} win waits for the owner's blind picks on the status page before it is adopted", flush=True)
         if verdict.failure_class == reasons.CONFIRMING:
             job = adopt.queue_confirmation(store, vid, verdict)
             if job:
@@ -1443,12 +1436,12 @@ def take_incumbents(want: str = "") -> list:
     return out
 
 
-def _settle(name: str, outcome: str, detail: str, lane: str = "") -> None:
+def _settle(name: str, outcome: str, detail: str, lane: str = "", reason: str = reasons.CANDIDATE) -> None:
     from harness import memory_store as ms
     store = ms.connect()
     try:
         ms.decide(store, name, outcome, tier=ms.MEASURE, detail=detail[:200],
-                  reason=reasons.CANDIDATE, lane=lane)
+                  reason=reason, lane=lane)
     except (KeyError, ms.IllegalTransition):
         pass
     finally:

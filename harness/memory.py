@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import os
 import platform
+import re
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -502,14 +503,33 @@ def mlx_kv_bytes_per_token(repo: str, path: str | None = None, ctx: int = 0) -> 
         cfg = json.loads(found[0].read_text(encoding="utf-8")) if found else {}
     except (OSError, ValueError):
         return 0
+    from harness import serving
+    return _kv_per_token(cfg, ctx or serving.MLX_REQUEST_CTX)
+
+
+def _kv_per_token(cfg: dict, ctx: int) -> int:
     cfg = cfg.get("text_config") if isinstance(cfg.get("text_config"), dict) else cfg
-    if not ctx:
-        from harness import serving
-        ctx = serving.MLX_REQUEST_CTX
     try:
         return -(-kv_bytes(cfg, ctx) // ctx)
     except (TypeError, ValueError):
         return 0
+
+
+_REMOTE_KV: dict[str, int] = {}
+
+
+def remote_kv_bytes_per_token(repo: str) -> int:
+    """mlx_kv_bytes_per_token for a repo not fetched yet, from the config.json the registry serves (a few KB, not its weights); 0 when unreadable. #2161."""
+    if repo not in _REMOTE_KV:
+        import json
+        from harness import inspect as ins
+        from harness import serving
+        try:
+            cfg = json.loads(ins.hf_get(f"https://huggingface.co/{repo}/raw/main/config.json"))
+        except Exception:  # noqa: BLE001 - a config that cannot be read is priced as no KV, and is not remembered
+            return 0
+        _REMOTE_KV[repo] = _kv_per_token(cfg if isinstance(cfg, dict) else {}, serving.MLX_REQUEST_CTX)
+    return _REMOTE_KV[repo]
 
 
 def kv_bytes(cfg: dict, ctx: int) -> int:
@@ -545,7 +565,7 @@ _BASE_BITS = 16
 def check_model(repo: str, resident_gb: float = 0.0,
                 reserve_gb: float | None = None,
                 quantize: int | None = None,
-                spec: str = "", parallel: int = 0) -> tuple[bool, str]:
+                spec: str = "", parallel: int = 0, remote: bool = False) -> tuple[bool, str]:
     """One call: will loading `repo` be safe on this machine right now?
 
     `quantize` is the bit width the CALLER will load at. Without it this used
@@ -555,7 +575,7 @@ def check_model(repo: str, resident_gb: float = 0.0,
     successfully on the same machine. A guard that blocks working work gets
     switched off, which is worse than no guard at all.
     """
-    need = need_gb(repo, quantize, spec, parallel)
+    need = need_gb(repo, quantize, spec, parallel, remote)
     if need is None:
         # Allowed, but said out loud. Refusing everything uncached would make
         # the guard the thing that breaks the workflow.
@@ -567,7 +587,8 @@ def check_model(repo: str, resident_gb: float = 0.0,
         return False, held
     if reserve_gb is None:
         reserve_gb = measured_reserve_gb()
-    free, whole = available_gb(), ceiling_gb()
+    # A fetch the check runs ahead of lands in the cache the screen will then read: its bytes are not free. #2202.
+    free, whole = max(available_gb() - (landing_gb(repo, need) if remote else 0.0), 0.0), ceiling_gb()
     from harness import containers
     pinned, vm = pinned_gb(), containers.vm_gb()
     ceiling = whole - pinned - vm
@@ -587,8 +608,8 @@ def check_model(repo: str, resident_gb: float = 0.0,
 
 
 def need_gb(repo: str, quantize: int | None = None, spec: str = "",
-            parallel: int = 0) -> float | str | None:
-    """What loading `repo` costs in GB, None when unknown, or why it cannot be priced."""
+            parallel: int = 0, remote: bool = False) -> float | str | None:
+    """What loading `repo` costs in GB, None when unknown, or why it cannot be priced; `remote` reads the KV of weights not fetched yet from the registry's config. #2161."""
     path = cache_path(repo)
     need = size_gb(path) if path else listed_gb(repo)
     if need is not None and quantize:
@@ -610,7 +631,8 @@ def need_gb(repo: str, quantize: int | None = None, spec: str = "",
     if parallel:
         from harness import serving
         # Each request in flight holds its own KV cache beside the weights. #699.
-        need += parallel * mlx_kv_bytes_per_token(repo) * serving.MLX_REQUEST_CTX / 1024 ** 3
+        kv = mlx_kv_bytes_per_token(repo) or (remote_kv_bytes_per_token(repo) if remote and not cache_path(repo) else 0)
+        need += parallel * kv * serving.MLX_REQUEST_CTX / 1024 ** 3
     return need
 
 
@@ -638,8 +660,72 @@ def held_back(need_gb: float | None) -> str:
     most = standing_gb()
     if need_gb <= most + 1e-9:
         return ""
-    return (f"needs {need_gb:.1f} GiB but at most {max(most, 0.0):.1f} GiB is ever free for a load here beside the "
-            f"system reserve, the interactive server's pinned models and the Docker VM; it waits for those to be released")
+    return (f"needs {need_gb:.1f} GiB but at most {max(most, 0.0):.1f} GiB is free for a load here while the interactive "
+            f"server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them")
+
+
+def landing_gb(repo: str, need: float | str | None) -> float:
+    """GB a fetch of `repo` is still to write: its whole need while no copy is cached, else 0. #2202."""
+    return float(need) if isinstance(need, (int, float)) and not cache_path(repo) else 0.0
+
+
+def released_gb(free: float | None = None, pinned: float | None = None, landing: float = 0.0) -> float:
+    """What fits() would budget with the pinned set released: the memory free, less what a fetch still to land takes of it, plus what the pins hold, under the ceiling less the Docker VM. #2161, #2202."""
+    from harness import containers
+    free = max((available_gb() if free is None else free) - landing, 0.0)
+    pinned = pinned_gb() if pinned is None else pinned
+    return budget_gb(free + pinned, ceiling_gb() - containers.vm_gb(), 0.0, measured_reserve_gb())
+
+
+def released_fits(need_gb: float | None, free: float | None = None, pinned: float | None = None,
+                  landing: float = 0.0) -> tuple[bool, str]:
+    """The one answer to "would this load fit with the pins released", asked before the fetch and again once the window is open. #2174, #2202."""
+    if not isinstance(need_gb, (int, float)) or need_gb <= 0:
+        return True, ""
+    from harness import containers
+    free = available_gb() if free is None else free
+    pinned = pinned_gb() if pinned is None else pinned
+    budget = released_gb(free, pinned, landing)
+    if need_gb <= budget + 1e-9:
+        return True, f"{need_gb:.1f} GB into {budget:.1f} GB"
+    return False, (f"needs {need_gb:.1f} GB but only {budget:.1f} GB is safely available with the pinned set released "
+                   f"({free:.1f} GB free{f', {landing:.1f} GB still to land' if landing else ''}, {pinned:.1f} GB pinned, {ceiling_gb():.1f} GB GPU ceiling, "
+                   f"{measured_reserve_gb():.1f} GB reserved, {containers.vm_gb():.1f} GB Docker VM)")
+
+
+def can_load(need_gb: float | None, landing: float = 0.0, free: float | None = None,
+             pinned: float | None = None) -> tuple[str, str]:
+    """The one answer to "can this load here": ('now', ...), ('window', why) once the pinned set is released, or ('never', why); `landing` is what a fetch still to land takes of the free memory the screen will then see. #2202."""
+    if not isinstance(need_gb, (int, float)) or need_gb <= 0:
+        return "now", ""
+    free = available_gb() if free is None else free
+    pinned = pinned_gb() if pinned is None else pinned
+    from harness import containers
+    seen = max(free - landing, 0.0)
+    now, why = fits(need_gb, seen, ceiling_gb(), 0.0, measured_reserve_gb(), pinned, containers.vm_gb())
+    if now:
+        return "now", why
+    if released_fits(need_gb, free, pinned, landing)[0]:
+        return "window", held_back(need_gb) or why
+    return "never", held_back(need_gb) or why
+
+
+def ceiling_needed_gb(need_gb: float) -> float:
+    """The GPU ceiling `need_gb` would load under, with the pinned set released and nothing else resident. #2237."""
+    from harness import containers
+    return need_gb + containers.vm_gb() + measured_reserve_gb()
+
+
+def never_fits(need_gb: float | None) -> str:
+    """Why `need_gb` could not load here with the pinned set released and nothing else resident, '' when it could: the ceiling less the Docker VM and the system reserve. #2237."""
+    if not isinstance(need_gb, (int, float)) or need_gb <= 0:
+        return ""
+    from harness import containers
+    most = ceiling_gb() - containers.vm_gb() - measured_reserve_gb()
+    if need_gb <= most + 1e-9:
+        return ""
+    return (f"needs {need_gb:.1f} GiB but at most {max(most, 0.0):.1f} GiB can ever load here ({ceiling_gb():.1f} GiB GPU ceiling "
+            f"less {measured_reserve_gb():.1f} GiB reserved and {containers.vm_gb():.1f} GiB Docker VM), with nothing else resident")
 
 
 def room_gb() -> float:
@@ -648,9 +734,15 @@ def room_gb() -> float:
 
 
 def wait_for(repo: str, spec: str = "", parallel: int = 0, resident_gb: float = 0.0,
-             quantize: int | None = None) -> str:
+             quantize: int | None = None, remote: bool = False) -> str:
     """The until a load fits() refused waits on: room for its need, or '' when the need is unknown. #928."""
-    need = need_gb(repo, quantize, spec, parallel)
+    need = need_gb(repo, quantize, spec, parallel, remote)
     if isinstance(need, str) or need is None:
         return ""
     return f"room_gb:>{need + resident_gb:.1f}"
+
+
+def wait_need(until: str) -> str:
+    """The need `wait_for` wrote into `until`, as written, '' for any other until: the one reader of that format. #2148."""
+    got = re.fullmatch(r"room_gb:>(\d+(?:\.\d+)?)", until or "")
+    return got.group(1) if got else ""

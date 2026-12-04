@@ -51,7 +51,6 @@ a-decision-read-back-out-of-a-sentence-the-code-wrote evals/repo_routing.py:load
 a-decision-read-back-out-of-a-sentence-the-code-wrote evals/workload_baseline.py:_load:detail
 a-decision-read-back-out-of-a-sentence-the-code-wrote harness/adopt.py:record:evidence
 a-decision-read-back-out-of-a-sentence-the-code-wrote harness/clips.py:heard:detail
-a-decision-read-back-out-of-a-sentence-the-code-wrote harness/commands/screen.py:memory_deferrals:detail
 a-decision-read-back-out-of-a-sentence-the-code-wrote harness/context_class.py:_look_ahead:said
 a-decision-read-back-out-of-a-sentence-the-code-wrote harness/deploy_guard.py:twin:subject
 a-decision-read-back-out-of-a-sentence-the-code-wrote harness/github.py:_gh:detail
@@ -304,7 +303,6 @@ a-stored-value-with-no-live-writer-or-no-reader harness/memory_store/schema.py:d
 a-stored-value-with-no-live-writer-or-no-reader harness/memory_store/schema.py:day_clearances.until:no-writer
 a-stored-value-with-no-live-writer-or-no-reader harness/memory_store/schema.py:downloads.coresident_bytes:no-reader
 a-stored-value-with-no-live-writer-or-no-reader harness/memory_store/schema.py:downloads.kv_cap_bytes:no-reader
-a-stored-value-with-no-live-writer-or-no-reader harness/memory_store/schema.py:downloads.removal_verdict_id:no-reader
 a-stored-value-with-no-live-writer-or-no-reader harness/memory_store/schema.py:edges.shared:no-reader
 a-stored-value-with-no-live-writer-or-no-reader harness/memory_store/schema.py:engine_screens.screened_at:no-reader
 a-stored-value-with-no-live-writer-or-no-reader harness/memory_store/schema.py:engine_trials.channel:no-reader
@@ -357,11 +355,9 @@ a-wait-with-no-deadline-owner-or-end-state harness/gateway_switch.py:_drain
 a-wait-with-no-deadline-owner-or-end-state harness/gateway_switch.py:wait_then_restart
 a-wait-with-no-deadline-owner-or-end-state harness/interactive.py:warm
 a-wait-with-no-deadline-owner-or-end-state harness/job_settle.py:_watch_left
-a-wait-with-no-deadline-owner-or-end-state harness/job_state.py:MOVES:done
 a-wait-with-no-deadline-owner-or-end-state harness/node_deploy.py:drain
 a-wait-with-no-deadline-owner-or-end-state harness/node_deploy.py:verify
 a-wait-with-no-deadline-owner-or-end-state harness/paused.py:MOVES:defect
-a-wait-with-no-deadline-owner-or-end-state harness/paused.py:MOVES:done
 a-wait-with-no-deadline-owner-or-end-state harness/slot_probe.py:probe
 a-wait-with-no-deadline-owner-or-end-state harness/sweep_guard.py:stop
 a-wait-with-no-deadline-owner-or-end-state harness/sweeps.py:MOVES:not_binding
@@ -515,7 +511,6 @@ nothing-and-failed-return-the-same-value harness/machine.py:_mflux_cli:except
 nothing-and-failed-return-the-same-value harness/machine.py:_uv_with_pins:except
 nothing-and-failed-return-the-same-value harness/machine.py:host_id:except
 nothing-and-failed-return-the-same-value harness/mcp_server.py:job_status:none-message
-nothing-and-failed-return-the-same-value harness/mcp_server.py:main:chooser
 nothing-and-failed-return-the-same-value harness/measure_gain.py:comparisons:except
 nothing-and-failed-return-the-same-value harness/measure_gain.py:screen_rows:except
 nothing-and-failed-return-the-same-value harness/memory.py:_discrete:except

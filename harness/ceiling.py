@@ -28,6 +28,9 @@ class Sweep:
     #: Why the measure step started nothing more, and how many measurements it left waiting. #1082.
     stopped: str = ""
     waiting: int = 0
+    #: Comparisons a queue job may still start, each looked at until it decides or pauses, None for no limit; `more` once work is left. #2111, #2167.
+    pairs_left: int | None = None
+    more: bool = False
 
     def __post_init__(self):
         self.started = self.started or self.clock()

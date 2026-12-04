@@ -5,7 +5,7 @@ import types
 import pytest
 
 import fakes
-from harness import fetching, gguf, live_audit, rank, screen, variants
+from harness import egress, fetching, gguf, live_audit, rank, screen, variants
 from harness import inspect as ins
 from harness import memory_store as ms
 from harness.commands import discover as discover_cmd
@@ -186,6 +186,7 @@ def test_fetch_takes_one_gguf_from_a_listing_whose_smallest_variant_is_a_quant(m
 
 def test_a_single_variant_listing_downloads_as_before(monkeypatch, tmp_path):
     _pin_fetch(monkeypatch)
+    monkeypatch.setattr(egress, "DAY_CAP_BYTES", 1 << 40)
     card = fakes.card("CohereLabs/command-a-plus-05-2026-bf16")
     asked = []
     fetching.download(card["id"], snapshot=lambda repo_id, **kw: asked.append(kw) or str(tmp_path),

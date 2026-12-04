@@ -6,6 +6,9 @@ IMAGE_TAG ?= 0.1.0
 NAMESPACE ?= lh
 #: xdist workers for every parallel suite; on a shared machine pass PYTEST_N=6 (#1722).
 PYTEST_N ?= auto
+BASE ?= origin/main
+#: native: scripts/test-pg.sh's cluster on a Unix socket, no TCP; docker: a container per worktree. #2210
+PG_BACKEND ?= native
 
 # Entry points. `make check` is what CI would run and what to run before a commit.
 .PHONY: check test test-changed precheck test-slow test-network test-postgres test-postgres-suite test-litellm coverage mutation diagram image secret-gh metrics lint smoke services clean
@@ -20,7 +23,7 @@ test:                     ## unit tests (fast; excludes the model-loading ones),
 
 test-changed:             ## the tests this branch reaches against origin/main; the whole suite when a shared file changed (#2034)
 	@mkdir -p .logs
-	SOHOT_FAST_PATH=1 SOHOT_SKIP_NIGHTLY=1 uv run --group mcp python -m tests.gauntlet.scope --base origin/main \
+	SOHOT_FAST_PATH=1 SOHOT_SKIP_NIGHTLY=1 uv run --group mcp python -m tests.gauntlet.scope --base $(BASE) \
 	  --out .logs/changed-tests.txt --run python -m pytest tests/ -q -n $(PYTEST_N)
 
 test-slow:                ## the metrics tests: loads multi-GB scorers, minutes
@@ -73,7 +76,8 @@ image:                    ## build the discovery image and load it INTO the clus
 metrics:                  ## the four DORA numbers, from git and gh
 	uv run python -m harness.dora
 
-test-postgres:            ## the whole suite on a REAL Postgres, in docker (#1507)
+test-postgres:            ## the whole suite on a REAL Postgres: a native cluster on a Unix socket, PG_BACKEND=docker for a container (#1507, #2210)
+ifeq ($(PG_BACKEND),docker)
 	@docker rm -fv $(PG_TEST) >/dev/null 2>&1 || true
 	@docker run -d --name $(PG_TEST) -e POSTGRES_PASSWORD=test \
 	  -e POSTGRES_USER=discovery -e POSTGRES_DB=discovery -e POSTGRES_INITDB_ARGS="--locale=C --encoding=UTF8" \
@@ -85,6 +89,9 @@ test-postgres:            ## the whole suite on a REAL Postgres, in docker (#150
 	  PGHOST=127.0.0.1 PGPORT=$$port PGUSER=discovery PGPASSWORD=test PGDATABASE=discovery \
 	  $(PG_SUITE); \
 	  status=$$?; docker rm -fv $(PG_TEST) >/dev/null 2>&1; exit $$status
+else
+	scripts/test-pg.sh run "$(PG_SUITE)"
+endif
 
 test-postgres-suite:      ## the whole suite on the Postgres the PG* variables name (CI's)
 	$(PG_SUITE)

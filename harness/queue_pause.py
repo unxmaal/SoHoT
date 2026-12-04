@@ -19,9 +19,9 @@ def paused() -> bool:
     return _pause_flag().exists()
 
 
-def pause(why: str = "", holder: int | None = None, disk: str | None = None) -> None:
+def pause(why: str = "", holder: int | None = None, disk: str | None = None, deploy: int | bool | None = None) -> None:
     """Pause the queue; a holder pid ends it with that process, a disk path once that volume has room again. #1760, #2066."""
-    _pause_flag().write_text(queue_hold.text(why, holder, disk=disk), encoding="utf-8")
+    _pause_flag().write_text(queue_hold.text(why, holder, disk=disk, deploy=deploy), encoding="utf-8")
 
 
 def body() -> str | None:
@@ -41,6 +41,17 @@ def _held_flag() -> Path:
     return wq.root() / "paused.deploy"
 
 
+def deploy_held() -> str:
+    """Why a pending deploy cannot start until someone acts, or '': deploys paused, or a queue pause the gate keeps it behind. #2083."""
+    from harness import deploy
+    if deploy.paused():
+        return "deploys are paused (soh deploy resume)"
+    got = body()
+    if got is None or _held_flag().exists() or queue_hold.disk_of(got) is not None:
+        return ""
+    return queue_hold.why_paused(_pause_flag())
+
+
 def paused_for_deploy(environ=None) -> bool:
     """Whether a due deploy asked this queued job to pause, so the worker re-pends it rather than it queueing a continuation. #1675."""
     from harness import workqueue as wq
@@ -55,7 +66,7 @@ def hold_for_deploy(grace: float | None = None, stop=None, tree=None, stop_rest=
     said = queue_hold.lift([_held_flag(), _pause_flag()])
     if not paused():
         # The marker goes down before the pause it marks, so no death between them leaves an owner-looking pause. #1754.
-        text = queue_hold.text(f"held for a deploy by pid {holder or os.getpid()}", holder)
+        text = queue_hold.text(f"held for a deploy by pid {holder or os.getpid()}", holder, deploy=True)
         _held_flag().write_text(text, encoding="utf-8")
         _pause_flag().write_text(text, encoding="utf-8")
         said.append("queue held for the deploy; it is released when the install ends")
@@ -120,9 +131,9 @@ def _stopped_argv(job: dict, pids: set) -> list[str] | None:
 
 def preempt_for_deploy(now: float | None = None, evals=None, signal_=None) -> list[str]:
     """A due deploy asks each running measurement job's evals here to pause at their next case; the job then waits to resume. #1672."""
-    from harness import deploy, hold, workqueue as wq
+    from harness import hold, workqueue as wq
     sig = signal_ if signal_ is not None else getattr(signal, "SIGUSR1", None)
-    if sig is None or deploy.paused():
+    if sig is None or deploy_held():
         return []
     with wq._store() as c:
         if not any(j["kind"] == resources.DEPLOY and wq.due(j, now) for j in wq.pending(c)):

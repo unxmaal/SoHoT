@@ -1,0 +1,94 @@
+# SoHoT generated code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py).
+# Imported by evals/importers from generated:evals.importers.code_synth v1 seed 603@9a8082722465612b071875da7b79985eb7025c9a; re-import, do not edit.
+id: code-synth-2271
+modality: code
+prompt: 'Write a Python function `run_pipeline(s)` that takes a string and applies these steps in order,
+  each to the result of the one before:
+
+  1. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  2. Collapse every run of the same character into one character.
+
+  3. Convert to lowercase.
+
+  4. Remove every digit.
+
+  5. Cut the text to at most 5 characters, then pad it on the right with ''.'' up to 5 characters.
+
+  6. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  7. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  8. Convert to uppercase.
+
+  9. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  10. Collapse every run of the same character into one character.
+
+  11. Replace every maximal run of digits with the number of digits in it.
+
+  12. Keep only the first 4 whitespace-separated words, joined by single spaces.
+
+  13. Replace every ''d'' with ''e'' (lowercase only).
+
+  14. Convert to uppercase.
+
+  15. Remove every digit.
+
+  16. Swap the case of every letter.
+
+  17. Keep only the first 3 whitespace-separated words, joined by single spaces.
+
+  18. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  19. Replace every ''r'' with ''d'' (lowercase only).
+
+  20. Sort the characters in ascending code point order.
+
+  21. Keep only the first 3 whitespace-separated words, joined by single spaces.
+
+  22. Keep only the first occurrence of each character.
+
+  23. Replace runs of whitespace with a single space and strip both ends.
+
+  24. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  25. Replace every maximal run of digits with the number of digits in it.
+
+  26. Remove every digit.
+
+  Then: Return the longest whitespace-separated word, the first one if several tie, or '''' if there are
+  none.
+
+
+  Example: `run_pipeline(''2Az21xyby12'') returns ''abxyz''`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - run_pipeline('Ünïcode ok') == 'cnoïü'
+  - run_pipeline('noon') == '.no'
+  - run_pipeline('Hello, World') == ',ehlo'
+  - run_pipeline('queue QUEUE') == 'equ'
+  - run_pipeline('abc123xyz') == 'abcxy'
+  - run_pipeline('  ') == '.'
+attribution:
+  dataset: SoHoT generated code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py
+  license: generated
+  source: generated:evals.importers.code_synth v1 seed 603
+  revision: 9a8082722465612b071875da7b79985eb7025c9a
+  item: '2271'
+  date: '2026-11-27'
+  transform: a seeded spec; checks are the reference's answers on seeded inputs; the example in the prompt
+    is a further input; the wrong variant must fail at least one check
+  importer: evals.importers.code_synth
+  version: '1'
+  seed: 603
+  stratum: strs-26-steps

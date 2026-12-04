@@ -28,6 +28,9 @@ def report(got: dict) -> None:
     for e in got["planned"]:
         note(_line(e))
     dry = got.get("dry_run", False)
+    for f in got.get("filled", []):
+        note(f"  {f['lane']:7} incumbent {f['spec'][:36]} has no draws on {f['cases']} of {f['holdout']} holdout cases "
+             f"[{f['skip'] or ('would queue' if dry else 'job ' + str(f.get('job', 'held')))}]")
     if got.get("held") and not dry:
         note(f"  queued nothing: {got['held']}")
         return
@@ -57,7 +60,7 @@ def cmd_reverify(a) -> int:
             return 0
         # A dry run's readers take this connection rather than reopen the store. #1426.
         with ms.lend(conn) if a.dry_run else contextlib.nullcontext():
-            got = reverify.check(conn, lane=lane, dry_run=a.dry_run)
+            got = reverify.check(conn, lane=lane, dry_run=a.dry_run, force=getattr(a, "retry_incumbent", False))
             flags = reverify.flags(conn)
     finally:
         conn.close()

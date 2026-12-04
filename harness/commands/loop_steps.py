@@ -1,4 +1,4 @@
-"""`soh discover --loop --run --jobs`: one sweep as queue jobs, a step each with its own resource class, each queuing the next. #1508."""
+"""`soh discover --loop --run --jobs`: sweeps as queue jobs, a step each with its own resource class, each queuing the next, the last the next sweep. #1508, #2111."""
 from __future__ import annotations
 
 import contextvars
@@ -7,6 +7,7 @@ import os
 import sys
 import time
 import traceback
+import types
 from typing import NamedTuple
 
 from harness import resources
@@ -38,6 +39,8 @@ RETIRED = {"fetch": "screen"}
 CARRIED = (("lane", "--lane"), ("top", "--top"), ("repeat", "--repeat"),
            ("ceiling_h", "--ceiling-h"), ("effect", "--effect"), ("power_budget_min", "--power-budget-min"))
 FAILED = "failed_steps"
+#: The find half, every step before the spend; a sweep queued by the one before leaves it out inside the schedule's gap. #2111.
+SPACED = tuple(s.name for s in STEPS if s.tier not in loop_cmd.SPEND_STEPS)
 
 
 def step(name: str) -> Step:
@@ -104,13 +107,27 @@ def live(conn, but: str = "") -> dict[str, str]:
     return got
 
 
+def waiting(conn) -> list[dict]:
+    """[{id, step}] for each sweep step of this machine that waits in the queue. #2116."""
+    from harness import machine_scope
+    from harness import workqueue as wq
+    here, mine = machine_scope.here(conn, "jobs.claimable")
+    got = []
+    for r in conn.execute(f"SELECT id, argv FROM jobs WHERE state = ? AND {here} ORDER BY id", (wq.PENDING, *mine)):
+        words = json.loads(r["argv"] or "[]")
+        if _cycle_of(words) and _step_of(words) in NAMES:
+            got.append({"id": wq.label(r["id"]), "step": _step_of(words)})
+    return got
+
+
 def _mine() -> dict | None:
     from harness import workqueue as wq
     key = os.environ.get(wq.JOB_ENV, "").strip()
     return wq.get(key) if key else None
 
 
-def queue(name: str, cycle: str, a, conn=None, again: bool = False, commit: bool = True) -> dict:
+def queue(name: str, cycle: str, a, conn=None, again: bool = False, commit: bool = True,
+          not_before: float | None = None) -> dict:
     """Queue step `name` of `cycle` once, or with `again` this job's own continuation once; an earlier job of it comes back with `existed`."""
     from harness import paths
     from harness import memory_store as ms
@@ -126,7 +143,7 @@ def queue(name: str, cycle: str, a, conn=None, again: bool = False, commit: bool
                 return {**wq.get(job, conn), "existed": True}
         return wq.add(words, title=f"discover {name} (cycle {cycle})", cwd=str(paths.REPO),
                       priority=int((me or {}).get("priority") or 0), requested_by="discover",
-                      resource=step(name).resource, conn=conn, commit=commit)
+                      resource=step(name).resource, conn=conn, commit=commit, not_before=not_before)
     finally:
         if own:
             conn.close()
@@ -153,6 +170,108 @@ def queue_cycle(a) -> int:
         conn.close()
     print(f"queued sweep {cycle}: its {STEPS[0].name} step is job {job['id']}; each step queues the next")
     return 0
+
+
+def _started(conn, name: str) -> float:
+    """When a job of step `name` last started on this machine, in any sweep; 0.0 when none did."""
+    from harness import machine_scope
+    here, mine = machine_scope.here(conn, "jobs.claimable")
+    for r in conn.execute(f"SELECT argv, started_at FROM jobs WHERE requested_by = ? AND started_at IS NOT NULL "
+                          f"AND {here} ORDER BY started_at DESC", ("discover", *mine)):
+        if _step_of(json.loads(r["argv"] or "[]")) == name:
+            return float(r["started_at"])
+    return 0.0
+
+
+def _first(conn, at: float) -> Step:
+    """The step a sweep due at `at` starts with: the first once the schedule's gap since the last feed sweep is over. #2111."""
+    from harness import heartbeat
+    if at - _started(conn, STEPS[0].name) >= heartbeat.sweep_every_s(heartbeat.discover_hours()):
+        return STEPS[0]
+    return next(s for s in STEPS if s.name not in SPACED)
+
+
+def _follow(conn, a) -> str:
+    """Queue the next sweep's first step, due the gate's idle window from now; the line that says so. #2111."""
+    from harness import contention
+    at = time.time() + contention.IDLE_S
+    first = _first(conn, at)
+    job = queue(first.name, str(int(at)), a, conn, not_before=at)
+    return (f"queued sweep {int(at)} to follow: its {first.name} step is job {job['id']}, "
+            f"due {time.strftime('%H:%M', time.localtime(at))}")
+
+
+def _again(a, cycle: str) -> None:
+    """Queue the sweep after closed `cycle`; none beside another that waits or runs. #2111."""
+    from harness import memory_store as ms
+    conn = ms.connect()
+    try:
+        others = live(conn, but=cycle)
+        if others:
+            got, job = next(iter(others.items()))
+            print(f"sweep {got} has a step queued as job {job}; no other follows sweep {cycle}", flush=True)
+            return
+        print(_follow(conn, a), flush=True)
+    except ValueError as exc:
+        print(f"no sweep follows sweep {cycle}: its first step could not be queued ({exc})", file=sys.stderr)
+    finally:
+        conn.close()
+
+
+def _last(conn) -> tuple[list[str], str] | None:
+    """(argv, state) of the newest step job of this machine, in any sweep."""
+    from harness import machine_scope
+    here, mine = machine_scope.here(conn, "jobs.claimable")
+    for r in conn.execute(f"SELECT argv, state FROM jobs WHERE requested_by = ? AND {here} ORDER BY id DESC",
+                          ("discover", *mine)):
+        words = json.loads(r["argv"] or "[]")
+        if _cycle_of(words) and RETIRED.get(_step_of(words), _step_of(words)) in NAMES:
+            return words, r["state"]
+    return None
+
+
+def mend(conn) -> str:
+    """Queue what follows a queued sweep whose last step ended with nothing after it: what it did or waits for, "" when none is broken. #2111."""
+    from harness import env, heartbeat
+    from harness import workqueue as wq
+    beat = heartbeat.read() or {}
+    # The loop process's sweep carries no cycle, and a cancelled step is the owner's way back to it.
+    if not beat.get(heartbeat.CYCLE) or live(conn):
+        return ""
+    last = _last(conn)
+    if last is None or last[1] == wq.CANCELLED:
+        return ""
+    words = last[0]
+    name, cycle = RETIRED.get(_step_of(words), _step_of(words)), _cycle_of(words)
+    vol = env.unmounted(env.configured())
+    if vol:
+        return f"sweep {cycle} ended at its {name} step; none follows while the weights volume {vol} {env.NOT_MOUNTED}"
+    a = types.SimpleNamespace(**{attr: words[words.index(flag) + 1] for attr, flag in CARRIED if flag in words[:-1]})
+    try:
+        if beat.get(CLOSED) == cycle or name == NAMES[-1]:
+            return f"sweep {cycle} ended at its {name} step with none after it; {_follow(conn, a)}"
+        after = NAMES[NAMES.index(name) + 1]
+        job = queue(after, cycle, a, conn)
+    except ValueError as exc:
+        return f"sweep {cycle} ended at its {name} step and what follows could not be queued ({exc})"
+    return f"sweep {cycle} ended at its {name} step with none after it; queued its {after} step as job {job['id']}"
+
+
+#: What the worker last said of a broken sweep, so it says each thing once.
+_SAID: list[str] = [""]
+
+
+def turn() -> None:
+    """The worker's turn: mend, said once, logged rather than raised."""
+    from harness import workqueue as wq
+    try:
+        with wq._store() as c:
+            line = mend(c)
+    except Exception as exc:  # noqa: BLE001 - a sweep check must not stop the worker, on any store
+        line = f"sweep check failed: {exc}"
+    if line and line != _SAID[0]:
+        print(f"{time.strftime('%H:%M:%S')} {line}", flush=True)
+    _SAID[0] = line
 
 
 def _who(conn, cycle: str) -> dict:
@@ -231,6 +350,8 @@ def _end(cycle: str, rc: int | None, error: str = "") -> None:
 _RUNNING: contextvars.ContextVar[str] = contextvars.ContextVar("loop_step", default="")
 #: The heartbeat key the last step sets to its cycle: that sweep is closed and none of its steps runs again. #1646.
 CLOSED = "closed_cycle"
+#: Failed attempts of one pair a sweep's measure steps make before the sweep stops asking; a pair its incumbent stopped gets one. #2157.
+MEASURE_TRIES = 3
 
 
 def _inner(a):
@@ -255,6 +376,17 @@ def _already(name: str, cycle: str) -> str:
     return f"job {wq.label(job)} follows it" if job is not None else ""
 
 
+def _retry(a, name: str, cycle: str) -> None:
+    """A step refused the lease waits in the queue to ask again after the gate's idle window. #2111."""
+    from harness import contention
+    try:
+        job = queue(name, cycle, a, again=True, not_before=time.time() + contention.IDLE_S)
+    except ValueError as exc:
+        print(f"the {name} step of sweep {cycle} could not be queued again ({exc})", file=sys.stderr)
+        return
+    print(f"the {name} step of sweep {cycle} asks again as job {job['id']}", flush=True)
+
+
 def run_step(a) -> int:
     """One step of a queued sweep: under the sweep's lease and heartbeat, then its successor queued whatever it returned."""
     from harness import ceiling, heartbeat, power
@@ -275,13 +407,14 @@ def run_step(a) -> int:
               f"sweep {cycle} stops before its {name} step", file=sys.stderr)
         if heartbeat.attach(cycle):
             heartbeat.finish(1, error="another discover loop holds the store lease")
+        _retry(a, name, cycle)
         return 1
     me = step(name)
     lane = (getattr(a, "lane", "") or "").strip().lower()
     data = None if me is STEPS[0] else heartbeat.attach(cycle)
     data = data or heartbeat.start(lane=lane, total=loop_cmd.LOOP_TOTAL, cycle=cycle)
     sweep = ceiling.Sweep(float(getattr(a, "ceiling_h", None) or power.SWEEP_CEILING_H) * 3600,
-                          started=float(data["started"]))
+                          started=float(data["started"]), pairs_left=1 if name == "measure" else None)
     failed: list[str] = []
     print(f"\n=== sweep {cycle}: the {name} step ===", flush=True)
     entered = _RUNNING.set(name)
@@ -303,19 +436,38 @@ def run_step(a) -> int:
         _RUNNING.reset(entered)
     seen = list((heartbeat.read() or {}).get(FAILED) or []) + failed
     heartbeat.note(FAILED, seen)
-    return _next(a, me, cycle, sweep, seen, rc)
+    rc = _next(a, me, cycle, sweep, seen, rc)
+    if rc:
+        print(f"the {name} step of sweep {cycle} exited {rc}: {', '.join(failed) or 'a step'} reported a failure (see above)",
+              file=sys.stderr, flush=True)
+    return rc
+
+
+def _worn(seen: list) -> str:
+    """The pair this sweep's measure steps failed on past its tries, else "": one try for an incumbent stop, MEASURE_TRIES for the rest. #2157."""
+    from collections import Counter
+    from harness import incumbent_down
+    for label, n in Counter(str(x) for x in seen if str(x).startswith("measure ")).items():
+        if n >= (1 if label.endswith(incumbent_down.LABEL) else MEASURE_TRIES):
+            return label
+    return ""
 
 
 def _next(a, me: Step, cycle: str, sweep, seen: list, rc: int) -> int:
-    """Queue the step after `me`, or this measure again when a run paused on request; the last step ends the sweep."""
+    """Queue the step after `me`, or this measure again when a run paused on request or it left a look to take; the last step ends the sweep."""
     from harness import heartbeat
-    after = me if me.name == "measure" and sweep.halted else (
-        None if me is STEPS[-1] else STEPS[STEPS.index(me) + 1])
+    worn = _worn(seen) if me.name == "measure" and (sweep.halted or sweep.more) else ""
+    if worn:
+        from harness import cuts
+        cuts.cut("measure_tries", f"{worn} failed again; the sweep does not queue its measure step for it again", kept=0, dropped=1)
+    again = me.name == "measure" and (sweep.halted or sweep.more) and not worn
+    after = me if again else (None if me is STEPS[-1] else STEPS[STEPS.index(me) + 1])
     if after is None:
         _settle(sweep)
         heartbeat.note(CLOSED, cycle)
         _end(cycle, loop_cmd._why_nonzero(1 if seen else 0, seen))
         print(f"\nsweep {cycle} is closed: its {me.name} step is its last")
+        _again(a, cycle)
         return rc
     from harness import memory_store as ms
     conn = ms.connect()
@@ -338,7 +490,7 @@ def _next(a, me: Step, cycle: str, sweep, seen: list, rc: int) -> int:
     if job.get("existed"):
         print(f"\nthe {after.name} step of sweep {cycle} is already job {job['id']}; not queuing another", flush=True)
         return rc
-    if after is me:
+    if after is me and sweep.halted:
         # A run paused on request waits in the queue; its model must not hold memory the requester needs.
         _unload("the discovery loop's measure paused on request")
     print(f"\nqueued the {after.name} step of sweep {cycle} as job {job['id']}", flush=True)

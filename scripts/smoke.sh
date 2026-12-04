@@ -83,8 +83,8 @@ if [ "$LOCAL" -eq 1 ]; then
        printf '%s\n' "$PHANTOMS" ;;
     *) printf 'SKIP  router phantoms: %s\n' "$PHANTOMS" ;;
   esac
-  # The interactive server is up with every pinned lane model loaded, or pins nothing here (#1561).
-  PINNED="$(uv run python -m harness.interactive health 2>&1)" \
+  # The interactive server is up with every pinned lane model loaded, or pins nothing here (#1561); a missing one is loaded first (#2093).
+  PINNED="$(uv run python -m harness.interactive health --repair 2>&1)" \
     && ok "interactive server holds its pinned models" || no "interactive server: $PINNED"
 else
   printf 'SKIP  engine checks: the engine listens on the serving machine only\n'
@@ -155,6 +155,8 @@ if [ "$LOCAL" -eq 1 ]; then
   /bin/bash scripts/lan-probe.sh || FAIL=1
   # The MCP server on 127.0.0.1 and ::1 both, whichever a client's localhost resolves to (#1555).
   /bin/bash scripts/mcp-probe.sh 127.0.0.1 || FAIL=1
+  # soh and lh on PATH run the live release (#2126); enforced after the switch, when install has written them.
+  /bin/bash scripts/smoke-introduced.sh /bin/bash scripts/path-shim.sh check || FAIL=1
   /bin/bash scripts/smoke-introduced.sh /bin/bash scripts/mcp-probe.sh '[::1]' || FAIL=1
   NODES_OUT="$(SOHOT_GATEWAY_KEY="$KEY" uv run python -m harness.nodes smoke --gateway "$G" 2>&1)" || FAIL=1
   printf '%s\n' "$NODES_OUT"

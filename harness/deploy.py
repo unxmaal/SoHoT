@@ -20,6 +20,9 @@ from harness import deploy_state as ds
 from harness import deploy_switch, job_claim, job_procs, job_state as js, paths, proc_identity, queue_hold, queue_pause
 from harness import workqueue as wq
 
+#: How long one source's `soh cases import` may take in a release whose importer changed. #2194.
+REIMPORT_TIMEOUT_S = 1800.0
+
 KIND = "deploy"
 #: Ahead of every measurement job; a due deploy pauses a running one at its checkpoint (#1672).
 PRIORITY = 1000
@@ -72,6 +75,8 @@ class DeployError(RuntimeError):
 class Steps:
     """The commands a deploy runs, each in the release named; tests plant their own."""
     sync: list = field(default_factory=lambda: ["uv", "sync", "--frozen"])
+    #: Run once per source whose importer changed, with the source's name appended. #2194.
+    reimport: list = field(default_factory=lambda: [*SOH, "cases", "import"])
     probe: list = field(default_factory=lambda: ["bash", "scripts/launchd.sh", "probe"] if sys.platform == "darwin"
                         else [])
     smoke: list = field(default_factory=lambda: ["bash", "scripts/smoke.sh"])
@@ -523,6 +528,20 @@ def carry(src: Path, dst: Path) -> list[str]:
     return carried
 
 
+def stale_imports(previous: Path, release: Path, carried: list[str]) -> list[str]:
+    """Sources whose carried cases an importer change since they were written makes stale. #2194."""
+    from evals import importers
+    cases, want_dir, had_dir = release / "evals" / "cases", release / "evals" / "importers", previous / "evals" / "importers"
+    out = []
+    for d in sorted(cases.glob("*/*/")):
+        rel = d.relative_to(release).as_posix() + "/"
+        if not (want_dir / f"{d.name}.py").is_file() or not any(rel.startswith(c) for c in carried):
+            continue
+        if importers.fingerprint(d.name, want_dir) != importers.fingerprint(d.name, had_dir):
+            out.append(d.name)
+    return out
+
+
 def _order(p: Path) -> int:
     head = p.name.split("-", 1)[0]
     return int(head) if head.isdigit() else -1
@@ -756,12 +775,19 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
                 _git(previous, "fetch", "-q", "origin", "main")
                 _git(previous, "worktree", "add", "-q", "--detach", str(release), sha)
                 go(ds.BUILDING, release=str(release))
-                log.write(f"carried {', '.join(carry(previous, release)) or 'nothing'} from {previous}\n")
+                carried = carry(previous, release)
+                log.write(f"carried {', '.join(carried) or 'nothing'} from {previous}\n")
+                stale = stale_imports(previous, release, carried)
             except (DeployError, OSError) as exc:
                 return stop(f"build: {exc}")
             why = _run(steps.sync, release, SYNC_TIMEOUT_S, log, site_knob="harness/deploy.py:SYNC_TIMEOUT_S")
             if why:
                 return stop(why)
+            for name in stale:
+                log.write(f"importer {name} changed since its carried cases were written; re-importing\n")
+                why = _run([*steps.reimport, name], release, REIMPORT_TIMEOUT_S, log,
+                           site_knob="harness/deploy.py:REIMPORT_TIMEOUT_S")
+                log.write(f"re-import of {name} failed, carried cases kept: {why}\n" if why else f"re-imported {name}\n")
             why = _probe(steps.probe, release, log, log_path)
             if why:
                 return stop(f"launchd probe of the new release before the switch: {why}")
@@ -789,7 +815,7 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
                         "run_identity": proc_identity.identity(os.getpid())})
             taking(PAUSE)
             # Paused before the migration, so no job of this release starts against the new schema. #1795.
-            queue_pause.pause(note)
+            queue_pause.pause(note, deploy=deploy_id)
             have, want = _store_schema(c), wq.code_schema(release) or 0
             schema = {"schema_from": have, "schema_to": max(have, want)}
             saved, migrated = "", want > have
@@ -1174,6 +1200,42 @@ def deployed_at(conn) -> float | None:
     return float(row[0]) if row and row[0] is not None else None
 
 
+def serves(conn, sha: str, link: Path | None = None) -> bool:
+    """Is `sha`, or a commit built on it, what this machine's newest deployed release serves now. #2306."""
+    here, args = _here(conn)
+    row = conn.execute(f"SELECT * FROM deploys WHERE outcome = ? AND {here} ORDER BY id DESC", (DEPLOYED, *args)).fetchone()
+    link = link if link is not None else paths.deploy_link()
+    if row is None or link is None or view(dict(row), link=link)["serves"] != ds.RELEASE:
+        return False
+    live = str(row["sha"] or "")
+    if not sha or not live:
+        return False
+    if live.startswith(sha) or sha.startswith(live):
+        return True
+    try:
+        _git(link, "merge-base", "--is-ancestor", sha, live)
+    except DeployError:
+        return False
+    return True
+
+
+def activity(now: float, deploy_id=None, alive=job_procs.alive) -> dict | None:
+    """The record of deploy `deploy_id` (the newest when None): whether its job or switch still works, when it ended. #2153."""
+    if deploy_id is None:
+        ids = [p for p in records_dir().glob("*.json") if p.stem.isdigit()]
+        path = max(ids, key=lambda p: int(p.stem), default=None)
+    else:
+        path = record_path(int(deploy_id)) if str(deploy_id).isdigit() else None
+    rec = _read(path) if path is not None else {}
+    if not rec:
+        return None
+    ended = rec.get("finished_at") if rec.get("outcome") else None
+    if rec.get("outcome") and ended is None:
+        ended = path.stat().st_mtime
+    return {"id": int(path.stem), "running": not rec.get("outcome") and _running(rec, now, alive),
+            "finished_at": float(ended) if ended is not None else None}
+
+
 def _same(a: str, b) -> bool:
     return bool(a and b) and os.path.realpath(a) == os.path.realpath(str(b))
 
@@ -1228,4 +1290,4 @@ def status(conn) -> dict:
             d["view"] = now
     return {"paused": paused(), "blocked": blocked(), "link": str(link) if link else "",
             "serving": str(link.resolve()) if link else "", "head": head_of(link) if link else "",
-            "deploy": now, "recent": recent_, "jobs": [j for j in wq.jobs(conn) if j["kind"] == KIND][-5:]}
+            "deploy": now, "recent": recent_, "jobs": wq.last_of_kind(conn, KIND, 5)}

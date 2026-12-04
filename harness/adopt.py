@@ -45,6 +45,8 @@ class Held(Exception):
 #: Below this the difference is not established and the incumbent stays. The
 #: exact McNemar test on discordant cells; see harness/paired.py.
 ALPHA = 0.05
+#: Comparisons one holdout's level is shared across: every challenger faces ALPHA over this, however many came before. #2199.
+FAMILY = 2
 
 #: verdicts.event for an adopt stop the replays tell apart: a futility look, a significant loss. #1942.
 FUTILITY, WORSE = "futility", "worse"
@@ -52,9 +54,9 @@ FUTILITY, WORSE = "futility", "worse"
 REDECIDED = "re-decided"
 
 
-def alpha_for(tested: int) -> float:
-    """The level the next challenger on a holdout faces after `tested` earlier ones: ALPHA over the comparison count. #698."""
-    return ALPHA / (max(0, int(tested)) + 1)
+def alpha_for() -> float:
+    """The level the next challenger faces: ALPHA over FAMILY, whatever number of earlier verdicts the lane holds. #698, #2199."""
+    return ALPHA / FAMILY
 
 
 def comparisons(conn, lane: str, version: str) -> int:
@@ -164,16 +166,15 @@ def decide(lane: str, incumbent: dict, challenger: dict,
     """
     name_i = incumbent.get("candidate", "")
     name_c = challenger.get("candidate", "")
-    alpha = alpha_for(tested) if alpha is None else alpha
+    alpha = alpha_for() if alpha is None else alpha
     evidence: dict = ({"comparisons": tested + 1, "alpha": alpha}
                       if split is not None or tested else {})
     notes = []
-    if abs(alpha - alpha_for(tested)) > 1e-12:
+    if abs(alpha - alpha_for()) > 1e-12:
         evidence["alpha"] = alpha
-        notes.append(f"tested at alpha {alpha:.4f}: {alpha_for(tested) - alpha:.4f} was spent on interim looks")
+        notes.append(f"tested at alpha {alpha:.4f}: {alpha_for() - alpha:.4f} was spent on interim looks")
     if tested:
-        notes.append(f"comparison {tested + 1} on this holdout, so alpha "
-                     f"{ALPHA}/{tested + 1} = {alpha_for(tested):.4f}")
+        notes.append(f"comparison {tested + 1} on this holdout, alpha {ALPHA}/{FAMILY} = {alpha_for():.4f}")
     if split is not None:
         from harness import holdout
         evidence["split"] = split.as_dict()
@@ -192,10 +193,10 @@ def decide(lane: str, incumbent: dict, challenger: dict,
     if plan is not None:
         evidence["power"] = plan.as_dict()
         planned = getattr(plan, "alpha", None)
-        if planned is not None and abs(planned - alpha_for(tested)) > 1e-12:
+        if planned is not None and abs(planned - alpha_for()) > 1e-12:
             evidence["planned_alpha"] = planned
-            notes.append(f"planned at alpha {planned}, tested at {alpha:.4f}: another "
-                         f"verdict on this holdout landed during the run")
+            notes.append(f"planned at alpha {planned}, tested at {alpha:.4f}: the level "
+                         f"changed during the run")
         if getattr(plan, "dev_skipped", ""):
             evidence["dev"] = {"not_run": plan.dev_skipped}
             notes.append(plan.dev_skipped)
@@ -241,7 +242,7 @@ def lane_limit(lane: str, plan: dict, name_c: str = "") -> tuple[int, str] | Non
     if need is not None and int(need) > cases:
         more = more_cases(cases, need)
         return more, (f"lane too small, needs {need} holdout cases: {cases} cannot show "
-                      f"+{float(plan.get('effect') or 0):.2f} per cell at power {target} at any repeat "
+                      f"+{float(plan.get('effect') or 0):.2f} {power.unit_of(plan)} at power {target} at any repeat "
                       f"up to {plan.get('cap')}, so about {more} more {lane} cases are needed before "
                       f"a null says anything about {name_c or 'a challenger'}")
     if odds is not None and float(odds[0]) <= 0:
@@ -328,16 +329,19 @@ def _spent_until(conn, name: str, verdict: Verdict, reason: str) -> str:
 
 
 def _sees(plan) -> str:
+    from harness import power
     mde, target = ((plan.get("mde"), plan.get("target")) if isinstance(plan, dict)
                    else (getattr(plan, "mde", None), plan.target))
-    return (f"; smallest gain this run could see: +{mde:.2f} per cell at power {target}"
+    unit = power.unit_of(plan)
+    return (f"; smallest gain this run could see: +{mde:.2f} {unit} at power {target}"
             if mde is not None else f"; no gain up to +1.00 is detectable at power {target}")
 
 
 def _null(lane, name_i, name_c, got: Verdict, plan) -> Verdict:
     """A null is a loss only when the plan could see the smallest gain this lane cares about. #479, #698."""
     from harness import power, reasons
-    wanted = power.effect_for(lane)
+    wanted = power.effect_in(lane)
+    unit = power.unit_of(plan)
     seen = getattr(plan, "mde", None)
     seen = plan.effect if seen is None and plan.enough else seen
     tail = f"{'; ' + plan.why if plan.why else ''}"
@@ -351,7 +355,7 @@ def _null(lane, name_i, name_c, got: Verdict, plan) -> Verdict:
     if not plan.enough:
         return Verdict(lane, name_i, name_c, False,
                        f"underpowered: power {plan.power:.2f} < {plan.target} to "
-                       f"detect +{plan.effect:.2f} per cell at alpha "
+                       f"detect +{plan.effect:.2f} {unit} at alpha "
                        f"{plan.alpha} over {plan.cells} effective cells, so this null is "
                        f"not evidence of no difference ({got.why}){sees}{tail}",
                        failure_class=reasons.UNDERPOWERED)
@@ -359,17 +363,18 @@ def _null(lane, name_i, name_c, got: Verdict, plan) -> Verdict:
         shown = "any gain" if seen is None else f"+{seen:.2f}"
         return Verdict(lane, name_i, name_c, False,
                        f"not shown at {shown}: power {plan.target} reaches only "
-                       f"{shown} per cell, above the +{wanted:.2f} this lane adopts for, "
+                       f"{shown} {unit}, above the +{wanted:.2f} this lane adopts for, "
                        f"so a smaller gain is still open ({got.why}){tail}",
                        failure_class=reasons.UNDERPOWERED)
-    noise = power.noise_for(lane)
+    noise = power.noise_in(lane)
     if seen <= noise + 1e-9:
-        over = seen > power.MIN_EFFECT + 1e-9
+        over = seen > (0.0 if unit != "per cell" else power.MIN_EFFECT) + 1e-9
         return Verdict(lane, name_i, name_c, False,
-                       f"{got.why}; no gain of +{seen:.2f} or more per cell at power {plan.target}",
-                       evidence={"lane_effect": {"noise": noise, "seen": round(seen, 4)}} if over else {})
+                       f"{got.why}; no gain of +{seen:.2f} or more {unit} at power {plan.target}",
+                       evidence={"lane_effect": {"noise": noise, "seen": round(seen, 4),
+                                                 **({"unit": unit} if unit != "per cell" else {})}} if over else {})
     return Verdict(lane, name_i, name_c, False,
-                   f"{got.why}; no gain of +{seen:.2f} or more per cell at power {plan.target}; reruns could see "
+                   f"{got.why}; no gain of +{seen:.2f} or more {unit} at power {plan.target}; reruns could see "
                    f"+{noise:.2f}, but a gain under adopt_min_effect +{wanted:.2f} is not worth a switch",
                    evidence={"min_effect": {"noise": noise, "effect": wanted, "seen": round(seen, 4)}})
 
@@ -393,7 +398,9 @@ def _summary(rows: list[dict], name: str) -> dict | None:
 
 def lane_cell(rows, name_i: str, name_c: str, lane: str, against: str):
     """The two candidates paired by case on what the lane ranks: its primary metric, or per stratum at the lane's weights. #701, #791."""
-    from harness import paired, winners
+    from harness import continuous, paired, winners
+    if continuous.metric_of(lane):
+        return continuous.cell(rows, name_i, name_c, lane)
     if lane in winners.STRATIFIED:
         from evals.core import claims_stratum
         from harness.checks import claims
@@ -405,12 +412,16 @@ def lane_cell(rows, name_i: str, name_c: str, lane: str, against: str):
 def paired_p(rows, name_i: str, name_c: str, lane: str = "", against: str = "challenger"):
     """The paired cell, its p over independent evidence, and a note when repeats were shrunk.
 
+    A continuous lane's p is the signed-rank test over cases (harness.continuous), which needs no shrinking. #2181.
+
     Repeats of a case correlate, so gained and lost cells are divided by the
     design effect 1+(r-1)*rho before the sign test: a near-deterministic case
     counts once at any repeat. #591. Rounding goes `against` the side the claim favours. #698.
     """
     from harness import paired, power
     cell = lane_cell(rows, name_i, name_c, lane, against)
+    if cell.p_value is not None:
+        return cell, cell.p, ""
     rho, repeat = power.rows_icc([{**r, "passed": power.draw(r, lane)} for r in rows], (name_i, name_c))
     used = power.DEFAULT_RHO if rho is None else rho
     deff = power.design_effect(repeat, used)
@@ -430,14 +441,15 @@ def paired_p(rows, name_i: str, name_c: str, lane: str = "", against: str = "cha
 def _worse(rows, name_i: str, name_c: str, lane: str = "", alpha: float = ALPHA) -> str:
     """Why the challenger is significantly worse, else "". Power to see a gain does not bear on it. #594."""
     cell, p, shrunk = paired_p(rows, name_i, name_c, lane, against="incumbent")
-    if cell.lost <= cell.gained or p > alpha:
+    if not cell.behind or p > alpha:
         return ""
     return (f"significantly worse: {cell.lost} lost against {cell.gained} "
             f"gained, p={p:.2f}{f' ({shrunk})' if shrunk else ''}")
 
 
 def _gates(lane, name_i, name_c, incumbent, challenger, rows, alpha: float = ALPHA) -> Verdict:
-    if not better(incumbent, challenger, lane):
+    from harness import continuous
+    if not continuous.metric_of(lane) and not better(incumbent, challenger, lane):
         return Verdict(lane, name_i, name_c, False,
                        "does not beat the incumbent on the lane's metric")
     if not rows:
@@ -449,19 +461,30 @@ def _gates(lane, name_i, name_c, incumbent, challenger, rows, alpha: float = ALP
         return Verdict(lane, name_i, name_c, False,
                        f"{name_i} and {name_c} share no case in this run, so "
                        f"there is nothing to compare")
-    if cell.gained <= cell.lost:
+    if not cell.ahead:
         # A two-sided test calls a difference either way significant; only a gain adopts. #1302.
+        if cell.shift is not None:
+            return Verdict(lane, name_i, name_c, False,
+                           f"does not beat the incumbent on {continuous.metric_of(lane)}: the paired error "
+                           f"{'rises' if cell.shift < 0 else 'does not fall'} by {abs(cell.shift):.4f} "
+                           f"({cell.lost} cases lost, {cell.gained} gained)")
         return Verdict(lane, name_i, name_c, False,
                        f"better on the metric, but the paired cells do not favour it: {cell.lost} lost "
                        f"against {cell.gained} gained{shrunk}")
+    got = _drop(cell, continuous.metric_of(lane))
     if p > alpha:
         return Verdict(lane, name_i, name_c, False,
                        f"better on the metric, but {cell.lost} lost against "
-                       f"{cell.gained} gained is p={p:.2f}{shrunk}, so the "
+                       f"{cell.gained} gained{got} is p={p:.2f}{shrunk}, so the "
                        f"difference is not established", alpha_cut=(p, alpha))
     return Verdict(lane, name_i, name_c, True,
                    f"beats {name_i} on the lane's metric, {cell.gained} gained "
-                   f"against {cell.lost} lost, p={p:.2f}{shrunk}")
+                   f"against {cell.lost} lost{got}, p={p:.2f}{shrunk}")
+
+
+def _drop(cell, metric: str) -> str:
+    """A continuous cell's mean paired drop in its metric, for a verdict's words; "" for a pass/fail cell. #2181."""
+    return f" (mean {metric} down {cell.shift:.4f})" if metric and cell.shift is not None else ""
 
 
 def confirmation_cells(rows, split, screened=frozenset(), fresh: bool = False) -> list[dict]:
@@ -493,9 +516,15 @@ def _confirm_plan(cells, name_i: str, lane: str):
     """The power plan the confirmation cells amount to: the incumbent's draws on them, at their repeat and ALPHA. #1375."""
     from dataclasses import replace
 
-    from harness import power
-    draws, _ = power.draws_from(cells, name_i, lane)
+    from harness import continuous, power
+    metric = continuous.metric_of(lane)
+    draws, _ = power.draws_from(cells, name_i, lane, bool(metric))
     rates = [sum(v) / len(v) for v in draws.values() if v]
+    if metric:
+        repeat = sum(map(len, draws.values())) / len(draws) if draws else 1.0
+        got = power.plan(rates, power.effect_in(lane), repeat=max(1, round(repeat)), rho=power.icc([list(draws.values())]),
+                         observed=len(rates), model=continuous.model_for(draws, draws, metric))
+        return replace(got, why="")
     rho, repeat = power.rows_icc([{**r, "passed": power.draw(r, lane)} for r in cells], (name_i,))
     got = power.plan(rates, power.effect_for(lane), repeat=max(1, round(repeat)), rho=rho, observed=len(rates))
     # Its advice counts holdout cases, which these are not.
@@ -524,7 +553,8 @@ def confirm(verdict: Verdict, rows, split, screened=frozenset(), *, fresh: bool 
     head = (f"{cases} dev case(s): {cell.gained} gained against {cell.lost} lost, p={p:.3f}"
             f"{f' ({shrunk})' if shrunk else ''}")
     inc, ch = _summary(cells, name_i), _summary(cells, name_c)
-    favours = bool(inc and ch and better(inc, ch, lane) and cell.gained > cell.lost)
+    from harness import continuous
+    favours = bool(inc and ch and (continuous.metric_of(lane) or better(inc, ch, lane)) and cell.ahead)
     if favours and p <= ALPHA:
         return replace(verdict, why=f"{verdict.why}; confirmed on {head}", evidence=evidence)
     worse = _worse(cells, name_i, name_c, lane)
@@ -550,15 +580,12 @@ def queue_confirmation(conn, vid: int, verdict: Verdict, now: float | None = Non
     """Queue the dev run (at `start`, else when the contention gate opens) that confirms or refuses a held holdout win, once per verdict. #725, #1509."""
     import os
 
-    from harness import machine_scope, paths, workqueue
+    from harness import paths, workqueue
     argv = confirm_argv(vid)
     # The job this runs in is not the continuation it queues. #1357.
     mine = os.environ.get(workqueue.JOB_ENV, "").strip()
     mine = int(mine) if mine.isdigit() else None
-    here, args = machine_scope.here(conn, "jobs.twin")
-    have = conn.execute(f"SELECT id FROM jobs WHERE argv = ? AND state IN (?, ?) AND id IS NOT ? AND {here}",
-                        (json.dumps(argv), workqueue.PENDING, workqueue.RUNNING, mine, *args)).fetchone()
-    if have is not None:
+    if workqueue.live_confirms(conn, vid, mine):
         return None
     return workqueue.add(argv, title=(f"confirm {verdict.lane}: {verdict.challenger} over {verdict.incumbent} "
                                       f"on dev (verdict {vid})"),
@@ -576,10 +603,12 @@ def is_reference(candidate: str) -> bool:
 def outcome_of(verdict: Verdict) -> tuple[str, str]:
     """The (outcome, reason) record() writes for this verdict."""
     from harness import reasons
+    if verdict.failure_class == reasons.OWNER_DECLINED:
+        return "declined", reasons.OWNER_PREFERENCE
     outcome, reason = reasons.CLASSES.get(verdict.failure_class, (
         "declined", reasons.LIMIT
         if verdict.failure_class in (reasons.UNDERPOWERED, reasons.INCONCLUSIVE, reasons.LANE_TOO_SMALL,
-                                     reasons.CONFIRMING)
+                                     reasons.CONFIRMING, reasons.AWAITING_OWNER)
         else reasons.CANDIDATE))
     return ("measured" if verdict.adopt else outcome), reason
 
@@ -605,6 +634,8 @@ def record(conn, verdict: Verdict, spec: str = "",
     spec = spec or verdict.challenger
     verdict = _control_guard(verdict, spec)
     verdict = _schema_guard(verdict, spec)
+    from harness import owner_picks
+    verdict, waits = owner_picks.gate(conn, verdict, spec, run_id)
     outcome, reason = outcome_of(verdict)
     serve = verdict.adopt
     detail = f"{verdict.lane}: {verdict.why}"
@@ -647,8 +678,12 @@ def record(conn, verdict: Verdict, spec: str = "",
                                 if "planned_alpha" in verdict.evidence else {}),
                              **({"confirm": verdict.evidence["confirm"]}
                                 if verdict.evidence.get("confirm") else {}),
+                             **({owner_picks.PICKED: verdict.evidence[owner_picks.PICKED]}
+                                if verdict.evidence.get(owner_picks.PICKED) else {}),
                              **({"min_effect": verdict.evidence["min_effect"]}
                                 if verdict.evidence.get("min_effect") else {})}), vid))
+        if waits:
+            owner_picks.open_item(conn, vid, waits, row["proposal"] or spec)
         if serve:
             from harness import adoption_state
             mid = conn.execute("SELECT machine_id FROM verdicts WHERE id = ?",
@@ -672,7 +707,8 @@ def record(conn, verdict: Verdict, spec: str = "",
     lane_effect = verdict.evidence.get("lane_effect")
     if lane_effect:
         from harness import cuts
-        cuts.cut("adopt_effect", f"{verdict.lane}: {spec} declined on a null that sees only "
+        cuts.cut("continuous_effect" if lane_effect.get("unit") else "adopt_effect",
+                 f"{verdict.lane}: {spec} declined on a null that sees only "
                  f"+{lane_effect['seen']:.2f}, inside the lane's +{lane_effect['noise']:.2f} noise",
                  value=lane_effect["noise"], kept=0, dropped=1, conn=conn)
     if verdict.alpha_cut and not verdict.adopt:

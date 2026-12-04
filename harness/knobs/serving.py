@@ -1,4 +1,5 @@
 """Knobs of slots and context of served models, and what a server listens on (#751)."""
+from harness.knobs.base import _k
 from harness.knobs.base import MACHINE, TEXT_LANES, _k
 
 KNOBS = [
@@ -97,6 +98,8 @@ KNOBS = [
     _k("slot_probe_settle", ["harness/slot_probe.py:SETTLE_S"], [2.0, 5.0, 10.0],
        note="seconds a slot has to go idle after the probe closes its stream; llama-server checks the connection "
             "per token, a few ms at the stored decode rates, so 5 s is room for a busy machine (#1127)"),
+    _k("sweep_window_idle", ["harness/screen_window.py:IDLE_S"], [900, 1800, 3600], unit="s",
+       note="seconds with no interactive request before a sweep's screen or measure step releases the interactive server's pinned set for loads the fit check refuses beside it; a request inside it keeps the set (#2087)"),
 ]
 
 NOT_GATING = {
@@ -144,6 +147,8 @@ NOT_GATING = {
     "scripts/lan-probe.sh:LAN_PROBE_WAIT_EXTRA_S": "how long the deploy waits for a launchd probe to write; never a lane's outcome (#739)",
     "scripts/logs.sh:LOG_KEEP": "generations of a service log kept across restarts; how much history is readable, never what a lane measures (#786)",
     "scripts/logs.sh:LOG_MAX_BYTES": "size past which a kept log is dropped rather than given a generation slot; retention, never a lane's outcome (#786)",
+    "scripts/serve-gateway.sh:GATEWAY_SERVED_POLL_S": "how often start asks the store again for the served config; never a lane's outcome (#2132)",
+    "scripts/serve-gateway.sh:GATEWAY_SERVED_WAIT_S": "how long start waits for the store before serving the base config and marking it; the mark and its alert are the record, never a lane's outcome (#2132)",
     "scripts/launchd.sh:PREFLIGHT_WAIT_S": "how long install waits for the weights probe agent; a timeout is its own verdict, never a lane's outcome (#705)",
     **{f"harness/context.py:SWA_PERIOD[{a}]": "llama.cpp's hard-coded sliding-window period of an architecture, a fact of "
        "the model (#692)" for a in ("gemma2", "gemma3", "cohere2", "gpt-oss")},

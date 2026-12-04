@@ -10,6 +10,18 @@ from statistics import NormalDist
 FUTILITY_CP = 0.10
 #: Seconds a paired run goes between interim looks inside its budget. #1353.
 LOOK_INTERVAL_S = 1800.0
+#: Holdout cells a paired run takes between interim looks; 0 sizes it so a look costs LOOK_SHARE of the plan. #2167.
+LOOK_CELLS = 0
+#: Seconds a look costs the run it pauses: the resume reloads both models before the first case. #1353, #2167.
+LOOK_COST_S = 60.0
+#: The share of a run's time the looks may cost. #2167.
+LOOK_SHARE = 0.05
+
+
+def every(pair_s: float | None) -> int:
+    """Holdout cells between looks: LOOK_CELLS, else as many as keep a look's cost under LOOK_SHARE of the cells' own time. #2167."""
+    sized = max(1, math.ceil(LOOK_COST_S / (LOOK_SHARE * pair_s))) if pair_s and pair_s > 0 else 0
+    return int(LOOK_CELLS) or sized
 
 
 def spent(t: float, alpha: float) -> float:
@@ -75,7 +87,8 @@ def look(rows, *, lane: str, inc_key: str, ch_key: str, split, plan: dict, alpha
     got = holdout.rows_on(rows, split, "holdout")
     cell, _, _ = adopt.paired_p(got, inc_key, ch_key, lane)
     done = cell.gained + cell.lost + cell.unchanged
-    repeat = int(plan.get("repeat") or 1)
+    # A continuous lane's cells are cases, each the mean of its draws, so the repeat is not a multiplier. #2181.
+    repeat = 1 if cell.p_value is not None else int(plan.get("repeat") or 1)
     planned = max(1, len(split.holdout) * repeat)
     t = min(1.0, done / planned)
     gain, lose = plan.get("odds") or (0.0, 0.0)
@@ -85,19 +98,28 @@ def look(rows, *, lane: str, inc_key: str, ch_key: str, split, plan: dict, alpha
         gain, lose = weedout.rest_odds(plan.get("rates") or {}, missing, float(plan.get("effect") or 0.0))
     used = spent(t, alpha) if not missing else spent_before
     nominal = max(0.0, used - spent_before)
-    deff = _deff(plan)
+    deff = _deff(plan) if cell.p_value is None else 1.0
     lost, gained = paired.shrink(cell.lost, cell.gained, deff)
-    cp = conditional_power(gained, lost, int((planned - done) / deff), gain, lose, alpha)
+    if cell.p_value is not None:
+        from harness import continuous
+        model = continuous.Model.of(plan.get("continuous"))
+        cp = (continuous.conditional_power(cell.shift or 0.0, done, planned, float(plan.get("effect") or 0.0),
+                                           model.sd_diff, alpha) if model is not None else 1.0)
+    else:
+        cp = conditional_power(gained, lost, int((planned - done) / deff), gain, lose, alpha)
     head = (f"look {n} at {done}/{planned} holdout cells: {cell.gained} gained, {cell.lost} lost, "
             f"conditional power {cp:.2f}, alpha {nominal:.4f} of {alpha:.4f} spendable here"
             f"{f', no adopt until {len(missing)} more case(s) have a cell' if missing else ''}")
+    # Every holdout cell in leaves nothing for a later look to learn: this one is the final gate. #2101.
+    final = bool(done) and not missing and done >= planned
+    v = None
     if done and nominal > 0:
         v = adopt.decide(lane, {"candidate": inc_key}, {"candidate": ch_key}, rows, split=split,
                          spec=spec, tested=tested, alpha=nominal)
         if v.adopt:
             return Look(n, t, cell.gained, cell.lost, nominal, used, cp, "success",
                         f"{head}; stopped for success", done), v
-    if done and cp < FUTILITY_CP and cell.gained <= cell.lost:
+    if done and cp < FUTILITY_CP and not cell.ahead:
         v = adopt.Verdict(lane, inc_key, ch_key, False,
                           f"futility: {head}; under the plan's +{plan.get('effect', 0):.2f} the "
                           f"challenger reaches the gate with probability {cp:.2f} < {FUTILITY_CP}", event=adopt.FUTILITY)
@@ -105,6 +127,10 @@ def look(rows, *, lane: str, inc_key: str, ch_key: str, split, plan: dict, alpha
         v = adopt._lane_too_small(lane, inc_key, ch_key, v, plan, split) or v
         return Look(n, t, cell.gained, cell.lost, nominal, used, cp, "futility",
                     f"{head}; stopped for futility", done), v
+    if final:
+        v = v or adopt.Verdict(lane, inc_key, ch_key, False, f"final: {head}; no alpha left to spend")
+        return Look(n, t, cell.gained, cell.lost, nominal, used, cp, "final",
+                    f"{head}; every holdout cell in, declined", done), v
     return Look(n, t, cell.gained, cell.lost, nominal, used, cp, "continue", f"{head}; continues", done), None
 
 

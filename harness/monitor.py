@@ -30,6 +30,10 @@ CYCLE_S = 300
 MEMORY_WARN_S = 600
 #: Seconds memory pressure stays normal before monit ends its episode with one recovered alert. #1870.
 MEMORY_CALM_S = 3600
+#: Seconds the Needs-you pass may take to gather the status page's sections and alert on what began or cleared. #2134.
+NEEDS_YOU_TIMEOUT_S = 120
+#: Cycles in a row the Needs-you pass must fail before monit alerts that it cannot read the status. #2134.
+NEEDS_YOU_FAILS = 3
 #: Seconds a service port stays closed before monit alerts; launchd restarts it meanwhile.
 SERVICE_DOWN_S = 600
 #: Local hour in which monit asks each cycle whether the store's daily dump is due; the first ask makes it. #1591.
@@ -62,7 +66,7 @@ RECOVERED = "recovered"
 DISK_HELD = "disk-held"
 DISK_KINDS = ("disk", "disk-pause", DISK_HELD)
 KINDS = DISK_KINDS + ("volume", "volume-low", "memory", "service", "deploy", "store", "store-backup", "gpu-refused",
-                           "queue-stale", RECOVERED)
+                           "queue-stale", "gateway-degraded", "needs-you", RECOVERED)
 #: (monit name, launchd unit, port variable, the launcher's default port): read as scripts/serve-*.sh read them.
 SERVICES = (("gateway", "gateway", "GATEWAY_PORT", 4000), ("mlx", "mlx", "MLX_PORT", 8081),
             ("tts", "tts", "TTS_PORT", 8890))
@@ -212,9 +216,16 @@ def render(s: dict) -> str:
     out += [f'check program queue_moves with path "{prefix} {s["scripts"]}/monit-queue.sh" '
             f"with timeout {CLI_TIMEOUT_S} seconds",
             f"    if status != 0 {then('queue-stale', repeat=cycles(contention.PAUSE_REALERT_S))}", ""]
+    out += [f'check program needs_you_pass with path "{prefix} {s["scripts"]}/monit-needs-you.sh" '
+            f"with timeout {NEEDS_YOU_TIMEOUT_S} seconds",
+            f"    if status != 0 for {NEEDS_YOU_FAILS} cycles {then('needs-you')}", ""]
     for name, port in s.get("services") or []:
         out += [f"check host service_{_word(name)} with address 127.0.0.1",
                 f"    if failed port {int(port)} type tcp for {cycles(SERVICE_DOWN_S)} cycles {then('service')}", ""]
+    if any(name == "gateway" for name, _ in s.get("services") or []):
+        out += [f'check program gateway_served with path "{prefix} {s["scripts"]}/monit-gateway.sh" '
+                f"with timeout {CLI_TIMEOUT_S} seconds",
+                f"    if status != 0 {then('gateway-degraded')}", ""]
     if s.get("store"):
         from harness import store_service
         store = f"{prefix} {s['scripts']}/monit-store.sh"
@@ -466,26 +477,33 @@ def growers(home: Path | None = None) -> list[tuple[str, Path]]:
     from harness import runtime_trials
     home = Path(home or paths.home())
     cache = repo.cache_root()
+    checkout = Path(paths.REPO)
+    agents = [*sorted(checkout.parent.glob(f"{checkout.name}-*")), checkout / ".claude" / "worktrees"]
     return [("runs", home / "runs"), ("repo worktrees", cache / "work"), ("repo cache", cache),
-            ("queue", home / "queue"), ("runtime trials", home / runtime_trials.TRIALS_DIR)]
+            ("queue", home / "queue"), ("runtime trials", home / runtime_trials.TRIALS_DIR),
+            ("nimble models", home / "nimble" / "models"), ("test postgres", home / "test-pg"),
+            ("uv cache", Path.home() / ".cache" / "uv"), ("repo tmp", checkout / "tmp"),
+            ("agent worktrees", [p for p in agents if p.is_dir()])]
 
 
 def du(found: list[tuple[str, Path]], timeout: float, popen=None,
        clock=time.monotonic, sleep=time.sleep) -> list[dict]:
-    """KiB under each grower by du -sk, all at once and stopped at `timeout`; a du cut short says so."""
+    """KiB under each grower by du -skc (the last line is the total), all at once and stopped at `timeout`; a du cut short says so."""
     popen = popen or subprocess.Popen
     procs = []
     for name, path in found:
-        if not Path(path).is_dir():
+        dirs = [Path(p) for p in (path if isinstance(path, list) else [path]) if Path(p).is_dir()]
+        if not dirs:
             procs.append((name, path, None))
             continue
-        procs.append((name, path, popen(["du", "-sk", str(path)], stdout=subprocess.PIPE,
+        procs.append((name, path, popen(["du", "-skc", *map(str, dirs)], stdout=subprocess.PIPE,
                                         stderr=subprocess.DEVNULL, text=True)))
     deadline, out = clock() + timeout, []
     while clock() < deadline and any(p is not None and p.poll() is None for _, _, p in procs):
         sleep(0.05)
     for name, path, proc in procs:
-        row = {"name": name, "path": str(path), "kib": None, "why": "absent"}
+        row = {"name": name, "path": " ".join(map(str, path)) if isinstance(path, list) else str(path),
+               "kib": None, "why": "absent"}
         if proc is not None and proc.poll() is None:
             proc.kill()
             proc.communicate()
@@ -493,7 +511,7 @@ def du(found: list[tuple[str, Path]], timeout: float, popen=None,
             from harness import cuts
             cuts.cut("harness/monitor.py:DU_TIMEOUT_S", f"du of {name} on a disk alert", value=timeout)
         elif proc is not None:
-            fields = (proc.communicate()[0] or "").split()
+            fields = ((proc.communicate()[0] or "").strip().splitlines() or [""])[-1].split()
             row.update(kib=int(fields[0]), why="") if fields and fields[0].isdigit() else row.update(why="no answer")
         out.append(row)
     return out
@@ -669,6 +687,21 @@ def still_open(found: list[dict]) -> list[dict]:
             continue
         last[a.get("service")] = a
     return [a for a in last.values() if a.get("kind") != RECOVERED]
+
+
+def reconcile(passing: set[str], home: Path | None = None, clock=time.time) -> list[dict]:
+    """Close each open alert whose service monit reports passing: a monit restart drops the recovery it owed. #2150."""
+    now, out = clock(), []
+    for a in still_open(alerts(0, home)):
+        if a.get("service") not in passing:
+            continue
+        note = f"reconciled: monit reports {a['service']} passing now; its recovery was lost when monit restarted"
+        entry = {"at": now, "kind": RECOVERED, "service": a["service"], "event": "reconciled", "description": note,
+                 "message": f"{RECOVERED}: {a['service']}: {note}", "failed_at": a.get("at"), "reconciled": True,
+                 "held": "not sent: reconciled from monit's live state, so no page"}
+        record(entry, home)
+        out.append(entry)
+    return out
 
 
 def morning(since: float, run=subprocess.run, which=shutil.which, home: Path | None = None) -> dict:

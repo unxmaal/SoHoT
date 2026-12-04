@@ -113,6 +113,12 @@ def _select(conn, where: str = "", args=()) -> list[dict]:
     return [_row(conn, r) for r in rows]
 
 
+def last_of_kind(conn, kind: str, n: int) -> list[dict]:
+    """The newest `n` jobs of `kind`, oldest first; the table's other rows are not read. #2188."""
+    rows = conn.execute("SELECT * FROM jobs WHERE kind = ? ORDER BY id DESC LIMIT ?", (kind, n)).fetchall()
+    return [_row(conn, r) for r in reversed(rows)]
+
+
 def jobs(conn=None) -> list[dict]:
     with _store(conn) as c:
         return _select(c)
@@ -364,6 +370,18 @@ def set_priority(job_id: str, priority: int, conn=None) -> dict:
         _only_pending(c, job_id, "UPDATE jobs SET priority = ?", (int(priority),),
                       "reordered")
         return _select(c, "WHERE id = ?", (_key(job_id),))[0]
+
+
+def retry(job_id: str, conn=None) -> dict:
+    """Queue a failed job's command again as a new job; only a failed job is retried."""
+    with _store(conn) as c:
+        job = get(job_id, conn=c)
+        if job is None:
+            raise ValueError(f"no job {job_id}")
+        if job["state"] != FAILED:
+            raise ValueError(f"job {job_id} is {job['state']}; only a failed job can be retried")
+        return add(job["argv"], title=job["title"], cwd=job["cwd"], kind=job["kind"], output=job["output"],
+                   priority=job["priority"], requested_by=job["requested_by"], resource=job["resource"], conn=c)
 
 
 def cancel(job_id: str, conn=None, grace: float = CANCEL_GRACE_S) -> dict:
@@ -764,11 +782,38 @@ def _admitted(job: dict) -> bool:
         if refused:
             _never_fits(c, job, refused)
             return False
+        if not ok and _windowed(job, n):
+            job["window"] = ITEM_S
+            return True
         if not ok and job.get("note") != f"waits for memory: {why}":
             c.execute("UPDATE jobs SET note = ? WHERE id = ? AND state = ?",
                       (f"waits for memory: {why}", int(job["id"]), PENDING))
             c.commit()
     return ok
+
+
+def _windowed(job: dict, n) -> bool:
+    """Whether a refused gpu item fits once the interactive server's pinned set is released for it. #2100."""
+    from harness import interactive, screen_window
+    return itemized(job) and interactive.reserved_bytes() > 0 and screen_window.wanted(n.gb)
+
+
+def _in_window(job: dict, popen=None) -> dict | None:
+    """Run one item of a job with the pinned set released for at most ITEM_S; a window that will not open defers it. #2100."""
+    from harness import screen_window
+    ran, why = None, ""
+    try:
+        with screen_window.opened(job["window"], f"job {label(job['id'])} ({job.get('title') or 'untitled'})"):
+            ran = run_one(job, popen=popen)
+    except screen_window.Refused as exc:
+        why = f"waits for a window: {exc}"
+    if ran is None:
+        with _store() as c:
+            c.execute("UPDATE jobs SET note = ?, not_before = ? WHERE id = ? AND state = ?",
+                      (why or job.get("refused") or job.get("note") or "", time.time() + screen_window.DRAIN_S,
+                       int(job["id"]), PENDING))
+            c.commit()
+    return ran
 
 
 def _never_fits(c, job: dict, why: str) -> None:
@@ -861,7 +906,7 @@ def run_pending(popen=None, gate=lambda: (True, ""), clock=time.time, watch: flo
 
     def work(job):
         try:
-            ran = run_one(job, popen=popen)
+            ran = _in_window(job, popen) if job.get("window") else run_one(job, popen=popen)
             if ran is not None:
                 done.append(ran)
                 if ran.get("handed_off"):
@@ -968,12 +1013,14 @@ def serve(poll: float = 30.0, sleep=time.sleep, popen=None,
           gate_fn=None, forever=True, clock=time.time) -> None:
     """The worker service: check the gate every `poll` seconds, run what waits."""
     from harness import paused_jobs
+    from harness.commands import loop_steps
     gate_fn = gate_fn or gate
     said = ""
     while True:
         queue_pause.settle_deploys()
         queue_pause.deploy_turn(clock())
         paused_jobs.turn(clock())
+        loop_steps.turn()
         try:
             waiting = ready(now=clock())
         except RuntimeError as exc:
@@ -1009,4 +1056,40 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["release-for-deploy"]:
         print(queue_pause.release_for_deploy(), flush=True)
         sys.exit(0)
+    from harness import store
+    store.pool_service()
     serve(poll=float(os.environ.get("LH_QUEUE_POLL", "30")))
+
+
+def confirm_jobs(conn, vid: int, states: tuple) -> list[dict]:
+    """The jobs of this machine that run `adopt --confirm VID` in `states`, whichever release's python their argv names. #2201."""
+    from harness import machine_scope
+    here, args = machine_scope.here(conn, "jobs.twin")
+    marks = ",".join("?" * len(states))
+    tail = ["adopt", "--confirm", str(int(vid))]
+    out = []
+    for r in conn.execute(f"SELECT id, argv, state FROM jobs WHERE state IN ({marks}) AND argv LIKE ? AND {here} ORDER BY id",
+                          (*states, f'%"--confirm", "{int(vid)}"]', *args)):
+        words = json.loads(r["argv"]) if isinstance(r["argv"], str) else list(r["argv"])
+        if [str(w) for w in words[-3:]] == tail:
+            out.append({"id": r["id"], "state": r["state"]})
+    return out
+
+
+def live_confirms(conn, vid: int, mine: int | None = None) -> list[dict]:
+    """Pending or running confirmations of `vid` other than job `mine`: at most one is ever live. #2201."""
+    return [j for j in confirm_jobs(conn, vid, (PENDING, RUNNING)) if j["id"] != mine]
+
+
+def confirm_counts(conn, states: tuple) -> dict:
+    """{verdict id: jobs} of this machine's `adopt --confirm` jobs in `states`. #2201."""
+    from harness import machine_scope
+    here, args = machine_scope.here(conn, "jobs.twin")
+    marks = ",".join("?" * len(states))
+    out: dict = {}
+    for r in conn.execute(f"SELECT argv FROM jobs WHERE state IN ({marks}) AND argv LIKE ? AND {here}",
+                          (*states, '%"--confirm", "%', *args)):
+        words = json.loads(r["argv"]) if isinstance(r["argv"], str) else list(r["argv"])
+        if len(words) > 2 and words[-2] == "--confirm" and str(words[-1]).isdigit():
+            out[int(words[-1])] = out.get(int(words[-1]), 0) + 1
+    return out

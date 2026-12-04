@@ -28,6 +28,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -467,6 +468,76 @@ def _describe(job: dict) -> JobInfo:
     return info
 
 
+async def _status(request, as_json: bool):
+    from starlette.concurrency import run_in_threadpool
+    from starlette.responses import HTMLResponse, Response
+
+    from harness import status_page
+    r = await run_in_threadpool(status_page.cached)
+    if as_json:
+        return Response(status_page.as_json(r), media_type="application/json")
+    from harness import owner_actions
+    extra = await run_in_threadpool(owner_actions.panel_for, _peer(request), request.headers, r)
+    tok = await run_in_threadpool(owner_actions.token_for, _peer(request), request.headers)
+    return HTMLResponse(status_page.page(r, extra=extra, token=tok), headers={"cache-control": "no-store"} if extra else None)
+
+
+def _peer(request) -> str | None:
+    """The connection's own peer address; serve() keeps uvicorn from rewriting it from a header. #2116."""
+    return request.client.host if request.client else None
+
+
+@SERVER.custom_route("/status", methods=["GET"])
+async def status_page_route(request):
+    """The LAN status page, answered under any Host name. #2075, #2128."""
+    return await _status(request, as_json=False)
+
+
+@SERVER.custom_route("/status.json", methods=["GET"])
+async def status_json_route(request):
+    return await _status(request, as_json=True)
+
+
+@SERVER.custom_route("/status/action", methods=["POST"])
+async def status_action_route(request):
+    """One press of an owner action; who may press is owner_actions.caller. #2116."""
+    from urllib.parse import parse_qs
+
+    from starlette.concurrency import run_in_threadpool
+    from starlette.responses import HTMLResponse
+
+    from harness import owner_actions, status_page
+    body = await request.body()
+    form = {} if len(body) > owner_actions.BODY_MAX else {
+        k: v[-1] for k, v in parse_qs(body.decode("utf-8", "replace"), keep_blank_values=True).items()}
+    r = await run_in_threadpool(status_page.cached)
+    code, text = await run_in_threadpool(owner_actions.press, _peer(request), request.headers, form, r)
+    return HTMLResponse(text, status_code=code, headers={"cache-control": "no-store"})
+
+
+@SERVER.custom_route("/status/pick-media/{item}/{pair}/{side}", methods=["GET"])
+async def status_pick_media_route(request):
+    """One stored output of a waiting blind-picks pair, under a name that says nothing of its model. #2183."""
+    from starlette.concurrency import run_in_threadpool
+    from starlette.responses import FileResponse, Response
+
+    from harness import owner_picks, store
+
+    def find():
+        p = request.path_params
+        if not (str(p["item"]).isdigit() and str(p["pair"]).isdigit()):
+            return None
+        conn = store.open_ro()
+        try:
+            return owner_picks.media(conn, int(p["item"]), int(p["pair"]), p["side"])
+        finally:
+            conn.close()
+    got = await run_in_threadpool(find)
+    if got is None:
+        return Response("no such pair", status_code=404)
+    return FileResponse(got[0], media_type=got[1], headers={"cache-control": "no-store", "content-disposition": "inline"})
+
+
 def transport_security(host: str, port: int, extra=()):
     """Who is allowed to name this server in a Host header.
 
@@ -522,8 +593,7 @@ def main() -> None:
     a = ap.parse_args()
     from harness import purpose, store
     purpose.set_process(purpose.WORK)
-    if store.backend() == store.POSTGRES:
-        store.use_pool()
+    store.pool_service()
     if a.transport == "stdio":
         SERVER.run(transport="stdio")
         return
@@ -538,12 +608,16 @@ def serve(host: str, port: int, allow=(), grace: float = SHUTDOWN_GRACE_S) -> No
     """streamable-http under a uvicorn that stops within `grace` and first stops stale servers on its port."""
     import uvicorn
 
-    app = SERVER.streamable_http_app(transport_security=transport_security(host, port, allow), host=host)
+    guard = transport_security(host, port, allow)
+    app = SERVER.streamable_http_app(transport_security=guard, host=host)
     config = uvicorn.Config(app, host=host, port=port, log_level=SERVER.settings.log_level.lower(),
-                            timeout_graceful_shutdown=max(1, round(grace)))
+                            timeout_graceful_shutdown=max(1, round(grace)), proxy_headers=False)
     socks = listen_sockets(host, port)
     for line in stale_report(port, pid=os.getpid()):
         print(line, file=sys.stderr, flush=True)
+    from harness import paths, status_page
+    if paths.home() == paths.DEFAULT_HOME:
+        threading.Thread(target=status_page.warm, name="status-warm", daemon=True).start()
     uvicorn.Server(config).run(sockets=socks)
 
 

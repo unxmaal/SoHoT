@@ -107,7 +107,7 @@ esac
     hf.mkdir()
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
            "HF_ROOT": str(hf), "HF_MIN_FREE_GB": "0", "ANTHROPIC_API_KEY": "x",
-           "LOCALHARNESS_HOME": str(tmp_path / "home")}
+           "LOCALHARNESS_HOME": str(tmp_path / "home"), "GATEWAY_SERVED_WAIT_S": "0"}
     got = subprocess.run([shells.BASH, str(REPO / "scripts" / "serve-gateway.sh")],
                          env=env, capture_output=True, text=True, timeout=60)
     assert "WARN" in got.stderr and "gateway/config.yaml" in got.stderr, got.stderr
@@ -228,7 +228,7 @@ def test_a_video_screen_declares_its_engines_deadline(monkeypatch, tmp_path):
 
 def test_a_screen_of_a_candidate_no_engine_bounds_keeps_the_default_threshold():
     from harness import screen
-    assert screen.deadline_s("org/text-model") is None
+    assert screen.deadline_s("stt:org/speech-model") is None
     assert screen.deadline_s("diffusers-video:") is None
 
 
@@ -293,7 +293,7 @@ def test_with_no_installed_unit_the_overdue_check_reads_the_hours_launchd_was_gi
 
 
 def _make_n(cwd: Path) -> str:
-    return subprocess.run(["make", "-n", "-f", str(REPO / "Makefile"), "test-postgres"],
+    return subprocess.run(["make", "-n", "-f", str(REPO / "Makefile"), "test-postgres", "PG_BACKEND=docker"],
                           cwd=cwd, capture_output=True, text=True, timeout=60).stdout
 
 

@@ -87,8 +87,22 @@ def _judge_fits(fits, store_path=None) -> int:
     return 0
 
 
+def _record_prefilter(want: str) -> None:
+    """Each queued candidate the prefilter keeps out of the ranked list gets a fetch verdict naming why. #2165."""
+    from harness import prefilter
+    from harness import memory_store as ms
+    store = ms.connect()
+    try:
+        passed = {}
+        held = prefilter.split(store, loop_cmd._queueable(store, want)[0], overridden=passed)[1]
+        if held or passed:
+            prefilter.record(store, held, passed)
+    finally:
+        store.close()
+
+
 def _screen_plan(want: str) -> list[dict]:
-    from harness import rank, screen
+    from harness import prefilter, rank, screen
     from harness import memory_store as ms
     store = ms.connect()
     try:
@@ -97,12 +111,30 @@ def _screen_plan(want: str) -> list[dict]:
         # loop fetched two image models and then said "nothing queued to
         # screen". Issue #209.
         rows, _ = loop_cmd._queueable(store, want)
+        rows = prefilter.split(store, rows)[0]
         # The same store as the fetch's ranking, so both tiers order by one key. #275, #881.
         ranked = rank.rank(rows, serving=rank.serving(),
                            measured_lanes=rank.lanes_with_receipts(store), conn=store)
     finally:
         store.close()
     return screen.plan(ranked)
+
+
+def _open_lanes(plan: list[dict], record: bool) -> list[dict]:
+    """The plan less candidates of a lane the gate closed; a screen run leaves each a queued verdict naming the gate. #2164."""
+    from harness import lane_gate
+    from harness import memory_store as ms
+    if not plan:
+        return plan
+    store = ms.connect()
+    try:
+        of = (lambda r: r.get("modality") or r.get("lane") or "")
+        kept, gates = lane_gate.keep(store, plan, lane_of=of, say=print)
+        if gates and record:
+            lane_gate.record(store, [r for r in plan if r not in kept], gates, lane_of=of)
+        return kept
+    finally:
+        store.close()
 
 
 #: Consecutive same-need memory deferrals after which the screen stops recording another one. #910.
@@ -113,21 +145,18 @@ def _deferred(store, name: str) -> None:
     cuts.cut("screen_memory_deferrals", f"{name} deferral left unrecorded", conn=store)
 
 
-_NEEDS = re.compile(r"needs (\d+(?:\.\d+)?) GB")
-
-
 def memory_deferrals(conn, name: str) -> tuple[int, str]:
     """How many of a name's newest verdicts in a row are screen memory deferrals of one need, and that need. #910."""
     from harness import memory_store as ms
     streak, need = 0, ""
     for v in conn.execute(
-            "SELECT v.tier, v.reason, v.detail FROM verdicts v JOIN proposals p "
+            "SELECT v.tier, v.reason, v.until FROM verdicts v JOIN proposals p "
             "ON p.id = v.proposal_id WHERE p.name = ? ORDER BY v.id DESC", (name,)):
-        got = _NEEDS.search(v["detail"] or "")
+        got = memory.wait_need(v["until"] or "")
         if v["tier"] != ms.SCREEN or v["reason"] != reasons.MEMORY or not got \
-                or (need and got.group(1) != need):
+                or (need and got != need):
             break
-        streak, need = streak + 1, got.group(1)
+        streak, need = streak + 1, got
     return streak, need
 
 
@@ -193,7 +222,7 @@ def harness_errors(conn, name: str) -> int:
     streak = 0
     # This machine's screens: another's harness is not the one that failed here.
     for v in conn.execute("SELECT v.failure_class FROM verdicts v JOIN proposals p ON p.id = v.proposal_id "
-                          "WHERE p.name = ? AND v.tier = ? AND v.machine_id IS ? ORDER BY v.id DESC",
+                          "WHERE p.name = ? AND v.tier = ? AND v.machine_id IS ? AND v.reopen_kind = '' ORDER BY v.id DESC",
                           (name, ms.SCREEN, ms.machine_row(conn))):
         if v["failure_class"] != reasons.HARNESS_ERROR:
             break
@@ -212,6 +241,47 @@ def harness_stuck(conn, name: str, verdict):
     monitor.alert("service", {"MONIT_SERVICE": "screen", "MONIT_DESCRIPTION": why[:400]})
     return screen.Verdict("declined", why, reasons.LIMIT,
                           f"limit:{knobs.limit('screen_harness_errors', HARNESS_ERRORS, 'screens')}", reasons.HARNESS_ERROR)
+
+
+def missing_in_snapshot(conn, name: str, candidate: str, verdict, listing=None, card=None):
+    """A harness_error naming a file our snapshot lacks: refetched when the repo ships it, else the repo's own layout. #2275."""
+    from harness import download_state, downloads, fetching, screen
+    miss = reasons.snapshot_miss(verdict.detail) if verdict.failure_class == reasons.HARNESS_ERROR else None
+    if not miss:
+        return verdict
+    repo, rel = miss
+    try:
+        shipped = {str(s.get("rfilename", "")) for s in fetching._siblings(repo, listing or fetching._listing)}
+    except Exception:  # noqa: BLE001 - an unread listing leaves the verdict as the harness's
+        return verdict
+    if not shipped:
+        return verdict
+    if rel in shipped:
+        if repo != name:
+            downloads.stand_down(conn, repo, download_state.REFETCH_CLASS)
+        return screen.decide_class(reasons.INCOMPLETE_COPY, f"{repo} ships {rel} and our snapshot lacks it",
+                                   candidate, evidence=verdict.detail, card=card)
+    return screen.decide_class(reasons.LOAD_FAILED_LAYOUT, f"{repo} ships no {rel}, which its runner opens first",
+                               candidate, evidence=verdict.detail, card=card)
+
+
+def reopen_lockouts(conn, delivered: str, home=None) -> list[str]:
+    """Another screen was delivered: each candidate locked at screen_harness_errors reopens and the screen alert closes. #2275."""
+    from harness import memory_store as ms
+    from harness import monitor
+    rows = conn.execute("SELECT p.name FROM proposals p JOIN verdicts v ON v.id = p.state_verdict_id "
+                        "WHERE p.state = 'declined' AND v.tier = ? AND v.until LIKE ? AND v.machine_id IS ? "
+                        "AND p.name != ? ORDER BY p.name",
+                        (ms.SCREEN, "limit:screen_harness_errors>%", ms.machine_row(conn), delivered)).fetchall()
+    names = [r["name"] for r in rows]
+    for name in names:
+        ms.retract(conn, name, f"{delivered} was screened, so the harness delivers again; screened once more", tier=ms.SCREEN)
+    if names:
+        conn.commit()
+    if monitor.open_failure("screen", home):
+        monitor.alert("recovered", {"MONIT_SERVICE": "screen",
+                                    "MONIT_DESCRIPTION": f"{delivered} was screened; the harness delivers again"}, home=home)
+    return names
 
 
 def server_back(base: str, conn=None) -> bool:
@@ -290,7 +360,7 @@ def screen_detail(why: str, stderr: str, summary) -> str:
 
 def _todo(full: list[dict], store) -> list[dict]:
     """Ready rows and the ones a screen fetches as it starts them, lanes in turns; `fetch` says how. #1084, #2015."""
-    from harness import fetching, methods, screen
+    from harness import fetching, methods, screen, wip
     out = []
     for r in full:
         if r["state"] == screen.READY:
@@ -305,7 +375,7 @@ def _todo(full: list[dict], store) -> list[dict]:
         elif fetching.have(target, store):
             # Its own weights are here and only what it loads beside them is not.
             out.append({**r, "fetch": {}})
-    return fetching.by_lane_turns(out, store)
+    return wip.pull(store, fetching.by_lane_turns(out, store), say=print)
 
 
 def _fetched(store, r: dict) -> tuple[str, bool]:
@@ -318,7 +388,8 @@ def _fetched(store, r: dict) -> tuple[str, bool]:
         if not got["ok"]:
             return got["why"] or "the fetch failed", bool(got.get("deferred"))
     else:
-        why = fetching.ensure(store, methods.weights_of(r["name"]) if methods.is_method(r["name"]) else r["name"])
+        why = fetching.ensure(store, methods.weights_of(r["name"]) if methods.is_method(r["name"]) else r["name"],
+                              via="the screen", tier="fetch")
         if why:
             return why, False
     again = screen.plan([r])[0]
@@ -358,11 +429,13 @@ def _report_screen(a) -> int:
     that spends real time and real memory, and one that starts doing so because
     something ranked well is how a laptop ends up unusable overnight.
     """
-    from harness import screen
+    from harness import screen, wip
     from harness import memory_store as ms
 
     want = (getattr(a, "lane", "") or "").strip().lower()
-    full = _screen_plan(want)
+    if getattr(a, "run", False):
+        _record_prefilter(want)
+    full = _open_lanes(_screen_plan(want), record=bool(getattr(a, "run", False)))
     if not full:
         print("nothing queued to screen")
         return 0
@@ -390,6 +463,8 @@ def _report_screen(a) -> int:
             return 0
         limit, taken = getattr(a, "limit", 1), 0
         until, per = getattr(a, "screen_until", None), float(getattr(a, "screen_s", 0) or 0)
+        # The screens the lanes pull are the share this step needs; the rest of the ceiling is the measure step's. #2165.
+        until = wip.share_until(until, time.time(), len(todo), per)
         for r in todo:
             if taken >= limit:
                 cuts.cut(getattr(a, "limit_knob", None) or "discover_top",
@@ -417,9 +492,23 @@ def _report_screen(a) -> int:
             taken += started
             if stop is not None:
                 return stop
+            # A screen that did not stay in hand leaves its lane room for the next candidate it would pull. #2165.
+            more = todo.backfill(r) if got != "screened" and hasattr(todo, "backfill") else None
+            if more is not None:
+                todo.append(more)
     finally:
         store.close()
     return 0
+
+
+def _no_window(store, r: dict, why_not: str, why: str) -> tuple[bool, str | None, int | None]:
+    """The queued verdict of a candidate whose screen window was refused; its weights stay unfetched until room is free. #2127."""
+    from harness import memory_store as ms
+    print(f"   QUEUED: no screen window: {why}")
+    ms.decide_or_skip(store, r["name"], "queued", tier=ms.SCREEN, reason=reasons.MEMORY,
+                      detail=f"not screened: {why_not}; no screen window: {why}"[:600],
+                      until=memory.wait_for(r["name"], spec=r["candidate"], parallel=1, remote=True))
+    return False, "queued", None
 
 
 def _screen_one(a, store, r: dict) -> tuple[bool, str | None, int | None]:
@@ -430,21 +519,30 @@ def _screen_one(a, store, r: dict) -> tuple[bool, str | None, int | None]:
     from harness import memory_store as ms
 
     # Headroom, including what is already resident, sized from the listing before anything is fetched. #284, #2015.
-    room, why_not = memory.check_model(r["name"], spec=r["candidate"], parallel=1)
-    windowed = not room and screen_window.wanted(memory.need_gb(r["name"], None, r["candidate"], 1))
+    room, why_not = memory.check_model(r["name"], spec=r["candidate"], parallel=1, remote=True)
+    need = None if room else memory.need_gb(r["name"], None, r["candidate"], 1, True)
+    never = "" if room else memory.never_fits(need)
+    if never:
+        # No window, node or wait gives it room, so it is not queued for memory forever. #2237.
+        print(f"   DECLINED: {never}")
+        ms.decide_or_skip(store, r["name"], "declined", tier=ms.SCREEN, reason=reasons.MACHINE,
+                          detail=f"not screened: {never}"[:600], until=f"ceiling_gb:>{memory.ceiling_needed_gb(need):.1f}")
+        return False, "declined", None
+    windowed = not room and screen_window.wanted(need, landing=memory.landing_gb(r["name"], need), modality=r["modality"])
     if windowed:
         print(f"   WINDOW: {why_not}; the pinned set is released for this screen")
     if not room and not windowed:
         # A memory deferral screens nothing, so it does not spend a slot. #910.
         print(f"   QUEUED: {why_not}")
         streak, need = memory_deferrals(store, r["name"])
-        got = _NEEDS.search(why_not)
-        if streak >= MEMORY_DEFERRALS and got and got.group(1) == need:
+        until = memory.wait_for(r["name"], spec=r["candidate"], parallel=1, remote=True)
+        got = memory.wait_need(until)
+        if streak >= MEMORY_DEFERRALS and got and got == need:
             _deferred(store, r["name"])
             print(f"   deferred {streak} times for {need} GB; left queued")
             return False, None, None
         ms.decide_or_skip(store, r["name"], "queued", tier=ms.SCREEN, detail=f"not screened: {why_not}"[:600],
-                          reason=reasons.MEMORY, until=memory.wait_for(r["name"], spec=r["candidate"], parallel=1))
+                          reason=reasons.MEMORY, until=until)
         return False, "queued", None
     # Screening it again would only kill the shared server again. #1544.
     known = known_killer(store, r["name"], r["candidate"])
@@ -453,6 +551,10 @@ def _screen_one(a, store, r: dict) -> tuple[bool, str | None, int | None]:
         ms.decide_or_skip(store, r["name"], known.outcome, tier=ms.SCREEN, detail=known.detail[:600],
                           reason=known.reason, until=known.until, failure_class=known.failure_class)
         return False, known.outcome, None
+    # A window the screen could not be granted is found out before the weights are fetched for it. #2127.
+    no_window = screen_window.refusal(screen.deadline_s(r["candidate"], r["modality"])) if windowed else ""
+    if no_window:
+        return _no_window(store, r, why_not, no_window)
     # The test fetches what it runs, right before it runs it. #2015.
     missing, deferred = _fetched(store, r)
     if missing:
@@ -470,21 +572,17 @@ def _screen_one(a, store, r: dict) -> tuple[bool, str | None, int | None]:
     proc, unrestored = None, ""
     try:
         # The lock is taken here so its wait reaches the heartbeat; the child inherits it. #705.
-        with heartbeat.held("eval", screen.deadline_s(r["candidate"]), say=lambda m: print(f"   {m}", flush=True)):
-            with (screen_window.opened(screen.deadline_s(r["candidate"]), f"a screen window for {r['name']}")
+        with heartbeat.held("eval", screen.deadline_s(r["candidate"], r["modality"]), say=lambda m: print(f"   {m}", flush=True)):
+            with (screen_window.opened(screen.deadline_s(r["candidate"], r["modality"]), f"a screen window for {r['name']}")
                   if windowed else contextlib.nullcontext()):
                 if windowed:
-                    room, why_not = memory.check_model(r["name"], spec=r["candidate"], parallel=1)
-                    if not room:
-                        raise screen_window.Refused(f"still short with the pinned set released: {why_not}")
+                    short = screen_window.still_short(memory.need_gb(r["name"], None, r["candidate"], 1, True))
+                    if short:
+                        raise screen_window.Refused(short)
                 proc = subprocess.run(screen.argv(r, outdir=outdir), capture_output=True, text=True)
     except screen_window.Refused as exc:
         if proc is None:
-            print(f"   QUEUED: no screen window: {exc}")
-            ms.decide_or_skip(store, r["name"], "queued", tier=ms.SCREEN, reason=reasons.MEMORY,
-                              detail=f"not screened: {why_not}; no screen window: {exc}"[:600],
-                              until=memory.wait_for(r["name"], spec=r["candidate"], parallel=1))
-            return False, "queued", None
+            return _no_window(store, r, why_not, str(exc))
         unrestored = str(exc)
     except OSError as exc:
         print(f"   QUEUED: the screen could not start: {exc}")
@@ -509,6 +607,7 @@ def _screen_one(a, store, r: dict) -> tuple[bool, str | None, int | None]:
     if verdict.failure_class in reasons.SERVER_DIED:
         # One that kills the server on every screen is no harness fault to requeue nightly. #1544.
         verdict = repeat_kill(store, r["name"], r["candidate"], verdict, (stored or {}).get("environment"))
+    verdict = missing_in_snapshot(store, r["name"], r["candidate"], verdict, card=r)
     # A harness fault that never clears is paged once, not requeued every night. #2012.
     verdict = harness_stuck(store, r["name"], verdict)
     tier = ms.SCREEN
@@ -527,6 +626,8 @@ def _screen_one(a, store, r: dict) -> tuple[bool, str | None, int | None]:
     ms.decide_or_skip(store, r["name"], got, tier=tier, detail=screen_detail(why, proc.stderr, summary)[:600],
                       run_id=(stored or {}).get("run_id"), reason=verdict.reason, until=verdict.until,
                       candidate_id=cid, failure_class=verdict.failure_class)
+    if summary is not None and verdict.failure_class != reasons.HARNESS_ERROR:
+        reopen_lockouts(store, r["name"])
     router.release_spec(r["candidate"], f"screened {r['name']}")
     mlx_server.release_spec(r["candidate"], f"screened {r['name']}")
     audio_models.release_spec(r["candidate"], f"screened {r['name']}")

@@ -14,12 +14,16 @@ KNOBS = [
     _k("download_cap", ["harness/fetching.py:MAX_DOWNLOAD"],
        [20 * GIB, 40 * GIB, 60 * GIB, 120 * GIB], limit="download_gib", unit="GiB", scale=GIB,
        note="the largest download one fetch may take"),
+    _k("egress_day", ["harness/egress.py:DAY_CAP_BYTES"], [75 * GIB, 150 * GIB, 300 * GIB, 600 * GIB], limit="egress_day_gib",
+       unit="GiB", scale=GIB, note="the most any 24 h window may download from Hugging Face; a candidate over it waits (#2245)"),
     _k("memory_ceiling", ["harness/inspect.py:MEMORY_CEILING", "harness/inspect.py:MEMORY_CEILING_RAM_GB"],
        [8 * GIB, 16 * GIB, 22 * GIB, 32 * GIB, 96 * GIB], limit="ceiling_gb", unit="GiB", predicate=MACHINE,
        scale=GIB, probe="memory_ceiling",
        note="the largest weight this machine can hold; measured on 32 GB and scaled by RAM (#96)"),
     _k("quants_tries", ["harness/quants.py:TRIES"], [2, 4, 8],
        note="quantized descendants inspected per too-big or unloadable base before giving up; each is one registry call (#882)"),
+    _k("refetch_window", ["harness/refetch.py:REFETCH_WINDOW_S"], [43200.0, 86400.0, 172800.0], unit="s",
+       note="how long a repo's last download holds a refetch with no verdict between (#2161)"),
     _k("size_limit", ["harness/inspect.py:SIZE_LIMIT"], [2, 4, 12, 24, 64], probe="size_limit",
        note="how many named weights get sized per repo"),
     _k("size_refreshes", ["harness/inspect.py:SIZE_REFRESHES"], [5, 10, 30],
@@ -31,6 +35,8 @@ KNOBS = [
 ]
 
 NOT_GATING = {
+    "harness/egress.py:ALERT_AT": "the fill at which a Needs-you line is raised; it raises a line and refuses no download (#2245)",
+    "harness/egress.py:DAY_S": "the 24 h the day cap counts over, as the issue names it; the cap egress_day is the knob (#2245)",
     "harness/inspect.py:Fit.ceiling": "the ceiling decide() judged against, recorded on the verdict; its default 0 means none (#880)",
     "harness/torch_device.py:MAX_HEADER": "refuses a safetensors header past 64 MiB as unreadable; no dtype choice or run gates on it (#1013)",
     "harness/variants.py:LORA_FRACTION": "tells an add-on file from a checkpoint in one listing; no size, run or machine gates on it (#947)",

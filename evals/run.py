@@ -27,7 +27,7 @@ import sys
 import time
 from pathlib import Path
 
-from harness import atomic_file, audio, completion, context, delegate, ds4, env, knobs, paths, reasons, router, run_state
+from harness import atomic_file, audio, completion, context, delegate, ds4, env, knobs, paths, reasons, router, run_state, screen_race
 from harness.engines import Engine, names as engine_names, parse_options, resolve
 from harness.checks import speech as speech_check
 
@@ -994,8 +994,37 @@ def screen_caveat(rates: dict) -> str:
             f"assumed {power.UNSEEN:g}")
 
 
-def _screen_each(cases: list[Case], counts: dict | None = None) -> list[Case]:
-    """screen_counts cases (at most SCREEN_CASES) for each (modality, language), dealt across case id families. #691."""
+def _shrunk(c: Case) -> Case:
+    """The case at screen settings: only its size is cut, never its steps. #691."""
+    import dataclasses
+    params = dict(c.params)
+    for k, v in SCREEN_PARAMS.items():
+        if k in params and v is not None:
+            params[k] = min(params[k], v) if isinstance(params[k], int) else v
+    return dataclasses.replace(c, params=params)
+
+
+def race_plan(args, pool: list[Case]):
+    """The screen race of this lane over the dev cases the incumbent has stored cells on and the screen does not shrink, or None. #2166."""
+    from harness import screen_race
+    if not args.screen:
+        return None
+    return screen_race.plan(args.modality, [c.id for c in pool if _shrunk(c).params == c.params], SCREEN_CASES)
+
+
+def _raced_each(cases: list[Case], plan) -> list[Case]:
+    """The race's cases in weed-out order, up to its cap: those of its lane the incumbent has a stored cell on. #2166."""
+    from harness import holdout
+    at = {c: i for i, c in enumerate(plan.order)}
+    mine = [c for c in cases if c.modality == plan.lane and holdout.base_id(c.id) in at and _shrunk(c).params == c.params]
+    return sorted(mine, key=lambda c: at[holdout.base_id(c.id)])[:plan.cap]
+
+
+def _screen_each(cases: list[Case], counts: dict | None = None, plan=None) -> list[Case]:
+    """screen_counts cases (at most SCREEN_CASES) for each (modality, language), dealt across case id families; a race's, in its order. #691, #2166."""
+    raced = _raced_each(cases, plan) if plan is not None else []
+    if raced:
+        return raced
     groups: dict[tuple[str, str], dict[str, list[Case]]] = {}
     for c in sorted(cases, key=lambda c: c.id):
         groups.setdefault((c.modality, c.language), {}).setdefault(c.id.split("-")[0], []).append(c)
@@ -1028,7 +1057,7 @@ def screen_until(pool: list[Case], picked: list[Case], counts: dict, chosen: lis
     return f"limit:{knobs.limit('screen_confidence', screen.SCREEN_CONFIDENCE, 'share')}"
 
 
-def screen_cases(cases: list[Case], candidates=(), counts: dict | None = None) -> list[Case]:
+def screen_cases(cases: list[Case], candidates=(), counts: dict | None = None, plan=None) -> list[Case]:
     """SCREEN_CASES cases per modality AND LANGUAGE, shrunk in size only. Cheap enough to be wrong about.
 
     Keyed on modality alone this took the alphabetically first id, so the tts
@@ -1043,20 +1072,13 @@ def screen_cases(cases: list[Case], candidates=(), counts: dict | None = None) -
     Given `candidates`, each one's pick comes from the cases its method can
     take, so omnisvg is not handed chart-bars and left with nothing. #555.
     """
-    import dataclasses
     counts = screen_counts(cases) if counts is None else counts
     groups = [cases_for(c, cases) for c in candidates] or [cases]
     picked: dict[str, Case] = {}
     for group in groups:
-        for c in _screen_each(group, counts):
+        for c in _screen_each(group, counts, plan):
             picked.setdefault(c.id, c)
-    out = []
-    for c in picked.values():
-        params = dict(c.params)
-        for k, v in SCREEN_PARAMS.items():
-            if k in params and v is not None:
-                params[k] = min(params[k], v) if isinstance(params[k], int) else v
-        out.append(dataclasses.replace(c, params=params))
+    out = [_shrunk(c) for c in picked.values()]
     return out
 
 
@@ -1123,6 +1145,9 @@ def load_selected(args) -> list[Case]:
     shipped = Path(args.cases).resolve() == core.SHIPPED.resolve()
     local = Path(args.local_cases) if getattr(args, "local_cases", None) else core.local_root()
     loaded = core.load_suite(args.cases, local, args.modality) if shipped else core.load_cases(args.cases)
+    from harness import holdout
+    if getattr(args, "split", "all") not in (holdout.REAL, holdout.ALL_REAL):
+        loaded = [c for c in loaded if not holdout.separate(c)]
     return select_cases(loaded, args.modality)
 
 
@@ -1204,9 +1229,10 @@ def _parser():
                          "sample per prompt ranks noise; 3 is the usual "
                          "minimum for an image comparison you would act on. "
                          f"Default 1, or {ARM_REPEAT} when a candidate is a claude-code arm (context=)")
-    ap.add_argument("--split", choices=("all", "dev", "holdout"), default="all",
+    ap.add_argument("--split", choices=("all", "dev", "holdout", "real", "all+real"), default="all",
                     help="which side of the per-lane holdout split to run; the "
-                         "screen always runs dev (#479)")
+                         "screen always runs dev (#479); real is the code lane's real-work "
+                         "cases, a split of their own, left out of all; all+real is both (#2289)")
     ap.add_argument("--size", choices=("all", "small", "large"), default="all",
                     help="repo lane: only history tasks of this size stratum; small is the #888 "
                          "pilot cap the local models were sized for (#997)")
@@ -1248,6 +1274,9 @@ def _parser():
     ap.add_argument("--stop-after", type=float, default=None, metavar="SECONDS",
                     help="pause this many seconds after the run holds the machine, or at --stop-at if sooner; "
                          "a slice spends none of its time waiting for the lock (#1554)")
+    ap.add_argument("--stop-cells", type=int, default=None, metavar="CELLS",
+                    help="pause after this many more cells (a case every candidate ran), rounded up to a paired "
+                         f"block, rows checkpointed, exit {watch.PAUSED}, for an interim look (#2167)")
     ap.add_argument("--plan-s", type=float, action="append", default=None, metavar="SECONDS",
                     help="planned seconds per case, once per candidate in order, written to "
                          f"{watch.PROGRESS} for a watchdog (#810). Default: each candidate's "
@@ -1257,6 +1286,8 @@ def _parser():
     ap.add_argument("--order", default=None, metavar="ORDER.JSON",
                     help="a JSON list of case ids to run first, in that order, each repeat a pass over them; "
                          "a paired measure writes it from the incumbent's draws (harness/weedout.py, #1439)")
+    ap.add_argument("--only", default=None, metavar="CASES.JSON",
+                    help="a JSON list of case ids: run just those of the split; an incumbent fill of a closed lane's unmeasured holdout cases (#2229)")
     ap.add_argument("--reuse", default=None, metavar="REUSE.JSON",
                     help="incumbent cells a paired measure takes from stored draws under the same "
                          "content identity; not run here, refused if the identity changed (#1094)")
@@ -1292,6 +1323,7 @@ def _main(args) -> int:
         if item is not None:
             # The worker runs this job in items: stop at the item's end and say so, so it queues the next. #1618.
             args.stop_after, args.queue_item = item, True
+        args.ceiling_at = args.stop_at
         if getattr(args, "stop_after", None) is not None:
             after = watch.clock() + args.stop_after
             args.stop_at = after if args.stop_at is None else min(args.stop_at, after)
@@ -1444,12 +1476,25 @@ def _plan(args) -> tuple[str, list, list]:
     side = "dev" if args.screen else (getattr(args, "split", "") or "all")
     chosen = fix_sized(screen_subset(sized(load_selected(args), args), args), args)
     pool = screen_pool(chosen) if args.screen else holdout.only(chosen, side)
+    pool = only_ids(pool, getattr(args, "only", None))
     ran = rows_per_case(pool, args.repeat)
     if ran != args.repeat:
         print(f"--repeat {args.repeat} ignored: {args.modality} is deterministic, so each case runs once and the "
               f"receipt says repeat {ran} (#1272)", file=sys.stderr)
         args.repeat = ran
     return side, chosen, ordered(expand_cases(pool, args.repeat), getattr(args, "order", None))
+
+
+def only_ids(cases: list[Case], path) -> list[Case]:
+    """The cases whose base id the --only file names; all of them with no file. #2229."""
+    if not path:
+        return cases
+    from harness import holdout
+    try:
+        ids = {str(c) for c in json.loads(Path(path).read_text(encoding="utf-8"))}
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"--only {path}: {exc}") from None
+    return [c for c in cases if holdout.base_id(c.id) in ids]
 
 
 def ordered(cases: list[Case], path) -> list[Case]:
@@ -1584,12 +1629,13 @@ def _execute_at(args, overrides: dict, held: contextlib.ExitStack) -> int:
         from harness import reply_cap
         print(f"── reply budget {budget}: " + "; ".join(f"{s}: {reply_cap.said(c)}" for s, c in caps.items()),
               flush=True)
-    pool, counts, untils, caveat = cases, {}, {}, ""
+    pool, counts, untils, caveat, racing = cases, {}, {}, "", None
     if args.screen:
         candidates = greedy(candidates)
         rates = screen_rates(pool)
         counts, caveat = screen_counts(pool, rates), screen_caveat(rates)
-        cases = screen_cases(pool, candidates, counts)
+        racing = race_plan(args, pool)
+        cases = screen_cases(pool, candidates, counts, racing)
     outdir = resolve_outdir(args.out, args.modality)
     if outdir:
         outdir.mkdir(parents=True, exist_ok=True)
@@ -1605,7 +1651,9 @@ def _execute_at(args, overrides: dict, held: contextlib.ExitStack) -> int:
                 "split": side, "split_version": holdout.version(args.modality), "cases_digest": cases_digest(cases),
                 "max_tokens": budget, "budget_ladder": list(ladder),
                 "knobs": knobs.settings(args.modality, overrides),
-                "identities": {c: combined_identity(idents[c]) for c in candidates}}
+                "identities": {c: combined_identity(idents[c]) for c in candidates},
+                "case_identities": {c: {"digest": idents[c].get("digest", ""), "cases": idents[c].get("cases") or {}}
+                                    for c in candidates}}
     if harness != "patch":
         identity["harness"] = harness
     if taken:
@@ -1616,18 +1664,24 @@ def _execute_at(args, overrides: dict, held: contextlib.ExitStack) -> int:
               f"pass --resume to continue it, or name another --out (#1441)", file=sys.stderr)
         return 1
     had = had if getattr(args, "resume", False) else None
-    if had and watch.differs(had[0], identity):
+    changed = watch.differs(had[0], identity) if had else []
+    kept = watch.kept_rows(had[0], identity, had[1]) if changed else None
+    if changed and not kept:
         print(f"stale: the checkpoint in {outdir} ran another exam "
-              f"({', '.join(watch.differs(had[0], identity))} changed); not resumed", file=sys.stderr)
+              f"({', '.join(changed)} changed); not resumed", file=sys.stderr)
         return watch.STALE
+    if kept:
+        print(f"── {', '.join(changed)} changed: {len(kept)} of {len(had[1])} checkpointed row(s) kept, "
+              f"the rest rerun (#2107)", flush=True)
+        had = (identity, kept)
     restored: dict = {}
     for row in (had or ({}, []))[1]:
         restored.setdefault(row.get("candidate"), []).append(row)
     # Progress names this process before the checkpoint exists, so no exit leaves a dir with no state. #1740.
     prior = watch.read_progress(outdir) if had else {}
     watch.Progress(outdir, watch.Watch(outdir=outdir), {}, int(prior.get("total") or 0),
-                   int(prior.get("done") or 0)).write()
-    ckpt = watch.Checkpoint(outdir, identity, keep=bool(had))
+                   len(kept) if kept else int(prior.get("done") or 0)).write()
+    ckpt = watch.Checkpoint(outdir, identity, keep=bool(had), rows=kept or None)
     # A pause request was for the run it paused, not this one.
     (outdir / watch.PAUSE_FILE).unlink(missing_ok=True)
 
@@ -1642,7 +1696,7 @@ def _execute_at(args, overrides: dict, held: contextlib.ExitStack) -> int:
     for candidate in candidates:
         mine = cases_for(candidate, cases)
         if args.screen:
-            mine = _screen_each(mine, counts)
+            mine = _screen_each(mine, counts, racing)
         if taken and candidate == taken["spec"]:
             gone = set(taken["cells"])
             mine = [c for c in mine if c.id not in gone]
@@ -1670,14 +1724,20 @@ def _execute_at(args, overrides: dict, held: contextlib.ExitStack) -> int:
     clocks = engine_timeouts(args.modality, planned)
     total = sum(len(mine) for _, _, mine in planned)
     eye = watch.Watch(planned=planned_seconds(args, planned, budget, ladder, total, candidates),
-                      stop_at=getattr(args, "stop_at", None), outdir=outdir)
-    todo = []
+                      stop_at=getattr(args, "stop_at", None), ceiling_at=getattr(args, "ceiling_at", None),
+                      outdir=outdir)
+    todo, races = [], {}
     for candidate, runner, mine in planned:
         prior = restored.get(runner.candidate, [])
         done = {r.get("case_id") for r in prior}
         results.extend(restored_result(r) for r in prior)
         eye.walls[runner.candidate] = [float(r.get("wall_s") or 0.0) for r in prior]
         rest = [c for c in mine if c.id not in done]
+        if racing is not None and mine and mine[0].modality == racing.lane:
+            races[runner.candidate] = screen_race.Race(racing)
+            if any(races[runner.candidate].add(r.get("case_id"), bool(r.get("passed")))
+                   for r in prior if (r.get("failure_class") or "") not in reasons.NEVER_RAN):
+                rest = []
         eye.left[runner.candidate] = len(rest)
         todo.append((candidate, runner, rest))
     if restored:
@@ -1685,11 +1745,14 @@ def _execute_at(args, overrides: dict, held: contextlib.ExitStack) -> int:
     progress = watch.Progress(outdir, eye, specs, total, len(results))
     progress.write()
     block = None if args.screen or len(todo) < 2 else pair_block([c for c, _, _ in todo], args.gateway)
-    order = list(dict.fromkeys(c.id for _, _, mine in planned for c in mine))
+    # The --order file's sequence, not the first candidate's: a reused incumbent cell keeps its place. #2105.
+    at = {c.id: i for i, c in enumerate(cases)}
+    order = sorted(dict.fromkeys(c.id for _, _, mine in planned for c in mine), key=lambda k: at.get(k, len(at)))
     segments = paired_segments(order, [rest for _, _, rest in todo], block, key=lambda c: c.id)
+    eye.stop_cases = look_cases(getattr(args, "stop_cells", None), block, len(todo))
     if block:
         print(f"── paired order: {block} case(s) per candidate in turn", flush=True)
-    kept = [{} for _ in todo]
+    kept = [{"race": races[runner.candidate]} if runner.candidate in races else {} for _, runner, _ in todo]
     stopped = None
     eye.yielder = yields_to_serving(outdir)
     fresh, control = len(results), (todo[0][1].candidate if len(todo) > 1 and not args.screen else "")
@@ -1816,6 +1879,7 @@ def _execute_at(args, overrides: dict, held: contextlib.ExitStack) -> int:
                    # runs. #337.
                    "specs": specs,
                    "summary": {k: {**v, **({"screen_until": untils[k]} if k in untils else {}),
+                                   **({screen_race.KEY: races[k].record()} if k in races and races[k].cases else {}),
                                    **({"screen_caveat": caveat} if caveat else {})}
                                for k, v in summarize(results).items()},
                    "rows": [export_row(r) for r in results]}
@@ -2087,6 +2151,13 @@ def incumbent_silent(results, key: str, since: int = 0, n: int | None = None) ->
             f"harness_error ({(mine[0].detail or '').strip()[:240]}); no comparison to make (#1656)")
 
 
+def look_cases(cells: int | None, block: int | None, candidates: int) -> int | None:
+    """Case runs a launch takes before its look: `cells` rounded up to whole paired blocks, once per candidate. #2167."""
+    if not cells or cells < 1:
+        return None
+    return -(-cells // (block or 1)) * (block or 1) * max(1, candidates)
+
+
 def paired_segments(order, rest, block, key=lambda c: c) -> list[tuple[int, list]]:
     """(candidate index, its cases) in run order: `block` case ids at a time, each candidate in turn. #816."""
     if not block:
@@ -2185,6 +2256,16 @@ def _attempt(eye, key: str, case_id: str, run_case, *args, **kw):
     return row
 
 
+def _race_cut(race, key: str) -> None:
+    """Record the cases a stopped race did not ask: a decline is the futility limit binding, a pass the promise one. #2166."""
+    from harness import cuts
+    what = f"{key}: raced {race.cases} of {race.plan.cap} case(s), P {race.p:.3f}"
+    if race.decision == screen_race.PASS:
+        cuts.cut("screen_promise", what, kept=race.cases, dropped=race.plan.cap - race.cases)
+    elif race.decision == screen_race.DECLINE:
+        cuts.cut("screen_futility", what, kept=race.cases, dropped=race.plan.cap - race.cases)
+
+
 def _run_turn(args, candidate, runner, mine, results, outdir, evicted, ladder, eye, ckpt, progress,
               kept, reload) -> None:
     eye = eye or watch.Watch()
@@ -2237,6 +2318,11 @@ def _run_turn(args, candidate, runner, mine, results, outdir, evicted, ladder, e
                 ckpt.add(export_row(results[-1]), wall)
             if progress is not None:
                 progress.case_done()
+            race = kept.get("race")
+            if race is not None and (row.failure_class or "") not in reasons.NEVER_RAN and race.add(case.id, bool(row.passed)):
+                print(f"  {race.line()}: {race.decision}", flush=True)
+                _race_cut(race, runner.candidate)
+                break
     finally:
         new = [s for s in (held.swaps if held else []) if not any(s is x for x in kept["lost"])]
         kept["lost"].extend(new)

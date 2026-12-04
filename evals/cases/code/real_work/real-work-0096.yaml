@@ -1,0 +1,63 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0096
+modality: code
+prompt: "A function from our codebase has no tests.\n\n```python\nimport re\n\n\ndef span_to_s(text):\n\
+  \    if not re.fullmatch(r\"(\\d+[dhms])+\", text):\n        raise ValueError(\"bad duration\")\n  \
+  \  total = 0\n    for amount, unit in re.findall(r\"(\\d+)([dhms])\", text):\n        total += int(amount)\
+  \ * {'d': 86400, 'h': 3600, 'm': 60, 's': 1}[unit]\n    return total\n```\n\nWrite tests for it: functions\
+  \ named `test_*` that use plain `assert` statements and need no imports or fixtures. They will be run\
+  \ against this implementation, which they must pass, and against variants with one bug each, where at\
+  \ least one test must fail. Return only the code."
+assert:
+  checks:
+  - '_rw_run(globals(), ''import re\n\n\ndef span_to_s(text):\n    if not re.fullmatch(r"(\\d+[dhms])+",
+    text):\n        raise ValueError("bad duration")\n    total = 0\n    for amount, unit in re.findall(r"(\\d+)([dhms])",
+    text):\n        total += int(amount) * {\''d\'': 86400, \''h\'': 3600, \''m\'': 60, \''s\'': 1}[unit]\n    return
+    total\n'')'
+  - '_rw_kills(globals(), ''import re\n\n\ndef span_to_s(text):\n    if not re.fullmatch(r"(\\d+[dhms])+",
+    text):\n        raise ValueError("bad duration")\n    total = 0\n    for amount, unit in re.findall(r"(\\d+)([dhms])",
+    text):\n        total += int(amount) * {\''d\'': 86400, \''h\'': 3600, \''m\'': 60, \''s\'': 1}[unit]\n    return
+    total\n'', ''import re\n\n\ndef span_to_s(text):\n    if not re.fullmatch(r"(\\d+[dhms])+", text):\n        raise
+    ValueError("bad duration")\n    total = 0\n    for amount, unit in re.findall(r"(\\d+)([dhms])", text):\n        total
+    += int(amount) * {\''d\'': 43201, \''h\'': 3600, \''m\'': 60, \''s\'': 1}[unit]\n    return total\n'')'
+  - '_rw_kills(globals(), ''import re\n\n\ndef span_to_s(text):\n    if not re.fullmatch(r"(\\d+[dhms])+",
+    text):\n        raise ValueError("bad duration")\n    total = 0\n    for amount, unit in re.findall(r"(\\d+)([dhms])",
+    text):\n        total += int(amount) * {\''d\'': 86400, \''h\'': 3600, \''m\'': 60, \''s\'': 1}[unit]\n    return
+    total\n'', ''import re\n\n\ndef span_to_s(text):\n    if not re.fullmatch(r"(\\d+[dhms])+", text):\n        raise
+    ValueError("bad duration")\n    total = 0\n    for amount, unit in re.findall(r"(\\d+)([dhms])", text):\n        total
+    += int(amount) * {\''d\'': 86400, \''h\'': 1801, \''m\'': 60, \''s\'': 1}[unit]\n    return total\n'')'
+  - '_rw_kills(globals(), ''import re\n\n\ndef span_to_s(text):\n    if not re.fullmatch(r"(\\d+[dhms])+",
+    text):\n        raise ValueError("bad duration")\n    total = 0\n    for amount, unit in re.findall(r"(\\d+)([dhms])",
+    text):\n        total += int(amount) * {\''d\'': 86400, \''h\'': 3600, \''m\'': 60, \''s\'': 1}[unit]\n    return
+    total\n'', ''import re\n\n\ndef span_to_s(text):\n    if not re.match(r"(\\d+[dhms])+", text):\n        raise
+    ValueError("bad duration")\n    total = 0\n    for amount, unit in re.findall(r"(\\d+)([dhms])", text):\n        total
+    += int(amount) * {\''d\'': 86400, \''h\'': 3600, \''m\'': 60, \''s\'': 1}[unit]\n    return total\n'')'
+  - '_rw_kills(globals(), ''import re\n\n\ndef span_to_s(text):\n    if not re.fullmatch(r"(\\d+[dhms])+",
+    text):\n        raise ValueError("bad duration")\n    total = 0\n    for amount, unit in re.findall(r"(\\d+)([dhms])",
+    text):\n        total += int(amount) * {\''d\'': 86400, \''h\'': 3600, \''m\'': 60, \''s\'': 1}[unit]\n    return
+    total\n'', ''import re\n\n\ndef span_to_s(text):\n    if not re.fullmatch(r"(\\d+[dhms])+", text):\n        raise
+    ValueError("bad duration")\n    total = 0\n    for amount, unit in re.findall(r"(\\d+)([dhms])", text):\n        total
+    = int(amount) * {\''d\'': 86400, \''h\'': 3600, \''m\'': 60, \''s\'': 1}[unit]\n    return total\n'')'
+  - '_rw_kills(globals(), ''import re\n\n\ndef span_to_s(text):\n    if not re.fullmatch(r"(\\d+[dhms])+",
+    text):\n        raise ValueError("bad duration")\n    total = 0\n    for amount, unit in re.findall(r"(\\d+)([dhms])",
+    text):\n        total += int(amount) * {\''d\'': 86400, \''h\'': 3600, \''m\'': 60, \''s\'': 1}[unit]\n    return
+    total\n'', ''import re\n\n\ndef span_to_s(text):\n    if not re.fullmatch(r"(\\d+[dhms])+", text):\n        raise
+    ValueError("bad duration")\n    total = 0\n    for amount, unit in re.findall(r"(\\d+)([dhms])", text):\n        total
+    += 1 * {\''d\'': 86400, \''h\'': 3600, \''m\'': 60, \''s\'': 1}[unit]\n    return total\n'')'
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '96'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: tests-duration
+  shape: tests
+  origin: synthetic

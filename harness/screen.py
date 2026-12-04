@@ -587,17 +587,30 @@ def argv(row: dict, outdir=None) -> list[str]:
 
 
 
-def deadline_s(candidate: str) -> float | None:
-    """The longest a screen of this candidate may run: its cases at the engine's derived clock and their reruns (#708, #1256); None when no engine bounds it. #705."""
+def deadline_s(candidate: str, modality: str | None = None) -> float | None:
+    """The longest a screen of this candidate may run: its cases at the engine's derived clock and their reruns (#708, #1256); for a served LLM, one cold load plus its cases at the lane's reply allowance (#2146); None when nothing bounds it. #705."""
     from harness import engine_timeout, engines
-    from evals.run import SCREEN_CASES
+    from evals.run import DS4_KIND, LLAMACPP_KIND, SCREEN_CASES, VLLM_KIND, kind_of
     if candidate.partition(":")[0] not in engines.names():
-        return None
+        if kind_of(candidate) not in ("gateway", LLAMACPP_KIND, VLLM_KIND, DS4_KIND):
+            return None
+        return llm_deadline_s(modality, SCREEN_CASES)
     try:
         engine = engines.resolve(candidate)
     except ValueError:
         return None
     return engine_timeout.for_cases(engine, SCREEN_CASES)
+
+
+def llm_deadline_s(modality: str | None, cases: int) -> float:
+    """One cold load, then `cases` requests each at the clock its lane's reply budget (or an agent case) allows."""
+    from harness import completion
+    from evals.core import AGENT_MODALITIES, CRAFT_MODALITIES, REPO_MODALITIES
+    from evals.runners import agent
+    each = completion.timeout_for(completion.budget(modality) or completion.MAX_TOKENS)
+    if modality in AGENT_MODALITIES | CRAFT_MODALITIES | REPO_MODALITIES:
+        each = max(each, agent.CASE_TIMEOUT_S)
+    return completion.LOAD_TIMEOUT_S + cases * each
 
 
 class Verdict(NamedTuple):
@@ -794,8 +807,10 @@ def incumbent_rate(lane: str, case_ids, conn=None) -> float:
     return incumbent_measure(lane, case_ids, conn)[0]
 
 
+#: The lanes whose screen runs at a shrunk size, so no stored incumbent cell is theirs. #691, #2166.
+MEDIA_LANES = ("image", "video")
 #: The engines whose screen runs at a shrunk size, so a zero-pass waits on the screen size. #691.
-MEDIA_ENGINES = frozenset(spec.partition(":")[0] for lane in ("image", "video")
+MEDIA_ENGINES = frozenset(spec.partition(":")[0] for lane in MEDIA_LANES
                           for spec in LANE_CANDIDATES[lane])
 
 
@@ -844,6 +859,21 @@ def working(summary: dict, lane: str, candidate: str, key: str) -> str:
     return ""
 
 
+def _raced(summary: dict, candidate: str, key: str, rows: int) -> Verdict:
+    """A model that ran and passed a case: declined when its race against the incumbent's stored cells found it futile, else screened. #2166."""
+    from harness import knobs, screen_race
+    mine = [row_for(summary, candidate, key) or {}] if candidate else list(summary.values())
+    race = next((r[screen_race.KEY] for r in mine if r.get(screen_race.KEY)), None)
+    if race is None:
+        return Verdict("screened", f"{rows} case(s) passed a screen", reasons.CANDIDATE)
+    said = (f"{rows} case(s) passed a screen; raced {race['cases']} case(s) against the incumbent's stored cells: "
+            f"gained {race['gained']:g}, lost {race['lost']:g}, P(beats it by {race['effect']:g}) {race['posterior']:.3f}")
+    if race["decision"] == screen_race.DECLINE:
+        until = f"limit:{knobs.limit('screen_futility', race['futility'], 'share')}"
+        return Verdict("declined", f"{said}, under {race['futility']:g}", reasons.LIMIT, until, reasons.CONTENT_FAILED)
+    return Verdict("screened", said, reasons.CANDIDATE)
+
+
 def outcome(returncode: int, summary: dict | None, candidate: str = "",
             key: str = "", stderr_class: str = "",
             facts: dict | None = None, evidence: str = "", card=None, lane: str = "") -> Verdict:
@@ -873,8 +903,7 @@ def outcome(returncode: int, summary: dict | None, candidate: str = "",
     rows = sum(int(v.get("passed", 0)) for v in summary.values())
     silent = _no_better_than_silence(summary)
     if rows and not silent:
-        return Verdict("screened", f"{rows} case(s) passed a screen",
-                       reasons.CANDIDATE)
+        return _raced(summary, candidate, key, rows)
     shown = working(summary, lane, candidate, key)
     if shown:
         return Verdict("screened", shown, reasons.CANDIDATE)

@@ -58,6 +58,7 @@ capabilities:
       - harness/adoption_state.py
       - harness/gateway_switch_state.py
       - harness/gateway_respawn.py
+      - harness/continuous.py
 
   - name: measure
     summary: The measure tier, its pauses, looks and resumes, and the order the measure queue is spent in.
@@ -78,6 +79,11 @@ capabilities:
       - harness/baseline.py
       - harness/ceiling.py
       - harness/engine_timeout.py
+      - harness/lane_gate.py
+      - harness/commands/lane_gate.py
+      - harness/measure_slices.py
+      - harness/lane_bottleneck.py
+      - harness/commands/lane_bottleneck.py
 
   - name: screen
     summary: The rung between a ranked queue and a measurement, and the queue's ranking by what is worth learning.
@@ -94,6 +100,8 @@ capabilities:
       - harness/commands/runtimes.py
       - harness/remote_code.py
       - harness/inspect.py
+      - harness/screen_race.py
+      - harness/unlaned.py
 
   - name: fetch-weights
     summary: Fetching the weights a test is about to run, removing what no test is about to run, and what may be obtained or fit.
@@ -114,6 +122,15 @@ capabilities:
       - harness/commands/relist.py
       - harness/test_weights.py
       - harness/uv_cache.py
+      - harness/worktrees.py
+      - harness/commands/worktrees.py
+      - harness/refetch.py
+      - harness/egress.py
+      - harness/wip.py
+      - harness/prefilter.py
+      - harness/public_prior.py
+      - harness/prior_replay.py
+      - harness/commands/prior_replay.py
 
   - name: discovery-sources
     summary: Feeds, registries, papers, posts and neighbours that propose candidates, techniques and benchmarks.
@@ -134,6 +151,7 @@ capabilities:
       - harness/coverage.py
       - harness/technique_triage.py
       - harness/candidates.py
+      - harness/labs.py
 
   - name: discovery-loop
     summary: The nightly sweep chaining the tiers, its heartbeat, its sweep check and where each proposal waits.
@@ -148,6 +166,8 @@ capabilities:
       - harness/commands/sweep_check.py
       - harness/funnel.py
       - harness/commands/funnel.py
+      - harness/pipeline_yield.py
+      - harness/commands/pipeline_yield.py
 
   - name: reverify
     summary: Re-running served models when their runtime moves, they age or real use regresses; each lane's own check.
@@ -157,6 +177,7 @@ capabilities:
       - harness/reverify.py
       - harness/commands/reverify.py
       - harness/verify.py
+      - harness/incumbent_fill.py
 
   - name: coherence-audit
     summary: Terminal verdicts re-decided when they contradict themselves, the live store audit and the blame audit.
@@ -221,6 +242,9 @@ capabilities:
       - harness/tether.py
       - harness/reaping.py
       - harness/screen_window.py
+      - harness/gateway_degraded.py
+      - harness/node_park.py
+      - harness/commands/node_park.py
 
   - name: local-delegation
     summary: local_complete and local_decide over MCP or `soh local`, handed to a lane's adopted local model, and what became of each answer.
@@ -339,6 +363,10 @@ capabilities:
       - harness/holdout.py
       - harness/contamination.py
       - harness/commands/cases.py
+      - harness/holdout_sources.py
+      - harness/commands/holdout_sources.py
+      - harness/holdout_sample.py
+      - evals/split_agreement.py
 
   - name: repo-lane
     summary: The repo lane's executor, screen, report and routing, its SWE-bench calibration, and its gate on code adoption.
@@ -453,6 +481,7 @@ capabilities:
       - harness/commands/baseline.py
       - evals/workload_baseline.py
       - harness/token_flow.py
+      - harness/file_index.py
 
   - name: reports-publish
     summary: The morning report, the harness report, lane feeds and the public site built from each machine's export.
@@ -471,6 +500,19 @@ capabilities:
       - harness/clips.py
       - harness/burndown.py
       - harness/commands/burndown.py
+      - harness/status_page.py
+      - harness/status_view.py
+      - harness/features.py
+      - harness/owner_actions.py
+      - harness/needs_you.py
+      - harness/commands/needs_you.py
+      - harness/unit_restart.py
+      - harness/commands/unit_restart.py
+      - harness/status_buttons.py
+      - harness/discovery_flow.py
+      - harness/incumbent_down.py
+      - harness/owner_picks.py
+      - harness/commands/owner_picks.py
 
   - name: canary
     summary: Planted candidates with known verdicts, run for real under an isolated home.
@@ -536,6 +578,8 @@ capabilities:
       - harness/release_procs.py
       - harness/live_gate.py
       - harness/node_store_copy.py
+      - harness/merge_gate.py
+      - harness/commands/merge_gate.py
 
   - name: repo-hygiene
     summary: What a public reader gets, personal setup kept out of it, stated claims, coverage, specs and the gauntlet.

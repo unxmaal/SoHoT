@@ -267,6 +267,10 @@ def keepers(conn=None, gateway_files=None, typed=None, adopted=None) -> Keepers:
     for lane, specs in (adopted or {}).items():
         for spec in sorted({specs} if isinstance(specs, str) else specs):
             add(spec, f"{lane} adopted winner", lane)
+    if conn is not None:
+        from harness import owner_picks
+        for lane, spec in owner_picks.pinned_specs(conn):
+            add(spec, f"{lane} challenger awaiting the owner's picks", lane)
     for repo, why in {**TOOLING, **owned()}.items():
         k.repos.setdefault(repo.lower(), f"tooling: {why}")
     for lane, entry in _pinned().items():
@@ -564,12 +568,15 @@ def plan(inv: Inventory, now: float, wanted: str = REJECTED) -> list[Entry]:
 
 def delete(inv: Inventory, now: float, wanted: str = REJECTED, conn=None,
            source: str = "lh disk") -> list[dict]:
-    """Remove what safe_to_delete allows; refuse everything if keepers are unknown."""
+    """Remove what safe_to_delete allows, never a live paused run's weights (#2105); refuse everything if keepers are unknown."""
     if not inv.complete:
         raise RuntimeError("refusing to delete: " + "; ".join(inv.problems))
     hub, ggufs = Path(inv.hub), Path(inv.gguf)
     removed = []
+    held = resumed(conn) if conn is not None else set()
     for e in plan(inv, now, wanted):
+        if _names(e) & held:
+            continue
         hub_gguf = e.kind == "hub" and bool(e.repo) and any(Path(e.path).rglob("*.gguf"))
         try:
             links = _remove(e, hub, ggufs)
@@ -641,6 +648,19 @@ def busy(conn) -> list[str]:
             got = conn.execute("SELECT p.name, p.resolved FROM verdicts v JOIN proposals p ON p.id = v.proposal_id "
                                "WHERE v.id = ?", (int(words[words.index("--confirm") + 1]),)).fetchone()
             out += [str(n).lower() for n in (got or ()) if n]
+    return out + _awaiting_confirm(conn)
+
+
+def _awaiting_confirm(conn) -> list[str]:
+    """The candidates of held holdout wins whose confirmation is queued: their weights stay until it ends, not a sweep between two slices. #2201."""
+    from harness import workqueue
+    out = []
+    for job in workqueue.pending(conn):
+        words = [str(w) for w in (json.loads(job["argv"]) if isinstance(job.get("argv"), str) else job.get("argv") or [])]
+        if "--confirm" in words[:-1] and words[-1].isdigit():
+            got = conn.execute("SELECT p.name, p.resolved FROM verdicts v JOIN proposals p ON p.id = v.proposal_id "
+                               "WHERE v.id = ?", (int(words[-1]),)).fetchone()
+            out += [str(n).lower() for n in (got or ()) if n]
     return out
 
 
@@ -649,7 +669,8 @@ def due(inv: Inventory, now: float, *, names=None, keep_states=(), keep=(), word
 
     A CANDIDATE'S WEIGHTS ARE KEPT ONLY FOR A TEST ABOUT TO RUN THEM: one a
     running job names, a state in `keep_states` (screened, while the measure
-    step of the same sweep follows) or a name in `keep`. `names` limits the
+    step of the same sweep follows), a name in `keep`, or (in release) a
+    paused run the next measure step resumes. `names` limits the
     candidates considered to those, so one test's end removes only its own.
     """
     names = None if names is None else {n.lower() for n in names}
@@ -672,6 +693,12 @@ def due(inv: Inventory, now: float, *, names=None, keep_states=(), keep=(), word
     return out
 
 
+def resumed(conn) -> set[str]:
+    """The names of this machine's live paused runs, held back by a closed lane or not: weights stay until a verdict. #2099, #2167."""
+    from harness import paused
+    return {(p["proposal"] or p["challenger"]).lower() for p in paused.waiting(conn) if p["proposal"] or p["challenger"]}
+
+
 def release(inv: Inventory, now: float, conn=None, **which) -> list[dict]:
     """Remove what due() names, each stamped with its removed_by, the router told of any GGUF. #780, #2015."""
     if conn is None or not inv.complete:
@@ -679,6 +706,7 @@ def release(inv: Inventory, now: float, conn=None, **which) -> list[dict]:
     from harness import cuts
     hub, ggufs = Path(inv.hub), Path(inv.gguf)
     out = []
+    which = {**which, "keep": {*which.get("keep", ()), *resumed(conn)}}
     for e, why, by in due(inv, now, words=busy(conn), **which):
         hub_gguf = e.kind == "hub" and bool(e.repo) and any(Path(e.path).rglob("*.gguf"))
         try:

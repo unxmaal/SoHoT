@@ -44,6 +44,14 @@ def find(conn, lane: str, spec: str) -> dict | None:
     return _row(row) if row else None
 
 
+def under_another_spec(conn, lane: str, proposal: str, spec: str) -> list[dict]:
+    """This machine's live pauses of `proposal` in the lane run under a challenger spec other than `spec`. #2105."""
+    here, args = _here(conn)
+    return [_row(r) for r in conn.execute(
+        f"SELECT * FROM paused_runs WHERE lane = ? AND proposal = ? AND challenger <> ? AND state = ? AND {here} "
+        "ORDER BY id", ((lane or "").strip().lower(), proposal, spec, PAUSED, *args))]
+
+
 def dir_state(conn, out, lane: str, inc_spec: str, spec: str) -> str:
     """The one DIR_STATES name for a paired run directory; only ABANDONED is a resumable pause with no row. #864, #1730."""
     from evals import watch
@@ -92,6 +100,12 @@ def _row(r) -> dict:
     for k, empty in (("identity", "{}"), ("plan", "{}"), ("looks", "[]")):
         got[k] = json.loads(got.get(k) or empty)
     return got
+
+
+def note(conn, lane: str, name: str, why: str) -> int:
+    """Say why the live pauses of `name` in `lane` are not resumed; they stay paused. #2164."""
+    return sum(_move(conn, p["id"], PAUSED, PAUSED, why=why) for p in waiting(conn)
+               if p["lane"] == lane and name in (p["proposal"], p["challenger"]) and p["why"] != why)
 
 
 def _move(conn, pause_id: int, frm: str, to: str, **cols) -> bool:
@@ -146,3 +160,15 @@ def settle(conn, pause_id: int, state: str, why: str = "", looks: list | None = 
     if state == PAUSED:
         raise IllegalMove(f"pause {pause_id}: a settle names where the pause ends, not {PAUSED}")
     return _move(conn, pause_id, PAUSED, state, why=why, **({} if looks is None else {"looks": json.dumps(looks)}))
+
+
+def settle_here(pause_id: int, state: str, why: str, looks: list | None = None) -> None:
+    """settle() on this home's store; a lent store (a dry run) is never written."""
+    from harness import memory_store as ms
+    if ms.lent() is not None:
+        return
+    store = ms.connect()
+    try:
+        settle(store, pause_id, state, why, looks)
+    finally:
+        store.close()

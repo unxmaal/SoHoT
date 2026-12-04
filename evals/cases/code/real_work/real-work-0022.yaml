@@ -1,0 +1,33 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0022
+modality: code
+prompt: "Apply this refactor to the module below and return the complete resulting code (every function\
+  \ in it). Add type hints to the signature, with no other change. Behaviour must not change.\n\nCurrent\
+  \ code:\n\n```python\ndef pick_first(items, default=None):\n    return items[0] if items else default\n\
+  ```\n\nDiff to apply:\n\n```diff\n--- a/module.py\n+++ b/module.py\n@@ -1,2 +1,2 @@\n-def pick_first(items,\
+  \ default=None):\n+def pick_first(items: list[str], default: str | None = None) -> str | None:\n   \
+  \  return items[0] if items else default\n```"
+assert:
+  checks:
+  - pick_first(['a', 'b']) == 'a'
+  - pick_first([]) == None
+  - pick_first([], 'z') == 'z'
+  - pick_first(['q'], 'z') == 'q'
+  - 'pick_first.__annotations__ == {''items'': list[str], ''default'': str | None, ''return'': str | None}'
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '22'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: refactor-hints
+  shape: refactor
+  origin: synthetic

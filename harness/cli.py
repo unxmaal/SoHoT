@@ -101,6 +101,17 @@ from harness.commands import quarantine as quarantine_cmd
 from harness.commands import relist as relist_cmd
 from harness.commands import fix as fix_cmd
 from harness.commands import tool_route as tool_route_cmd
+from harness.commands import merge_gate as merge_gate_cmd
+from harness.commands import worktrees as worktrees_cmd
+from harness.commands import needs_you as needs_you_cmd
+from harness.commands import unit_restart as unit_restart_cmd
+from harness.commands import node_park as node_park_cmd
+from harness.commands import pipeline_yield as pipeline_yield_cmd
+from harness.commands import lane_gate as lane_gate_cmd
+from harness.commands import owner_picks as owner_picks_cmd
+from harness.commands import lane_bottleneck as lane_bottleneck_cmd
+from harness.commands import holdout_sources as holdout_sources_cmd
+from harness.commands import prior_replay as prior_replay_cmd
 
 # What scripts, tests and other modules take from harness.cli, from where it now lives.
 from harness.commands.common import say  # noqa: F401
@@ -378,6 +389,8 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--quants", action="store_true",
                    help="follow bases too big or unloadable here, and the incumbents' "
                         "families and compared models, to quantized repos that fit (#882)")
+    d.add_argument("--labs", action="store_true",
+                   help="read each top lab's newest base model releases directly (#2287)")
     d.add_argument("--papers", action="store_true",
                    help="read HuggingFace daily papers; each is a technique for a lane (#576)")
     d.add_argument("--posts", action="store_true",
@@ -712,6 +725,8 @@ def build_parser() -> argparse.ArgumentParser:
     led.add_argument("--top", type=int, default=10, metavar="N", help="with --by: the N largest streams (default 10)")
     led.add_argument("--until", default="", help="with --by: window end, same forms as --since (default now); "
                      "with --by a bare date is that local day's start")
+    led.add_argument("--merged", action="store_true",
+                     help="with --by: pull request rows only for merged ones, merged state from gh (#2031)")
     led.add_argument("--sample-power", action="store_true",
                      help="append one macmon reading to the power log and exit (the energy unit)")
     led.set_defaults(func=ledger_cmd.cmd_ledger)
@@ -750,6 +765,9 @@ def build_parser() -> argparse.ArgumentParser:
                      help="desktop notification when something needs a person (the morning unit)")
     mor.add_argument("--no-model", action="store_true",
                      help="deterministic headline; do not ask the local model to condense it")
+    mor.add_argument("--days", type=int, default=0, metavar="N",
+                     help="instead, one line for each of the last N days, read from the store: comparisons "
+                          "finished and jobs failed with a harness error")
     mor.set_defaults(func=morning_cmd.cmd_morning)
     mon = sub.add_parser("monitor", help="machine monitoring through monit: render or install its config, its "
                          "status, and the alert action monit runs (#1485)")
@@ -818,6 +836,17 @@ def build_parser() -> argparse.ArgumentParser:
     relist_cmd.add_parser(sub)
     fix_cmd.add_parser(sub)
     tool_route_cmd.add_parser(sub)
+    merge_gate_cmd.add_parser(sub)
+    worktrees_cmd.add_parser(sub)
+    needs_you_cmd.add_parser(sub)
+    unit_restart_cmd.add_parser(sub)
+    node_park_cmd.add_parser(sub)
+    pipeline_yield_cmd.add_parser(sub)
+    lane_gate_cmd.add_parser(sub)
+    owner_picks_cmd.add_parser(sub)
+    lane_bottleneck_cmd.add_parser(sub)
+    holdout_sources_cmd.add_parser(sub)
+    prior_replay_cmd.add_parser(sub)
     dlg = sub.add_parser("delegated", help="record what became of a local_complete, local_decide or "
                          "`soh local` answer, show a call_id's rows (no outcome), or --report the rates per lane")
     dlg.add_argument("call_id", nargs="?", default="", help="the call_id the delegation returned")
@@ -1020,9 +1049,9 @@ def build_parser() -> argparse.ArgumentParser:
     jobs = sub.add_parser("jobs", help="the work queue: by priority then id, one GPU job at a time and "
                           "network, disk and cpu jobs beside it up to their capacity, while memory pressure is normal")
     jobs.add_argument("action", choices=("add", "list", "pause", "resume",
-                                         "cancel", "priority"))
+                                         "cancel", "priority", "retry"))
     jobs.add_argument("rest", nargs=argparse.REMAINDER,
-                      help="add: -- <command...>; cancel: <id>")
+                      help="add: -- <command...>; cancel, retry: <id>")
     jobs.add_argument("--title", default="")
     jobs.add_argument("--reason", default="",
                       help="pause: why, required; the flag records it with who paused, and alerts name both. #2064")
@@ -1118,6 +1147,10 @@ def build_parser() -> argparse.ArgumentParser:
     ado.add_argument("--confirm", type=int, default=None, metavar="VERDICT",
                      help="run a held holdout win's dev confirmation and adopt or decline it; the adopt step "
                           "queues this behind the contention gate (#725, #1509)")
+    ado.add_argument("--confirm-cleanup", action="store_true",
+                     help="list the paused confirm jobs that piled up (#2201); with --apply cancel them, logged, and queue one "
+                          "for each verdict still held with none live")
+    ado.add_argument("--apply", action="store_true", help="with --confirm-cleanup: do it")
     ado.add_argument("--receipt", action="append", default=[],
                      help="with --power, read the incumbent's draws from this "
                           "results.json instead of the store (repeatable)")
@@ -1165,6 +1198,8 @@ def build_parser() -> argparse.ArgumentParser:
     rev.add_argument("--days", type=float, default=None,
                      help="with --lane: days without a passing run before it is due "
                           "(default 7)")
+    rev.add_argument("--retry-incumbent", action="store_true",
+                     help="queue the re-run of a lane whose incumbent is marked down even before its flagged spacing is due")
     rev.set_defaults(func=reverify_cmd.cmd_reverify)
 
     sens = sub.add_parser(

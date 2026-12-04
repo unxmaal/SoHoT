@@ -90,8 +90,69 @@ def _pg_schema(request, monkeypatch):
     if store.backend() != store.POSTGRES:
         yield None
         return
-    with own_schema(monkeypatch) as name:
-        yield name
+    held = own_schema(monkeypatch)
+    dsn = store.dsn()
+    name = held.__enter__()
+    request.node.stash[_PG_HELD] = (held, name, dsn)
+    _worker_pool(request)
+    yield name
+
+
+_PG_HELD = pytest.StashKey()
+
+
+def _pg_release(item) -> str:
+    """After every fixture is gone: what the test left on Postgres as a failure message, its schema dropped. #2212."""
+    held = item.stash.get(_PG_HELD, None)
+    if held is None:
+        return ""
+    del item.stash[_PG_HELD]
+    try:
+        return _leaks(item, held[1], held[2])
+    finally:
+        if item.get_closest_marker("real_connect"):
+            from harness import store
+            store.drop_pool()
+        held[0].__exit__(None, None, None)
+
+
+def _worker_pool(request):
+    """This worker's small pool of Postgres connections; a test whose subject is connecting starts with none. #2212."""
+    from harness import store
+    if request.node.get_closest_marker("real_connect"):
+        store.drop_pool()
+    elif "pool" not in store._POOL:
+        store.use_pool(4, on_borrow=_into_schema, connection_class=_counted_connection(), spare_connects=0.5, readers=False)
+
+
+def _into_schema(conn):
+    """Each borrow takes the borrowing test's search_path, as a connect would from PGOPTIONS."""
+    import os
+    import re
+    path = re.search(r"-c\s+search_path=(\S+)", os.environ.get("PGOPTIONS", ""))
+    if path:
+        conn.execute("SELECT set_config('search_path', %s, false)", (path.group(1),))
+        conn.commit()
+
+
+def _counted_connection():
+    import psycopg
+    from tests import pg_retry
+    counted = pg_retry.retrying(lambda *a, **k: psycopg.Connection.connect(*a, **k), counted=True)
+
+    class Counted(psycopg.Connection):
+        @classmethod
+        def connect(cls, conninfo="", **kwargs):
+            return counted(conninfo, **kwargs)
+
+    return Counted
+
+
+def _leaks(item, schema, dsn) -> str:
+    import os
+    import psycopg
+    from tests import pg_guard
+    return "; ".join(pg_guard.leaks(_admin(dsn, psycopg), schema, os.environ.get("PGAPPNAME", ""), item.nodeid))
 
 
 @contextlib.contextmanager
@@ -103,19 +164,29 @@ def own_schema(monkeypatch):
     store.refuse_live(postgres=True)
     admin_dsn = store.dsn()
     name = f"t_{uuid.uuid4().hex[:16]}"
-    with psycopg.connect(admin_dsn, autocommit=True) as admin:
-        admin.execute(f"CREATE SCHEMA {name}")
+    admin = _admin(admin_dsn, psycopg)
+    admin.execute(f"CREATE SCHEMA {name}")
     monkeypatch.setenv("PGOPTIONS", f"-c search_path={name}")
     try:
         yield name
     finally:
-        with psycopg.connect(admin_dsn, autocommit=True) as admin:
-            # A connection the test leaked idles in a transaction holding locks the drop would wait on.
-            admin.execute("SELECT pg_terminate_backend(l.pid) FROM pg_locks l "
-                          "JOIN pg_class c ON c.oid = l.relation "
-                          "JOIN pg_namespace n ON n.oid = c.relnamespace "
-                          "WHERE n.nspname = %s AND l.pid <> pg_backend_pid()", (name,))
+        admin = _admin(admin_dsn, psycopg)
+        with admin.transaction():
+            admin.execute("SET LOCAL lock_timeout = '20s'")
             admin.execute(f"DROP SCHEMA IF EXISTS {name} CASCADE")
+
+
+_ADMINS: dict = {}
+
+
+def _admin(dsn: str, psycopg):
+    """This process's one autocommit connection to the server `dsn` names; a connect per fixture step was a third of the suite's. #2203."""
+    conn = _ADMINS.get(dsn)
+    try:
+        conn.execute("SELECT 1")
+    except (AttributeError, psycopg.Error):
+        conn = _ADMINS[dsn] = psycopg.connect(dsn, autocommit=True)
+    return conn
 
 
 @pytest.fixture(autouse=True)
@@ -264,13 +335,19 @@ def pytest_runtest_setup(item):
 def pytest_runtest_teardown(item, nextitem):
     """A test that leaves os.environ changed fails, and the next test starts from the environment it found. #1868."""
     before = _env.pop("before", None)
+    leaked = ""
     try:
-        result = yield
+        try:
+            result = yield
+        finally:
+            leaked = _pg_release(item)
     except BaseException:
         if before is not None:
             _env_restore(before)
         raise
     left = _env_restore(before) if before is not None else []
+    if leaked:
+        pytest.fail(leaked, pytrace=False)
     if left:
         pytest.fail(f"left os.environ changed (use monkeypatch.setenv, or pass env= to the child): {left}",
                     pytrace=False)
@@ -282,6 +359,12 @@ def pytest_configure(config):
     from harness import store
     # The suite never takes its backend from the developer's home store.json; check-postgres sets it. #1614.
     os.environ.setdefault(store.BACKEND_ENV, store.SQLITE)
+    os.environ["PGAPPNAME"] = f"{os.environ.get('PYTEST_XDIST_WORKER', 'ctl')}-{os.getpid()}"
+    if os.environ[store.BACKEND_ENV] == store.POSTGRES:
+        import psycopg
+        from tests import pg_retry
+        if getattr(psycopg.connect, "real", None) is None:
+            psycopg.connect = pg_retry.retrying(psycopg.connect, counted=True)
     # Not a monkeypatch, so no test's monkeypatch.undo() drops it; a pytest a test starts inherits it. #1826.
     os.environ[store.GUARD_ENV] = store.guard_flag(paths.DEFAULT_HOME, os.environ.get(store.GUARD_ENV, ""))
     _guard_sqlite()
@@ -359,6 +442,8 @@ def pytest_xdist_node_collection_finished(node, ids):
 
 
 def pytest_sessionfinish(session, exitstatus):
+    from tests import pg_retry
+    pg_retry.record()
     if _catches.get("seen"):
         from harness import local_catches
         local_catches.record(_catches["path"], _catches["head"], len(_catches["seen"]), int(exitstatus),
@@ -674,7 +759,7 @@ def _no_real_hub_download(request, monkeypatch):
 def _no_real_test_fetch(monkeypatch):
     """No measurement or confirmation fetches its weights from the hub as it starts; a test names its own. #2015."""
     from harness import test_weights
-    monkeypatch.setattr(test_weights, "fetched", lambda name: "")
+    monkeypatch.setattr(test_weights, "fetched", lambda name, via="measure": "")
 
 
 @pytest.fixture(autouse=True)
@@ -689,6 +774,14 @@ def _fresh_size_refreshes(monkeypatch):
     """Each test starts with no stale HF size asked again in this process. #1936."""
     from harness import inspect as ins
     monkeypatch.setattr(ins, "_REFRESHED", [])
+
+
+@pytest.fixture(autouse=True)
+def _no_real_worktree_prune(monkeypatch, tmp_path_factory):
+    """No test reads or removes this checkout's sibling worktrees: the checkout is an empty scratch folder. #2114."""
+    from harness import worktrees
+    gone = tmp_path_factory.getbasetemp() / "no-checkout"
+    monkeypatch.setattr(worktrees, "checkout", lambda: gone)
 
 
 @pytest.fixture(autouse=True)

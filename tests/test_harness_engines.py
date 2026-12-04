@@ -383,9 +383,12 @@ def test_h3_seconds_below_a_second_is_rejected_for_the_same_reason():
         argv("h3", seconds=0)
 
 
-def test_h3_one_second_is_above_the_floor():
-    _, a = argv("h3", seconds=1)
-    assert a[a.index("--seconds") + 1] == "1"
+def test_h3_one_second_is_off_its_frame_grid_and_eight_seconds_is_on_it():
+    """24 frames rounds up to 39 and fails the length asked for (#2223); 192 = 5 + 17 * 11."""
+    with pytest.raises(ValueError):
+        argv("h3", seconds=1)
+    _, a = argv("h3", seconds=8)
+    assert a[a.index("--seconds") + 1] == "8"
 
 
 def _h3_dir():

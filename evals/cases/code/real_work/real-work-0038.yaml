@@ -1,0 +1,60 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0038
+modality: code
+prompt: 'Write a Python function `migrate_overview(text)` that summarizes a migration run: `applied <name>
+  in <n>ms`, `skipped <name> (already applied)`, or `FAILED <name>: <reason>`. Return `{"applied": [names
+  in order], "skipped": n, "failed": name or None, "reason": text or None}`.
+
+
+  Example input:
+
+
+  ```
+
+  skipped 0001_rename_key (already applied)
+
+  skipped 0002_split_table (already applied)
+
+  applied 0003_add_column in 9ms
+
+  FAILED 0004_split_table: lock timeout
+
+  ```
+
+
+  For that input it returns `{''applied'': [''0003_add_column''], ''skipped'': 2, ''failed'': ''0004_split_table'',
+  ''reason'': ''lock timeout''}`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - 'migrate_overview('''') == {''applied'': [], ''skipped'': 0, ''failed'': None, ''reason'': None}'
+  - 'migrate_overview(''skipped 0001_add_column (already applied)\nFAILED 0002_backfill_ids: duplicate
+    key\n'') == {''applied'': [], ''skipped'': 1, ''failed'': ''0002_backfill_ids'', ''reason'': ''duplicate
+    key''}'
+  - 'migrate_overview("FAILED 0001_drop_legacy: syntax error near '')''\n") == {''applied'': [], ''skipped'':
+    0, ''failed'': ''0001_drop_legacy'', ''reason'': "syntax error near '')''"}'
+  - 'migrate_overview(''skipped 0001_add_column (already applied)\nskipped 0002_drop_legacy (already applied)\napplied
+    0003_rename_key in 739ms\napplied 0004_backfill_ids in 654ms\nskipped 0005_add_index (already applied)\nFAILED
+    0006_backfill_ids: lock timeout\n'') == {''applied'': [''0003_rename_key'', ''0004_backfill_ids''],
+    ''skipped'': 3, ''failed'': ''0006_backfill_ids'', ''reason'': ''lock timeout''}'
+  - 'migrate_overview(''FAILED 0001_backfill_ids: lock timeout\n'') == {''applied'': [], ''skipped'':
+    0, ''failed'': ''0001_backfill_ids'', ''reason'': ''lock timeout''}'
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '38'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: log-migrate
+  shape: log
+  origin: synthetic

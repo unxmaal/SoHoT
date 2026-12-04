@@ -6,6 +6,7 @@ Imported | None. Lane checks for the negative control live beside them.
 """
 from __future__ import annotations
 
+import hashlib
 import importlib
 import shutil
 from dataclasses import dataclass
@@ -28,6 +29,8 @@ class Source:
 #: One line per importer; keep it a flat list so parallel additions merge cleanly.
 REGISTRY = [
     Source("leetcode", "code"),
+    Source("code_synth", "code"),
+    Source("real_work", "code"),
     Source("ocr_synth", "ocr"),
     Source("pii_synth", "pii"),
     Source("tts_synth", "tts"),
@@ -37,13 +40,17 @@ REGISTRY = [
     Source("web_synth", "web"),
     Source("squad2_check", "decide"),
     Source("squad2_extract", "extract"),
+    Source("extract_synth", "extract"),
     Source("squad2_retrieval", "retrieval"),
+    Source("retrieval_synth", "retrieval"),
     Source("librispeech", "stt"),
     Source("history", "repo"),
     Source("history_mcm_engine", "repo"),
     Source("history_infovore", "repo"),
     Source("transcripts", "repo"),
     Source("agent_synth", "agent"),
+    Source("claims_synth", "claims"),
+    Source("video_synth", "video"),
 ]
 
 
@@ -68,6 +75,15 @@ def provenance(mod, item, transform: str, date: str = "") -> dict:
     return {"dataset": mod.DATASET, "url": mod.URL, "license": mod.LICENSE,
             "source": mod.SOURCE, "revision": mod.REVISION, "item": str(item),
             "date": date, "transform": transform, "importer": mod.__name__}
+
+
+def fingerprint(name: str, folder: Path | None = None) -> str:
+    """A hash of an importer's module and every manifest or data file named for it, in `folder`."""
+    folder = Path(folder) if folder else Path(__file__).resolve().parent
+    h = hashlib.sha256()
+    for path in sorted(folder.glob(f"{name}.*")):
+        h.update(path.name.encode() + b"\0" + path.read_bytes() + b"\0")
+    return h.hexdigest()
 
 
 def _dump(mod, case: dict) -> str:

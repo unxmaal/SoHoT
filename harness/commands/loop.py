@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from evals import watch
-from harness import lanes, methods, repo_gate
+from harness import incumbent_down, lanes, methods, repo_gate
 from harness.commands import discover as discover_cmd
 from harness.commands import measure as measure_cmd
 from harness.commands import screen as screen_cmd
@@ -192,9 +192,13 @@ def _report_loop(a) -> int:
     if held:  # the owner's benchmark hold. #1564
         print(f"=== no sweep: {held} ===", flush=True)
         return 0
+    queued = _queued_sweep() if run else ""
+    if queued:  # before the heartbeat, which is the queued sweep's. #2111
+        print(f"=== no sweep: {queued} ===", flush=True)
+        return 0
     heartbeat.start(lane=(getattr(a, "lane", "") or "").strip().lower(),
                     total=LOOP_TOTAL if run else len(LOOP_STEPS))
-    restore = _yield_on_signal() if run else (lambda: None)
+    restore = _yield_on_signal() if run and _may_yield() else (lambda: None)
     try:
         rc = _run_loop(a)
     except WeightsGone as gone:
@@ -217,6 +221,19 @@ def _report_loop(a) -> int:
     return rc
 
 
+def _queued_sweep() -> str:
+    """Why the loop process starts no sweep, else "": one runs as queue jobs, or a broken one is put back in the queue. #2111."""
+    from harness import memory_store as ms
+    from harness.commands import loop_steps
+    conn = ms.connect()
+    try:
+        for cycle, job in loop_steps.live(conn).items():
+            return f"sweep {cycle} runs as queue jobs, its next step job {job}"
+        return loop_steps.mend(conn)
+    finally:
+        conn.close()
+
+
 def _yield_on_signal():
     """SIGUSR1 asks this sweep to yield at its next checkpoint; the heartbeat says it will. Returns the undo. #1675."""
     import signal
@@ -236,9 +253,9 @@ def _yield_on_signal():
 
 def _deploy_in_flight() -> bool:
     """Whether a deploy this sweep yielded to is still pending or switching here. #1675."""
-    from harness import deploy, paths
+    from harness import paths, queue_pause
     from harness import workqueue as wq
-    if deploy.paused():
+    if queue_pause.deploy_held():
         return False
     try:
         with wq._store() as c:
@@ -248,28 +265,66 @@ def _deploy_in_flight() -> bool:
         return paths.deploy_checkout() in (None, paths.REPO.resolve())
 
 
-def _after_deploy(left, sleep=None, clock=None, busy=None) -> int:
-    """Wait for the deploy within the ceiling left, then hand serve-discover.sh what is left; 0 if it ran out. #1675."""
+def _morning(now: float) -> float:
+    """The first power.SWEEP_MORNING_H local hour after `now`, as an epoch. #2097."""
+    import time
+
+    from harness import power
+    t = time.localtime(now)
+    for day in (t.tm_mday, t.tm_mday + 1):
+        at = time.mktime((t.tm_year, t.tm_mon, day, int(power.SWEEP_MORNING_H), 0, 0, 0, 0, -1))
+        if at > now:
+            return at
+    return now
+
+
+def _after_deploy(left, sleep=None, clock=None, busy=None, held=None) -> int:
+    """Wait for the deploy up to power.SWEEP_YIELD_WAIT_S, then hand serve-discover.sh the ceiling it yielded, cut to the morning; 0 if it came first. #1675, #2083, #2097."""
     import json
     import time
 
-    from harness import paths, power
-    sleep, clock, busy = sleep or time.sleep, clock or time.monotonic, busy or _deploy_in_flight
+    from harness import cuts, paths, power, queue_pause
+    sleep, clock, busy = sleep or time.sleep, clock or time.time, busy or _deploy_in_flight
+    held = held or queue_pause.deploy_held
     left = float(power.SWEEP_CEILING_H) * 3600 if left is None else float(left)
-    end = clock() + left
+    end = _morning(clock())
+    cap = clock() + float(power.SWEEP_YIELD_WAIT_S)
+    stuck = False
     while busy():
         if clock() >= end:
-            from harness import cuts
-            cuts.cut("sweep_ceiling_h", "the sweep's ceiling ran out while it waited for the deploy it yielded to",
-                     value=left / 3600)
-            print("=== the sweep's ceiling ran out waiting for the deploy; the next sweep goes on ===", flush=True)
+            cuts.cut("sweep_morning_h", "the morning came while the sweep waited for the deploy it yielded to")
+            print("=== the morning came while the sweep waited for the deploy; the next sweep goes on ===", flush=True)
             return 0
+        if clock() >= cap:
+            cuts.cut("sweep_yield_wait", "the sweep stopped waiting for the deploy it yielded to and went on")
+            stuck = True
+            break
         sleep(YIELD_POLL_S)
-    rest = max(0.0, end - clock())
-    (paths.home() / YIELD_FILE).write_text(json.dumps({"left_s": rest, "at": time.time()}), encoding="utf-8")
-    print(f"=== the deploy is done; the sweep goes on from the deployed release with {power._hm(rest)} "
+    rest = max(0.0, min(left, end - clock()))
+    if rest < left:
+        cuts.cut("sweep_morning_h", "the morning cut the ceiling a sweep got back after the deploy it yielded to")
+    (paths.home() / YIELD_FILE).write_text(json.dumps({"left_s": rest, "at": time.time(), "yields": not stuck}),
+                                           encoding="utf-8")
+    why = held()
+    done = (f"the deploy is not done after {power._hm(power.SWEEP_YIELD_WAIT_S)}; the sweep yields to it no more" if stuck
+            else f"the deploy cannot start ({why})" if why else "the deploy is done")
+    print(f"=== {done}; the sweep goes on from the deployed release with {power._hm(rest)} "
           f"of its ceiling ===", flush=True)
     return YIELDED
+
+
+def _may_yield(environ=None) -> bool:
+    """False for a sweep going on after it gave up waiting on a deploy, which would only ask it to yield again. #2097."""
+    import json
+    import os
+
+    from harness import paths
+    if (environ if environ is not None else os.environ).get("LH_SWEEP_RESUMED") != "1":
+        return True
+    try:
+        return json.loads((paths.home() / YIELD_FILE).read_text(encoding="utf-8")).get("yields", True) is not False
+    except (OSError, ValueError, AttributeError):
+        return True
 
 
 def _ceiling_s(a, environ=None) -> float:
@@ -385,7 +440,7 @@ def _repairs(a) -> tuple:
     return ((_reopen_stale_too_big, ()), (_reopen_unranked, ()),
             (_reopen_upstream_committed, ()), (_reread_runtime_declines, (a,)),
             (_move_past_screen, ()), (_reopen_revisitable, ()),
-            (_rederive_attachments, ()), (_relane_vision, ()))
+            (_rederive_attachments, ()), (_relane_vision, ()), (_route_unlaned, ()))
 
 
 def _tier(a, label: str, attr: str, failed: list) -> int:
@@ -394,8 +449,10 @@ def _tier(a, label: str, attr: str, failed: list) -> int:
     flags = {f: f == attr for _, f, _ in LOOP_STEPS}
     # INSPECT WHAT THE SWEEP FOUND, not the crowd: without --from-store the queue stays unsized and fetch skips it.
     extra = {"from_store": True, "top": LOOP_INSPECT} if attr == "inspect" else {}
-    sub = _ap.Namespace(**{**vars(a), **flags, **extra, "loop": False})
-    return _step(label, discover_cmd.cmd_discover(sub), failed)
+    sub = _ap.Namespace(**{**vars(a), **flags, **extra, "loop": False, "tier_failures": failed})
+    seen = len(failed)
+    got = discover_cmd.cmd_discover(sub)
+    return got if got and len(failed) > seen else _step(label, got, failed)
 
 
 def _report(a, failed: list) -> int:
@@ -473,6 +530,10 @@ def _spend_and_settle(a, rc: int, failed: list | None = None, sweep=None) -> int
     from harness import router
     try:
         rc = _loop_spend(a, rc, failed if failed is not None else [], sweep)
+    except Exception as exc:
+        if sweep is not None and not sweep.stopped:
+            sweep.stopped = f"a {type(exc).__name__} stopped the sweep before its ceiling: {exc}"[:300]
+        raise
     finally:
         router.settle("the discovery loop is done")
         if sweep is not None:
@@ -520,8 +581,8 @@ UPKEEP = SPEND_STEPS[:4]
 
 
 def _upkeep(tier: str) -> None:
-    """One UPKEEP step under its header: retests, reverify, knob sweeps or the disk sweep."""
-    from harness import disk
+    """One UPKEEP step under its header: retests, reverify, knob sweeps or the disk sweep and the merged worktrees."""
+    from harness import disk, worktrees
     print(f"\n=== {tier} ===")
     _beat(tier)
     if tier == "retests":
@@ -533,6 +594,7 @@ def _upkeep(tier: str) -> None:
         _sweeps()
     else:
         disk.sweep()
+        worktrees.sweep()
 
 
 def _screen(a, sweep, plan: dict, failed: list) -> int:
@@ -568,6 +630,44 @@ def _measure(a, sweep, failed: list, rc: int = 0) -> int:
         measure_cmd.take_incumbents(want)
     except Exception as exc:  # noqa: BLE001 - a lane that cannot take its incumbent keeps the one it has
         print(f"  incumbent from measurement: not checked ({type(exc).__name__}: {exc})", flush=True)
+    from harness import screen_window
+    store = ms.connect()
+    try:
+        queued = _queued_lanes(store, want, top)
+    finally:
+        store.close()
+    hold = sweep.remaining() if sweep is not None and queued else 0.0
+    done: list[int] = []
+    try:
+        with screen_window.idle_release(hold, "the measure step", keep=_pinned_incumbents(queued)):
+            done.append(_measure_queued(a, sweep, failed, rc, want, top))
+            return done[0]
+    except screen_window.Refused as exc:
+        print(f"  window: {exc}", flush=True)
+        # The measure work ran: a restore that failed after it is the window's alert, not this step's failure. #2272.
+        return done[0] if done else _step("restore the interactive server's pinned set", 1, failed) or rc
+
+
+def _queued_lanes(store, want: str, top: int) -> set[str]:
+    """The lanes the measure step has measurements queued in. #2087."""
+    rows = repo_gate.join(measure_cmd.measurable(store, top or EVERY, want), store, want, on=repo_gate.active())
+    return {measure_cmd.lane_for(r, want) for r in rows}
+
+
+def _pinned_incumbents(lanes) -> set[str]:
+    """The pinned stems that answer an incumbent of `lanes`, which a measure window keeps loaded. #2087."""
+    from harness import adopt, interactive, screen, winners
+    typed, out = winners.typed(), set()
+    for lane in lanes:
+        incumbent = adopt.default_for(lane, typed.get(lane, ""))
+        got = interactive.pinned_here(screen.candidate_for(lane, incumbent) or incumbent) if incumbent else None
+        if got:
+            out.add(got["stem"])
+    return out
+
+
+def _measure_queued(a, sweep, failed: list, rc: int, want: str, top: int) -> int:
+    from harness import memory_store as ms
     store = ms.connect()
     try:
         fresh = measure_queue(store, want, top, sweep)
@@ -583,6 +683,9 @@ def _measure(a, sweep, failed: list, rc: int = 0) -> int:
         sweep.stopped = ""
     paused: list[str] = []
     rc = _measure_all(a, fresh, sweep, failed, rc, paused=paused)
+    if sweep is not None and sweep.more:
+        # The next job measures the rest on the weights the screen kept. #2111.
+        return rc
     # A run paused at an item boundary goes on in this sweep's next item, on the same weights. #1618, #2015.
     _after_verdicts("measure", keep=paused)
     return rc
@@ -609,7 +712,7 @@ def measure_queue(store, want: str, top: int, sweep=None, room=None, slots=None,
 
 
 def _by_gain(store, rows: list[dict], want: str, say=print, gated=None) -> list[dict]:
-    """Rows by expected gain per GPU-minute, each key said; ties and unpriced rows keep the survivors order. #1315."""
+    """Rows by screen posterior, then expected gain per GPU-minute, each key said; ties and unpriced rows keep the survivors order. #1315, #2166."""
     from harness import measure_gain
     ordered, gains = measure_gain.order(store, rows, want, gated=gated)
     for i, g in enumerate(gains):
@@ -724,12 +827,18 @@ def _measure_all(a, fresh: list[dict], sweep, failed: list, rc: int = 0, room=No
         if got == watch.PAUSED and paused is not None:
             paused.append(row.get("name", ""))
         # A paused pair resumes next sweep; it is not a failed step. #1374.
-        rc = _step(f"measure {row.get('name', '')}".strip(), 0 if got == watch.PAUSED else got, failed) or rc
-        if sweep is not None and sweep.squeezed:
+        tag = incumbent_down.LABEL if got == watch.SILENT else ""
+        rc = _step(f"measure {row.get('name', '')}{tag}".strip(), 0 if got == watch.PAUSED else (1 if tag else got), failed) or rc
+        squeezed = sweep is not None and bool(sweep.squeezed)
+        if squeezed:
             # Its model is released by now: re-sample memory before each start from here on.
             print(f"  {row.get('name', '')} was paused for memory; going on with what fits, smallest first",
                   flush=True)
             sweep.squeezed, tight = "", True
+        if sweep is not None and sweep.pairs_left == 0:
+            # A queue job is one comparison, looked at until it decides or pauses; the next job takes the rest. #2111, #2167.
+            sweep.more = not squeezed and (bool(queue) or got == watch.PAUSED)
+            break
     return rc
 
 
@@ -935,6 +1044,22 @@ def _relane_vision() -> list[dict]:
         print(f"  moved {len(moved)} image-text-to-text row(s) from code to vision")
     for m in moved:
         print(f"    {m['name']}: by {m['source']}, was {m['state']}")
+    return moved
+
+
+def _route_unlaned() -> list[dict]:
+    """Queued rows no lane names get a lane or a recorded reason none applies. #2254."""
+    from harness import memory_store as ms, unlaned
+    store = ms.connect()
+    try:
+        moved = unlaned.apply(store)
+        store.commit()
+    finally:
+        store.close()
+    if moved:
+        print(f"  routed {len(moved)} queued row(s) no lane named")
+    for m in moved:
+        print(f"    {m['name']}: {m['lane'] or m['source']}")
     return moved
 
 
