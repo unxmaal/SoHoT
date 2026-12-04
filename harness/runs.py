@@ -108,6 +108,19 @@ def here(conn) -> list[int]:
     return [mid] if mid is not None else []
 
 
+def served_for(conn, mine) -> list[int]:
+    """This machine's id and the ids of machines whose newest run here named it as its client: runs it had a node serve. #2219."""
+    mine = list(mine)
+    if not mine:
+        return mine
+    marks = ",".join("?" * len(mine))
+    newest = conn.execute(f"SELECT MAX(id) AS id FROM runs WHERE machine_id NOT IN ({marks}) "
+                          "GROUP BY machine_id", tuple(mine)).fetchall()
+    by = [(client_machine_id(conn, int(r["id"])), int(r["id"])) for r in newest]
+    return mine + [int(conn.execute("SELECT machine_id FROM runs WHERE id = ?", (i,)).fetchone()[0])
+                   for client, i in by if client in mine]
+
+
 def _in(column: str, ids) -> tuple[str, tuple]:
     ids = tuple(ids)
     if not ids:

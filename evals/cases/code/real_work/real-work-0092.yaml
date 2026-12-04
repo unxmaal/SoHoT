@@ -1,0 +1,36 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0092
+modality: code
+prompt: "Apply this refactor to the module below and return the complete resulting code (every function\
+  \ in it). Extract the per-row cleanup into a helper named `_clean`. Behaviour must not change.\n\nCurrent\
+  \ code:\n\n```python\ndef clean_names(rows):\n    out = []\n    for row in rows:\n        value = row.get(\"\
+  title\", \"\").strip().lower()\n        if value:\n            out.append(value)\n    return sorted(set(out))\n\
+  ```\n\nDiff to apply:\n\n```diff\n--- a/module.py\n+++ b/module.py\n@@ -1,7 +1,11 @@\n+def _clean(row):\n\
+  +    return row.get(\"title\", \"\").strip().lower()\n+\n+\n def clean_names(rows):\n     out = []\n\
+  \     for row in rows:\n-        value = row.get(\"title\", \"\").strip().lower()\n+        value =\
+  \ _clean(row)\n         if value:\n             out.append(value)\n     return sorted(set(out))\n```"
+assert:
+  checks:
+  - 'clean_names([{''title'': '' Ann ''}, {''title'': ''ann''}, {''title'': ''''}]) == [''ann'']'
+  - clean_names([]) == []
+  - 'clean_names([{''title'': ''Zed''}, {}, {''title'': ''amy ''}]) == [''amy'', ''zed'']'
+  - 'clean_names([{''title'': ''  ''}]) == []'
+  - callable(globals().get('_clean'))
+  - '''_clean'' in clean_names.__code__.co_names'
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '92'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: refactor-helper
+  shape: refactor
+  origin: synthetic

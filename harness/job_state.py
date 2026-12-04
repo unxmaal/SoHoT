@@ -93,6 +93,11 @@ def move(conn, job_id, frm: str, to: str, reason: str, note: str | None = None,
     return conn.execute(sql, (to, reason, *vals, int(job_id), frm, *args)).rowcount == 1
 
 
+def signalled(rc) -> bool:
+    """Whether rc says a signal ended the process, raw or as a shell's 128 + signal; its checkpoint survives it. #2273."""
+    return rc is not None and (rc < 0 or rc > 128)
+
+
 def exit_move(rc, flags, handed_off: bool = False, contended: bool = False) -> tuple[str, str]:
     """(state, reason) a running job's exit moves it to: cancel > deploy stop > deploy hand-off > rc, then item > deploy pause > contention."""
     from evals import watch
@@ -104,7 +109,7 @@ def exit_move(rc, flags, handed_off: bool = False, contended: bool = False) -> t
         return RUNNING, HANDED_OFF
     if rc == 0:
         return DONE, EXITED
-    if rc != watch.PAUSED:
+    if rc != watch.PAUSED and not (signalled(rc) and flags & {ITEM_FLAG, DEPLOY_FLAG}):
         return FAILED, EXITED
     if ITEM_FLAG in flags:
         return PENDING, NEXT_ITEM

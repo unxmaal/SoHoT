@@ -1,0 +1,43 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0043
+modality: code
+prompt: "Here is a function from a project:\n\n```python\ndef order_entries(rows):\n    return sorted(rows,\
+  \ key=lambda row: row[\"score\"], reverse=True)\n```\n\nOrder by `score` from high to low and break\
+  \ ties by `name` ascending. Rows whose `score` is None go last, also ordered by `name`.\n\nReturn the\
+  \ complete updated function and nothing else."
+assert:
+  checks:
+  - 'order_entries([{''name'': ''bo'', ''score'': 0}, {''name'': ''cy'', ''score'': 3}, {''name'': ''di'',
+    ''score'': -2}, {''name'': ''gus'', ''score'': None}, {''name'': ''flo'', ''score'': 3}]) == [{''name'':
+    ''cy'', ''score'': 3}, {''name'': ''flo'', ''score'': 3}, {''name'': ''bo'', ''score'': 0}, {''name'':
+    ''di'', ''score'': -2}, {''name'': ''gus'', ''score'': None}]'
+  - 'order_entries([{''name'': ''di'', ''score'': -2}, {''name'': ''cy'', ''score'': 0}, {''name'': ''gus'',
+    ''score'': 5}, {''name'': ''ed'', ''score'': 7}, {''name'': ''bo'', ''score'': 5}, {''name'': ''flo'',
+    ''score'': 0}]) == [{''name'': ''ed'', ''score'': 7}, {''name'': ''bo'', ''score'': 5}, {''name'':
+    ''gus'', ''score'': 5}, {''name'': ''cy'', ''score'': 0}, {''name'': ''flo'', ''score'': 0}, {''name'':
+    ''di'', ''score'': -2}]'
+  - 'order_entries([{''name'': ''ann'', ''score'': None}, {''name'': ''flo'', ''score'': 7}, {''name'':
+    ''ed'', ''score'': 5}, {''name'': ''di'', ''score'': None}]) == [{''name'': ''flo'', ''score'': 7},
+    {''name'': ''ed'', ''score'': 5}, {''name'': ''ann'', ''score'': None}, {''name'': ''di'', ''score'':
+    None}]'
+  - 'order_entries([{''name'': ''zed'', ''score'': None}, {''name'': ''amy'', ''score'': 0}, {''name'':
+    ''kim'', ''score'': -1}]) == [{''name'': ''amy'', ''score'': 0}, {''name'': ''kim'', ''score'': -1},
+    {''name'': ''zed'', ''score'': None}]'
+  - order_entries([]) == []
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '43'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: edit-sort
+  shape: edit
+  origin: synthetic

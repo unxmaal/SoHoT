@@ -109,6 +109,9 @@ from harness.commands import node_park as node_park_cmd
 from harness.commands import pipeline_yield as pipeline_yield_cmd
 from harness.commands import lane_gate as lane_gate_cmd
 from harness.commands import owner_picks as owner_picks_cmd
+from harness.commands import lane_bottleneck as lane_bottleneck_cmd
+from harness.commands import holdout_sources as holdout_sources_cmd
+from harness.commands import prior_replay as prior_replay_cmd
 
 # What scripts, tests and other modules take from harness.cli, from where it now lives.
 from harness.commands.common import say  # noqa: F401
@@ -386,6 +389,8 @@ def build_parser() -> argparse.ArgumentParser:
     d.add_argument("--quants", action="store_true",
                    help="follow bases too big or unloadable here, and the incumbents' "
                         "families and compared models, to quantized repos that fit (#882)")
+    d.add_argument("--labs", action="store_true",
+                   help="read each top lab's newest base model releases directly (#2287)")
     d.add_argument("--papers", action="store_true",
                    help="read HuggingFace daily papers; each is a technique for a lane (#576)")
     d.add_argument("--posts", action="store_true",
@@ -837,6 +842,9 @@ def build_parser() -> argparse.ArgumentParser:
     pipeline_yield_cmd.add_parser(sub)
     lane_gate_cmd.add_parser(sub)
     owner_picks_cmd.add_parser(sub)
+    lane_bottleneck_cmd.add_parser(sub)
+    holdout_sources_cmd.add_parser(sub)
+    prior_replay_cmd.add_parser(sub)
     dlg = sub.add_parser("delegated", help="record what became of a local_complete, local_decide or "
                          "`soh local` answer, show a call_id's rows (no outcome), or --report the rates per lane")
     dlg.add_argument("call_id", nargs="?", default="", help="the call_id the delegation returned")

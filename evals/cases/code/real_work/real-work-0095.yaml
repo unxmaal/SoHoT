@@ -1,0 +1,33 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0095
+modality: code
+prompt: "Here is a function from a project:\n\n```python\ndef parse_kv(text):\n    out = {}\n    for line\
+  \ in text.splitlines():\n        key, _, value = line.partition(\"=\")\n        out[key.strip()] = value.strip()\n\
+  \    return out\n```\n\nIgnore blank lines, lines whose first non-space character is `;`, and lines\
+  \ with no `=`. A value may itself contain `=`; only the first one splits.\n\nReturn the complete updated\
+  \ function and nothing else."
+assert:
+  checks:
+  - 'parse_kv(''mode = fast\n; note\n\nlevel=3'') == {''mode'': ''fast'', ''level'': ''3''}'
+  - 'parse_kv(''a=1\nstray line\nb = x=y'') == {''a'': ''1'', ''b'': ''x=y''}'
+  - 'parse_kv(''  ; indented comment\nk = v\n  \n'') == {''k'': ''v''}'
+  - parse_kv('') == {}
+  - parse_kv('only\nlines\nhere') == {}
+  - 'parse_kv(''host_name=primary\n;=not a key\nport=80'') == {''host_name'': ''primary'', ''port'': ''80''}'
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '95'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: edit-kv
+  shape: edit
+  origin: synthetic
