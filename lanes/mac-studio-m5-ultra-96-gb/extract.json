@@ -419,44 +419,6 @@
    "until": ""
   },
   {
-   "candidate": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
-   "decided_at": "2026-11-27T19:43:01Z",
-   "detail": "the screen exited 75 || paused on request, 4 case(s) left",
-   "exam": {
-    "about": "family SandyVeliz/acervo-extractor-qwen3.5-9b, 9B params, by daksh-neo",
-    "candidate": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
-    "cases": 152,
-    "first_s": 3.728,
-    "median_s": 3.139,
-    "metrics": {
-     "completion_tokens": 238.4526,
-     "tokens_per_s": 106.8621
-    },
-    "model": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
-    "not_run": "",
-    "pass_rate": 0.513,
-    "passed": 78,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-20T06:22:05Z",
-    "served_as": "",
-    "source": "https://huggingface.co/daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
-    "total": 152,
-    "ttft_median_s": 1.248,
-    "ttft_p95_s": 3.735
-   },
-   "outcome": "broken",
-   "proposal": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
-   "reason": "candidate",
-   "receipt_key": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
-   "run_id": null,
-   "serves": false,
-   "status": "rejected",
-   "tier": "screen",
-   "until": ""
-  },
-  {
    "candidate": "ddalcu/Qwen3.8-27B-MLX-Serve-4bit",
    "decided_at": "2026-11-28T09:27:46Z",
    "detail": "extract: held for confirmation: no case outside the holdout ran, so the incumbent serves until a night run of the dev cases confirms it (beats mlx-community/Qwen2.5-7B-Instruct-4bit on the lane's metr",
@@ -4364,6 +4326,44 @@
    "proposal": "bartowski/FrogNano-4B-2609-GGUF",
    "reason": "candidate",
    "receipt_key": "bartowski/FrogNano-4B-2609-GGUF",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
+   "decided_at": "2026-12-04T20:02:44Z",
+   "detail": "prefilter: prior: size: 9B is 0.26x the incumbent's 35B, and none of 9 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "exam": {
+    "about": "family SandyVeliz/acervo-extractor-qwen3.5-9b, 9B params, by daksh-neo",
+    "candidate": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
+    "cases": 152,
+    "first_s": 3.728,
+    "median_s": 3.139,
+    "metrics": {
+     "completion_tokens": 238.4526,
+     "tokens_per_s": 106.8621
+    },
+    "model": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
+    "not_run": "",
+    "pass_rate": 0.513,
+    "passed": 78,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-11-20T06:22:05Z",
+    "served_as": "",
+    "source": "https://huggingface.co/daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
+    "total": 152,
+    "ttft_median_s": 1.248,
+    "ttft_p95_s": 3.735
+   },
+   "outcome": "queued",
+   "proposal": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
+   "reason": "candidate",
+   "receipt_key": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
    "run_id": null,
    "serves": false,
    "status": "pending",
@@ -14006,7 +14006,7 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-12-04T15:14:18Z",
+ "generated_at": "2026-12-04T20:04:51Z",
  "knobs": [],
  "lane": {
   "cases": 2800,
