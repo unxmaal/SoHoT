@@ -46,7 +46,8 @@ def test_a_pull_request_that_merged_or_closed_while_another_was_tested_is_not_te
 
     rows, suite = _pass(world, Closes())
     assert _numbers(rows) == [7]
-    assert [s for s, _ in world["hub"].said(gone)] == ["pending"] and "queued" in world["hub"].said(gone)[0][1]
+    said = world["hub"].said(gone)
+    assert [s for s, _ in said] == ["pending", "error"] and "queued" in said[0][1] and "superseded" in said[1][1]
     assert not any(gone[:12] in step for step in suite.ran)
 
 
