@@ -101,6 +101,8 @@ capabilities:
       - harness/remote_code.py
       - harness/inspect.py
       - harness/screen_race.py
+      - harness/memtest.py
+      - harness/commands/memtest.py
       - harness/unlaned.py
 
   - name: fetch-weights
