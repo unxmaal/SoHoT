@@ -1,0 +1,33 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0015
+modality: code
+prompt: "Here is a function from a project:\n\n```python\ndef mean_value(values):\n    return sum(values)\
+  \ / len(values)\n```\n\nIgnore None entries and return None when no numbers are left (an empty list\
+  \ included). Round the result to 2 decimals.\n\nReturn the complete updated function and nothing else."
+assert:
+  checks:
+  - mean_value([1, 2, 4]) == 2.33
+  - mean_value([1, None, 2]) == 1.5
+  - mean_value([None, None]) == None
+  - mean_value([]) == None
+  - mean_value([5]) == 5.0
+  - mean_value([2, 3, None, 3, 1]) == 2.25
+  - mean_value([1.5, 2.25, None]) == 1.88
+  - mean_value([7, 8, 8, 8]) == 7.75
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '15'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: edit-mean
+  shape: edit
+  origin: synthetic

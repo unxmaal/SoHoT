@@ -28,6 +28,9 @@ def report(got: dict) -> None:
     for e in got["planned"]:
         note(_line(e))
     dry = got.get("dry_run", False)
+    for f in got.get("filled", []):
+        note(f"  {f['lane']:7} incumbent {f['spec'][:36]} has no draws on {f['cases']} of {f['holdout']} holdout cases "
+             f"[{f['skip'] or ('would queue' if dry else 'job ' + str(f.get('job', 'held')))}]")
     if got.get("held") and not dry:
         note(f"  queued nothing: {got['held']}")
         return

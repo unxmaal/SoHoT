@@ -1,0 +1,75 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0053
+modality: code
+prompt: 'Write a Python function `summarize_log(text)` that summarizes an app log: `<timestamp> <LEVEL>
+  [worker <n>] <message>`. Return `{"levels": {LEVEL: count} (only levels that occur), "first_error":
+  the message of the first ERROR line without the `[worker n]` part, or None}`.
+
+
+  Example input:
+
+
+  ```
+
+  2026-03-27T11:01:00Z INFO [worker 2] disk almost full
+
+  2026-03-25T01:00:07Z INFO [worker 2] job finished
+
+  2026-03-05T18:24:14Z INFO [worker 3] disk almost full
+
+  2026-03-12T01:31:21Z INFO [worker 1] retrying upload
+
+  2026-03-07T02:41:28Z ERROR [worker 4] connection reset
+
+  2026-03-07T11:30:35Z INFO [worker 4] connection reset
+
+  ```
+
+
+  For that input it returns `{''levels'': {''INFO'': 5, ''ERROR'': 1}, ''first_error'': ''connection reset''}`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - 'summarize_log('''') == {''levels'': {}, ''first_error'': None}'
+  - 'summarize_log(''2026-03-15T02:24:00Z INFO [worker 2] retrying upload\n2026-03-28T22:57:07Z INFO [worker
+    1] config reloaded\n2026-03-05T18:51:14Z INFO [worker 3] config reloaded\n2026-03-24T10:26:21Z INFO
+    [worker 4] retrying upload\n'') == {''levels'': {''INFO'': 4}, ''first_error'': None}'
+  - 'summarize_log(''2026-03-23T08:52:00Z DEBUG [worker 1] config reloaded\n2026-03-12T17:32:07Z WARN
+    [worker 4] job finished\n2026-03-25T08:38:14Z INFO [worker 4] queue drained\n2026-03-05T02:23:21Z
+    INFO [worker 2] disk almost full\n2026-03-01T04:00:28Z ERROR [worker 3] disk almost full\n2026-03-03T00:34:35Z
+    INFO [worker 3] cache miss\n2026-03-03T16:59:42Z INFO [worker 3] connection reset\n'') == {''levels'':
+    {''DEBUG'': 1, ''WARN'': 1, ''INFO'': 4, ''ERROR'': 1}, ''first_error'': ''disk almost full''}'
+  - 'summarize_log(''2026-03-23T13:03:00Z WARN [worker 2] job finished\n2026-03-11T16:56:07Z INFO [worker
+    4] disk almost full\n2026-03-18T13:07:14Z DEBUG [worker 3] job finished\n2026-03-03T22:47:21Z INFO
+    [worker 3] queue drained\n2026-03-21T14:09:28Z INFO [worker 1] cache miss\n2026-03-13T12:15:35Z INFO
+    [worker 4] queue drained\n2026-03-06T19:32:42Z WARN [worker 4] config reloaded\n2026-03-21T04:06:49Z
+    INFO [worker 4] disk almost full\n2026-03-13T17:27:56Z DEBUG [worker 3] disk almost full\n2026-03-11T12:28:03Z
+    WARN [worker 4] retrying upload\n'') == {''levels'': {''WARN'': 3, ''INFO'': 5, ''DEBUG'': 2}, ''first_error'':
+    None}'
+  - 'summarize_log(''2026-03-14T15:45:00Z INFO [worker 3] disk almost full\n2026-03-07T17:14:07Z DEBUG
+    [worker 4] job finished\n2026-03-04T05:23:14Z INFO [worker 2] queue drained\n2026-03-25T22:40:21Z
+    INFO [worker 2] connection reset\n2026-03-18T22:31:28Z INFO [worker 3] job finished\n2026-03-01T08:18:35Z
+    ERROR [worker 3] queue drained\n2026-03-13T23:02:42Z DEBUG [worker 4] retrying upload\n2026-03-06T00:43:49Z
+    ERROR [worker 2] cache miss\n2026-03-12T01:24:56Z DEBUG [worker 4] cache miss\n2026-03-24T11:49:03Z
+    WARN [worker 4] config reloaded\n2026-03-16T21:21:10Z INFO [worker 2] connection reset\n2026-03-10T04:44:17Z
+    WARN [worker 3] config reloaded\n2026-03-12T14:13:24Z WARN [worker 1] cache miss\n'') == {''levels'':
+    {''INFO'': 5, ''DEBUG'': 3, ''ERROR'': 2, ''WARN'': 3}, ''first_error'': ''queue drained''}'
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '53'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: log-levels
+  shape: log
+  origin: synthetic

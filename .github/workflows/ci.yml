@@ -631,7 +631,7 @@ jobs:
         #
         # CHOCO EXITS 0 WHEN IT INSTALLS NOTHING. The community feed returned
         # 503 and 504 for every package in one run, choco reported "installed
-        # 0/0 packages", the step went green, and the job failed three minutes
+        # 0/0 packages" (2026-09-09), the step went green, and the job failed three minutes
         # later at `shellcheck: command not found` -- which reads as a broken
         # Makefile rather than an outage. Retry the transient half, then check
         # the tools are actually there and say so if they are not.

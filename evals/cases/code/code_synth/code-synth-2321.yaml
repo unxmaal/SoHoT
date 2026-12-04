@@ -1,0 +1,121 @@
+# SoHoT generated code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py).
+# Imported by evals/importers from generated:evals.importers.code_synth v1 seed 603@9a8082722465612b071875da7b79985eb7025c9a; re-import, do not edit.
+id: code-synth-2321
+modality: code
+prompt: 'Write a Python function `transform(s)` that takes a string and applies these steps in order,
+  each to the result of the one before:
+
+  1. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  2. Collapse every run of the same character into one character.
+
+  3. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  4. Collapse every run of the same character into one character.
+
+  5. Keep only the first 3 whitespace-separated words, joined by single spaces.
+
+  6. Convert to lowercase.
+
+  7. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  8. Swap the case of every letter.
+
+  9. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  10. Collapse every run of the same character into one character.
+
+  11. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  12. Remove every digit.
+
+  13. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  14. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  15. Shift every letter forward by 3 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  16. Convert to uppercase.
+
+  17. Keep only the first occurrence of each character.
+
+  18. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  19. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  20. Swap the case of every letter.
+
+  21. Replace runs of whitespace with a single space and strip both ends.
+
+  22. Shift every letter forward by 4 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  23. Replace every maximal run of digits with the number of digits in it.
+
+  24. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  25. Remove every digit.
+
+  26. Swap the case of every letter.
+
+  27. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  28. Collapse every run of the same character into one character.
+
+  29. Swap the case of every letter.
+
+  30. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  31. Replace every ''n'' with ''r'' (lowercase only).
+
+  32. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  33. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  34. Remove every digit.
+
+  35. Convert to lowercase.
+
+  36. Replace every ''b'' with ''l'' (lowercase only).
+
+  37. Convert to uppercase.
+
+  38. Replace every maximal run of digits with the number of digits in it.
+
+  Then: Return the longest whitespace-separated word, the first one if several tie, or '''' if there are
+  none.
+
+
+  Example: `transform(''zb1.bc1A.cB0z12c'') returns ''GI.JH''`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - transform('Zebra 42 crossing 7') == 'JYVZPUR'
+  - transform('Level') == 'SLC'
+  - transform('mississippi river') == 'YPCL'
+  - transform('tab\tseparated  words') == 'LWHAI'
+  - transform('hELLo WoRLD') == 'DVYSK'
+  - transform('  jumps   over the  lazy dog ') == 'VCYQLTWZ'
+attribution:
+  dataset: SoHoT generated code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py
+  license: generated
+  source: generated:evals.importers.code_synth v1 seed 603
+  revision: 9a8082722465612b071875da7b79985eb7025c9a
+  item: '2321'
+  date: '2026-11-27'
+  transform: a seeded spec; checks are the reference's answers on seeded inputs; the example in the prompt
+    is a further input; the wrong variant must fail at least one check
+  importer: evals.importers.code_synth
+  version: '1'
+  seed: 603
+  stratum: strs-38-steps

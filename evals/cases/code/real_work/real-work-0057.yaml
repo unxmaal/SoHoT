@@ -1,0 +1,36 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0057
+modality: code
+prompt: "Apply this refactor to the module below and return the complete resulting code (every function\
+  \ in it). Inline the helper `_with_tax` into its one caller and delete it. Behaviour must not change.\n\
+  \nCurrent code:\n\n```python\ndef _with_tax(amount):\n    return amount + amount * 8 // 100\n\n\ndef\
+  \ order_total(prices):\n    return sum(_with_tax(p) for p in prices if p > 0)\n```\n\nDiff to apply:\n\
+  \n```diff\n--- a/module.py\n+++ b/module.py\n@@ -1,6 +1,2 @@\n-def _with_tax(amount):\n-    return amount\
+  \ + amount * 8 // 100\n-\n-\n def order_total(prices):\n-    return sum(_with_tax(p) for p in prices\
+  \ if p > 0)\n+    return sum(p + p * 8 // 100 for p in prices if p > 0)\n```"
+assert:
+  checks:
+  - order_total([100, 250, -5, 0]) == 378
+  - order_total([]) == 0
+  - order_total([7, 9, 11]) == 27
+  - order_total([1000]) == 1080
+  - order_total([3, -3, 33]) == 38
+  - '''_with_tax'' not in globals()'
+  - '''_with_tax'' not in order_total.__code__.co_names'
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '57'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: refactor-inline
+  shape: refactor
+  origin: synthetic

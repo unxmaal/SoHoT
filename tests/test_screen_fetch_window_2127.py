@@ -50,7 +50,7 @@ def test_a_candidate_over_the_ceiling_with_no_window_to_grant_is_never_fetched(s
 
 def test_a_candidate_over_the_ceiling_even_with_the_pins_released_is_never_fetched(screening, monkeypatch):
     conn, fetched = screening
-    assert _screen(conn, 179.2, monkeypatch, 900.0) == (False, "queued", None)
+    assert _screen(conn, 179.2, monkeypatch, 900.0) == (False, "declined", None)
     assert fetched == []
 
 

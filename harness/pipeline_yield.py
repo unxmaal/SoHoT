@@ -10,10 +10,10 @@ DAY = 86400.0
 WINDOWS = (7, 30)
 GIB = df.GIB
 MEASURE = "measure"
-#: The measure step ended these ways; the first two decided the candidate, the rest left it undecided.
-ADOPTED, LOST = "adopted", "lost"
-DECIDED = (ADOPTED, LOST)
-KINDS = (ADOPTED, LOST, "lane_too_small", "underpowered", "confirming", "futile", "harness", "other")
+#: A futility stop keeps the incumbent, a loss by early stop: it is decided, in its own column (#2286).
+ADOPTED, LOST, FUTILE = "adopted", "lost", "futile"
+DECIDED = (ADOPTED, LOST, FUTILE)
+KINDS = (ADOPTED, LOST, "lane_too_small", "underpowered", "confirming", FUTILE, "harness", "other")
 #: More than this share of a lane's measure hours ending undecided marks it red.
 RED_SHARE = 0.5
 NO_LANE = ""
@@ -27,10 +27,20 @@ def kind_of(outcome: str, event: str = "", reason: str = "", failure_class: str 
     if failure_class in (reasons.LANE_TOO_SMALL, reasons.UNDERPOWERED, reasons.CONFIRMING):
         return failure_class
     if event == adopt.FUTILITY:
-        return "futile"
+        return FUTILE
     if reason == reasons.HARNESS:
         return "harness"
     return LOST if outcome == "declined" and reason == reasons.CANDIDATE else "other"
+
+
+def plausible(v: dict) -> bool:
+    """A challenger worth the lane's attention: its first look was not futile. #2290: also require the public-evidence prior once it lands."""
+    return bool(v.get("first")) and v["kind"] != FUTILE
+
+
+def adopted_of(x: dict) -> str:
+    """'A adopted of P plausible' for a lane row, so an empty month with no challengers reads unlike one with several."""
+    return f"{x['adopted']} adopted of {x['plausible']} plausible"
 
 
 def _gpu(conn, since: float) -> list[dict]:
@@ -61,10 +71,13 @@ def _gpu(conn, since: float) -> list[dict]:
 def _verdicts(conn, since: float) -> list[dict]:
     here, mine = df._mine(conn, "verdicts.decided_here")
     out = []
-    for r in conn.execute("SELECT v.run_id, v.outcome, v.event, v.reason, v.failure_class, v.decided_at, COALESCE(NULLIF(v.lane, ''), p.lane, '') AS lane "
+    earlier = ("NOT EXISTS (SELECT 1 FROM verdicts e WHERE e.tier = 'adopt' AND e.proposal_id = v.proposal_id AND "
+               "(e.decided_at < v.decided_at OR (e.decided_at = v.decided_at AND e.id < v.id)))")
+    for r in conn.execute("SELECT v.run_id, v.outcome, v.event, v.reason, v.failure_class, v.decided_at, COALESCE(NULLIF(v.lane, ''), p.lane, '') AS lane, "
+                          f"({earlier}) AS first "
                           "FROM verdicts v LEFT JOIN proposals p ON p.id = v.proposal_id WHERE v.tier = 'adopt' AND v.decided_at >= ? "
                           f"AND {here.replace('machine_id', 'v.machine_id')}", (since, *mine)):
-        out.append({"lane": r["lane"] or NO_LANE, "run": r["run_id"], "at": float(r["decided_at"]),
+        out.append({"lane": r["lane"] or NO_LANE, "run": r["run_id"], "at": float(r["decided_at"]), "first": bool(r["first"]),
                     "kind": kind_of(r["outcome"], r["event"], r["reason"], r["failure_class"])})
     return out
 
@@ -93,7 +106,8 @@ def _row(lane: str, jobs: list[dict], verdicts: list[dict], downloads: list[dict
             "gib": round(sum(d["gib"] for d in downloads), 1), "wasted_gib": round(sum(d["gib"] for d in downloads if d["wasted"]), 1),
             "wasted_undecided_gib": round(sum(d["gib"] for d in downloads if d["undecided"]), 1),
             "wasted_again_gib": round(sum(d["gib"] for d in downloads if d["again"]), 1),
-            "verdicts": kinds, "decided": decided, "undecided": sum(kinds.values()) - decided, "adopted": adopted,
+            "verdicts": kinds, "futile": kinds[FUTILE], "decided": decided, "undecided": sum(kinds.values()) - decided, "adopted": adopted,
+            "plausible": sum(1 for v in verdicts if plausible(v)),
             "hours_per_decided": round(hours / decided, 2) if decided else None,
             "hours_per_adoption": round(hours / adopted, 2) if adopted else None,
             "measure_hours": round(spent, 2), "undecided_measure_hours": round(undecided, 2),
@@ -149,13 +163,14 @@ def render(r: dict) -> list[str]:
     out = []
     for days, w in r["windows"].items():
         out.append(f"last {days} d")
-        out.append(f"{'lane':<10} {'gpu h':>7} {'GiB':>8} {'wasted':>8} {'w.undec':>7} {'w.again':>7} {'decided':>7} {'undec':>6} {'h/dec':>7} {'h/adopt':>8} {'undec share':>12}")
+        out.append(f"{'lane':<10} {'gpu h':>7} {'GiB':>8} {'wasted':>8} {'w.undec':>7} {'w.again':>7} {'decided':>7} {'futile':>6} {'undec':>6} {'adopt/plaus':>11} {'h/dec':>7} {'h/adopt':>8} {'undec share':>12}")
         for x in [*w["lanes"], w["total"]]:
             share = "-" if x["undecided_share"] is None else f"{x['undecided_share']:.0%}{' RED' if x['red'] else ''}"
             out.append(f"{x['lane'] or '(none)':<10} {x['gpu_hours']:>7.1f} {x['gib']:>8.1f} {x['wasted_gib']:>8.1f} {x['wasted_undecided_gib']:>7.1f} {x['wasted_again_gib']:>7.1f} {x['decided']:>7} "
-                       f"{x['undecided']:>6} {_n(x['hours_per_decided']):>7} {_n(x['hours_per_adoption']):>8} {share:>12}")
+                       f"{x['futile']:>6} {x['undecided']:>6} {str(x['adopted']) + '/' + str(x['plausible']):>11} {_n(x['hours_per_decided']):>7} {_n(x['hours_per_adoption']):>8} {share:>12}")
         steps = w["total"]["steps"]
         out.append("steps     " + ", ".join(f"{s} {h:.1f} h" for s, h in steps.items()))
+        out.append(f"adoptions {adopted_of(w['total'])} in the last {days} d (plausible: first look not futile)")
         out.append("verdicts  " + ", ".join(f"{k} {n}" for k, n in w["total"]["verdicts"].items() if n))
         out.append("")
     return out

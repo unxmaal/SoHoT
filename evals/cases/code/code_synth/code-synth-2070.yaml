@@ -1,0 +1,122 @@
+# SoHoT generated code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py).
+# Imported by evals/importers from generated:evals.importers.code_synth v1 seed 603@9a8082722465612b071875da7b79985eb7025c9a; re-import, do not edit.
+id: code-synth-2070
+modality: code
+prompt: 'Write a Python function `solve(s)` that takes a string and applies these steps in order, each
+  to the result of the one before:
+
+  1. Convert to lowercase.
+
+  2. Convert to uppercase.
+
+  3. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  4. Replace runs of whitespace with a single space and strip both ends.
+
+  5. Sort the characters in ascending code point order.
+
+  6. Replace runs of whitespace with a single space and strip both ends.
+
+  7. Remove every vowel (a, e, i, o, u, either case).
+
+  8. Shift every letter forward by 7 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  9. Remove every digit.
+
+  10. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  11. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  12. Cut the text to at most 9 characters, then pad it on the right with ''.'' up to 9 characters.
+
+  13. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  14. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  15. Cut the text to at most 5 characters, then pad it on the right with ''.'' up to 5 characters.
+
+  16. Sort the characters in ascending code point order.
+
+  17. Keep only the first occurrence of each character.
+
+  18. Convert to uppercase.
+
+  19. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  20. Shift every letter forward by 4 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  21. Remove every digit.
+
+  22. Swap the case of every letter.
+
+  23. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  24. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  25. Convert to uppercase.
+
+  26. Collapse every run of the same character into one character.
+
+  27. Replace every ''r'' with ''n'' (lowercase only).
+
+  28. Remove every vowel (a, e, i, o, u, either case).
+
+  29. Replace every ''b'' with ''i'' (lowercase only).
+
+  30. Sort the characters in ascending code point order.
+
+  31. Shift every letter forward by 8 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  32. Swap the case of every letter.
+
+  33. Collapse every run of the same character into one character.
+
+  34. Sort the characters in ascending code point order.
+
+  35. Shift every letter forward by 12 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  36. Replace every ''b'' with ''t'' (lowercase only).
+
+  37. Sort the characters in ascending code point order.
+
+  38. Swap the case of every letter.
+
+  Then: Return the most frequent character, the smallest by code point if several tie, or '''' for an
+  empty string.
+
+
+  Example: `solve(''1caC1cy 2Cx1'') returns ''D''`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - solve('Programming in Python') == 'D'
+  - solve('Quick brown fox') == 'P'
+  - solve('tab\tseparated  words') == 'W'
+  - solve('noon') == '.'
+  - solve('abc123xyz') == 'D'
+  - solve('Rotor 99') == '.'
+attribution:
+  dataset: SoHoT generated code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py
+  license: generated
+  source: generated:evals.importers.code_synth v1 seed 603
+  revision: 9a8082722465612b071875da7b79985eb7025c9a
+  item: '2070'
+  date: '2026-11-27'
+  transform: a seeded spec; checks are the reference's answers on seeded inputs; the example in the prompt
+    is a further input; the wrong variant must fail at least one check
+  importer: evals.importers.code_synth
+  version: '1'
+  seed: 603
+  stratum: strs-38-steps

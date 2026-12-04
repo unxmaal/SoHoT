@@ -355,11 +355,9 @@ a-wait-with-no-deadline-owner-or-end-state harness/gateway_switch.py:_drain
 a-wait-with-no-deadline-owner-or-end-state harness/gateway_switch.py:wait_then_restart
 a-wait-with-no-deadline-owner-or-end-state harness/interactive.py:warm
 a-wait-with-no-deadline-owner-or-end-state harness/job_settle.py:_watch_left
-a-wait-with-no-deadline-owner-or-end-state harness/job_state.py:MOVES:done
 a-wait-with-no-deadline-owner-or-end-state harness/node_deploy.py:drain
 a-wait-with-no-deadline-owner-or-end-state harness/node_deploy.py:verify
 a-wait-with-no-deadline-owner-or-end-state harness/paused.py:MOVES:defect
-a-wait-with-no-deadline-owner-or-end-state harness/paused.py:MOVES:done
 a-wait-with-no-deadline-owner-or-end-state harness/slot_probe.py:probe
 a-wait-with-no-deadline-owner-or-end-state harness/sweep_guard.py:stop
 a-wait-with-no-deadline-owner-or-end-state harness/sweeps.py:MOVES:not_binding

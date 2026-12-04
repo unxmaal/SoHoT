@@ -30,6 +30,7 @@ class Source:
 REGISTRY = [
     Source("leetcode", "code"),
     Source("code_synth", "code"),
+    Source("real_work", "code"),
     Source("ocr_synth", "ocr"),
     Source("pii_synth", "pii"),
     Source("tts_synth", "tts"),
@@ -49,6 +50,7 @@ REGISTRY = [
     Source("transcripts", "repo"),
     Source("agent_synth", "agent"),
     Source("claims_synth", "claims"),
+    Source("video_synth", "video"),
 ]
 
 

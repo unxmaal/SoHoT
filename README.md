@@ -209,7 +209,7 @@ GATEWAY_CONFIG=gateway/config.cuda.yaml ./scripts/serve-gateway.sh &
 
 The image and video generators need no server. `harness/engines.py` turns a
 spec into a command line and the two scripts build their own environment on
-first use, which keeps a 2.5 GB CUDA torch out of the venv the test suite
+first use, which keeps a multi-gigabyte CUDA torch out of the venv the test suite
 creates.
 
 **A result records what produced it.** `hw_model` identifies the GPU on Apple
@@ -396,8 +396,8 @@ spending a large one's context on a log.
 This is the unusual part, so here it is in full.
 
 Any tool like this is out of date the moment it ships. New models appear
-constantly, and so do new *techniques*: a way of chaining two steps, a 200 MB
-add-on file that makes a 20 GB model five times faster, a trick for running
+constantly, and so do new *techniques*: a way of chaining two steps, a small
+add-on file that makes a large model several times faster, a trick for running
 something that should not fit in memory. Left alone, you keep using
 whatever was good the week you set it up and never find out.
 
@@ -1785,7 +1785,7 @@ They live in `harness/knobs/monitor.py`, each with its range and evidence.
 An alert runs `scripts/monit-alert.sh`: a desktop notification
 (terminal-notifier; osascript when it is missing or fails), a line in `monit/alerts.jsonl` that
 `soh morning` shows, and a post to a Discord webhook. A disk alert then runs a
-`du` of runs, the repo cache, the queue and runtime trials, stopped after
+`du` of runs, the repo cache, the queue, runtime trials, the nimble models, the test database, the uv cache, the repo tmp and the agent worktrees, stopped after
 `monitor_du_timeout`, and posts what it found. The webhook is
 `SOH_ALERT_WEBHOOK=...` in `monitor.env` under the home, a file you create at
 owner-only mode. Nothing in the repo writes or prints it. Without it, alerts go to the
@@ -2970,7 +2970,11 @@ the reference that computed its checks and a deliberately wrong variant under
 `wrong/` that must fail one. The extract lane's is `extract_synth` (#603):
 seeded logs, invoices, mail threads, configs, tables, itineraries, changelogs,
 commit logs, spec sheets, stock lists and recipes, each asking for one value
-among near-miss distractors. Both are dated 2026-11-27 and contain nothing
+among near-miss distractors. Items past `extract_synth.BASE` (#2221) are
+lists whose asked-for value is followed on its line by the label the question names
+(stock, materials, agenda, prices, roster, deadlines, disk use); the value alone
+is the answer and the whole line is the planted wrong reply, a failure the
+incumbent made on 34 of its 35 synth misses. The sets are dated 2026-11-27 (those items 2026-12-01) and contain nothing
 published before it, so no model has trained on them. `soh cases control
 <source>` runs the negative controls.
 

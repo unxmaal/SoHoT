@@ -1,0 +1,93 @@
+# SoHoT generated code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py).
+# Imported by evals/importers from generated:evals.importers.code_synth v1 seed 603@9a8082722465612b071875da7b79985eb7025c9a; re-import, do not edit.
+id: code-synth-2178
+modality: code
+prompt: 'Write a Python function `run_pipeline(s)` that takes a string and applies these steps in order,
+  each to the result of the one before:
+
+  1. Swap the case of every letter.
+
+  2. Shift every letter forward by 7 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  3. Keep only the first occurrence of each character.
+
+  4. Shift every letter forward by 6 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  5. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  6. Shift every letter forward by 1 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  7. Cut the text to at most 6 characters, then pad it on the right with ''.'' up to 6 characters.
+
+  8. Collapse every run of the same character into one character.
+
+  9. Convert to uppercase.
+
+  10. Cut the text to at most 9 characters, then pad it on the right with ''.'' up to 9 characters.
+
+  11. Replace every ''c'' with ''e'' (lowercase only).
+
+  12. Cut the text to at most 7 characters, then pad it on the right with ''.'' up to 7 characters.
+
+  13. Keep only the first occurrence of each character.
+
+  14. Keep only the first 2 whitespace-separated words, joined by single spaces.
+
+  15. Sort the characters in ascending code point order.
+
+  16. Cut the text to at most 6 characters, then pad it on the right with ''.'' up to 6 characters.
+
+  17. Convert to lowercase.
+
+  18. Keep only the first 3 whitespace-separated words, joined by single spaces.
+
+  19. Convert to uppercase.
+
+  20. Convert to lowercase.
+
+  21. Cut the text to at most 5 characters, then pad it on the right with ''.'' up to 5 characters.
+
+  22. Replace runs of whitespace with a single space and strip both ends.
+
+  23. Convert to lowercase.
+
+  24. Cut the text to at most 9 characters, then pad it on the right with ''.'' up to 9 characters.
+
+  25. Convert to uppercase.
+
+  26. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  Then: Return the resulting string.
+
+
+  Example: `run_pipeline(''2z2x2.bBx2.zxxy'') returns ''.12ln....''`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - run_pipeline('abc123xyz') == '.1opq....'
+  - run_pipeline('Level') == '.1jsz....'
+  - run_pipeline('tab\tseparated  words') == '.1hop....'
+  - run_pipeline('zz yy xx') == '.1mn.....'
+  - run_pipeline('mississippi river') == '.1agw....'
+  - run_pipeline('eeeee fff') == '.1st.....'
+attribution:
+  dataset: SoHoT generated code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py
+  license: generated
+  source: generated:evals.importers.code_synth v1 seed 603
+  revision: 9a8082722465612b071875da7b79985eb7025c9a
+  item: '2178'
+  date: '2026-11-27'
+  transform: a seeded spec; checks are the reference's answers on seeded inputs; the example in the prompt
+    is a further input; the wrong variant must fail at least one check
+  importer: evals.importers.code_synth
+  version: '1'
+  seed: 603
+  stratum: strs-26-steps

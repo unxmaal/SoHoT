@@ -62,7 +62,7 @@ def _plant(conn) -> None:
     _measure(conn, "a", 1, "declined", event="worse")
     _measure(conn, "a", 2, "declined", reason="limit", failure_class="lane_too_small")
     _measure(conn, "a", 2, "declined", reason="limit", failure_class="underpowered")
-    _measure(conn, "a", 2, "declined", event="futility")
+    _measure(conn, "a", 1, "declined", event="futility")
     _download(conn, "a", 30, removed=True)
     _download(conn, "a", 10)
     _measure(conn, "b", 1, "measured")
@@ -98,12 +98,13 @@ def _both(conn) -> None:
 def test_each_lane_gets_its_exact_hours_gib_and_verdict_split():
     lanes = _lanes(_gather(_both))
     a, b = lanes["a"], lanes["b"]
-    assert (a["gpu_hours"], a["steps"]) == (10.0, {"measure": 8.0, "screen": 2.0})
+    assert (a["gpu_hours"], a["steps"]) == (9.0, {"measure": 7.0, "screen": 2.0})
     assert (a["gib"], a["wasted_gib"]) == (40.0, 30.0)
-    assert (a["decided"], a["undecided"], a["adopted"]) == (2, 3, 1)
+    assert (a["decided"], a["undecided"], a["adopted"]) == (3, 2, 1)
     assert {k: n for k, n in a["verdicts"].items() if n} == {"adopted": 1, "lost": 1, "lane_too_small": 1, "underpowered": 1, "futile": 1}
-    assert (a["hours_per_decided"], a["hours_per_adoption"]) == (5.0, 10.0)
-    assert (a["measure_hours"], a["undecided_measure_hours"], a["undecided_share"]) == (8.0, 6.0, 0.75)
+    assert a["futile"] == 1
+    assert (a["hours_per_decided"], a["hours_per_adoption"]) == (3.0, 9.0)
+    assert (a["measure_hours"], a["undecided_measure_hours"], a["undecided_share"]) == (7.0, 4.0, 0.571)
     assert (b["gpu_hours"], b["gib"], b["wasted_gib"], b["decided"], b["undecided"]) == (2.0, 5.0, 0.0, 2, 0)
     assert (b["hours_per_decided"], b["hours_per_adoption"], b["undecided_share"]) == (1.0, 2.0, 0.0)
 
@@ -118,7 +119,7 @@ def test_the_red_marker_is_on_the_lane_over_half_undecided_and_not_on_the_clean_
 
 def test_the_total_row_adds_the_lanes():
     t = _gather(_both)["windows"]["7"]["total"]
-    assert (t["gpu_hours"], t["decided"], t["undecided"], t["gib"], t["wasted_gib"]) == (12.0, 4, 3, 45.0, 30.0)
+    assert (t["gpu_hours"], t["decided"], t["undecided"], t["gib"], t["wasted_gib"]) == (11.0, 5, 2, 45.0, 30.0)
 
 
 def test_a_job_outside_the_window_is_in_the_longer_window_only():
@@ -149,9 +150,31 @@ def test_a_lane_with_no_decision_has_no_per_verdict_hours():
     (("declined", "", "candidate", ""), "lost"), (("declined", "futility", "candidate", ""), "futile"),
     (("declined", "", "limit", "lane_too_small"), "lane_too_small"), (("declined", "", "limit", "underpowered"), "underpowered"),
     (("declined", "", "harness", ""), "harness"), (("declined", "", "owner", ""), "other")])
-def test_a_verdict_row_is_decided_only_when_adopted_or_lost_on_the_candidate(row, kind):
+def test_a_verdict_row_is_decided_when_adopted_lost_or_stopped_futile(row, kind):
     assert py.kind_of(*row) == kind
-    assert (kind in py.DECIDED) == (kind in ("adopted", "lost"))
+    assert (kind in py.DECIDED) == (kind in ("adopted", "lost", "futile"))
+
+
+def test_futile_counts_as_decided_and_the_other_undecided_kinds_do_not():
+    def plant(conn):
+        _measure(conn, "f", 2, "declined", event="futility")
+        _measure(conn, "f", 2, "declined", event="futility")
+        for fc in ("lane_too_small", "underpowered", "confirming"):
+            _measure(conn, "f", 1, "declined", reason="limit", failure_class=fc)
+        _measure(conn, "f", 1, "declined", reason="harness")
+        _measure(conn, "f", 1, "declined", reason="owner")
+    f = _lanes(_gather(plant))["f"]
+    assert (f["decided"], f["futile"], f["undecided"]) == (2, 2, 5)
+    assert f["verdicts"]["futile"] == 2 and f["hours_per_decided"] == 4.5
+    assert (f["measure_hours"], f["undecided_measure_hours"], f["red"]) == (9.0, 5.0, True)
+
+
+def test_a_lane_of_only_futility_stops_reads_as_decided_not_red():
+    def plant(conn):
+        _measure(conn, "g", 3, "declined", event="futility")
+    g = _lanes(_gather(plant))["g"]
+    assert (g["decided"], g["hours_per_decided"], g["undecided_share"], g["red"]) == (1, 3.0, 0.0, False)
+    assert "futile" in "\n".join(py.render(_gather(plant)))
 
 
 @pytest.mark.gauntlet("a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null", site="harness/pipeline_yield.py:_gpu:runs")
@@ -176,9 +199,9 @@ def test_the_trend_line_names_both_windows_and_the_morning_report_carries_it():
         t = py.trend(conn, NOW)
     finally:
         conn.close()
-    assert (t["now"]["hours_per_decided"], t["before"]["hours_per_decided"]) == (3.0, 6.0)
+    assert (t["now"]["hours_per_decided"], t["before"]["hours_per_decided"]) == (2.2, 6.0)
     line = py.trend_line(t)
-    assert "3.0 h per decided verdict (before 6.0)" in line and "decided / 3 undecided" in line
+    assert "2.2 h per decided verdict (before 6.0)" in line and "5 decided / 2 undecided" in line
 
 
 def test_the_morning_report_prints_the_trend_line(deploy_dir):

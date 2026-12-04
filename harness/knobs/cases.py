@@ -19,6 +19,8 @@ KNOBS = [
             "is the derived value; same-config rerun (job 0164) changed 0 of 464 (`soh floors`, #730)"),
     _k("pii_no_pii_share", ["evals/importers/pii_synth.py:NO_PII_SHARE"], [0.1, 0.2, 0.3],
        note="share of generated pii cases holding no PII, the control a redactor must leave unchanged (#610)"),
+    _k("pii_targeted_no_pii_share", ["evals/importers/pii_synth.py:TARGETED_NO_PII_SHARE"], [0.15, 0.25, 0.35],
+       note="share of the targeted pii cases holding no PII, the hard negatives the adopted incumbent marks anyway (#2222)"),
     _k("squad2_cases", ["evals/importers/squad2_check.py:N", "evals/importers/squad2_extract.py:N"], [220, 440, 880],
        note="SQuAD 2.0 cases the check and extract importers draw; unmeasured against a smaller holdout (#603)"),
     _k("squad2_check_questions", ["evals/importers/squad2_check.py:QUESTIONS"], [3, 5, 8],
@@ -67,6 +69,8 @@ NOT_GATING = {
                                             "and a draw with too few distinct answers is redrawn (#603)",
     "evals/importers/agent_synth.py:BASE": "the item index where the hard read kinds begin; items before it keep the "
                                            "draws they always had, and no source row is dropped (#2182)",
+    "evals/importers/extract_synth.py:BASE": "the item index where the label-after families begin; items before it keep "
+                                             "the draws they always had, and no source row is dropped (#2221)",
     "evals/importers/retrieval_synth.py:ATTEMPTS": "redraws of one corpus before the generator refuses; it raises, it "
                                                    "never changes a case (#2182)",
     "evals/importers/pii_synth.py:EXTENDED_FROM": "the item index where the added pools begin; it only orders the draws and "
@@ -79,6 +83,13 @@ NOT_GATING = {
     "evals/importers/agent_synth.py:MAX_STEPS": "the step cap written into each generated case's params, as the hand "
                                                 "cases set theirs; the runner scales it by agent_steps_scale (#603)",
     "evals/importers/code_synth.py:LONG_FROM": "the item index where the long pipelines begin; it only orders the draws and drops no source row (#2195) (#<issue>)",
+    "evals/importers/code_synth.py:HARD_FROM": "the item index where the 22 to 38 step pipelines begin; it only orders the draws and drops no source row (#2220)",
+    "evals/importers/pii_synth.py:TARGETED_FROM": "the item index where the targeted pools begin; it only orders the draws and drops no source row (#2222)",
+    "evals/importers/video_synth.py:MAX_AREA": "the largest clip area a generated video case asks for, so none costs more than fox-run; the draw repeats and drops no row (#2223)",
+    "evals/importers/video_synth.py:MIN_FRAMES": "h3's frame floor, read only to tell which lengths it can make; it writes no pass mark (#2223)",
+    "evals/importers/video_synth.py:MIN_SIDE": "the least side a generated video case asks for; the draw repeats and drops no row (#2223)",
+    "evals/importers/video_synth.py:SIDE_STEP": "h3's side multiple, read only to tell which sizes it can make and to draw grid sizes; it drops no row (#2223)",
+    "evals/importers/tts_synth.py:EXTENDED_FROM": "the item index where the ordinal, decimal and grouped kinds begin; it only orders the draws and every case drawn is written (#2224)",
 }
 
 NEVER_CUTS = {
@@ -90,6 +101,7 @@ NEVER_CUTS = {
     "evals/importers/ocr_synth.py:STRENGTH[smear]": "how hard one degradation is, applied to every case drawn with it; it shapes the picture and drops nothing (#1087)",
     "evals/importers/ocr_synth.py:STRENGTH[speckle]": "how hard one degradation is, applied to every case drawn with it; it shapes the picture and drops nothing (#1087)",
     "evals/importers/pii_synth.py:NO_PII_SHARE": "the mix of generated pii cases; every case drawn is written (#610)",
+    "evals/importers/pii_synth.py:TARGETED_NO_PII_SHARE": "the mix of targeted pii cases; every case drawn is written (#2222)",
     "evals/importers/tts_synth.py:MAX_WER": "the pass mark written into each case's assert; the grade it sets is the result row, and the import drops nothing (#1087)",
     "evals/decide_corpus.py:THRESHOLD": "the rater fraction that labels a policy answer true or false; every picked "
                                         "comment is written (#491)",

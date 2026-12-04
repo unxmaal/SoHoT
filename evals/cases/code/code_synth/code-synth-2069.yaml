@@ -1,0 +1,91 @@
+# SoHoT generated code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py).
+# Imported by evals/importers from generated:evals.importers.code_synth v1 seed 603@9a8082722465612b071875da7b79985eb7025c9a; re-import, do not edit.
+id: code-synth-2069
+modality: code
+prompt: 'Write a Python function `solve(s)` that takes a string and applies these steps in order, each
+  to the result of the one before:
+
+  1. Convert to lowercase.
+
+  2. Swap the case of every letter.
+
+  3. Convert to lowercase.
+
+  4. Cut the text to at most 9 characters, then pad it on the right with ''.'' up to 9 characters.
+
+  5. Shift every letter forward by 8 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  6. Replace every maximal run of digits with the number of digits in it.
+
+  7. Replace every ''e'' with ''r'' (lowercase only).
+
+  8. Collapse every run of the same character into one character.
+
+  9. Sort the characters in ascending code point order.
+
+  10. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  11. Replace every ''t'' with ''s'' (lowercase only).
+
+  12. Replace every maximal run of digits with the number of digits in it.
+
+  13. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  14. Remove every digit.
+
+  15. Sort the characters in ascending code point order.
+
+  16. Collapse every run of the same character into one character.
+
+  17. Cut the text to at most 6 characters, then pad it on the right with ''.'' up to 6 characters.
+
+  18. Replace every maximal run of digits with the number of digits in it.
+
+  19. Keep only the first occurrence of each character.
+
+  20. Cut the text to at most 7 characters, then pad it on the right with ''.'' up to 7 characters.
+
+  21. Replace runs of whitespace with a single space and strip both ends.
+
+  22. Replace every ''e'' with ''d'' (lowercase only).
+
+  23. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  24. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  25. Convert to lowercase.
+
+  26. Remove every digit.
+
+  Then: Return the longest whitespace-separated word, the first one if several tie, or '''' if there are
+  none.
+
+
+  Example: `solve(''2Ccy1azB1y0C A.'') returns ''ghijk..''`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - solve('aabbbcccc') == 'ijk....'
+  - solve('') == '.......'
+  - solve('Rotor 99') == '.bwz...'
+  - solve('Data-driven 2025') == '-bdilq.'
+  - solve('x') == '.f.....'
+  - solve('noon') == '.vw....'
+attribution:
+  dataset: SoHoT generated code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py
+  license: generated
+  source: generated:evals.importers.code_synth v1 seed 603
+  revision: 9a8082722465612b071875da7b79985eb7025c9a
+  item: '2069'
+  date: '2026-11-27'
+  transform: a seeded spec; checks are the reference's answers on seeded inputs; the example in the prompt
+    is a further input; the wrong variant must fail at least one check
+  importer: evals.importers.code_synth
+  version: '1'
+  seed: 603
+  stratum: strs-26-steps

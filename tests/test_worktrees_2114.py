@@ -77,7 +77,11 @@ def repo(tmp_path, monkeypatch):
 
 def test_only_the_merged_clean_worktree_goes(repo):
     clean = repo.add("sohot-1", "fix-1", "MERGED")
-    (clean / "scratch.log").write_text("x", encoding="utf-8")
+    (clean / ".gitignore").write_text("tmp/\n.venv/\n", encoding="utf-8")
+    git(clean, "commit", "-q", "-am", "ignore .venv")
+    repo.pr("fix-1", "MERGED", git(clean, "rev-parse", "HEAD"))
+    (clean / ".venv").mkdir()
+    (clean / ".venv" / "z").write_text("z", encoding="utf-8")
     (clean / "tmp").mkdir()
     (clean / "tmp" / "y").write_text("y", encoding="utf-8")
     dirty = repo.add("sohot-2", "fix-2", "MERGED")
@@ -92,7 +96,7 @@ def test_only_the_merged_clean_worktree_goes(repo):
     assert got["sohot-2"].action == worktrees.KEEP and "1 uncommitted change(s) to tracked files" in got["sohot-2"].why
     assert got["sohot-3"].action == worktrees.KEEP and got["sohot-3"].why == "PR #7 is open"
     text = "\n".join(worktrees.lines(list(got.values()), True))
-    assert "removed 1, kept 3" in text and "2 untracked path(s) went with it" in text
+    assert "removed 1, kept 3" in text and "2 ignored path(s) went with it" in text
     assert f"kept {dirty} [fix-2]" in text and f"kept {opened} [fix-3]: PR #7 is open" in text
     assert "fix-1" in git(repo.main, "branch", "--list", "fix-1")
 
@@ -102,17 +106,17 @@ def test_a_staged_change_is_a_tracked_change_and_untracked_alone_is_not(repo):
     (staged / "new.txt").write_text("n", encoding="utf-8")
     git(staged, "add", "new.txt")
     loose = repo.add("sohot-2", "fix-2", "MERGED")
-    (loose / "loose.txt").write_text("n", encoding="utf-8")
+    (loose / "tmp").mkdir()
+    (loose / "tmp" / "loose.txt").write_text("n", encoding="utf-8")
     got = repo.prune()
     assert staged.is_dir() and "tracked files" in got["sohot-1"].why
     assert not loose.exists() and got["sohot-2"].scratch == 1
 
 
-@pytest.mark.parametrize("state, why", [(None, "no pull request"), ("CLOSED", "PR #7 closed without merging")])
-def test_no_pr_or_an_unmerged_one_keeps_it(repo, state, why):
-    wt = repo.add("sohot-1", "fix-1", state)
+def test_no_pr_keeps_it(repo):
+    wt = repo.add("sohot-1", "fix-1", None)
     got = repo.prune()
-    assert wt.is_dir() and (got["sohot-1"].action, got["sohot-1"].why) == (worktrees.KEEP, why)
+    assert wt.is_dir() and (got["sohot-1"].action, got["sohot-1"].why) == (worktrees.KEEP, "no pull request")
 
 
 def test_an_open_pr_beside_a_merged_one_keeps_it(repo):

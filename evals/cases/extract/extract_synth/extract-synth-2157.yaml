@@ -1,0 +1,39 @@
+# SoHoT generated extract cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/extract_synth.py).
+# Imported by evals/importers from generated:evals.importers.extract_synth v1 seed 603@56d5c48246121c02c9a611252be2cb4959709e38; re-import, do not edit.
+id: extract-synth-2157
+modality: extract
+prompt: 'Answer the question from the text. Reply with only the answer, copied exactly as it appears in
+  the text, nothing else.
+
+
+  Question: How much sealant does the job call for?'
+context: 'Job 707, crew of 3, due 2026-12-21.
+
+  Materials:
+
+  - 15 m rope
+
+  - 2 kg solder
+
+  - 20 L sealant
+
+  - 20 m mesh
+
+  - 30 m conduit'
+assert:
+  equals:
+  - 20 L
+attribution:
+  dataset: SoHoT generated extract cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/extract_synth.py
+  license: generated
+  source: generated:evals.importers.extract_synth v1 seed 603
+  revision: 56d5c48246121c02c9a611252be2cb4959709e38
+  item: '2157'
+  date: '2026-12-01'
+  transform: a seeded list whose asked-for value is followed on its line by the label the question names;
+    the value alone is the only exact answer, the line copied whole is the planted wrong one
+  importer: evals.importers.extract_synth
+  version: '1'
+  seed: 603
+  family: materials

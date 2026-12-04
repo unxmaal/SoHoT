@@ -1,0 +1,93 @@
+# SoHoT generated code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py).
+# Imported by evals/importers from generated:evals.importers.code_synth v1 seed 603@9a8082722465612b071875da7b79985eb7025c9a; re-import, do not edit.
+id: code-synth-1946
+modality: code
+prompt: 'Write a Python function `transform(s)` that takes a string and applies these steps in order,
+  each to the result of the one before:
+
+  1. Keep only the first occurrence of each character.
+
+  2. Sort the characters in ascending code point order.
+
+  3. Collapse every run of the same character into one character.
+
+  4. Convert to lowercase.
+
+  5. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  6. Remove every vowel (a, e, i, o, u, either case).
+
+  7. Swap the case of every letter.
+
+  8. Convert to lowercase.
+
+  9. Swap the case of every letter.
+
+  10. Keep only the first 2 whitespace-separated words, joined by single spaces.
+
+  11. Replace runs of whitespace with a single space and strip both ends.
+
+  12. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  13. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  14. Replace runs of whitespace with a single space and strip both ends.
+
+  15. Shift every letter forward by 10 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  16. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  17. Convert to uppercase.
+
+  18. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  19. Collapse every run of the same character into one character.
+
+  20. Replace runs of whitespace with a single space and strip both ends.
+
+  21. Shift every letter forward by 7 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  22. Replace runs of whitespace with a single space and strip both ends.
+
+  23. Shift every letter forward by 6 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  24. Replace runs of whitespace with a single space and strip both ends.
+
+  25. Cut the text to at most 5 characters, then pad it on the right with ''.'' up to 5 characters.
+
+  26. Remove every vowel (a, e, i, o, u, either case).
+
+  Then: Return how many characters it has.
+
+
+  Example: `transform(''x,y 2y ca'') returns 4`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - transform('eeeee fff') == 5
+  - transform('aabbbcccc') == 5
+  - transform('mississippi river') == 4
+  - transform('Zebra 42 crossing 7') == 5
+  - transform('tab\tseparated  words') == 3
+  - transform('banana bandana') == 4
+attribution:
+  dataset: SoHoT generated code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py
+  license: generated
+  source: generated:evals.importers.code_synth v1 seed 603
+  revision: 9a8082722465612b071875da7b79985eb7025c9a
+  item: '1946'
+  date: '2026-11-27'
+  transform: a seeded spec; checks are the reference's answers on seeded inputs; the example in the prompt
+    is a further input; the wrong variant must fail at least one check
+  importer: evals.importers.code_synth
+  version: '1'
+  seed: 603
+  stratum: strs-26-steps

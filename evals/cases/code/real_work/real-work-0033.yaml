@@ -1,0 +1,67 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0033
+modality: code
+prompt: 'Write a Python function `pipeline_overview(text)` that summarizes a CI log: `[step <n>] <name>
+  ... <ok|FAILED|skipped> <seconds>s`. Return `{"total_s": sum of all seconds rounded to 1 decimal, "slowest":
+  name of the step with most seconds (None for no steps), "failed": name of the first FAILED step or None}`.
+
+
+  Example input:
+
+
+  ```
+
+  [step 1] checkout ... ok 67.9s
+
+  [step 2] lint ... FAILED 84.6s
+
+  [step 3] package ... skipped 0.0s
+
+  [step 4] build ... skipped 0.0s
+
+  [step 5] upload ... skipped 0.0s
+
+  [step 6] install ... skipped 0.0s
+
+  ```
+
+
+  For that input it returns `{''total_s'': 152.5, ''slowest'': ''lint'', ''failed'': ''lint''}`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - 'pipeline_overview('''') == {''total_s'': 0.0, ''slowest'': None, ''failed'': None}'
+  - 'pipeline_overview(''[step 1] checkout ... ok 69.1s\n[step 2] lint ... ok 41.8s\n[step 3] unit ...
+    ok 26.4s\n[step 4] package ... ok 26.1s\n'') == {''total_s'': 163.4, ''slowest'': ''checkout'', ''failed'':
+    None}'
+  - 'pipeline_overview(''[step 1] package ... ok 77.8s\n[step 2] unit ... FAILED 24.5s\n[step 3] build
+    ... skipped 0.0s\n[step 4] checkout ... skipped 0.0s\n[step 5] install ... skipped 0.0s\n[step 6]
+    lint ... skipped 0.0s\n[step 7] upload ... skipped 0.0s\n'') == {''total_s'': 102.3, ''slowest'':
+    ''package'', ''failed'': ''unit''}'
+  - 'pipeline_overview(''[step 1] package ... FAILED 15.3s\n[step 2] upload ... skipped 0.0s\n[step 3]
+    lint ... skipped 0.0s\n[step 4] unit ... skipped 0.0s\n[step 5] install ... skipped 0.0s\n[step 6]
+    checkout ... skipped 0.0s\n[step 7] build ... skipped 0.0s\n'') == {''total_s'': 15.3, ''slowest'':
+    ''package'', ''failed'': ''package''}'
+  - 'pipeline_overview(''[step 1] build ... FAILED 45.9s\n[step 2] upload ... skipped 0.0s\n[step 3] install
+    ... skipped 0.0s\n[step 4] package ... skipped 0.0s\n[step 5] checkout ... skipped 0.0s\n[step 6]
+    unit ... skipped 0.0s\n[step 7] lint ... skipped 0.0s\n'') == {''total_s'': 45.9, ''slowest'': ''build'',
+    ''failed'': ''build''}'
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '33'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: log-steps
+  shape: log
+  origin: synthetic

@@ -1,0 +1,83 @@
+# SoHoT real-work-shaped code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py).
+# Imported by evals/importers from generated:evals.importers.real_work v1 seed 2289@df6482fe7111c4c01cb557896c9157f105ee1236; re-import, do not edit.
+id: real-work-0093
+modality: code
+prompt: 'Write a Python function `summarize_tests(text)` that summarizes a test run: one line per test,
+  `<test id> <RESULT>` where RESULT is PASSED, FAILED, SKIPPED or ERROR (test ids contain `::`); other
+  lines are noise. Return `{"passed": n, "failed": [ids sorted], "error": [ids sorted], "skipped": n}`.
+
+
+  Example input:
+
+
+  ```
+
+  tests/test_cache.py::test_merge_0 PASSED
+
+  tests/test_store.py::test_load_1 PASSED
+
+  tests/test_parser.py::test_load_2 ERROR
+
+  tests/test_report.py::test_save_3 SKIPPED
+
+  collected 6 items
+
+  tests/test_parser.py::test_load_4 PASSED
+
+  tests/test_config.py::test_retry_5 ERROR
+
+  ==== 0 failed, 3 passed in 31.1s ====
+
+  ```
+
+
+  For that input it returns `{''passed'': 3, ''failed'': [], ''error'': [''tests/test_config.py::test_retry_5'',
+  ''tests/test_parser.py::test_load_2''], ''skipped'': 1}`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - 'summarize_tests(''collected 0 items\n==== 0 failed, 0 passed in 52.0s ====\n'') == {''passed'': 0,
+    ''failed'': [], ''error'': [], ''skipped'': 0}'
+  - 'summarize_tests(''tests/test_config.py::test_merge_0 PASSED\ntests/test_parser.py::test_parse_1 FAILED\ncollected
+    4 items\ntests/test_cache.py::test_merge_2 SKIPPED\ntests/test_report.py::test_flush_3 ERROR\n====
+    1 failed, 1 passed in 47.0s ====\n'') == {''passed'': 1, ''failed'': [''tests/test_parser.py::test_parse_1''],
+    ''error'': [''tests/test_report.py::test_flush_3''], ''skipped'': 1}'
+  - 'summarize_tests(''tests/test_config.py::test_retry_0 PASSED\ntests/test_config.py::test_load_1 FAILED\ntests/test_config.py::test_save_2
+    PASSED\ncollected 7 items\ntests/test_store.py::test_parse_3 PASSED\ntests/test_parser.py::test_save_4
+    ERROR\ntests/test_config.py::test_load_5 SKIPPED\ntests/test_store.py::test_merge_6 ERROR\n==== 1
+    failed, 3 passed in 4.7s ====\n'') == {''passed'': 3, ''failed'': [''tests/test_config.py::test_load_1''],
+    ''error'': [''tests/test_parser.py::test_save_4'', ''tests/test_store.py::test_merge_6''], ''skipped'':
+    1}'
+  - 'summarize_tests(''tests/test_cache.py::test_load_0 SKIPPED\ntests/test_report.py::test_flush_1 PASSED\ntests/test_cache.py::test_parse_2
+    FAILED\ntests/test_queue.py::test_save_3 PASSED\ntests/test_cache.py::test_merge_4 PASSED\ntests/test_queue.py::test_flush_5
+    ERROR\ntests/test_queue.py::test_merge_6 PASSED\ncollected 10 items\ntests/test_store.py::test_parse_7
+    FAILED\ntests/test_config.py::test_merge_8 PASSED\ntests/test_parser.py::test_merge_9 PASSED\n====
+    2 failed, 6 passed in 11.1s ====\n'') == {''passed'': 6, ''failed'': [''tests/test_cache.py::test_parse_2'',
+    ''tests/test_store.py::test_parse_7''], ''error'': [''tests/test_queue.py::test_flush_5''], ''skipped'':
+    1}'
+  - 'summarize_tests(''tests/test_report.py::test_load_0 FAILED\ntests/test_config.py::test_retry_1 FAILED\ntests/test_config.py::test_load_2
+    PASSED\ntests/test_parser.py::test_save_3 PASSED\ntests/test_report.py::test_parse_4 SKIPPED\ntests/test_config.py::test_load_5
+    ERROR\ntests/test_cache.py::test_load_6 PASSED\ntests/test_store.py::test_retry_7 PASSED\ncollected
+    13 items\ntests/test_report.py::test_load_8 PASSED\ntests/test_cache.py::test_parse_9 FAILED\ntests/test_config.py::test_flush_10
+    PASSED\ntests/test_report.py::test_save_11 PASSED\ntests/test_config.py::test_merge_12 ERROR\n====
+    3 failed, 7 passed in 40.3s ====\n'') == {''passed'': 7, ''failed'': [''tests/test_cache.py::test_parse_9'',
+    ''tests/test_config.py::test_retry_1'', ''tests/test_report.py::test_load_0''], ''error'': [''tests/test_config.py::test_load_5'',
+    ''tests/test_config.py::test_merge_12''], ''skipped'': 1}'
+attribution:
+  dataset: SoHoT real-work-shaped code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/real_work.py
+  license: generated
+  source: generated:evals.importers.real_work v1 seed 2289
+  revision: df6482fe7111c4c01cb557896c9157f105ee1236
+  item: '93'
+  date: '2026-12-02'
+  transform: a seeded synthetic task in the shape of a Claude Code subtask; checks are the reference's
+    own results on seeded inputs; the known-wrong answer must fail at least one check
+  importer: evals.importers.real_work
+  version: '1'
+  seed: 2289
+  stratum: log-pytest
+  shape: log
+  origin: synthetic

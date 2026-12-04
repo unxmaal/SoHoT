@@ -1,0 +1,104 @@
+# SoHoT generated code cases, generated (https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py).
+# Imported by evals/importers from generated:evals.importers.code_synth v1 seed 603@9a8082722465612b071875da7b79985eb7025c9a; re-import, do not edit.
+id: code-synth-2390
+modality: code
+prompt: 'Write a Python function `reduce_data(s)` that takes a string and applies these steps in order,
+  each to the result of the one before:
+
+  1. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  2. Swap the case of every letter.
+
+  3. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  4. Swap the case of every letter.
+
+  5. Keep only the first occurrence of each character.
+
+  6. Collapse every run of the same character into one character.
+
+  7. Replace runs of whitespace with a single space and strip both ends.
+
+  8. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  9. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  10. Replace runs of whitespace with a single space and strip both ends.
+
+  11. Remove every vowel (a, e, i, o, u, either case).
+
+  12. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  13. Sort the characters in ascending code point order.
+
+  14. Keep only the first occurrence of each character.
+
+  15. Shift every letter forward by 1 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  16. Swap the case of every letter.
+
+  17. Keep only the first 2 whitespace-separated words, joined by single spaces.
+
+  18. Replace every ''b'' with ''i'' (lowercase only).
+
+  19. Replace runs of whitespace with a single space and strip both ends.
+
+  20. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  21. Cut the text to at most 8 characters, then pad it on the right with ''.'' up to 8 characters.
+
+  22. Run-length encode: every run of one character becomes its length then the character (so ''aaab''
+  becomes ''3a1b'').
+
+  23. Keep only the first occurrence of each character.
+
+  24. Capitalize every whitespace-separated word (first letter upper case, the rest lower case), joining
+  the words with single spaces.
+
+  25. Convert to uppercase.
+
+  26. Shift every letter forward by 5 places in the alphabet, wrapping from z to a and keeping its case;
+  other characters are unchanged.
+
+  27. Convert to lowercase.
+
+  28. Keep only the first 2 whitespace-separated words, joined by single spaces.
+
+  29. Reverse the order of the whitespace-separated words and join them with single spaces.
+
+  30. Reverse the characters of every whitespace-separated word, joining the words with single spaces.
+
+  Then: Return the resulting string.
+
+
+  Example: `reduce_data(''0 A2CB2BCzz,.yy'') returns ''20.,1''`.
+
+
+  Return only the code.'
+assert:
+  checks:
+  - reduce_data('  jumps   over the  lazy dog ') == 'nmj13'
+  - reduce_data('Rotor 99') == 'zx913'
+  - reduce_data('aabbbcccc') == '.2ih13'
+  - reduce_data('') == '.8'
+  - reduce_data('zz yy xx') == 'fed13'
+  - reduce_data('queue QUEUE') == '.4w13'
+attribution:
+  dataset: SoHoT generated code cases
+  url: https://github.com/unxmaal/SoHoT/blob/main/evals/importers/code_synth.py
+  license: generated
+  source: generated:evals.importers.code_synth v1 seed 603
+  revision: 9a8082722465612b071875da7b79985eb7025c9a
+  item: '2390'
+  date: '2026-11-27'
+  transform: a seeded spec; checks are the reference's answers on seeded inputs; the example in the prompt
+    is a further input; the wrong variant must fail at least one check
+  importer: evals.importers.code_synth
+  version: '1'
+  seed: 603
+  stratum: strs-30-steps

@@ -1,4 +1,4 @@
-"""Agent worktrees whose branch's pull request merged, with no change to tracked files, removed (#2114)."""
+"""Agent worktrees whose pull request merged or closed, holding no change, no unpushed commit and no untracked file outside tmp/, removed (#2114, #2266)."""
 from __future__ import annotations
 
 import json
@@ -32,6 +32,7 @@ class Tree:
     why: str = ""
     pr: int | None = None
     scratch: int = 0
+    state: str = "merged"
 
 
 def checkout() -> Path:
@@ -77,6 +78,21 @@ def _tracked(path: Path) -> int:
     return len(_ask([*STATUS, "--untracked-files=no"], path).splitlines())
 
 
+def _dirty(path: Path) -> str:
+    """Why path's files keep it: a change to a tracked file, or an untracked one outside tmp/; or ''."""
+    changed = _tracked(path)
+    if changed:
+        return f"{changed} uncommitted change(s) to tracked files"
+    rows = [r[3:].strip('"') for r in _ask(STATUS, path).splitlines() if r.startswith("?? ")]
+    loose = [r for r in rows if not r.startswith("tmp/")]
+    return f"{len(loose)} untracked path(s) outside tmp/: {loose[0]}" if loose else ""
+
+
+def _pushed(t: Tree) -> bool:
+    """Is every commit of t's HEAD on some remote branch."""
+    return not _ask(["git", "rev-list", "-n1", "HEAD", "--not", "--remotes"], t.path).strip()
+
+
 def _local(t: Tree, roots: list[Path]) -> str:
     """Why t stays before any pull request is read, or ''."""
     if t.main:
@@ -89,12 +105,11 @@ def _local(t: Tree, roots: list[Path]) -> str:
         return "locked"
     if not t.path.is_dir():
         return "its folder is gone; `git worktree prune` clears the entry"
-    changed = _tracked(t.path)
-    return f"{changed} uncommitted change(s) to tracked files" if changed else ""
+    return _dirty(t.path)
 
 
 def _pull(t: Tree, repo: Path) -> str:
-    """Why t's pull requests keep it, or '' with t.pr the merged one its HEAD is a commit of or was committed before."""
+    """Why t's pull requests keep it, or '' with t.pr the merged or closed one that holds its HEAD, or that a merge came after."""
     prs = json.loads(_ask([GH, "pr", "list", "--head", t.branch, "--state", "all", "-L", str(PRS_READ), "--json",
                            "number,state,headRefOid,mergedAt,commits"], repo))
     if not prs:
@@ -103,13 +118,22 @@ def _pull(t: Tree, repo: Path) -> str:
         if p["state"] == "OPEN":
             return f"PR #{p['number']} is open"
     merged = [p for p in prs if p["state"] == "MERGED"]
-    if not merged:
-        return f"PR #{prs[0]['number']} closed without merging"
     for p in merged:
-        if t.head in {p.get("headRefOid"), *(c.get("oid") for c in p.get("commits") or [])} or _before(t, p):
-            t.pr = p["number"]
+        if t.head in _oids(p) or _before(t, p):
+            t.pr, t.state = p["number"], "merged"
             return ""
-    return f"HEAD {t.head[:12]} was committed after PR #{merged[0]['number']} merged and is not one of its commits"
+    closed = [p for p in prs if p["state"] == "CLOSED"]
+    for p in closed:
+        if t.head in _oids(p) or _pushed(t):
+            t.pr, t.state = p["number"], "closed"
+            return ""
+    if merged:
+        return f"HEAD {t.head[:12]} was committed after PR #{merged[0]['number']} merged and is not one of its commits"
+    return f"unpushed commits: HEAD {t.head[:12]} is on no remote branch and is not a commit of closed PR #{closed[0]['number']}"
+
+
+def _oids(pr: dict) -> set:
+    return {pr.get("headRefOid"), *(c.get("oid") for c in pr.get("commits") or [])}
 
 
 def _before(t: Tree, pr: dict) -> bool:
@@ -148,7 +172,7 @@ def survey(repo: Path | None = None, roots: list[Path] | None = None, holding=No
             except StepError as exc:
                 t.why = f"not read: {exc}"
                 continue
-            t.action, t.why = REMOVE, f"PR #{t.pr} merged"
+            t.action, t.why = REMOVE, f"PR #{t.pr} {t.state}"
     return trees
 
 
@@ -157,9 +181,9 @@ def prune(repo: Path | None = None, roots: list[Path] | None = None, holding=Non
     trees = survey(repo, roots, holding)
     for t in _deepest([t for t in trees if t.action == REMOVE]):
         try:
-            changed = _tracked(t.path)
+            changed = _dirty(t.path)
             if changed:
-                raise StepError(f"{changed} uncommitted change(s) to tracked files since it was read")
+                raise StepError(f"{changed} since it was read")
             _ask(["git", "worktree", "remove", "--force", str(t.path)], trees[0].path)
         except StepError as exc:
             t.action, t.why = KEEP, f"not removed: {exc}"
@@ -173,7 +197,7 @@ def lines(trees: list[Tree], pruned: bool) -> list[str]:
     out = [f"  agent worktrees: {gone} {n}, {kept} {len(trees) - n}"]
     for t in trees:
         verb = gone if t.action == REMOVE else "kept"
-        scratch = f"; {t.scratch} untracked path(s) {'went' if pruned else 'go'} with it" if t.scratch else ""
+        scratch = f"; {t.scratch} ignored path(s) {'went' if pruned else 'go'} with it" if t.scratch else ""
         out.append(f"    {verb} {t.path} [{t.branch or 'detached'}]: {t.why}{scratch if t.action == REMOVE else ''}")
     return out
 
