@@ -199,7 +199,9 @@ def testable_in(lane) -> tuple[str, ...]:
     got = canonical(lane)
     if not got:
         return ()
-    return TEXT_SERVED if got in TEXT_SERVED else (got,)
+    if got in TEXT_SERVED:
+        return (*TEXT_SERVED, *(("claims",) if got == "extract" else ()))
+    return (got, "claims") if got == "decide" else (got,)
 
 
 def serves(candidate_lane, target_lane) -> bool:
@@ -212,10 +214,14 @@ def serves(candidate_lane, target_lane) -> bool:
 WORK = ("extract", "claims", "decide", "code")
 
 
+#: Every lane an unscoped measure plans a survivor in beyond its filed one, the work lanes first. #2233.
+ALSO = (*WORK, "agent", "web", "svg")
+
+
 def also_in(lane) -> tuple[str, ...]:
-    """The other work lanes a candidate filed under work lane `lane` is measured in too. #2033."""
+    """The other lanes a candidate filed under work lane `lane` is measured in too; a dedicated svg or web model is not one. #2033, #2233."""
     got = canonical(lane)
-    return tuple(w for w in WORK if w != got and serves(got, w)) if got in WORK else ()
+    return tuple(w for w in ALSO if w != got and serves(got, w)) if got in WORK else ()
 
 
 #: Not lanes: where a technique goes when it names a text model or a serving system but no lane's task. #631.

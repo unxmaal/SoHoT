@@ -311,6 +311,12 @@ def shut(conn, wanted, now: float | None = None) -> dict[str, Gate]:
     return out
 
 
+def open_in(lane, closed) -> str:
+    """The first lane `lane`'s candidates are testable in, bar the repo gate's, not in `closed`; "" with none. #2233."""
+    from harness import lanes, repo_gate
+    return next((w for w in lanes.testable_in(lane) if w != repo_gate.GATE and w not in closed), "")
+
+
 def keep(conn, rows: list[dict], lane_of=None, now: float | None = None, say=None) -> tuple[list[dict], dict[str, Gate]]:
     """`rows` less those in a closed lane, and the gates that closed them; each cut is a recorded limit."""
     from harness import cuts, lanes
