@@ -29,9 +29,10 @@ KIND_OUTAGE = {"deploy": "deploys", "gateway-degraded": "gateway", "queue-stale"
                "disk-pause": "disk full, work paused", "disk-held": "disk full, work paused"}
 #: `service` alerts: the monit check or caller named in MONIT_SERVICE.
 SERVICE_OUTAGE = {"service_gateway": "gateway", "service_mlx": "gateway", "gateway-switch": "gateway",
-                  "screen": "discovery", "status_page": "status page"}
+                  "screen": "discovery", "status_page": "status page", "mcp_server": "MCP server"}
 #: needs-you condition keys, exact or by prefix.
 NEEDS_YOU_OUTAGE = {"deploy-failing": "deploys", "deploy-blocked": "deploys", "deploy-main-red": "deploys",
+                    "deploy-not-serving": "deploys",
                     "gate-stranded": "deploys", "gateway-degraded": "gateway", "lane-cannot-generate": "gateway",
                     "service-service_gateway": "gateway", "service-service_mlx": "gateway", "store-down": "store",
                     "monit-down": "monitoring", "discovery-stalled": "discovery",
@@ -194,6 +195,39 @@ def merged(monit: list[dict], rows: list[dict]) -> list[dict]:
         else:
             twin["description"] = r.get("description") or twin["description"]
     return sorted(out, key=lambda e: e["at"])
+
+
+UNSERVED = NEEDS_YOU_PREFIX + "deploy-not-serving"
+
+
+def unserved_events(commits: list[dict], deploys: list[dict], start: float) -> list[dict]:
+    """Alert-log shaped events for the stretches main's tip was ahead of every serving release: `commits` are main's
+    first-parent {sha, at} oldest first, `deploys` the {id, sha, at} that ended deployed. The history holds no gate results, so
+    a tip that never passed counts too. #2313."""
+    index = {c["sha"]: i for i, c in enumerate(commits)}
+    out, open_ = [], False
+    steps = sorted([(c["at"], 0, i, c) for i, c in enumerate(commits)] + [(d["at"], 1, index.get(d["sha"], -1), d) for d in deploys],
+                   key=lambda s: (s[0], s[1]))
+    tip, serving = -1, None
+    for at, is_deploy, i, row in steps:
+        if is_deploy:
+            if i >= 0:
+                serving = max(serving if serving is not None else -1, i)
+            if serving is not None and serving >= tip and open_:
+                out.append({"at": at, "kind": "recovered", "service": UNSERVED, "description": "served"})
+                open_ = False
+            continue
+        tip = i
+        if serving is not None and serving >= tip:
+            continue
+        shown = next((d for d in reversed(deploys) if d["at"] <= at), None)
+        out.append({"at": at, "kind": NEEDS_YOU, "service": UNSERVED,
+                    "description": f"{row['sha'][:12]} merged {time.strftime('%m-%d %H:%M', time.gmtime(at))} UTC, "
+                                   f"{'release ' + str(shown['id']) if shown else 'no release'} still serving"})
+        open_ = True
+    before = [e for e in out if e["at"] < start]
+    carried = [{**before[-1], "at": start}] if before and before[-1]["kind"] != "recovered" else []
+    return carried + [e for e in out if e["at"] >= start]
 
 
 def replay(events: list[dict], start: float, until: float, *, step: float = 300.0, lead_s: float = 300.0,

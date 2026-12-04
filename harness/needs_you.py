@@ -6,7 +6,7 @@ import re
 import time
 from pathlib import Path
 
-from harness import atomic_file, cuts, monitor
+from harness import alert_policy, atomic_file, cuts, monitor
 
 #: Seconds a failed job stays in the band, unless a later job of its title has run since.
 FAILED_WINDOW_S = 86400.0
@@ -122,6 +122,14 @@ def read_tip() -> dict:
     """The mark deploy.poll leaves while main's newest commit has no passing local-gate or CI result. #2310."""
     from harness import deploy
     return {"mark": deploy.tip_mark()}
+
+
+def read_unserved(conn) -> dict:
+    """Main's tip when it has passed the gate and no release serves it, from when main moved. #2313."""
+    from harness import deploy
+    if conn is None:
+        return {"mark": None, "why": "store down: deploys not read"}
+    return {"mark": deploy.unserved_mark(conn)}
 
 
 def read_deploying(now: float, queue: dict | None = None) -> dict:
@@ -390,6 +398,12 @@ def _deploy(r: dict) -> list[dict]:
         out.append(cond("deploy-main-red", "Main's newest commit has no passing local-gate result",
                         f"{tip['sha'][:12]}: {tip['why']}", since=tip["since"], source="tip", fix=now_btn,
                         none="" if now_btn else "it clears when a main commit passes the gate and deploys"))
+    unserved = ((r.get("stops") or {}).get("unserved") or {}).get("mark")
+    if unserved and now - float(unserved["since"]) >= alert_policy.HOLD_S:
+        out.append(cond("deploy-not-serving", "Main's newest commit passed the gate but no release serves it",
+                        f"{unserved['sha'][:12]} merged {_age(unserved['since'], now)} ago", since=unserved["since"],
+                        source="unserved", fix=now_btn,
+                        none="" if now_btn else "it clears when a deploy of that commit finishes"))
     w = d.get("wait")
     if w and w.get("why") and w["waited"] >= contention.DEPLOY_ALERT_S:
         pause = [("queue_resume", "")] if w.get("pause") else []

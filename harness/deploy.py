@@ -167,6 +167,39 @@ def _tip_mark_set(sha: str, why: str, now: float) -> None:
     _tip_red().write_text(json.dumps({"sha": sha, "why": why[:400], "since": old["since"] if old else now}), encoding="utf-8")
 
 
+def served_records(home=None) -> list[dict]:
+    """{id, sha, at} of each deploy record that ended deployed, oldest first; reads the record files only. #2313."""
+    import json
+    out = []
+    for path in (Path(home or paths.home()) / "deploys").glob("*.json"):
+        try:
+            rec = json.loads(path.read_text(encoding="utf-8"))
+            if rec.get("outcome") == DEPLOYED and rec.get("sha"):
+                out.append({"id": int(rec.get("id") or path.stem), "sha": str(rec["sha"]), "at": float(rec["finished_at"])})
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return sorted(out, key=lambda d: d["at"])
+
+
+def main_history(src, since: float) -> list[dict]:
+    """{sha, at} of main's first-parent commits merged since `since`, oldest first, from the checkout's origin/main. #2313."""
+    got = _git(src, "log", "--first-parent", "--reverse", f"--since={int(since)}", "--format=%H %ct", "origin/main")
+    return [{"sha": ln.split()[0], "at": float(ln.split()[1])} for ln in got.splitlines() if ln.strip()]
+
+
+def unserved_mark(conn, src=None) -> dict | None:
+    """{sha, since}: main's tip passed the gate (no tip_mark), yet no release serves it; `since` is when main moved. #2313."""
+    src = Path(src) if src is not None else paths.deploy_checkout()
+    if src is None or not (src / ".git").exists() or paused() or tip_mark() is not None:
+        return None
+    try:
+        tip = _git(src, "rev-parse", "origin/main")
+        moved = float(_git(src, "show", "-s", "--format=%ct", tip))
+        return None if serves(conn, tip) else {"sha": tip, "since": moved}
+    except (DeployError, ValueError):
+        return None
+
+
 def _wait_alerted() -> Path:
     return wq.root() / "deploy-wait-alerted"
 

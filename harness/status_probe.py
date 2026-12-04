@@ -1,6 +1,7 @@
-"""monit's status page check: exit 1 when /status.json does not answer within STATUS_PROBE_S. #2310."""
+"""monit's probes of the MCP port: exit 1 when /status.json (or, with `mcp`, an MCP initialize) does not answer within STATUS_PROBE_S. #2310, #2313."""
 from __future__ import annotations
 
+import json
 import os
 import sys
 import urllib.error
@@ -28,9 +29,38 @@ def probe(opener=None, environ=None) -> str:
     return "" if code == 200 else f"the status page answered HTTP {code}"
 
 
-def main() -> int:
-    said = probe()
-    print(said or "the status page answers")
+INITIALIZE = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
+              "params": {"protocolVersion": "2025-03-26", "capabilities": {}, "clientInfo": {"name": "monit-probe", "version": "1"}}}
+
+
+def mcp_url(environ=None) -> str:
+    return url(environ).removesuffix("/status.json") + "/mcp"
+
+
+def mcp_probe(opener=None, environ=None) -> str:
+    """'' when an MCP initialize on the server's port answers a result in time, else what went wrong. #2313."""
+    req = urllib.request.Request(mcp_url(environ), data=json.dumps(INITIALIZE).encode(), method="POST",
+                                 headers={"content-type": "application/json", "accept": "application/json, text/event-stream"})
+    try:
+        with (opener or urllib.request.urlopen)(req, timeout=STATUS_PROBE_S) as got:
+            code, body = getattr(got, "status", 200), got.read(65536).decode("utf-8", "replace")
+    except urllib.error.HTTPError as exc:
+        return f"the MCP server answered HTTP {exc.code}"
+    except (OSError, ValueError) as exc:
+        return f"the MCP server did not answer an initialize within {STATUS_PROBE_S:g} s: {exc}"
+    if code != 200:
+        return f"the MCP server answered HTTP {code}"
+    return "" if "serverInfo" in body else "the MCP server answered an initialize without a result"
+
+
+def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["mcp"]:
+        said = mcp_probe()
+        print(said or "the MCP server answers an initialize")
+    else:
+        said = probe()
+        print(said or "the status page answers")
     return 1 if said else 0
 
 
