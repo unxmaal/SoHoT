@@ -1,36 +1,6 @@
 {
  "candidates": [
   {
-   "candidate": "akhilaaa3/Jev-Omni",
-   "decided_at": "2026-11-26T23:09:28Z",
-   "detail": "the screen exited -30",
-   "exam": null,
-   "outcome": "broken",
-   "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "candidate",
-   "receipt_key": "akhilaaa3/Jev-Omni",
-   "run_id": null,
-   "serves": false,
-   "status": "rejected",
-   "tier": "screen",
-   "until": ""
-  },
-  {
-   "candidate": "akhilaaa3/Jev-Omni,temperature=0",
-   "decided_at": "2026-11-26T23:09:28Z",
-   "detail": "the screen exited -30",
-   "exam": null,
-   "outcome": "broken",
-   "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "candidate",
-   "receipt_key": "akhilaaa3/Jev-Omni",
-   "run_id": null,
-   "serves": false,
-   "status": "rejected",
-   "tier": "screen",
-   "until": ""
-  },
-  {
    "candidate": "bespokelabs/Bespoke-Nimble-9B",
    "decided_at": "2026-11-22T07:38:49Z",
    "detail": "decide: lane too small, needs 153 holdout cases: 132 cannot show +0.10 per cell at power 0.8 at any repeat up to 16, so about 70 more decide cases are needed before a null says anything about nimble/B",
@@ -79,46 +49,6 @@
    "status": "rejected",
    "tier": "screen",
    "until": "version:mlx-lm>0.32.0"
-  },
-  {
-   "candidate": "decider:StrandsAgents/strands-decider-2B-hobson-v21",
-   "decided_at": "2026-11-26T23:14:34Z",
-   "detail": "the screen exited -30",
-   "exam": {
-    "about": "2B params",
-    "candidate": "decider/strands-decider-2B-hobson-v21",
-    "cases": 36,
-    "first_s": 14.977,
-    "median_s": 2.534,
-    "metrics": {
-     "calibrated": 1.0,
-     "decide_accuracy": 0.7143,
-     "decide_brier": 0.3911,
-     "decide_ece": 0.0872
-    },
-    "model": "decider/strands-decider-2B-hobson-v21",
-    "not_run": "",
-    "pass_rate": 0.25,
-    "passed": 9,
-    "peak_gb": 5.78,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-10-07T14:28:10Z",
-    "served_as": "",
-    "source": "",
-    "total": 36,
-    "ttft_median_s": null,
-    "ttft_p95_s": null
-   },
-   "outcome": "broken",
-   "proposal": "StrandsAgents/strands-decider-2B-hobson-v21",
-   "reason": "candidate",
-   "receipt_key": "decider/strands-decider-2B-hobson-v21",
-   "run_id": null,
-   "serves": false,
-   "status": "rejected",
-   "tier": "screen",
-   "until": ""
   },
   {
    "candidate": "ggml-org/Laya-GGUF",
@@ -350,6 +280,36 @@
    "until": ""
   },
   {
+   "candidate": "akhilaaa3/Jev-Omni",
+   "decided_at": "2026-12-03T23:32:00Z",
+   "detail": "not screened: needs 23.1 GB but only 8.4 GB is safely available (26.3 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "akhilaaa3/Jev-Omni",
+   "reason": "memory",
+   "receipt_key": "akhilaaa3/Jev-Omni",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "screen",
+   "until": "room_gb:>23.1"
+  },
+  {
+   "candidate": "akhilaaa3/Jev-Omni,temperature=0",
+   "decided_at": "2026-12-03T23:32:00Z",
+   "detail": "not screened: needs 23.1 GB but only 8.4 GB is safely available (26.3 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "akhilaaa3/Jev-Omni",
+   "reason": "memory",
+   "receipt_key": "akhilaaa3/Jev-Omni",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "screen",
+   "until": "room_gb:>23.1"
+  },
+  {
    "candidate": "apus-ailab/APUS-OpenJev-v1-4B-GGUF",
    "decided_at": "",
    "detail": "",
@@ -417,6 +377,46 @@
    "serves": false,
    "status": "pending",
    "tier": "",
+   "until": ""
+  },
+  {
+   "candidate": "decider:StrandsAgents/strands-decider-2B-hobson-v21",
+   "decided_at": "2026-12-03T23:20:07Z",
+   "detail": "retest 3/3: broken at screen",
+   "exam": {
+    "about": "2B params",
+    "candidate": "decider/strands-decider-2B-hobson-v21",
+    "cases": 36,
+    "first_s": 14.977,
+    "median_s": 2.534,
+    "metrics": {
+     "calibrated": 1.0,
+     "decide_accuracy": 0.7143,
+     "decide_brier": 0.3911,
+     "decide_ece": 0.0872
+    },
+    "model": "decider/strands-decider-2B-hobson-v21",
+    "not_run": "",
+    "pass_rate": 0.25,
+    "passed": 9,
+    "peak_gb": 5.78,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-10-07T14:28:10Z",
+    "served_as": "",
+    "source": "",
+    "total": 36,
+    "ttft_median_s": null,
+    "ttft_p95_s": null
+   },
+   "outcome": "queued",
+   "proposal": "StrandsAgents/strands-decider-2B-hobson-v21",
+   "reason": "reopened",
+   "receipt_key": "decider/strands-decider-2B-hobson-v21",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "inspect",
    "until": ""
   },
   {
@@ -778,7 +778,7 @@
    "until": ""
   }
  ],
- "cursor": 1795860587930999,
+ "cursor": 1796340720171008,
  "events": [
   {
    "at": "2026-09-22T13:14:31Z",
@@ -1844,6 +1844,21 @@
    "reason": "candidate",
    "run_id": 1540,
    "tier": "adopt"
+  },
+  {
+   "at": "2026-12-03T23:32:00Z",
+   "candidate": "akhilaaa3/Jev-Omni",
+   "chosen": null,
+   "detail": "not screened: needs 23.1 GB but only 8.4 GB is safely available (26.3 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "how": "",
+   "id": 1796340720171008,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -2617,7 +2632,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-12-01T21:01:08Z",
+ "generated_at": "2026-12-04T03:03:25Z",
  "knobs": [],
  "lane": {
   "cases": 721,
