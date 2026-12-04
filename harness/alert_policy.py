@@ -240,8 +240,9 @@ def replay(events: list[dict], start: float, until: float, *, step: float = 300.
     """Run `events` through the policy as the needs-you pass would, one pass per `step`; the posts, and what is open at the end."""
     state, posts, live = {OPEN: {}, DIGEST: [], SENT: ""}, [], {}
     todo = [e for e in events if start <= e["at"] <= until]
-    count, t = len(todo), (todo[0]["at"] if todo else until)
-    while t <= until + step:
+    count, first = len(todo), (todo[0]["at"] if todo else until)
+    for n in range(int((until + step - first) // step) + 1):
+        t = first + n * step
         while todo and todo[0]["at"] <= t:
             e = todo.pop(0)
             if e["kind"] == recovered:
@@ -252,6 +253,5 @@ def replay(events: list[dict], start: float, until: float, *, step: float = 300.
                 live[e["service"]] = e
                 begin(state, e, e["at"] - (lead_s if e["kind"] in ("service", "store") else 0))
         posts += [(t, p) for p in tick(state, list(live.values()), t)]
-        t += step
     return {"events": count, "posts": [p for p in posts if p[0] >= start], "open": {s: o["what"] for s, o in state[OPEN].items()},
             "still_held": {s: o["what"] for s, o in state[OPEN].items() if not o.get("posted")}}
