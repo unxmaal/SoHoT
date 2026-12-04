@@ -68,7 +68,7 @@ def test_the_denominator_counts_only_what_a_screen_could_answer(monkeypatch, cap
             {"name": "org/b-style-LoRA", "lane": "image", "description": "",
              "times": 1}]
     monkeypatch.setattr("harness.memory_store.judgeable",
-                        lambda conn, limit=50, limit_knob="": rows)
+                        lambda conn, limit=50, limit_knob="", scored=False: rows)
     monkeypatch.setattr("harness.memory_store.connect", lambda *a, **k: _Store(rows))
     monkeypatch.setattr("harness.memory_store.retest_counts", lambda conn: {
         "due": 0, "pending": 0, "final": 0, "recovered": 0})
@@ -89,7 +89,7 @@ def test_the_screen_tier_scopes_before_limiting_too(monkeypatch, capsys):
     rows.append({"name": "org/theimage", "lane": "image", "description": "",
                  "times": 1, "registry": "huggingface"})
     monkeypatch.setattr("harness.memory_store.judgeable",
-                        lambda conn, limit=50, limit_knob="": rows)
+                        lambda conn, limit=50, limit_knob="", scored=False: rows)
     monkeypatch.setattr("harness.memory_store.connect",
                         lambda *a, **k: _Store(rows))
     monkeypatch.setattr("harness.fetching.missing",
@@ -116,7 +116,7 @@ def test_a_fetched_candidate_below_the_rank_head_is_still_screened(monkeypatch, 
     fetched = {"name": "org/fetched", "state": "ready", "why_not": "",
                "modality": "image", "candidate": "x"}
     monkeypatch.setattr("harness.memory_store.judgeable",
-                        lambda conn, limit=50, limit_knob="": rows)
+                        lambda conn, limit=50, limit_knob="", scored=False: rows)
     monkeypatch.setattr("harness.memory_store.connect",
                         lambda *a, **k: _Store(rows))
     monkeypatch.setattr("harness.rank.serving", lambda *a, **k: set())

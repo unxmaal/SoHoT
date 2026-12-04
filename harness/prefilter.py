@@ -97,8 +97,10 @@ def said(held: tuple[str, str]) -> str:
 def record(conn, held: dict[str, tuple[str, str]], overridden: dict[str, str] | None = None) -> None:
     """Each row left out keeps its place as a queued fetch verdict naming why, which `soh funnel` reads; an overridden prior is said once."""
     for name, (kind, why) in held.items():
-        ms.decide_or_skip(conn, name, "queued", tier=ms.FETCH, detail=f"{SAID}{said((kind, why))}"[:600],
-                          reason=_REASON[kind], event=EVENT, commit=False)
+        detail = f"{SAID}{said((kind, why))}"[:600]
+        if not ms.restated(conn, name, "queued", ms.FETCH, detail):
+            ms.decide_or_skip(conn, name, "queued", tier=ms.FETCH, detail=detail, reason=_REASON[kind], event=EVENT,
+                              commit=False)
         if kind == PRIOR:
             from harness import public_prior
             public_prior.cut(why.split(":", 1)[0], f"{name} held before fetch", conn=conn)
