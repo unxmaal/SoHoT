@@ -154,6 +154,14 @@ def read_confirms(conn, now: float) -> dict:
     return {"rows": [{"verdict": v, "paused": n} for v, n in sorted(wq.confirm_counts(conn, (wq.PAUSED,)).items()) if n > 1]}
 
 
+def read_reverify(conn) -> dict:
+    """Served lanes whose cases gap the last few re-runs did not close: reverify stops queueing them. #2242."""
+    from harness import reverify
+    if conn is None:
+        return {"rows": [], "why": "store down: reverify not read"}
+    return {"rows": reverify.stalled(conn)}
+
+
 def read_egress(conn, now: float) -> dict:
     """Used and cap of the 24 h download window, and the day's stop. #2245."""
     from harness import egress
@@ -425,6 +433,14 @@ def _confirm_pile(r: dict) -> list[dict]:
                  fix=[("confirm_cleanup", "")])]
 
 
+def _reverify_stalled(r: dict) -> list[dict]:
+    rows = ((r.get("stops") or {}).get("reverify") or {}).get("rows") or []
+    return [cond(f"reverify-stalled-{x['lane']}", f"Reverify of {x['lane']} stopped: its cases gap did not close",
+                 f"{x['times']} re-runs in a row were queued for \"{x['why']}\" and the gap is unchanged; no more are queued until it changes",
+                 source="reverify", alert=False, none="soh reverify --lane " + x["lane"] + " --dry-run, soh incumbent-fill")
+            for x in rows]
+
+
 def _proposals(r: dict) -> list[dict]:
     rows = ((r.get("stops") or {}).get("proposals") or {}).get("rows") or []
     return [cond(f"holdout-source-{re.sub(r'[^a-z0-9]+', '-', x['source'].lower()).strip('-')}",
@@ -516,7 +532,7 @@ def _machine(r: dict) -> list[dict]:
 def conditions(r: dict) -> list[dict]:
     """Every condition that stops work in the gathered status `r`, oldest first; each from the source its CLI reads."""
     held = bool(_holds_of(r, "benchmarks"))
-    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _router(r) + _incumbent(r) + _runtimes(r) + _gateway(r) + _gate(r) + _egress(r) + _proposals(r) + _monit(r) + _picks(r))
+    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _reverify_stalled(r) + _router(r) + _incumbent(r) + _runtimes(r) + _gateway(r) + _gate(r) + _egress(r) + _proposals(r) + _monit(r) + _picks(r))
     out += [cond(f"unread-{k}", f"{k.capitalize()} was not read", r[k]["error"], source=k, alert=False,
                  line=f"{k} not read: {r[k]['error']}") for k in ("store", "queue", "deploy", "discovery", "services", "ratio",
                                                                   "timeline") if (r.get(k) or {}).get("error")]
