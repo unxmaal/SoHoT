@@ -9,6 +9,7 @@ mechanical and shared, so two candidates are always judged by the same ruler.
 """
 from __future__ import annotations
 
+import bisect
 import contextlib
 import hashlib
 import json
@@ -21,6 +22,7 @@ import sys
 import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
+from threading import local as _Local
 
 import yaml
 
@@ -1176,10 +1178,21 @@ _SEEDED: set[tuple] = set()
 _INDEX_FORMAT = 1
 
 
+_known = _Local()
+
+
+def _stat_of(path) -> tuple | None:
+    """(mtime_ns, size) of a file the running load_cases listing holds, else None. #2284."""
+    return (getattr(_known, "stats", None) or {}).get(str(path))
+
+
 def _parse(path: Path) -> dict:
     """The YAML of one case file, parsed once while the file is unchanged; a fresh copy each call."""
-    st = path.stat()
-    key = (str(path), st.st_mtime_ns, st.st_size)
+    stamp = _stat_of(path)
+    if stamp is None:
+        st = path.stat()
+        stamp = (st.st_mtime_ns, st.st_size)
+    key = (str(path), *stamp)
     blob = _PARSED.get(key)
     if blob is None:
         raw = yaml.load(path.read_text(encoding="utf-8"), Loader=_LOADER) or {}
@@ -1258,11 +1271,36 @@ def misfiled(root: str | Path) -> list[str]:
 _LISTED: dict[str, tuple] = {}
 
 
+_VISITED: set[str] = set()
+_SCANS = [0]
+_LISTING_FORMAT = 1
+_LISTING_SEEDED: set[tuple] = set()
+
+
+@contextlib.contextmanager
+def listing_index(directory: str | Path):
+    """Keep the directory listings files() took under `directory` on disk, so a new process stats files without scanning every directory. #2284."""
+    from harness import file_index
+    name = "listing-" + _index_name(directory)
+    held = (name, file_index.file_for(name))
+    seeded = held in _LISTING_SEEDED
+    if not seeded:
+        _LISTING_SEEDED.add(held)
+        for d, got in file_index.read(name, _LISTING_FORMAT).items():
+            _LISTED.setdefault(d, got)
+    before = _SCANS[0]
+    yield
+    if _SCANS[0] != before or not file_index.file_for(name).exists():
+        top = str(Path(directory))
+        file_index.write(name, _LISTING_FORMAT, {d: _LISTED[d] for d in _VISITED if d in _LISTED and (d == top or d.startswith(top + os.sep))})
+
+
 def files(root: str | Path) -> list[tuple[str, int, int]]:
     """(path, mtime_ns, size) of each file rglob('*') and is_file() find under root, sorted; listings cached per directory. #1590."""
     out, stack = [], [str(Path(root))]
     while stack:
         d = stack.pop()
+        _VISITED.add(d)
         if sys.platform == "win32":
             _scan_fresh(d, stack, out)
             continue
@@ -1278,6 +1316,7 @@ def files(root: str | Path) -> list[tuple[str, int, int]]:
                     entries = [(e.name, e.is_dir(follow_symlinks=False)) for e in it]
             except OSError:
                 continue
+            _SCANS[0] += 1
             got = _LISTED[d] = (key, tuple(n for n, sub in entries if sub), tuple(n for n, sub in entries if not sub))
         stack.extend(os.path.join(d, n) for n in got[1])
         for n in got[2]:
@@ -1289,6 +1328,18 @@ def files(root: str | Path) -> list[tuple[str, int, int]]:
             if stat.S_ISREG(fs.st_mode):
                 out.append((p, fs.st_mtime_ns, fs.st_size))
     return sorted(out)
+
+
+def _files_under(directory) -> list[tuple[str, int, int]]:
+    """files(directory), cut from the listing a running load_cases holds when it covers the directory, else walked. #2284."""
+    held = getattr(_known, "paths", None)
+    top = str(directory)
+    if held is not None and os.path.normpath(top) == top:
+        names, stats = held
+        lo, hi = bisect.bisect_left(names, top + os.sep), bisect.bisect_left(names, top + os.sep + "\uffff")
+        if hi > lo:
+            return [(p, *stats[p]) for p in names[lo:hi]]
+    return files(directory)
 
 
 def _scan_fresh(d: str, stack: list, out: list) -> None:
@@ -1309,10 +1360,17 @@ def _scan_fresh(d: str, stack: list, out: list) -> None:
         return
 
 
-def load_cases(directory: str | Path, private: bool = False) -> list[Case]:
-    """Load every *.yaml under `directory`, sorted by path for stable runs."""
-    paths = sorted(Path(p) for p, _, _ in files(directory) if os.path.normcase(p).endswith(".yaml"))
-    return [load_case(path, private) for path in paths]
+def load_cases(directory: str | Path, private: bool = False, listed=None) -> list[Case]:
+    """Load every *.yaml under `directory`, sorted by path for stable runs; `listed` is a files() listing the caller already took."""
+    listing = files(directory) if listed is None else listed
+    paths = sorted(Path(p) for p, _, _ in listing if os.path.normcase(p).endswith(".yaml"))
+    held = getattr(_known, "stats", None), getattr(_known, "paths", None)
+    _known.stats = {p: (m, n) for p, m, n in listing}
+    _known.paths = (sorted(_known.stats), _known.stats)
+    try:
+        return [load_case(path, private) for path in paths]
+    finally:
+        _known.stats, _known.paths = held
 
 
 def load_case(path: Path, private: bool = False) -> Case:
@@ -1391,8 +1449,23 @@ def load_case(path: Path, private: bool = False) -> Case:
 
 def _load_preamble(path: Path, modality: str) -> str:
     """preamble.py beside a code case, shared by every case of its import source. #657."""
+    if modality != "code":
+        return ""
     beside = path.parent / "preamble.py"
-    return beside.read_text(encoding="utf-8") if modality == "code" and beside.is_file() else ""
+    listed = getattr(_known, "stats", None)
+    if listed is None:
+        return beside.read_text(encoding="utf-8") if beside.is_file() else ""
+    stamp = listed.get(str(beside))
+    if stamp is None:
+        return ""
+    key = (str(beside), *stamp)
+    if key not in _PREAMBLES:
+        _PREAMBLES[key] = beside.read_text(encoding="utf-8")
+    return _PREAMBLES[key]
+
+
+#: A preamble.py's text by (path, mtime_ns, size): every case of an import source shares one. #2284.
+_PREAMBLES: dict[tuple, str] = {}
 
 
 def _agent_params(path: Path, params: dict, assertions: dict) -> dict:
@@ -1410,7 +1483,7 @@ def _agent_params(path: Path, params: dict, assertions: dict) -> dict:
         raise ValueError(f"{path.name}: an agent case needs assert.answer or assert.hidden")
     if assertions.get("hidden") and not (bundle / "hidden").is_dir():
         raise ValueError(f"{path.name}: assert.hidden needs {params['repo']}/hidden/")
-    listed = tuple(f for sub in ("repo", "hidden") for f in files(bundle / sub))
+    listed = tuple(f for sub in ("repo", "hidden") for f in _files_under(bundle / sub))
     key = (bundle.as_posix(), listed)
     if key not in _BUNDLE_DIGESTS:
         h = hashlib.sha256()
