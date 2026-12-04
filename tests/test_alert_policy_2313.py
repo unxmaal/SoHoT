@@ -160,10 +160,24 @@ def test_three_merges_half_an_hour_apart_that_never_deploy_alert_an_hour_after_t
 @posix
 def test_a_tip_that_passed_after_a_long_red_run_starts_the_not_serving_clock_when_it_passed(world, monkeypatch):  # noqa: F811
     link, shas = _three_merges(world, monkeypatch)
+    deploy._tip_mark_set(shas[-1], "gate red", T + 100)
     deploy._tip_clear(T + 4000)
     assert deploy.unserved_mark(None, src=link)["since"] == T + 4000
     deploy._tip_cleared().unlink()
     assert deploy.unserved_mark(None, src=link)["since"] == T
+
+
+@posix
+def test_each_passing_poll_of_a_main_that_keeps_merging_leaves_the_not_serving_clock_at_the_oldest_unserved_commit(world, monkeypatch):  # noqa: F811
+    link, shas = _three_merges(world, monkeypatch)
+    for now in (T + 1900, T + 3700, T + 5500):
+        deploy._tip_clear(now)
+        assert not deploy._tip_cleared().exists()
+        assert deploy.unserved_mark(None, src=link)["since"] == T
+    deploy._tip_mark_set(shas[-1], "gate red", T + 6000)
+    deploy._tip_clear(T + 6100)
+    assert float(deploy._tip_cleared().read_text(encoding="utf-8")) == T + 6100
+    assert not deploy._tip_red().exists()
 
 
 def test_an_unreadable_tip_mark_is_an_error_not_no_mark_and_the_next_refusal_replaces_it(tmp_path):

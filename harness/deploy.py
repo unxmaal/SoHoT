@@ -178,10 +178,12 @@ def _tip_mark_set(sha: str, why: str, now: float) -> None:
 
 
 def _tip_clear(now: float) -> None:
-    """A tip that passed: drop the refusal and note when, so the not-serving clock starts no earlier. #2313."""
+    """A tip that passed: drop a refusal and note when, so the not-serving clock starts no earlier; a pass with none to drop leaves the clock alone. #2313."""
     with atomic_file.lock(_tip_red().with_suffix(".lock")):
+        had = _tip_red().exists()
         _tip_red().unlink(missing_ok=True)
-    _tip_cleared().write_text(str(now), encoding="utf-8")
+        if had:
+            _tip_cleared().write_text(str(now), encoding="utf-8")
 
 
 def served_records(home=None) -> list[dict]:

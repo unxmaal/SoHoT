@@ -37,6 +37,7 @@ KNOBS = [
 
 NOT_GATING = {
     "harness/alert_policy.py:SAME_EVENT_S": "how close an alert-log row and a monit.log exec line must be to count as one event in the replay; the replay posts nothing (#2310)",
+    "harness/alert_policy.py:MAX_PASSES": "the most passes one replay runs, a bound no real log window reaches; the replay posts nothing (#2312)",
     "harness/alert_policy.py:replay(lead_s)": "the cycles monit waited before a service alert, which the replay backs the start up by; the replay posts nothing (#2310)",
     "harness/status_probe.py:INITIALIZE[id]": "the JSON-RPC request number of monit's MCP initialize probe; the server echoes it and nothing branches on it (#2313)",
     "harness/status_probe.py:STATUS_PROBE_S": "how long monit's probe waits for the status page; a slow page is the failure it reports, and the check alerts only after SERVICE_DOWN_S (#2310)",

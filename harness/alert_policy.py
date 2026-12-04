@@ -49,6 +49,8 @@ DIGEST_KEYS = ("confirm-jobs-piled", "deploys-paused", "discovery-no-decision", 
 MONIT_EXEC = re.compile(r"^\[(\d{4}-\d\d-\d\dT[\d:]+[+-]\d{4})\]\s+\w+\s*: '([^']+)' exec: '.*monit-alert\.sh (\S+)'")
 #: Seconds within which an alert-log row and a monit.log exec line are one event.
 SAME_EVENT_S = 120.0
+#: Passes one replay may run, however its bounds fall.
+MAX_PASSES = 20000
 NEEDS_YOU = "needs-you"
 NEEDS_YOU_PREFIX = "needs-you/"
 
@@ -70,9 +72,14 @@ def load(home: Path | None = None) -> dict:
     try:
         got = json.loads(state_path(home).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        got = {}
-    got = got if isinstance(got, dict) else {}
+        return _blank()
+    if not isinstance(got, dict):
+        return _blank()
     return {OPEN: dict(got.get(OPEN) or {}), DIGEST: list(got.get(DIGEST) or []), SENT: str(got.get(SENT) or "")}
+
+
+def _blank() -> dict:
+    return {OPEN: {}, DIGEST: [], SENT: ""}
 
 
 def save(state: dict, home: Path | None = None) -> None:
@@ -144,8 +151,7 @@ def tick(state: dict, open_alerts: list[dict], now: float, *, complete: bool = T
             continue
         live.add(svc)
         if svc not in state[OPEN]:
-            begin(state, {"at": a.get("at") or now, "kind": a["kind"], "service": svc,
-                          "description": a.get("description")}, hold_s=hold_s)
+            begin(state, {"at": a.get("at") or now, "kind": a["kind"], "service": svc, "description": a.get("description")})
     for svc, o in list(state[OPEN].items()):
         if svc not in live and complete and float(o["at"]) < now:
             if (text := end(state, svc, now)):
@@ -210,17 +216,14 @@ def unserved_events(commits: list[dict], deploys: list[dict], start: float) -> l
     first-parent {sha, at} oldest first, `deploys` the {id, sha, at} that ended deployed. The history holds no gate results, so
     a tip that never passed counts too. #2313."""
     index = {c["sha"]: i for i, c in enumerate(commits)}
-    out, open_ = [], False
-    steps = sorted([(c["at"], 0, i, c) for i, c in enumerate(commits)] + [(d["at"], 1, index.get(d["sha"], -1), d) for d in deploys],
+    steps = sorted([(c["at"], False, i, c) for i, c in enumerate(commits)] + [(d["at"], True, index[d["sha"]], d) for d in deploys if d["sha"] in index],
                    key=lambda s: (s[0], s[1]))
-    tip, serving = -1, None
+    out, serving = [], None
     for at, is_deploy, i, row in steps:
         if is_deploy:
-            if i >= 0:
-                serving = max(serving if serving is not None else -1, i)
-            if serving is not None and serving >= tip and open_:
+            serving = i if serving is None else max(serving, i)
+            if out and out[-1]["kind"] == NEEDS_YOU and serving >= tip:
                 out.append({"at": at, "kind": "recovered", "service": UNSERVED, "description": "served"})
-                open_ = False
             continue
         tip = i
         if serving is not None and serving >= tip:
@@ -229,7 +232,6 @@ def unserved_events(commits: list[dict], deploys: list[dict], start: float) -> l
         out.append({"at": at, "kind": NEEDS_YOU, "service": UNSERVED,
                     "description": f"{row['sha'][:12]} merged {time.strftime('%m-%d %H:%M', time.gmtime(at))} UTC, "
                                    f"{'release ' + str(shown['id']) if shown else 'no release'} still serving"})
-        open_ = True
     before = [e for e in out if e["at"] < start]
     carried = [{**before[-1], "at": start}] if before and before[-1]["kind"] != "recovered" else []
     return carried + [e for e in out if e["at"] >= start]
@@ -238,10 +240,10 @@ def unserved_events(commits: list[dict], deploys: list[dict], start: float) -> l
 def replay(events: list[dict], start: float, until: float, *, step: float = 300.0, lead_s: float = 300.0,
            recovered: str = "recovered") -> dict:
     """Run `events` through the policy as the needs-you pass would, one pass per `step`; the posts, and what is open at the end."""
-    state, posts, live = {OPEN: {}, DIGEST: [], SENT: ""}, [], {}
+    state, posts, live = _blank(), [], {}
     todo = [e for e in events if start <= e["at"] <= until]
     count, first = len(todo), (todo[0]["at"] if todo else until)
-    for n in range(int((until + step - first) // step) + 1):
+    for n in range(min(int((until + step - first) // step) + 1, MAX_PASSES)):
         t = first + n * step
         while todo and todo[0]["at"] <= t:
             e = todo.pop(0)
