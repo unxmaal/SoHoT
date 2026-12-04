@@ -540,8 +540,8 @@
   },
   {
    "candidate": "mflux:Tongyi-MAI/Z-Image",
-   "decided_at": "2026-12-03T23:32:14Z",
-   "detail": "not screened: needs 19.1 GB but only 12.2 GB is safely available (30.2 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "decided_at": "2026-12-04T03:27:15Z",
+   "detail": "not screened: needs 19.1 GB but only -12.8 GB is safely available (5.2 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
    "exam": {
     "about": "by Tongyi-MAI",
     "candidate": "mflux/Tongyi-MAI/Z-Image-q8",
@@ -576,7 +576,7 @@
    "until": "room_gb:>19.1"
   }
  ],
- "cursor": 1796340734475353,
+ "cursor": 1796354835782525,
  "events": [
   {
    "at": "2026-09-18T22:18:09Z",
@@ -3892,6 +3892,21 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-04T03:27:15Z",
+   "candidate": "Tongyi-MAI/Z-Image",
+   "chosen": null,
+   "detail": "not screened: needs 19.1 GB but only -12.8 GB is safely available (5.2 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "how": "",
+   "id": 1796354835782525,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -4227,7 +4242,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-12-04T03:03:22Z",
+ "generated_at": "2026-12-04T04:09:39Z",
  "knobs": [],
  "lane": {
   "cases": 584,
