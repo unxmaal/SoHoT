@@ -69,17 +69,17 @@
   },
   {
    "candidate": "hf-ocr:datalab-to/indra-ocr",
-   "decided_at": "2026-12-04T18:40:12Z",
-   "detail": "retest 3/3: broken at screen",
+   "decided_at": "2026-12-04T23:42:59Z",
+   "detail": "Tongyi-MAI/Z-Image: egress over the last 30 days. To protect our platform health, once you reach your account's max quota (stopped 00:19, fetching resumes tomorrow)",
    "exam": null,
    "outcome": "queued",
    "proposal": "datalab-to/indra-ocr",
-   "reason": "reopened",
+   "reason": "limit",
    "receipt_key": "hf-ocr/indra-ocr",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "inspect",
+   "tier": "fetch",
    "until": ""
   },
   {
@@ -629,7 +629,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-04T18:58:56Z",
+ "generated_at": "2026-12-04T23:43:41Z",
  "knobs": [],
  "lane": {
   "cases": 1508,
