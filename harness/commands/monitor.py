@@ -78,6 +78,13 @@ def _replay(a) -> int:
     stamps = re.findall(r"^\[(\d{4}-\d\d-\d\dT[\d:]+[+-]\d{4})\]", text, re.M)
     until = max([e["at"] for e in events] + ([datetime.strptime(stamps[-1], "%Y-%m-%dT%H:%M:%S%z").timestamp()] if stamps else [0.0]))
     start = until - a.days * 86400
+    src = paths.deploy_checkout()
+    if src is not None and (src / ".git").exists():
+        from harness import deploy
+        try:
+            events += ap.unserved_events(deploy.main_history(src, start - 7 * 86400), deploy.served_records(), start)
+        except deploy.DeployError as exc:
+            note(f"main's history is not readable, so no not-serving outage is replayed: {exc}")
     for item in a.also:
         name, _, span = item.partition("=")
         kind, _, service = name.partition(":")

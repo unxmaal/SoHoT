@@ -222,6 +222,9 @@ def render(s: dict) -> str:
     out += [f'check program status_page with path "{prefix} {s["scripts"]}/monit-status.sh" '
             f"with timeout {CLI_TIMEOUT_S} seconds",
             f"    if status != 0 for {cycles(SERVICE_DOWN_S)} cycles {then('service')}", ""]
+    out += [f'check program mcp_server with path "{prefix} {s["scripts"]}/monit-mcp.sh" '
+            f"with timeout {CLI_TIMEOUT_S} seconds",
+            f"    if status != 0 for {cycles(SERVICE_DOWN_S)} cycles {then('service')}", ""]
     for name, port in s.get("services") or []:
         out += [f"check host service_{_word(name)} with address 127.0.0.1",
                 f"    if failed port {int(port)} type tcp for {cycles(SERVICE_DOWN_S)} cycles {then('service')}", ""]

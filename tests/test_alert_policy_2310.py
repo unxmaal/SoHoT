@@ -26,6 +26,8 @@ OUTAGES = [
     ("discovery", "needs-you", "needs-you/discovery-stalled", "The discovery loop has stalled"),
     ("fetching", "needs-you", "needs-you/egress-stopped", "Fetching is stopped for the day"),
     ("status page", "service", "status_page", "the status page did not answer within 20 s"),
+    ("deploys", "needs-you", "needs-you/deploy-not-serving", "6a400ae0c1a7 merged 1h 0m ago"),
+    ("MCP server", "service", "mcp_server", "the MCP server did not answer an initialize within 20 s"),
     ("store", "store", "store_postgres", "postgres is not accepting connections"),
     ("disk full, work paused", "disk-pause", "system_data", "space free 24.0 GB matches resource limit"),
 ]
