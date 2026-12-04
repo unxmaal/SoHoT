@@ -151,6 +151,7 @@ capabilities:
       - harness/coverage.py
       - harness/technique_triage.py
       - harness/candidates.py
+      - harness/reddit.py
       - harness/labs.py
 
   - name: discovery-loop

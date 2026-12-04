@@ -18,7 +18,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 from harness import cuts, paths
@@ -89,25 +89,25 @@ class Entry:
     body: str = ""
 
 
-#: Reddit refuses unauthenticated Atom for every subreddit path since mid-November 2026 (HTTP 404, Atom "Not Found" body); #2227.
-REDDIT_RETIRED = ("retired 2026-12-01 #2227: every unauthenticated subreddit Atom path answers HTTP 404; "
-                  "a working read needs a reddit OAuth app")
+#: Reddit refuses unauthenticated Atom for every subreddit path since mid-November 2026 (HTTP 404); #2227. Read over OAuth, #2247.
+REDDIT_OFF = ("off until reddit credentials exist (#2247); retired 2026-12-01 #2227 because every unauthenticated "
+              "subreddit Atom path answers HTTP 404")
 
 #: Seeded defaults. Config overrides these; see load_sources().
 DEFAULT_SOURCES = [
     Source("reddit-sd-week",
-           "https://www.reddit.com/r/StableDiffusion/top/.rss?t=week",
+           "https://oauth.reddit.com/r/StableDiffusion/top?t=week&limit=25&raw_json=1",
            lane="image",
-           enabled=False, note=REDDIT_RETIRED + "; was: what the community is actually running this week"),
+           enabled=False, note=REDDIT_OFF + "; what the community is actually running this week"),
     Source("reddit-sd-recap",
-           "https://www.reddit.com/r/StableDiffusion/search.rss"
-           "?q=%22Local+AI+News+You+Missed%22&restrict_sr=1&sort=new&t=year",
+           "https://oauth.reddit.com/r/StableDiffusion/search"
+           "?q=%22Local+AI+News+You+Missed%22&restrict_sr=1&sort=new&t=year&limit=25&raw_json=1",
            lane="all",
-           enabled=False, note=REDDIT_RETIRED + "; was: monthly recap series; the whole body rides in <content>"),
+           enabled=False, note=REDDIT_OFF + "; monthly recap series, the whole body rides in the post"),
     Source("reddit-localllama-week",
-           "https://www.reddit.com/r/LocalLLaMA/top/.rss?t=week",
+           "https://oauth.reddit.com/r/LocalLLaMA/top?t=week&limit=25&raw_json=1",
            lane="text",
-           enabled=False, note=REDDIT_RETIRED + "; was: text lane equivalent"),
+           enabled=False, note=REDDIT_OFF + "; text lane equivalent"),
     # The reddit feeds carry almost no Apple Silicon signal: measured 0/25 and
     # 1/25 on 2026-09-07 (issue #45). These do, because they are the releases of
     # the stack this project actually runs on.
@@ -318,14 +318,22 @@ def load_sources(path: Path | None = None) -> list[Source]:
     try:
         raw = json.loads(Path(path).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return list(DEFAULT_SOURCES)
+        return with_reddit(DEFAULT_SOURCES)
     out = []
     for item in raw.get("sources", []):
         try:
             out.append(Source(**item))
         except TypeError:
             continue
-    return out or list(DEFAULT_SOURCES)
+    return with_reddit(out or DEFAULT_SOURCES)
+
+
+def with_reddit(sources) -> list[Source]:
+    """`sources` with the reddit ones as seeded and on exactly while credentials exist, so a saved config cannot pin the dead URLs. #2247."""
+    from harness import reddit
+    seeded = {s.name: s for s in DEFAULT_SOURCES if reddit.is_reddit(s)}
+    on = not reddit.missing()
+    return [replace(seeded[s.name], enabled=on) if s.name in seeded else s for s in sources]
 
 
 def save_sources(sources: list[Source], path: Path | None = None) -> Path:
@@ -358,7 +366,7 @@ class _Store:
 def _source(name) -> Source:
     if isinstance(name, Source):
         return name
-    for s in DEFAULT_SOURCES:
+    for s in with_reddit(DEFAULT_SOURCES):
         if s.name == name:
             return s
     return Source(name, "", kind="")
@@ -413,7 +421,9 @@ def staleness(sources: list[Source] | None = None, now: float | None = None,
 
 def dead(store=None) -> list[dict]:
     """Enabled sources whose last DEAD_AFTER reads all failed, so a feed answering 404 for weeks is not silent. #2227."""
-    return [r for r in staleness(store=store) if r["enabled"] and r["failures"] >= DEAD_AFTER]
+    from harness import reddit
+    return [r for r in staleness(store=store)
+            if r["enabled"] and r["failures"] >= DEAD_AFTER and not reddit.failed_unauthenticated(r["name"], r["last_error"])]
 
 
 def retired(store=None) -> list[dict]:
@@ -426,15 +436,15 @@ def retired(store=None) -> list[dict]:
 def fetch(url: str, timeout: float = 30.0, retries: int = RETRIES,
           delay: float = RETRY_DELAY, sleep=time.sleep, headers: dict | None = None,
           on_limit=None, retries_knob: str = "harness/feeds.py:RETRIES",
-          timeout_knob: str = "harness/feeds.py:fetch(timeout)") -> str:
-    """GET `url` as text, retrying on the rate limit with ratelimit's backoff; an unreachable host is retried once."""
+          timeout_knob: str = "harness/feeds.py:fetch(timeout)", data: bytes | None = None) -> str:
+    """GET `url` (POST `data` when given) as text, retrying on the rate limit with ratelimit's backoff; an unreachable host is retried once."""
     from harness import ratelimit
     last, code = "", None
     unreachable = 0
     for attempt in range(retries + 1):
         retry_after = None
         try:
-            req = urllib.request.Request(url,
+            req = urllib.request.Request(url, data=data,
                                          headers={"User-Agent": USER_AGENT, **(headers or {})})
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 return r.read().decode("utf-8", "replace")
@@ -555,7 +565,10 @@ def comment_url(permalink: str) -> str:
 
 
 def comments(permalink: str, fetcher=None) -> list[Entry]:
-    """Every comment on one post, as feed entries."""
+    """Every comment on one post, as feed entries; a reddit post's over OAuth, since its .rss answers 404. #2247."""
+    from harness import reddit
+    if fetcher is None and reddit.is_post(permalink):
+        return reddit.comments(permalink)
     return parse((fetcher or fetch)(comment_url(permalink)))
 
 
@@ -738,14 +751,17 @@ def read(source: Source, cache_dir: Path | None = None,
     Every network read, good or bad, is a sources row in `store` (the default
     store under the current home when None). #188, #416.
     """
+    from harness import reddit
     cache_dir = Path(cache_dir or (paths.home() / "cache" / "feeds"))
     cache_dir.mkdir(parents=True, exist_ok=True)
-    cached = cache_dir / f"{re.sub(r'[^A-Za-z0-9_-]', '_', source.name)}.xml"
+    over_oauth = reddit.is_reddit(source)
+    parse_text = reddit.parse_listing if over_oauth else parse
+    cached = cache_dir / f"{re.sub(r'[^A-Za-z0-9_-]', '_', source.name)}.{'json' if over_oauth else 'xml'}"
     if cached.exists() and (time.time() - cached.stat().st_mtime) < ttl_hours * 3600:
-        return parse(cached.read_text(encoding="utf-8"))
+        return parse_text(cached.read_text(encoding="utf-8"))
     try:
-        text = fetcher(source.url)
-        entries = parse(text)      # parse before caching, never cache a block page
+        text = (reddit.get if over_oauth and fetcher is fetch else fetcher)(source.url)
+        entries = parse_text(text)      # parse before caching, never cache a block page
     except Exception as exc:
         record_failure(source, str(exc), store=store,
                        deferred=isinstance(exc, RateLimitedFeed))
