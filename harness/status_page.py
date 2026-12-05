@@ -224,12 +224,17 @@ def decisions(conn) -> dict:
     return {"last_decision_at": last, "cycles_since": int(row[0] or 0)}
 
 
+def reddit_off() -> str:
+    from harness import reddit
+    return reddit.missing()
+
+
 def dead_feeds(conn) -> dict:
     """The discovery sources that failed their last feeds.DEAD_AFTER reads in a row. #2227."""
     from harness import feeds
     if conn is None:
         return {"error": "store down: sources not read"}
-    return {"dead": [{k: r[k] for k in ("name", "failures", "last_error", "last_fetched")} for r in feeds.dead(store=conn)]}
+    return {"reddit_missing": reddit_off(), "dead": [{k: r[k] for k in ("name", "failures", "last_error", "last_fetched")} for r in feeds.dead(store=conn)]}
 
 
 def queued_sweep(conn) -> dict:
@@ -403,7 +408,7 @@ def _gather(now, connect, beat, where, git, mon, health, reach, flow, home, envi
         tree = fetched.get("tree") or {}
         r["deploy"] = _section(deploy_section, conn, now, where, git, None if "error" in tree else {k: v for k, v in tree.items() if k != "as_of"})
         r["stops"] = {"holds": _section(needs_you.read_holds, conn, now), "jobs": _section(needs_you.read_jobs, conn, now),
-                      "gateway": _section(needs_you.read_gateway), "serving": _section(needs_you.read_serving, now), "incumbent": _section(needs_you.read_incumbent), "runtimes": _section(needs_you.read_runtimes, conn), "router": _section(needs_you.read_router), "confirms": _section(needs_you.read_confirms, conn, now), "deploying": _section(needs_you.read_deploying, now, r["queue"]), "gate": _section(needs_you.read_gate), "tip": _section(needs_you.read_tip), "unserved": _section(needs_you.read_unserved, conn), "egress": _section(needs_you.read_egress, conn, now), "proposals": _section(needs_you.read_proposals),
+                      "gateway": _section(needs_you.read_gateway), "serving": _section(needs_you.read_serving, now), "incumbent": _section(needs_you.read_incumbent), "runtimes": _section(needs_you.read_runtimes, conn), "router": _section(needs_you.read_router), "confirms": _section(needs_you.read_confirms, conn, now), "deploying": _section(needs_you.read_deploying, now, r["queue"]), "gate": _section(needs_you.read_gate), "tip": _section(needs_you.read_tip), "unserved": _section(needs_you.read_unserved, conn), "egress": _section(needs_you.read_egress, conn, now), "canary": _section(needs_you.read_canary), "proposals": _section(needs_you.read_proposals),
                       "picks": _section(needs_you.read_picks, conn, now),
                       "monit": _section(needs_you.read_monit, now, home, r["monitor"], conn)}
         if (r["queue"].get("deploy_hold") or {}).get("live"):

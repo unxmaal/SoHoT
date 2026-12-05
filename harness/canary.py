@@ -260,9 +260,8 @@ def child_env(home: Path) -> dict:
     """The isolated home, under the GPU lock the canary already holds on the live one, whose services it uses."""
     from harness import exclusive, load_log
     serving = os.environ.get(load_log.SERVING_ENV) or str(paths.home())
-    # The isolated home's store is its own SQLite file whatever backend the live home uses. #1579.
-    return {**os.environ, paths.ENV_VAR: str(home), exclusive.HELD_ENV: "1", load_log.SERVING_ENV: serving,
-            store.BACKEND_ENV: store.SQLITE}
+    # The isolated home's store is its own SQLite file, and the lease the parent holds is read from the live home. #1579, #2317.
+    return {**os.environ, **paths.scratch_env(home), exclusive.HELD_ENV: "1", load_log.SERVING_ENV: serving}
 
 
 def run_plant(plant: Plant, home: Path, run=subprocess.run, say=print, prior: dict | None = None) -> dict:

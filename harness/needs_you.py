@@ -193,6 +193,12 @@ def read_egress(conn, now: float) -> dict:
     return egress.status(conn, now)
 
 
+def read_canary() -> dict:
+    """What the weekly canary's newest receipt says is wrong, "" when nothing is or it has never run. #2317."""
+    from harness import canary
+    return {"line": canary.morning_line() if canary.latest() is not None else ""}
+
+
 def read_proposals() -> dict:
     """Holdout case sources the night's screens proposed: each is an owner decision with its evidence. #2257."""
     from harness import holdout_sample
@@ -363,6 +369,11 @@ def _discovery(r: dict, held: bool) -> list[dict]:
                         since=sp_.get("last_run_at"), source="discovery", fix=on,
                         line=f"discovery screens nothing: no screen or measure since {sp._t(sp_.get('last_run_at'))} "
                              f"while {sp_['waiting']} candidate(s) wait"))
+    if (d.get("feeds") or {}).get("reddit_missing"):
+        why = d["feeds"]["reddit_missing"]
+        out.append(cond("reddit-credentials", "Reddit sources are off", why, source="discovery", alert=False,
+                        none="a one-time owner step; the sources switch themselves on once the credentials work",
+                        line=f"reddit sources are off: {why}"))
     if sp.decision_stalled(sp_) and not held:
         last = sp_.get("last_decision_at")
         why = (f"{sp_['cycles_since']} discovery cycle(s) finished since the last verdict that was not queued (last "
@@ -498,6 +509,13 @@ def _egress(r: dict) -> list[dict]:
     return out
 
 
+def _canary(r: dict) -> list[dict]:
+    """A Needs-you line while the canary's last run missed, did not run or is stale: the loop's verdicts are not vouched for. #2317."""
+    line = ((r.get("stops") or {}).get("canary") or {}).get("line") or ""
+    return [cond("canary-failing", "The canary is failing", line, source="canary",
+                 none="fix what its receipt names; the weekly unit runs it again")] if line else []
+
+
 def _gate(r: dict) -> list[dict]:
     rows = ((r.get("stops") or {}).get("gate") or {}).get("rows") or []
     if not rows:
@@ -558,7 +576,7 @@ def _machine(r: dict) -> list[dict]:
 def conditions(r: dict) -> list[dict]:
     """Every condition that stops work in the gathered status `r`, oldest first; each from the source its CLI reads."""
     held = bool(_holds_of(r, "benchmarks"))
-    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _router(r) + _incumbent(r) + _runtimes(r) + _serving(r) + _gateway(r) + _gate(r) + _egress(r) + _proposals(r) + _monit(r) + _picks(r))
+    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _router(r) + _incumbent(r) + _runtimes(r) + _serving(r) + _gateway(r) + _gate(r) + _egress(r) + _canary(r) + _proposals(r) + _monit(r) + _picks(r))
     out += [cond(f"unread-{k}", f"{k.capitalize()} was not read", r[k]["error"], source=k, alert=False,
                  line=f"{k} not read: {r[k]['error']}") for k in ("store", "queue", "deploy", "discovery", "services", "ratio",
                                                                   "timeline") if (r.get(k) or {}).get("error")]
