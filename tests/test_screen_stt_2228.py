@@ -32,10 +32,11 @@ def test_a_judged_candidate_stays_in_the_screen_queue(conn):
 
 def test_a_source_repository_with_no_weights_on_disk_is_a_runner_gap(conn, monkeypatch):
     monkeypatch.setattr(fetching, "have", lambda name, conn=None: False)
-    row = {"name": "org/server", "resolved": "org/server", "lane": "stt", "kind": "repo", "attaches_to": ""}
+    row = {"name": "org/server", "resolved": "org/server", "lane": "stt", "kind": "repo", "registry": ms.GITHUB, "attaches_to": ""}
     gap = fetching.runnable_gap(conn, row)
     assert gap and gap[0] == "queued" and "source repository" in gap[1]
     assert fetching.runnable_gap(conn, {**row, "kind": "weights"}) is None
+    assert fetching.runnable_gap(conn, {**row, "registry": ms.HUGGINGFACE}) is None
     monkeypatch.setattr(fetching, "have", lambda name, conn=None: True)
     assert fetching.runnable_gap(conn, row) is None
 

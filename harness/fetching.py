@@ -674,8 +674,8 @@ def runnable_gap(conn, row: dict) -> tuple[str, str, str, str] | None:
         stem = spec.partition(",")[0].removeprefix(ds4.PREFIX)
         return ("queued", f"a ds4 model is fetched by hand: uv run python -m harness.ds4 fetch "
                 f"{row['name']} {stem}.gguf", reasons.LIMIT, "")
-    # Only weights are fetched for a screen, so a repository nothing holds on disk waits for ever. #2228.
-    if row.get("kind") == "repo" and not have(row.get("resolved") or row["name"], conn):
+    # Only weights are fetched for a screen, so a GitHub repository nothing holds on disk waits for ever. #2228.
+    if row.get("kind") == "repo" and row.get("registry") == ms.GITHUB and not have(row.get("resolved") or row["name"], conn):
         return ("queued", "a source repository, not weights: nothing fetches it for a screen", reasons.HARNESS, "")
     return None
 
