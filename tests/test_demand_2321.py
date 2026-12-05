@@ -137,3 +137,16 @@ def test_the_command_prints_each_section(conn, monkeypatch, capsys):
     for head in ("1. work requests by local hour", "2. memory held", "3. what the reserve cost evals", "4. serving incidents"):
         assert head in err
     assert os.environ["TZ"] == "UTC"
+
+
+def test_an_episode_names_evals_that_ran_during_it_and_details_carry_no_paths(conn):
+    now = at(10, 0)
+    job(conn, "discover", at(9, 1), at(9, 2))
+    conn.execute("INSERT INTO deploys (sha, started_at, outcome, detail) VALUES ('s', ?, 'rolled_back', ?)",
+                 (at(9, 5), "install exited rc 1; store restored from /home/someone/localharness/x"))
+    conn.commit()
+    got = demand.incidents(conn, at(8, 0), now, episodes=[{"start": at(9, 0), "end": at(9, 3)}])
+    pressure = next(i for i in got if "pressure" in i["what"])
+    assert pressure["evals"] and pressure["evals"][0].startswith("discover#")
+    deploy = next(i for i in got if i["what"].startswith("deploy"))
+    assert "/home" not in deploy["detail"] and "<path>" in deploy["detail"]

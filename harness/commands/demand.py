@@ -66,7 +66,9 @@ def cmd_demand(a) -> int:
          f"(an eval-side job ran during {cost['eval_busy_share']:.0%} of the window, so overlap alone is not cause)")
     for i in inc:
         extra = f" eval requests within 60s: {i['eval_requests_60s']}" if "eval_requests_60s" in i else ""
-        note(f"  {_stamp(i['at'])} {i['what']} ({i['detail']}) evals: {', '.join(i['evals']) or '-'}{extra}")
+        ev = i["evals"]
+        names = ", ".join(ev[:3]) + (f" +{len(ev) - 3}" if len(ev) > 3 else "")
+        note(f"  {_stamp(i['at'])} {i['what']} ({i['detail']}) evals: {names or '-'}{extra}")
     if rep["day"]:
         d = rep["day"]
         note(f"\nday {d['day']}: {d['n']} work requests, ids {d['first_id']}..{d['last_id']}, by lane {d['by_lane']}")

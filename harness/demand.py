@@ -128,12 +128,21 @@ def pressure_episodes(since: float, lines=None) -> list[dict]:
     return [e for e in out if (e["end"] or e["start"]) >= since]
 
 
-def _evals_at(conn, at: float) -> list[str]:
-    """Eval-side jobs running at `at`, as 'by#id'."""
+def _evals_during(conn, start: float, end: float) -> list[str]:
+    """Eval-side jobs running at any point of [start, end], as 'by#id'."""
     rows = conn.execute("SELECT id, requested_by FROM jobs WHERE started_at <= ? AND COALESCE(finished_at, ?) >= ? "
-                        "AND (finished_at IS NOT NULL OR state = 'running') AND requested_by IN (%s)" % ",".join("?" * len(EVAL_JOBS)),
-                        (at, at + 1, at, *EVAL_JOBS)).fetchall()
+                        "AND (finished_at IS NOT NULL OR state = 'running') AND requested_by IN (%s)"
+                        % ",".join("?" * len(EVAL_JOBS)), (end, end + 1, start, *EVAL_JOBS)).fetchall()
     return [f"{r['requested_by']}#{r['id']}" for r in rows]
+
+
+def _evals_at(conn, at: float) -> list[str]:
+    return _evals_during(conn, at, at)
+
+
+def _clean(text: str, n: int = 80) -> str:
+    """A job or deploy detail with paths dropped, so a printout carries no home directory."""
+    return re.sub(r"/\S*", "<path>", text or "")[:n]
 
 
 def _episodes(stamps: list[float]) -> list[tuple[float, float, int]]:
@@ -151,14 +160,15 @@ def incidents(conn, since: float, now: float, episodes=None) -> list[dict]:
     out = []
     for e in pressure_episodes(since) if episodes is None else episodes:
         out.append({"at": e["start"], "what": "memory pressure above normal",
-                    "detail": f"{((e['end'] or now) - e['start']) / 60:.0f} min", "evals": _evals_at(conn, e["start"])})
+                    "detail": f"{((e['end'] or now) - e['start']) / 60:.0f} min",
+                    "evals": _evals_during(conn, e["start"], e["end"] or now)})
     probes = defaultdict(list)
     for r in conn.execute("SELECT at, lane FROM lane_probes WHERE outcome = 'down' AND at >= ?", (since,)).fetchall():
         probes[r["lane"]].append(r["at"])
     for lane, stamps in probes.items():
         for a, b, n in _episodes(stamps):
             out.append({"at": a, "what": f"lane {lane} probe down", "detail": f"{n} probes over {(b - a) / 60:.0f} min",
-                        "evals": _evals_at(conn, a)})
+                        "evals": _evals_during(conn, a, b)})
     for r in work_rows(conn, since):
         if r["error_class"]:
             near = conn.execute("SELECT COUNT(*) FROM gateway_requests WHERE purpose = ? AND at BETWEEN ? AND ?",
@@ -167,11 +177,11 @@ def incidents(conn, since: float, now: float, episodes=None) -> list[dict]:
                         "evals": _evals_at(conn, r["at"]), "eval_requests_60s": near})
     for r in conn.execute("SELECT at, outcome FROM watchdog_actions WHERE at >= ? AND dry_run = 0 "
                           "AND criterion = 'memory_warn' AND outcome LIKE 'unloaded%'", (since,)).fetchall():
-        out.append({"at": r["at"], "what": "watchdog unloaded a model for memory", "detail": r["outcome"][:80],
+        out.append({"at": r["at"], "what": "watchdog unloaded a model for memory", "detail": _clean(r["outcome"]),
                     "evals": _evals_at(conn, r["at"])})
     for r in conn.execute("SELECT started_at, outcome, detail FROM deploys WHERE started_at >= ? "
                           "AND outcome IN ('failed', 'rolled_back', 'interrupted')", (since,)).fetchall():
-        out.append({"at": r["started_at"], "what": f"deploy {r['outcome']}", "detail": r["detail"][:80],
+        out.append({"at": r["started_at"], "what": f"deploy {r['outcome']}", "detail": _clean(r["detail"]),
                     "evals": _evals_at(conn, r["started_at"])})
     return sorted(out, key=lambda i: i["at"])
 
