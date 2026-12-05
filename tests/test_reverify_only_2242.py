@@ -92,3 +92,17 @@ def test_a_stopped_gap_is_a_needs_you_line_and_goes_with_the_gap(conn, stuck, la
     assert item["key"] == "reverify-stalled-code" and "5 of 15 all cases never measured here" in item["line"]
     lane["all"] = set(_ids(10))
     assert needs_you.read_reverify(conn)["rows"] == []
+
+
+@pytest.mark.gauntlet("a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null", site="harness/reverify.py:_flagged_runs:jobs")
+def test_only_a_run_of_an_only_job_is_flagged_not_a_whole_split_run_or_one_with_no_job(conn, lane):
+    plain = record_run(conn, "code", _run("q3-4b", _ids(10)), at=NOW - DAY)
+    lane["all"] = set(_ids(15))
+    check(conn)
+    job = queued(conn)[-1]
+    job_rows.put({**job, "state": wq.DONE, "rc": 0}, conn=conn)
+    only = record_run(conn, "code", _run("q3-4b", _ids(5, 10)), at=NOW + 60, job_id=job["id"])
+    whole = record_run(conn, "code", _run("q3-4b", _ids(10)), at=NOW + 90)
+    check(conn, now=NOW + 120)
+    flagged = reverify._flagged_runs(conn)
+    assert only in flagged and plain not in flagged and whole not in flagged
