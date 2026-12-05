@@ -46,7 +46,7 @@ DIGEST_SERVICES = ("service_tts", "interactive", "queue", "gpu")
 #: needs-you keys, or prefixes ending in '-', that only warn.
 DIGEST_KEYS = ("confirm-jobs-piled", "deploys-paused", "discovery-no-decision", "monit-unread", "queue-paused", "reddit-credentials", "router-stale", "check-",
                "egress-", "feed-dead-", "hold-", "holdout-source-", "incumbent-down-", "job-", "monit-", "node-", "picks-",
-               "runtime-pin-", "service-", "unit-", "unread-")
+               "reverify-stalled-", "runtime-pin-", "service-", "unit-", "unread-")
 MONIT_EXEC = re.compile(r"^\[(\d{4}-\d\d-\d\dT[\d:]+[+-]\d{4})\]\s+\w+\s*: '([^']+)' exec: '.*monit-alert\.sh (\S+)'")
 #: Seconds within which an alert-log row and a monit.log exec line are one event.
 SAME_EVENT_S = 120.0

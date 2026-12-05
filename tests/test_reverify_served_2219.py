@@ -34,14 +34,14 @@ def test_a_run_a_node_served_for_this_machine_is_in_its_scope_but_another_client
     assert runs.served_for(conn, []) == []
 
 
-def test_a_served_rerun_for_new_cases_becomes_the_baseline_and_does_not_queue_again(conn, lane):
-    record_run(conn, "code", _run("q3-4b", _ids(10)), at=NOW - DAY)
+def test_a_served_rerun_for_new_cases_counts_for_this_machine_and_does_not_queue_again(conn, lane):
+    base = record_run(conn, "code", _run("q3-4b", _ids(10)), at=NOW - DAY)
     lane["all"] = set(_ids(15))
     check(conn)
     job = queued(conn)[-1]
     job_rows.put({**job, "state": wq.DONE, "rc": 0}, conn=conn)
-    rid = _served(conn, _run("q3-4b", _ids(15)), job_id=job["id"], at=NOW + 60)
+    _served(conn, _run("q3-4b", _ids(5, 10)), job_id=job["id"], at=NOW + 60)
     got = check(conn, now=NOW + 120)
     entry = _entry(got)
-    assert entry["baseline_run_id"] == rid and entry["triggers"] == []
+    assert entry["baseline_run_id"] == base and entry["triggers"] == []
     assert len(queued(conn)) == 1
