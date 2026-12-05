@@ -94,10 +94,10 @@
     "peak_gb": null,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-05T04:45:05Z",
+    "run_at": "2026-12-05T04:53:31Z",
     "served_as": "",
     "source": "",
-    "total": 271,
+    "total": 463,
     "ttft_median_s": null,
     "ttft_p95_s": null
    },
@@ -246,15 +246,15 @@
      "passed": null,
      "peak_gb": null,
      "reference": false,
-     "run_at": "2026-12-05T04:45:05Z",
+     "run_at": "2026-12-05T04:53:31Z",
      "served_as": "",
      "source": "",
-     "total": 271,
+     "total": 463,
      "ttft_median_s": null,
      "ttft_p95_s": null
     }
    ],
-   "run_at": "2026-12-05T04:45:05Z",
+   "run_at": "2026-12-05T04:53:31Z",
    "runs": 2
   },
   {
@@ -344,7 +344,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-05T04:46:20Z",
+ "generated_at": "2026-12-05T05:09:08Z",
  "knobs": [],
  "lane": {
   "cases": 1434,
