@@ -143,7 +143,7 @@ def test_an_episode_names_evals_that_ran_during_it_and_details_carry_no_paths(co
     now = at(10, 0)
     job(conn, "discover", at(9, 1), at(9, 2))
     conn.execute("INSERT INTO deploys (sha, started_at, outcome, detail) VALUES ('s', ?, 'rolled_back', ?)",
-                 (at(9, 5), "install exited rc 1; store restored from /home/someone/localharness/x"))
+                 (at(9, 5), "install exited rc 1; store restored from /home/user/localharness/x"))
     conn.commit()
     got = demand.incidents(conn, at(8, 0), now, episodes=[{"start": at(9, 0), "end": at(9, 3)}])
     pressure = next(i for i in got if "pressure" in i["what"])
