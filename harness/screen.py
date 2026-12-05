@@ -617,16 +617,16 @@ def argv(row: dict, outdir=None) -> list[str]:
 def deadline_s(candidate: str, modality: str | None = None) -> float | None:
     """The longest a screen of this candidate may run: its cases at the engine's derived clock and their reruns (#708, #1256); for a served LLM, one cold load plus its cases at the lane's reply allowance (#2146); None when nothing bounds it. #705."""
     from harness import engine_timeout, engines
-    from evals.run import DS4_KIND, LLAMACPP_KIND, SCREEN_CASES, VLLM_KIND, kind_of
+    from evals.run import DS4_KIND, LLAMACPP_KIND, VLLM_KIND, kind_of, screen_cap
     if candidate.partition(":")[0] not in engines.names():
         if kind_of(candidate) not in ("gateway", LLAMACPP_KIND, VLLM_KIND, DS4_KIND):
             return None
-        return llm_deadline_s(modality, SCREEN_CASES)
+        return llm_deadline_s(modality, screen_cap(modality))
     try:
         engine = engines.resolve(candidate)
     except ValueError:
         return None
-    return engine_timeout.for_cases(engine, SCREEN_CASES)
+    return engine_timeout.for_cases(engine, screen_cap(modality))
 
 
 def llm_deadline_s(modality: str | None, cases: int) -> float:

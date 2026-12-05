@@ -104,6 +104,8 @@ capabilities:
       - harness/memtest.py
       - harness/commands/memtest.py
       - harness/unlaned.py
+      - evals/code_anchor.py
+      - harness/commands/code_anchor.py
 
   - name: fetch-weights
     summary: Fetching the weights a test is about to run, removing what no test is about to run, and what may be obtained or fit.
@@ -153,6 +155,7 @@ capabilities:
       - harness/coverage.py
       - harness/technique_triage.py
       - harness/candidates.py
+      - harness/reddit.py
       - harness/owner_request.py
       - harness/labs.py
 
