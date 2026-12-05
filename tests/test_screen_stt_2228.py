@@ -89,3 +89,23 @@ def test_a_restated_check_reads_only_the_named_proposals_state_row(conn):
     ms.record(conn, ms.Seen(name="org/c", source="test", url="", why="", relevance=0, kind="candidate",
                             registry=ms.HUGGINGFACE, lane="code", resolved="org/c"))
     assert not ms.restated(conn, "org/c", "queued", ms.FETCH, detail)
+
+
+def test_a_state_row_with_no_detail_restates_a_verdict_with_no_detail(conn):
+    _queued(conn, "org/bare", lane="code")
+    ms.decide(conn, "org/bare", "queued", tier=ms.FETCH, detail="")
+    assert ms.restated(conn, "org/bare", "queued", ms.FETCH, "")
+    assert not ms.restated(conn, "org/bare", "queued", ms.FETCH, "closed to challengers")
+    assert not ms.restated(conn, "org/bare", "queued", ms.FETCH, "XXXX")
+
+
+def test_a_restated_check_needs_the_same_tier_outcome_and_wording(conn):
+    said = "closed to challengers: power 0.74 needs 29 more cases"
+    _queued(conn, "org/d", lane="code")
+    ms.decide(conn, "org/d", "queued", tier=ms.FETCH, detail=said)
+    assert ms.restated(conn, "org/d", "queued", ms.FETCH, "closed to challengers: power 0.75 needs 28 more cases")
+    assert not ms.restated(conn, "org/d", "queued", ms.FETCH, "closed to challengers: down")
+    assert not ms.restated(conn, "org/d", "queued", ms.INSPECT, said)
+    assert not ms.restated(conn, "org/d", "held", ms.FETCH, said)
+    assert not ms.restated(conn, "org/d", "queued", ms.FETCH, "")
+    assert not ms.restated(conn, "org/d", "queued", ms.FETCH, "#")
