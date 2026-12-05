@@ -179,6 +179,14 @@ def test_the_labs_feed_sights_a_recent_base_release_and_skips_quants_and_old_one
     c.close()
 
 
+def test_a_labs_sweep_with_no_fixture_cannot_reach_the_hub(tmp_path):
+    from harness import labs
+    c = ms.connect()
+    assert labs.sweep(c, force=True) == []
+    assert "asked a real registry" in ms.source_row(c, labs.SOURCE)["last_error"]
+    c.close()
+
+
 def _read_only_verdict(c, name, tier, outcome, detail="", event="", lane=""):
     c.execute("INSERT INTO verdicts (proposal_id, outcome, tier, detail, event, lane, decided_at) "
               "SELECT id, ?, ?, ?, ?, ?, ? FROM proposals WHERE name = ?", (outcome, tier, detail, event, lane, 9e9, name))

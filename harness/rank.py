@@ -395,9 +395,10 @@ def rank(rows, *, serving=(), measured_lanes=(), ceiling_gib: float | None = Non
     # Freshness breaks the tie instead: the loop works THROUGH a backlog over
     # successive runs rather than re-reading its first page. `name` stays as
     # the final term so one run's order is reproducible. #252.
-    return sorted(out, key=lambda r: (-r["value"],
-                                      -float(r.get("last_seen") or 0.0),
-                                      r["name"]))
+    from harness import owner_request
+    return owner_request.first(sorted(out, key=lambda r: (-r["value"],
+                                                          -float(r.get("last_seen") or 0.0),
+                                                          r["name"])), conn)
 
 
 def passed_over(conn, before: float | None = None) -> dict[str, int]:

@@ -6,7 +6,7 @@ import re
 import time
 from pathlib import Path
 
-from harness import atomic_file, cuts, monitor
+from harness import alert_policy, atomic_file, cuts, monitor
 
 #: Seconds a failed job stays in the band, unless a later job of its title has run since.
 FAILED_WINDOW_S = 86400.0
@@ -116,6 +116,20 @@ def read_incumbent() -> dict:
 def read_gateway() -> dict:
     from harness import gateway_degraded
     return {"mark": gateway_degraded.read()}
+
+
+def read_tip() -> dict:
+    """The mark deploy.poll leaves while main's newest commit has no passing local-gate or CI result. #2310."""
+    from harness import deploy
+    return {"mark": deploy.tip_mark()}
+
+
+def read_unserved(conn) -> dict:
+    """Main's tip when it has passed the gate and no release serves it, from when main moved. #2313."""
+    from harness import deploy
+    if conn is None:
+        return {"mark": None, "why": "store down: deploys not read"}
+    return {"mark": deploy.unserved_mark(conn)}
 
 
 def read_deploying(now: float, queue: dict | None = None) -> dict:
@@ -379,6 +393,17 @@ def _deploy(r: dict) -> list[dict]:
         out.append(cond("deploy-failing", "Deploys are failing", f"{d['failing']} in a row, last {last.get('line') or last.get('outcome')}",
                         since=last.get("at"), source="deploy", fix=now_btn,
                         line=f"deploy failing: {d['failing']} in a row, last {last.get('line') or last.get('outcome')}"))
+    tip = ((r.get("stops") or {}).get("tip") or {}).get("mark")
+    if tip:
+        out.append(cond("deploy-main-red", "Main's newest commit has no passing local-gate result",
+                        f"{tip['sha'][:12]}: {tip['why']}", since=tip["since"], source="tip", fix=now_btn,
+                        none="" if now_btn else "it clears when a main commit passes the gate and deploys"))
+    unserved = ((r.get("stops") or {}).get("unserved") or {}).get("mark")
+    if unserved and now - float(unserved["since"]) >= alert_policy.HOLD_S:
+        out.append(cond("deploy-not-serving", "Main's newest commit passed the gate but no release serves it",
+                        f"{unserved['sha'][:12]} merged {_age(unserved['since'], now)} ago", since=unserved["since"],
+                        source="unserved", fix=now_btn,
+                        none="" if now_btn else "it clears when a deploy of that commit finishes"))
     w = d.get("wait")
     if w and w.get("why") and w["waited"] >= contention.DEPLOY_ALERT_S:
         pause = [("queue_resume", "")] if w.get("pause") else []
@@ -569,7 +594,9 @@ def sync(r: dict, home: Path | None = None, *, send=None) -> dict:
     for key, c in have.items():
         state[key] = {"source": c["source"], "missed": 0}
         if key not in opened:
-            send(KIND, {"MONIT_SERVICE": SERVICE + key, "MONIT_EVENT": "began", "MONIT_DESCRIPTION": _text(c, now)}, home=home)
+            since = {"MONIT_SINCE": str(c["since"])} if c["since"] else {}
+            send(KIND, {"MONIT_SERVICE": SERVICE + key, "MONIT_EVENT": "began", "MONIT_DESCRIPTION": _text(c, now), **since},
+                 home=home)
             began.append(key)
     for key, a in opened.items():
         if key in have:
@@ -590,7 +617,16 @@ def sync(r: dict, home: Path | None = None, *, send=None) -> dict:
     tmp = path.with_name(path.name + ".new")
     tmp.write_text(json.dumps(state, sort_keys=True), encoding="utf-8")
     atomic_file.replace(tmp, path)
+    govern(r, home)
     return {"began": began, "cleared": cleared, "open": sorted(have), "at": now}
+
+
+def govern(r: dict, home: Path | None = None, send=None) -> list[dict]:
+    """The Discord posts this pass owes: an outage held past the hold, its reminders and recovery, the day's digest. #2310."""
+    mon = (r.get("stops") or {}).get("monit") or {}
+    found = [a for a in mon.get("open") or [] if a.get("kind") != KIND] + [
+        a for a in monitor.still_open(monitor.alerts(0, home)) if a.get("kind") == KIND]
+    return monitor.govern(found, r["generated"], complete="open" in mon and not mon.get("error"), home=home, send=send)
 
 
 def _text(c: dict, now: float) -> str:

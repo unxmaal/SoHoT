@@ -136,21 +136,26 @@ def usage_records(files, each_line=None):
     """(path, record, message, at) for each assistant record that carries usage and a readable timestamp."""
     for path in files:
         with open(path, encoding="utf-8", errors="ignore") as fh:
-            for line in fh:
-                if each_line is not None:
-                    each_line(path, line)
-                if '"usage"' not in line:
-                    continue
-                try:
-                    rec = json.loads(line)
-                except ValueError:
-                    continue
-                msg = rec.get("message") if isinstance(rec, dict) else None
-                if rec.get("type") != "assistant" or not isinstance(msg, dict) or not isinstance(msg.get("usage"), dict):
-                    continue
-                at = _stamp(rec.get("timestamp"))
-                if at is not None:
-                    yield path, rec, msg, at
+            yield from usage_lines(path, fh, each_line)
+
+
+def usage_lines(path, lines, each_line=None):
+    """`usage_records` over the text lines of one file."""
+    for line in lines:
+        if each_line is not None:
+            each_line(path, line)
+        if '"usage"' not in line:
+            continue
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        msg = rec.get("message") if isinstance(rec, dict) else None
+        if rec.get("type") != "assistant" or not isinstance(msg, dict) or not isinstance(msg.get("usage"), dict):
+            continue
+        at = _stamp(rec.get("timestamp"))
+        if at is not None:
+            yield path, rec, msg, at
 
 
 def usage_key(rec: dict, msg: dict):

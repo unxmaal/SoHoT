@@ -8,7 +8,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from harness import cuts, download_state, downloads, knobs
+from harness import cuts, download_state, downloads, knobs, store
 from harness import memory_store as ms
 from harness import rank
 from harness import egress, lanes, reasons, refetch, screen, variants
@@ -313,6 +313,7 @@ def queued(conn, tiers=FETCHABLE_TIERS, kind: str = FETCHABLE_KIND,
     automated loop would otherwise fill the disk with models that are
     unmeasurable by construction. Issue #81.
     """
+    folded = bool(name) and store.remembering(conn)
     rows = conn.execute("""
         SELECT p.name, p.resolved, p.kind, p.lane, p.registry,
                -- The card's facts, so this tier can refuse an adapter or a
@@ -349,8 +350,10 @@ def queued(conn, tiers=FETCHABLE_TIERS, kind: str = FETCHABLE_KIND,
                             AND v2.score IS NOT NULL
                           ORDER BY v2.id DESC LIMIT 1), 0) AS score
         FROM proposals p LEFT JOIN verdicts st ON st.id = p.state_verdict_id
-        WHERE p.state = 'queued'""" + (" AND (p.name = :name OR p.resolved = :name)" if name else ""),
-                        {"reopened": reasons.REOPENED, "harness": reasons.HARNESS, "name": name}).fetchall()
+        WHERE p.state = 'queued'""" + (" AND (p.name = :name OR p.resolved = :name)" if name and not folded else ""),
+                        {"reopened": reasons.REOPENED, "harness": reasons.HARNESS, "name": "" if folded else name}).fetchall()
+    if folded:
+        rows = [r for r in rows if name in (r["name"], r["resolved"])]
     def downloadable(r) -> bool:
         """snapshot_download wants a HuggingFace id. The registry says so
         outright; `kind` only has to answer for rows older than that column."""

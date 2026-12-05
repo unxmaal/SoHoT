@@ -291,6 +291,9 @@
   "harness.adopt:screened_cases:f\" \"SELECT DISTINCT x.case_id FROM results x JOIN runs u ON u.id = x.run_id WHERE u.lane = ? AND u.tier = 'screen' AND x.candidate IN (\"->\"SELECT DISTINCT X.CASE_ID FROM RESULTS X JOIN RUNS U ON U.ID = X.RUN_ID WHERE u.lane = ? AND u.tier = 'screen' AND x.candidate IN (\"",
   "harness.adopt:screened_cases:f\" \"SELECT DISTINCT x.case_id FROM results x JOIN runs u ON u.id = x.run_id WHERE u.lane = ? AND u.tier = 'screen' AND x.candidate IN (\"->\"select distinct x.case_id from results x join runs u on u.id = x.run_id WHERE u.lane = ? AND u.tier = 'screen' AND x.candidate IN (\""
  ],
+ "harness/alert_policy.py": [
+  "harness.alert_policy:replay:) '//'->'/'"
+ ],
  "harness/memory_store/transitions.py": [
   "harness.memory_store.transitions:_held:( \"'SELECT p.state, p.state_verdict_id AS id, v.tier, v.outcome, v.detail, v.score, v.run_path, v.run_id FROM proposals p LEFT JOIN verdicts v ON v.id = p.state_verdict_id WHERE p.id = ?'\"->\"'SELECT p.state, p.state_verdict_id AS id, v.tier, v.outcome, v.detail, V.SCORE, V.RUN_PATH, V.RUN_ID FROM PROPOSALS P LEFT JOIN VERDICTS V ON v.id = p.state_verdict_id WHERE p.id = ?'\"",
   "harness.memory_store.transitions:_held:( \"'SELECT p.state, p.state_verdict_id AS id, v.tier, v.outcome, v.detail, v.score, v.run_path, v.run_id FROM proposals p LEFT JOIN verdicts v ON v.id = p.state_verdict_id WHERE p.id = ?'\"->\"'SELECT p.state, p.state_verdict_id AS id, v.tier, v.outcome, v.detail, v.score, v.run_path, v.run_id FROM proposals p LEFT JOIN verdicts v ON V.ID = P.STATE_VERDICT_ID WHERE P.ID = ?'\"",
