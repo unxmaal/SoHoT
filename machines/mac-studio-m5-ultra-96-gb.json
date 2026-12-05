@@ -82,12 +82,12 @@
   }
  ],
  "export_version": 4,
- "generated_at": "2026-12-05T01:25:34Z",
+ "generated_at": "2026-12-05T01:49:44Z",
  "lanes": [
   {
    "adopted": true,
    "adopted_how": "by-hand",
-   "age_days": 0.78,
+   "age_days": 0.8,
    "comparison": [
     {
      "about": "",
@@ -509,7 +509,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 0.93,
+   "age_days": 0.95,
    "comparison": [
     {
      "about": "family nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16, 74B (9B active) params, by nvidia",
@@ -3382,7 +3382,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 0.93,
+   "age_days": 0.94,
    "comparison": [
     {
      "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
@@ -4130,7 +4130,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 7.6,
+   "age_days": 7.61,
    "comparison": [
     {
      "about": "30B (3B active) params, 4bit, by mlx-community",
@@ -4928,19 +4928,19 @@
      "about": "",
      "candidate": "h3/minimax-h3",
      "first_s": 150.581,
-     "median_s": 181.833,
+     "median_s": 181.137,
      "metrics": {
       "motion": 0.03
      },
      "model": "h3/minimax-h3",
      "not_run": "",
      "pass_rate": 1.0,
-     "passed": 292,
+     "passed": 300,
      "peak_gb": 3.77,
      "reference": false,
      "served_as": "",
      "source": "",
-     "total": 292,
+     "total": 300,
      "ttft_median_s": null,
      "ttft_p95_s": null
     }
@@ -4949,32 +4949,32 @@
     {
      "cases": 151,
      "differs": [],
-     "first_run_at": "2026-12-05T01:23:26Z",
+     "first_run_at": "2026-12-05T01:47:54Z",
      "repeat": 2,
      "rows": [
       {
        "about": "",
        "candidate": "h3/minimax-h3",
        "first_s": 150.581,
-       "median_s": 181.833,
+       "median_s": 181.137,
        "metrics": {
         "motion": 0.03
        },
        "model": "h3/minimax-h3",
        "not_run": "",
        "pass_rate": 1.0,
-       "passed": 292,
+       "passed": 300,
        "peak_gb": 3.77,
        "reference": false,
-       "run_at": "2026-12-05T01:23:26Z",
+       "run_at": "2026-12-05T01:47:54Z",
        "served_as": "",
        "source": "",
-       "total": 292,
+       "total": 300,
        "ttft_median_s": null,
        "ttft_p95_s": null
       }
      ],
-     "run_at": "2026-12-05T01:23:26Z",
+     "run_at": "2026-12-05T01:47:54Z",
      "runs": 1
     },
     {
@@ -5143,9 +5143,9 @@
     }
    ],
    "lane": "video",
-   "last_run_at": "2026-12-05T01:23:26Z",
-   "measured_at": "2026-12-05T01:23:26Z",
-   "median_s": 181.833,
+   "last_run_at": "2026-12-05T01:47:54Z",
+   "measured_at": "2026-12-05T01:47:54Z",
+   "median_s": 181.137,
    "metrics": {
     "motion": 0.03
    },
@@ -5153,12 +5153,12 @@
    "parked": "",
    "parked_until": "",
    "pass_rate": 1.0,
-   "passed": 292,
+   "passed": 300,
    "real_use": null,
    "serves": "h3",
    "serves_model": "h3",
    "stale": false,
-   "total": 292,
+   "total": 300,
    "ttft_median_s": null,
    "ttft_p95_s": null,
    "unverified": false,
@@ -5167,7 +5167,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 2.94,
+   "age_days": 2.95,
    "comparison": [
     {
      "about": "",
@@ -5310,7 +5310,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 6.64,
+   "age_days": 6.65,
    "comparison": [
     {
      "about": "9B params",
@@ -6124,15 +6124,15 @@
    "pass_rate": 0.0,
    "passed": 0,
    "real_use": {
-    "completion_tokens": 37916,
+    "completion_tokens": 37892,
     "error_rate": 0.0,
     "errors": 0,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 490523,
-    "requests": 3208,
+    "prompt_tokens": 490457,
+    "requests": 3206,
     "tool_calls": 0,
     "ttft_p50": null,
     "ttft_p95": null
@@ -6149,7 +6149,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 5.22,
+   "age_days": 5.24,
    "comparison": [
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -6720,7 +6720,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 4.93,
+   "age_days": 4.95,
    "comparison": [
     {
      "about": "",
@@ -7039,7 +7039,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 6.39,
+   "age_days": 6.4,
    "comparison": [
     {
      "about": "",
@@ -7209,7 +7209,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 0.92,
+   "age_days": 0.93,
    "comparison": [
     {
      "about": "",
@@ -7665,7 +7665,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 9.4,
+   "age_days": 9.42,
    "comparison": [
     {
      "about": "7B params, Q4_K_M, by bartowski",
@@ -8014,15 +8014,15 @@
    "pass_rate": 0.003,
    "passed": 1,
    "real_use": {
-    "completion_tokens": 203215,
+    "completion_tokens": 203021,
     "error_rate": 0.0,
     "errors": 0,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 92180,
-    "requests": 2095,
+    "prompt_tokens": 92092,
+    "requests": 2093,
     "tool_calls": 0,
     "ttft_p50": null,
     "ttft_p95": null
@@ -8039,7 +8039,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 6.06,
+   "age_days": 6.08,
    "comparison": [
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -9670,7 +9670,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 0.89,
+   "age_days": 0.9,
    "comparison": [
     {
      "about": "family Qwen/Qwen3.8-27B, 27B params, Q4_K_M, by OBLITERATUS",
@@ -11898,15 +11898,15 @@
    "pass_rate": 0.91,
    "passed": 1366,
    "real_use": {
-    "completion_tokens": 37768,
+    "completion_tokens": 37764,
     "error_rate": 0.0,
     "errors": 0,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 914086,
-    "requests": 2637,
+    "prompt_tokens": 914018,
+    "requests": 2635,
     "tool_calls": 0,
     "ttft_p50": 2.269395112991333,
     "ttft_p95": 16.0204861164093
@@ -11923,7 +11923,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 6.09,
+   "age_days": 6.11,
    "comparison": [
     {
      "about": "0.6B params",
@@ -12410,7 +12410,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 3.35,
+   "age_days": 3.37,
    "comparison": [
     {
      "about": "82M params, bf16, by Kokoro-82M-bf16",
@@ -12755,7 +12755,7 @@
   "first_seen": "2026-10-05T19:28:52Z",
   "hw_model": "Mac17,15",
   "label": "Mac Studio M5 Ultra 96 GB",
-  "last_seen": "2026-12-05T01:24:11Z",
+  "last_seen": "2026-12-05T01:48:38Z",
   "memory_gb": 96.0,
   "os": "macOS 27.2",
   "runtimes": [
