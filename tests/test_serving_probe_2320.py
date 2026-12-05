@@ -16,7 +16,7 @@ from harness.loopback import ThreadingHTTPServer
 
 GOOD_SVG = '<svg xmlns="http://www.w3.org/2000/svg"><circle r="5"/></svg>'
 GOOD = {"svg": GOOD_SVG, "web": "<html><body><h1>Hello</h1></body></html>", "code": "def add(a, b):\n    return a + b\n",
-        "extract": '{"person": "Ana", "city": "Lisbon"}'}
+        "extract": '{"person": "Ana", "city": "Lisbon"}', "ocr": "OPEN"}
 
 
 def _png() -> bytes:
@@ -29,12 +29,16 @@ class Fake:
     def __init__(self):
         self.answers, self.tools, self.delay, self.shipped, self.sse = dict(GOOD), None, {}, [], False
         self.png, self.states, self.ship_fails = _png(), ["queued", "done"], False
+        self.ocr_images = []
 
     def call(self, name, args):
         time.sleep(self.delay.get(name, 0))
         text = lambda t: {"content": [{"type": "text", "text": t}]}  # noqa: E731
         if name in ("svg", "web", "code"):
             return text(self.answers[name])
+        if name == "ocr":
+            self.ocr_images.append(args["image"])
+            return text(self.answers["ocr"])
         if name == "local_complete":
             return text(self.answers["extract"])
         if name == "image":
@@ -54,7 +58,7 @@ class Fake:
 @pytest.fixture
 def fake(monkeypatch):
     f = Fake()
-    names = ["svg", "web", "code", "local_complete", "image", "job_status", "job_result", sp.SHIP_TOOL]
+    names = ["svg", "web", "code", "local_complete", "ocr", "image", "job_status", "job_result", sp.SHIP_TOOL]
 
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -102,15 +106,16 @@ def by_lane(rows):
 def test_every_lane_with_a_route_passes_and_the_rest_fail_with_no_route(fake, sse):
     fake.sse = sse
     got = by_lane(sp.run_once(fake.url))
-    assert sorted(lane for lane, r in got.items() if r["ok"]) == ["code", "extract", "image", "svg", "web"]
+    assert sorted(lane for lane, r in got.items() if r["ok"]) == ["code", "extract", "image", "ocr", "svg", "web"]
     assert list(got)[-1] == "image"
-    for lane in ("agent", "ocr", "pii", "repo"):
+    for lane in ("agent", "pii", "repo"):
         assert got[lane]["ok"] is False and got[lane]["reason"] == "no route"
 
 
 @pytest.mark.parametrize("lane,bad,word", [("svg", "<html></html>", "svg"), ("svg", "no markup here", ""), ("web", "just words", "html"),
                                            ("code", "def f(:", ""), ("code", "x = 1", "function"),
-                                           ("extract", '{"person": "Ana"}', "city"), ("extract", "Ana, Lisbon", "")])
+                                           ("extract", '{"person": "Ana"}', "city"), ("extract", "Ana, Lisbon", ""),
+                                           ("ocr", "a sign on a door", "OPEN")])
 def test_an_answer_of_the_wrong_type_fails_with_its_reason(fake, lane, bad, word):
     fake.answers[lane] = bad
     r = by_lane(sp.run_once(fake.url))[lane]
@@ -252,3 +257,18 @@ def test_a_probe_pass_posts_only_to_the_one_url_it_was_given(fake, monkeypatch):
     monkeypatch.setattr(urllib.request, "urlopen", spy)
     sp.run_once(fake.url)
     assert seen and set(seen) == {(fake.url, "POST")}
+
+
+def test_the_ocr_call_sends_a_decodable_png_of_the_planted_word_and_reads_it_back_loosely(fake):
+    fake.answers["ocr"] = "  o p-e.n \n"
+    assert by_lane(sp.run_once(fake.url))["ocr"]["ok"] is True
+    sp.check_png(base64.b64decode(fake.ocr_images[0]))
+    assert sp.ocr_png().startswith(sp.PNG) and sp.ocr_png() != sp.ocr_png("PEN")
+
+
+@pytest.mark.usefixtures("real_ocr")
+def test_the_planted_image_is_legible_to_the_real_reader(tmp_path):
+    from harness.checks import ocr
+    img = tmp_path / "planted.png"
+    img.write_bytes(sp.ocr_png())
+    sp.check_ocr(" ".join(ocr.read(img)))

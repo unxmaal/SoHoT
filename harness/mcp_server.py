@@ -30,6 +30,7 @@ import subprocess
 import sys
 import threading
 import time
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -180,6 +181,65 @@ def web(prompt: str, model: str = "") -> str:
                          "around it.")
 def code(prompt: str, model: str = "") -> str:
     return _text_tool("code", prompt, model)
+
+
+# ---------------------------------------------------------------------------
+# The ocr lane: the text read out of an image, by the lane's adopted reader. #2325.
+# ---------------------------------------------------------------------------
+
+_IMAGE_SUFFIX = ((b"\x89PNG\r\n\x1a\n", ".png"), (b"\xff\xd8\xff", ".jpg"))
+
+
+def _ocr_image(image: str, ctx) -> Path:
+    """The image as a file here: a path on this machine (local callers only), else base64."""
+    import base64
+    import binascii
+    if image.startswith(("/", "~")):
+        _from_here(ctx)
+        got = Path(image).expanduser()
+        if not got.is_file():
+            raise ToolError(f"no image at {image}")
+        return got
+    try:
+        data = base64.b64decode(image.split(",", 1)[-1], validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ToolError("`image` is an absolute path on this machine or the image's bytes in base64") from exc
+    suffix = next((s for magic, s in _IMAGE_SUFFIX if data.startswith(magic)), None)
+    if suffix is None:
+        raise ToolError("`image` is not a PNG or JPEG")
+    got = _out("ocr", suffix)
+    got.write_bytes(data)
+    return got
+
+
+@SERVER.tool(description=(
+    "Read the text out of an image with this machine's adopted ocr model. `image` is the "
+    "picture's bytes in base64 (PNG or JPEG), or an absolute path on this machine for a "
+    "caller running on it. Returns the text read; the model loads on demand."))
+def ocr(image: str, model: str = "", ctx: Context | None = None) -> str:
+    from harness import delegate, engines
+    src = _ocr_image(image, ctx)
+    try:
+        engine = engines.resolve(delegate.lane_model("ocr", model or None))
+        out = _out("ocr", engine.output_suffix)
+        argv = engine.argv("Read all the text in this image.", out, {"input": str(src)})
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+    try:
+        with (exclusive.held("ocr", wait_s=DEFAULT_TIMEOUT) if engine.spec.startswith("hf-ocr") else nullcontext()):
+            r = subprocess.run(argv, capture_output=True, text=True, timeout=engine.timeout,
+                               env=_child_env(), cwd=engine.cwd)
+    except exclusive.WaitExpired as exc:
+        raise ToolError(f"the machine is busy: {exc}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ToolError(f"{engine.name} timed out after {engine.timeout:g}s") from exc
+    except OSError as exc:
+        raise ToolError(f"could not launch {engine.name}: {exc}") from exc
+    if r.returncode != 0:
+        raise ToolError((r.stderr or r.stdout).strip()[-600:] or f"{engine.name} exited {r.returncode}")
+    if not out.exists():
+        raise ToolError(f"{engine.name} exited 0 but wrote nothing to {out}")
+    return out.read_text(encoding="utf-8").strip()
 
 
 # ---------------------------------------------------------------------------

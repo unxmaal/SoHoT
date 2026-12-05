@@ -10,14 +10,15 @@ import sys
 import time
 import urllib.request
 import xml.etree.ElementTree as ET
+import zlib
 from pathlib import Path
 
 #: The active lanes, in report order.
 LANES = ("image", "code", "web", "svg", "agent", "ocr", "pii", "repo", "extract")
 #: The MCP tool a lane is served through; a lane absent here has no route.
-TOOL = {"image": "image", "code": "code", "web": "web", "svg": "svg", "extract": "local_complete"}
+TOOL = {"image": "image", "code": "code", "web": "web", "svg": "svg", "extract": "local_complete", "ocr": "ocr"}
 #: Seconds a lane's call may take, image counting its queue wait.
-LIMIT_S = {"image": 900.0, "code": 180.0, "web": 240.0, "svg": 180.0, "extract": 180.0}
+LIMIT_S = {"image": 900.0, "code": 180.0, "web": 240.0, "svg": 180.0, "extract": 180.0, "ocr": 300.0}
 POLL_S = 5.0
 WINDOWS = (("1h", 3600.0), ("24h", 86400.0), ("7d", 7 * 86400.0))
 #: A lane failing this long is an outage.
@@ -26,6 +27,11 @@ SHIP_BATCH = 500
 SHIP_TOOL = "serving_rows"
 REASON_CHARS = 300
 PNG = b"\x89PNG\r\n\x1a\n"
+OCR_WORD = "OPEN"
+_GLYPHS = {"O": (".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
+           "P": ("####.", "#...#", "#...#", "####.", "#....", "#....", "#...."),
+           "E": ("#####", "#....", "#....", "####.", "#....", "#....", "#####"),
+           "N": ("#...#", "##..#", "##..#", "#.#.#", "#..##", "#..##", "#...#")}
 EXTRACT_PROMPT = 'Extract the person and the city from this text as JSON with keys "person" and "city", JSON only: "Ana moved to Lisbon in 2019."'
 
 
@@ -119,6 +125,33 @@ def check_png(data: bytes) -> None:
         raise Failed("wrong type: PNG of no size")
 
 
+def check_ocr(text: str) -> None:
+    if OCR_WORD not in "".join(ch for ch in text.upper() if ch.isalnum()):
+        raise Failed("wrong type: the answer lacks the planted word %s" % OCR_WORD)
+
+
+def ocr_png(word: str = OCR_WORD) -> bytes:
+    """A grey PNG of `word` in block letters, black on white, drawn here so the probe needs no imaging library."""
+    scale, margin = 8, 24
+    width = (5 * len(word) + len(word) - 1) * scale + 2 * margin
+    height = 7 * scale + 2 * margin
+    rows = []
+    for y in range(height):
+        line = bytearray(b"\xff" * width)
+        gy = (y - margin) // scale
+        if 0 <= y - margin and 0 <= gy < 7:
+            for i, ch in enumerate(word):
+                for gx, cell in enumerate(_GLYPHS[ch][gy]):
+                    if cell == "#":
+                        x0 = margin + (i * 6 + gx) * scale
+                        line[x0:x0 + scale] = b"\x00" * scale
+        rows.append(b"\x00" + bytes(line))
+
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+    return PNG + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(b"".join(rows))) + chunk(b"IEND", b"")
+
+
 def _image(c: Client, deadline: float) -> None:
     left = lambda: deadline - time.monotonic()  # noqa: E731
     job = c.call("image", {"prompt": "a red apple on a white table", "width": 256, "height": 256}, left())
@@ -142,13 +175,15 @@ def _text_lane(lane: str, c: Client, deadline: float) -> None:
     if lane == "extract":
         got = c.call("local_complete", {"prompt": EXTRACT_PROMPT, "lane": "extract", "max_tokens": 100}, deadline - time.monotonic())
         text = (got.get("structuredContent") or {}).get("text") or _text(got)
+    elif lane == "ocr":
+        text = _text(c.call("ocr", {"image": base64.b64encode(ocr_png()).decode()}, deadline - time.monotonic()))
     else:
         prompt = {"svg": "A red circle on a white square.", "web": "A page with the heading Hello.",
                   "code": "A Python function add(a, b) that returns their sum."}[lane]
         text = _text(c.call(lane, {"prompt": prompt}, deadline - time.monotonic()))
     if not text.strip():
         raise Failed("empty answer")
-    {"svg": check_svg, "web": check_web, "code": check_code, "extract": check_extract}[lane](text)
+    {"svg": check_svg, "web": check_web, "code": check_code, "extract": check_extract, "ocr": check_ocr}[lane](text)
 
 
 def probe_lane(lane: str, c: Client, tools: list) -> dict:
