@@ -5,8 +5,11 @@ import argparse
 import ast
 import base64
 import json
+import shutil
 import struct
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -15,9 +18,10 @@ from pathlib import Path
 #: The active lanes, in report order.
 LANES = ("image", "code", "web", "svg", "agent", "ocr", "pii", "repo", "extract")
 #: The MCP tool a lane is served through; a lane absent here has no route.
-TOOL = {"image": "image", "code": "code", "web": "web", "svg": "svg", "extract": "local_complete"}
+TOOL = {"image": "image", "code": "code", "web": "web", "svg": "svg", "extract": "local_complete",
+        "repo": "local_complete"}
 #: Seconds a lane's call may take, image counting its queue wait.
-LIMIT_S = {"image": 900.0, "code": 180.0, "web": 240.0, "svg": 180.0, "extract": 180.0}
+LIMIT_S = {"image": 900.0, "code": 180.0, "web": 240.0, "svg": 180.0, "extract": 180.0, "repo": 600.0}
 POLL_S = 5.0
 WINDOWS = (("1h", 3600.0), ("24h", 86400.0), ("7d", 7 * 86400.0))
 #: A lane failing this long is an outage.
@@ -27,6 +31,11 @@ SHIP_TOOL = "serving_rows"
 REASON_CHARS = 300
 PNG = b"\x89PNG\r\n\x1a\n"
 EXTRACT_PROMPT = 'Extract the person and the city from this text as JSON with keys "person" and "city", JSON only: "Ana moved to Lisbon in 2019."'
+REPO_FILES = {"calc.py": "def add(a, b):\n    return a - b\n",
+              "test_calc.py": "from calc import add\n\nassert add(2, 3) == 5\nprint(\"ok\")\n"}
+REPO_TASK = "The test fails: add returns the wrong value. Fix the bug.\n\n" + "\n\n".join(
+    "File %s:\n```\n%s```" % (name, body) for name, body in REPO_FILES.items())
+REPO_STEP_S = 30.0
 
 
 class Failed(Exception):
@@ -111,6 +120,35 @@ def check_extract(text: str) -> None:
         raise Failed("wrong type: JSON lacks " + ", ".join(missing))
 
 
+def _diff_of(text: str) -> str:
+    lines = _unfence(text).splitlines()
+    start = next((i for i, ln in enumerate(lines) if ln.startswith(("diff --git", "--- "))), None)
+    if start is None:
+        raise Failed("wrong type: no unified diff")
+    return "\n".join(ln for ln in lines[start:] if not ln.startswith("```")) + "\n"
+
+
+def check_repo(text: str) -> None:
+    try:
+        _check_repo(_diff_of(text))
+    except subprocess.TimeoutExpired as exc:
+        raise Failed("wrong type: %s ran past %gs" % (exc.cmd[0], REPO_STEP_S))
+
+
+def _check_repo(diff: str) -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, body in REPO_FILES.items():
+            Path(tmp, name).write_text(body, encoding="utf-8")
+        Path(tmp, "fix.diff").write_text(diff, encoding="utf-8")
+        apply = ["git", "apply", "fix.diff"] if shutil.which("git") else ["patch", "-p1", "-i", "fix.diff"]
+        done = subprocess.run(apply, cwd=tmp, capture_output=True, text=True, timeout=REPO_STEP_S)
+        if done.returncode:
+            raise Failed("wrong type: the diff does not apply: " + (done.stderr or done.stdout).strip()[:120])
+        done = subprocess.run([sys.executable, "test_calc.py"], cwd=tmp, capture_output=True, text=True, timeout=REPO_STEP_S)
+        if done.returncode:
+            raise Failed("the diff applies but the test still fails: " + done.stderr.strip()[-120:])
+
+
 def check_png(data: bytes) -> None:
     if not data.startswith(PNG) or len(data) < 33:
         raise Failed("wrong type: not a PNG")
@@ -142,13 +180,17 @@ def _text_lane(lane: str, c: Client, deadline: float) -> None:
     if lane == "extract":
         got = c.call("local_complete", {"prompt": EXTRACT_PROMPT, "lane": "extract", "max_tokens": 100}, deadline - time.monotonic())
         text = (got.get("structuredContent") or {}).get("text") or _text(got)
+    elif lane == "repo":
+        got = c.call("local_complete", {"prompt": REPO_TASK, "lane": "repo", "max_tokens": 6000}, deadline - time.monotonic())
+        text = (got.get("structuredContent") or {}).get("text") or _text(got)
     else:
         prompt = {"svg": "A red circle on a white square.", "web": "A page with the heading Hello.",
                   "code": "A Python function add(a, b) that returns their sum."}[lane]
         text = _text(c.call(lane, {"prompt": prompt}, deadline - time.monotonic()))
     if not text.strip():
         raise Failed("empty answer")
-    {"svg": check_svg, "web": check_web, "code": check_code, "extract": check_extract}[lane](text)
+    {"svg": check_svg, "web": check_web, "code": check_code, "extract": check_extract,
+     "repo": check_repo}[lane](text)
 
 
 def probe_lane(lane: str, c: Client, tools: list) -> dict:
