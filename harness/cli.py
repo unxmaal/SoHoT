@@ -112,6 +112,7 @@ from harness.commands import owner_picks as owner_picks_cmd
 from harness.commands import memtest as memtest_cmd
 from harness.commands import lane_bottleneck as lane_bottleneck_cmd
 from harness.commands import holdout_sources as holdout_sources_cmd
+from harness.commands import code_anchor as code_anchor_cmd
 from harness.commands import prior_replay as prior_replay_cmd
 
 # What scripts, tests and other modules take from harness.cli, from where it now lives.
@@ -856,6 +857,7 @@ def build_parser() -> argparse.ArgumentParser:
     memtest_cmd.add_parser(sub)
     lane_bottleneck_cmd.add_parser(sub)
     holdout_sources_cmd.add_parser(sub)
+    code_anchor_cmd.add_parser(sub)
     prior_replay_cmd.add_parser(sub)
     dlg = sub.add_parser("delegated", help="record what became of a local_complete, local_decide or "
                          "`soh local` answer, show a call_id's rows (no outcome), or --report the rates per lane")
