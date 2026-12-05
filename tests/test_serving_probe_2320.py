@@ -25,10 +25,16 @@ def _png() -> bytes:
     return sp.PNG + chunk(b"IHDR", struct.pack(">IIBBBBB", 2, 2, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(b"\0" * 8)) + chunk(b"IEND", b"")
 
 
+def _span(p):
+    at = sp.PII_TEXT.index(p)
+    return {"start": at, "end": at + len(p), "label": "x", "text": p}
+
+
 class Fake:
     def __init__(self):
         self.answers, self.tools, self.delay, self.shipped, self.sse = dict(GOOD), None, {}, [], False
         self.png, self.states, self.ship_fails = _png(), ["queued", "done"], False
+        self.pii_spans = [_span(sp.PII_PLANTED[0]), _span(sp.PII_PLANTED[1])]
 
     def call(self, name, args):
         time.sleep(self.delay.get(name, 0))
@@ -37,6 +43,8 @@ class Fake:
             return text(self.answers[name])
         if name == "local_complete":
             return text(self.answers["extract"])
+        if name == "pii":
+            return {"content": [], "structuredContent": {"text": "", "spec": "fake", "spans": self.pii_spans}}
         if name == "image":
             return {"content": [], "structuredContent": {"job": "j1", "state": "queued"}}
         if name == "job_status":
@@ -54,7 +62,7 @@ class Fake:
 @pytest.fixture
 def fake(monkeypatch):
     f = Fake()
-    names = ["svg", "web", "code", "local_complete", "image", "job_status", "job_result", sp.SHIP_TOOL]
+    names = ["svg", "web", "code", "local_complete", "pii", "image", "job_status", "job_result", sp.SHIP_TOOL]
 
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -102,9 +110,9 @@ def by_lane(rows):
 def test_every_lane_with_a_route_passes_and_the_rest_fail_with_no_route(fake, sse):
     fake.sse = sse
     got = by_lane(sp.run_once(fake.url))
-    assert sorted(lane for lane, r in got.items() if r["ok"]) == ["code", "extract", "image", "svg", "web"]
+    assert sorted(lane for lane, r in got.items() if r["ok"]) == ["code", "extract", "image", "pii", "svg", "web"]
     assert list(got)[-1] == "image"
-    for lane in ("agent", "ocr", "pii", "repo"):
+    for lane in ("agent", "ocr", "repo"):
         assert got[lane]["ok"] is False and got[lane]["reason"] == "no route"
 
 
@@ -115,6 +123,39 @@ def test_an_answer_of_the_wrong_type_fails_with_its_reason(fake, lane, bad, word
     fake.answers[lane] = bad
     r = by_lane(sp.run_once(fake.url))[lane]
     assert r["ok"] is False and word in r["reason"] and r["reason"]
+
+
+def _pii_reason(fake, spans):
+    fake.pii_spans = spans
+    return by_lane(sp.run_once(fake.url))["pii"]
+
+
+def test_pii_passes_when_the_name_and_the_email_are_marked_and_nothing_else(fake):
+    assert _pii_reason(fake, fake.pii_spans)["ok"] is True
+    pieces = [{"start": 0, "end": 5}, {"start": 6, "end": 14}, _span(sp.PII_PLANTED[1])]
+    assert _pii_reason(fake, pieces)["ok"] is True
+
+
+@pytest.mark.parametrize("keep,word", [([1], "Maria Testwell"), ([0], "example.com"), ([], "Maria Testwell")])
+def test_pii_fails_naming_the_planted_item_it_missed(fake, keep, word):
+    got = _pii_reason(fake, [fake.pii_spans[i] for i in keep])
+    assert got["ok"] is False and "wrong type" in got["reason"] and word in got["reason"]
+
+
+def test_pii_fails_when_it_marks_anything_else(fake):
+    at = sp.PII_TEXT.index("invoice")
+    got = _pii_reason(fake, [*fake.pii_spans, {"start": at, "end": at + 7}])
+    assert got["ok"] is False and "invoice" in got["reason"]
+
+
+@pytest.mark.parametrize("spans", [None, "x", [3]])
+def test_pii_without_spans_is_the_wrong_type(fake, spans):
+    assert "no spans" in _pii_reason(fake, spans)["reason"]
+
+
+def test_pii_is_allowed_a_cold_model_load(fake, monkeypatch):
+    fake.delay["pii"] = 0.3
+    assert sp.LIMIT_S["pii"] >= 120 and by_lane(sp.run_once(fake.url))["pii"]["ok"] is True
 
 
 def test_an_empty_answer_fails(fake):
