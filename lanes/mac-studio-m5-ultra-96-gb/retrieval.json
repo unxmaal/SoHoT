@@ -75,6 +75,41 @@
    "status": "pending",
    "tier": "",
    "until": ""
+  },
+  {
+   "candidate": "embed:sentence-transformers/all-MiniLM-L6-v2",
+   "decided_at": "",
+   "detail": "",
+   "exam": {
+    "about": "",
+    "candidate": "embed/all-MiniLM-L6-v2",
+    "cases": 463,
+    "first_s": null,
+    "median_s": null,
+    "metrics": {},
+    "model": "embed/all-MiniLM-L6-v2",
+    "not_run": "harness_error",
+    "pass_rate": null,
+    "passed": null,
+    "peak_gb": null,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-12-05T04:45:05Z",
+    "served_as": "",
+    "source": "",
+    "total": 271,
+    "ttft_median_s": null,
+    "ttft_p95_s": null
+   },
+   "outcome": "",
+   "proposal": "",
+   "reason": "",
+   "receipt_key": "embed/all-MiniLM-L6-v2",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "",
+   "until": ""
   }
  ],
  "cursor": 1795141658517598,
@@ -198,10 +233,29 @@
      "total": 463,
      "ttft_median_s": null,
      "ttft_p95_s": null
+    },
+    {
+     "about": "",
+     "candidate": "embed/all-MiniLM-L6-v2",
+     "first_s": null,
+     "median_s": null,
+     "metrics": {},
+     "model": "embed/all-MiniLM-L6-v2",
+     "not_run": "harness_error",
+     "pass_rate": null,
+     "passed": null,
+     "peak_gb": null,
+     "reference": false,
+     "run_at": "2026-12-05T04:45:05Z",
+     "served_as": "",
+     "source": "",
+     "total": 271,
+     "ttft_median_s": null,
+     "ttft_p95_s": null
     }
    ],
-   "run_at": "2026-11-28T16:10:01Z",
-   "runs": 1
+   "run_at": "2026-12-05T04:45:05Z",
+   "runs": 2
   },
   {
    "cases": 189,
@@ -290,7 +344,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-11-28T16:14:50Z",
+ "generated_at": "2026-12-05T04:46:20Z",
  "knobs": [],
  "lane": {
   "cases": 1434,
