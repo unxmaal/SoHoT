@@ -34,6 +34,12 @@ NEEDS_OWNER = "needs_owner"
 RELEASE_REFUSED = "release_refused"
 #: Its models need more than this machine ever admits beside its reserve and held set; refused, never started. #1926.
 NEVER_FITS = "never_fits"
+#: What a pending job's note starts with while it waits on memory or on its node; waiting() writes it, demand reads it.
+WAITS_MEMORY, WAITS_NODE = "waits for memory", "waits for its node"
+
+
+def waiting(kind: str, why: str) -> str:
+    return f"{kind}: {why}"
 
 #: (state it leaves, state it enters) -> the reasons that move may carry. Nothing leaves done, failed or cancelled; paused leaves only by paused_jobs.settle or a cancel (#1764).
 MOVES: dict[tuple[str, str], frozenset[str]] = {
