@@ -281,33 +281,33 @@
   },
   {
    "candidate": "akhilaaa3/Jev-Omni",
-   "decided_at": "2026-12-04T23:56:30Z",
-   "detail": "not screened: needs 23.1 GB but only 21.9 GB is safely available (39.9 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "decided_at": "2026-12-05T00:20:51Z",
+   "detail": "Tongyi-MAI/Z-Image: egress over the last 30 days. To protect our platform health, once you reach your account's max quota (stopped 00:19, fetching resumes tomorrow)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "memory",
+   "reason": "limit",
    "receipt_key": "akhilaaa3/Jev-Omni",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>23.1"
+   "tier": "fetch",
+   "until": ""
   },
   {
    "candidate": "akhilaaa3/Jev-Omni,temperature=0",
-   "decided_at": "2026-12-04T23:56:30Z",
-   "detail": "not screened: needs 23.1 GB but only 21.9 GB is safely available (39.9 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "decided_at": "2026-12-05T00:20:51Z",
+   "detail": "Tongyi-MAI/Z-Image: egress over the last 30 days. To protect our platform health, once you reach your account's max quota (stopped 00:19, fetching resumes tomorrow)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "memory",
+   "reason": "limit",
    "receipt_key": "akhilaaa3/Jev-Omni",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>23.1"
+   "tier": "fetch",
+   "until": ""
   },
   {
    "candidate": "apus-ailab/APUS-OpenJev-v1-4B-GGUF",
@@ -2692,7 +2692,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-12-04T23:57:11Z",
+ "generated_at": "2026-12-05T00:22:40Z",
  "knobs": [],
  "lane": {
   "cases": 721,
