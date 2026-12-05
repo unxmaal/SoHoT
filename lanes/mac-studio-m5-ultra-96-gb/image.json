@@ -532,33 +532,33 @@
   },
   {
    "candidate": "mflux:Boogu/Boogu-Image-0.1-Edit",
-   "decided_at": "2026-12-04T23:43:11Z",
-   "detail": "not screened: needs 35.8 GiB but at most 24.2 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them",
+   "decided_at": "2026-12-05T00:58:51Z",
+   "detail": "Tongyi-MAI/Z-Image: egress over the last 30 days. To protect our platform health, once you reach your account's max quota (stopped 00:19, fetching resumes tomorrow)",
    "exam": null,
    "outcome": "queued",
    "proposal": "Boogu/Boogu-Image-0.1-Edit",
-   "reason": "memory",
+   "reason": "limit",
    "receipt_key": "mflux/Boogu/Boogu-Image-0.1-Edit-q8",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>35.8"
+   "tier": "fetch",
+   "until": ""
   },
   {
    "candidate": "mflux:Qwen/Qwen-Image-2.1",
-   "decided_at": "2026-12-04T23:43:04Z",
-   "detail": "not screened: needs 30.8 GiB but at most 24.2 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them",
+   "decided_at": "2026-12-05T00:58:45Z",
+   "detail": "Tongyi-MAI/Z-Image: egress over the last 30 days. To protect our platform health, once you reach your account's max quota (stopped 00:19, fetching resumes tomorrow)",
    "exam": null,
    "outcome": "queued",
    "proposal": "Qwen/Qwen-Image-2.1",
-   "reason": "memory",
+   "reason": "limit",
    "receipt_key": "mflux/Qwen/Qwen-Image-2.1-q8",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>30.8"
+   "tier": "fetch",
+   "until": ""
   },
   {
    "candidate": "mflux:Qwen/Qwen-Image-Bench",
@@ -4563,7 +4563,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-12-04T23:43:37Z",
+ "generated_at": "2026-12-05T01:00:15Z",
  "knobs": [],
  "lane": {
   "cases": 584,
