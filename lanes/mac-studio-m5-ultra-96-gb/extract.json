@@ -4182,8 +4182,8 @@
   },
   {
    "candidate": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
-   "decided_at": "2026-12-04T23:42:51Z",
-   "detail": "code lane closed to challengers: power 0.74 at +0.10 is under lane_gate_power 0.80, needs 37 more holdout cases (907 in all, 870 here); soh lane-gate open code overrides for a while",
+   "decided_at": "2026-12-05T05:04:04Z",
+   "detail": "code lane closed to challengers: power 0.76 at +0.10 is under lane_gate_power 0.80, needs 13 more holdout cases (883 in all, 870 here); soh lane-gate open code overrides for a while",
    "exam": {
     "about": "family TheOneWhoWill/Coding-Monkey-Gemma, by TheOneWhoWill",
     "candidate": "TheOneWhoWill/Coding-Monkey-Gemma-GGUF",
@@ -14006,7 +14006,7 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-12-05T02:37:48Z",
+ "generated_at": "2026-12-05T05:09:09Z",
  "knobs": [],
  "lane": {
   "cases": 2800,
