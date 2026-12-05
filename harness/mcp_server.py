@@ -212,15 +212,20 @@ def _ocr_image(image: str, ctx) -> Path:
     return got
 
 
+def _ocr_engine(spec: str):
+    from harness import engines
+    return engines.resolve(spec)
+
+
 @SERVER.tool(description=(
     "Read the text out of an image with this machine's adopted ocr model. `image` is the "
     "picture's bytes in base64 (PNG or JPEG), or an absolute path on this machine for a "
     "caller running on it. Returns the text read; the model loads on demand."))
 def ocr(image: str, model: str = "", ctx: Context | None = None) -> str:
-    from harness import delegate, engines
+    from harness import delegate
     src = _ocr_image(image, ctx)
     try:
-        engine = engines.resolve(delegate.lane_model("ocr", model or None))
+        engine = _ocr_engine(delegate.lane_model("ocr", model or None))
         out = _out("ocr", engine.output_suffix)
         argv = engine.argv("Read all the text in this image.", out, {"input": str(src)})
     except ValueError as exc:

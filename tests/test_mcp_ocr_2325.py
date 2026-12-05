@@ -43,7 +43,7 @@ def lane(monkeypatch, tmp_path):
         def __exit__(self, *a):
             return False
 
-    monkeypatch.setattr(engines, "resolve", build)
+    monkeypatch.setattr(mcp_server, "_ocr_engine", build)
     monkeypatch.setattr(delegate, "lane_model", lane_model)
     monkeypatch.setattr(exclusive, "held", Held)
     monkeypatch.setattr(mcp_server, "OUTDIR", tmp_path)
