@@ -195,11 +195,9 @@ def test_a_clear_loser_still_exits_the_anchor_race_long_before_the_cap():
 
 
 def test_an_engine_screen_deadline_covers_the_anchor_race_too(monkeypatch):
-    from harness import engine_timeout, engines, screen
+    from harness import engine_timeout, screen
     seen = []
-    monkeypatch.setattr(engines, "names", lambda: ["fakeengine"])
-    monkeypatch.setattr(engines, "resolve", lambda spec: spec)
     monkeypatch.setattr(engine_timeout, "for_cases", lambda engine, cases: seen.append(cases) or 1.0)
-    screen.deadline_s("fakeengine:x", "code")
-    screen.deadline_s("fakeengine:x", "svg")
+    screen.deadline_s("mflux:z-image-turbo", "code")
+    screen.deadline_s("mflux:z-image-turbo", "svg")
     assert seen == [N, ev.SCREEN_CASES]
