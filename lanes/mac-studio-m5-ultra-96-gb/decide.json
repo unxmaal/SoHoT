@@ -351,32 +351,32 @@
   },
   {
    "candidate": "akhilaaa3/Jev-Omni",
-   "decided_at": "2026-12-05T05:08:12Z",
-   "detail": "not screened: refused_by_gateway. The harness could not deliver the request, which says nothing about the candidate: policy-civil-comments-92450: akhilaaa3/Jev-Omni is asked on mlx_lm.server, which ignores the decide lane's response_format, so its reply would be scored on a request the lane never sends. #572; policy-civil-comments-24852: akhilaaa3/Jev-Omni is asked on mlx_lm.server, which ignores the decide lane's",
+   "decided_at": "2026-12-05T05:21:33Z",
+   "detail": "prefilter: refetch: akhilaaa3/Jev-Omni was downloaded 0.3 h ago (22.3 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "harness",
+   "reason": "limit",
    "receipt_key": "akhilaaa3/Jev-Omni",
-   "run_id": 2104,
+   "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
+   "tier": "fetch",
    "until": ""
   },
   {
    "candidate": "akhilaaa3/Jev-Omni,temperature=0",
-   "decided_at": "2026-12-05T05:08:12Z",
-   "detail": "not screened: refused_by_gateway. The harness could not deliver the request, which says nothing about the candidate: policy-civil-comments-92450: akhilaaa3/Jev-Omni is asked on mlx_lm.server, which ignores the decide lane's response_format, so its reply would be scored on a request the lane never sends. #572; policy-civil-comments-24852: akhilaaa3/Jev-Omni is asked on mlx_lm.server, which ignores the decide lane's",
+   "decided_at": "2026-12-05T05:21:33Z",
+   "detail": "prefilter: refetch: akhilaaa3/Jev-Omni was downloaded 0.3 h ago (22.3 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "harness",
+   "reason": "limit",
    "receipt_key": "akhilaaa3/Jev-Omni",
-   "run_id": 2104,
+   "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
+   "tier": "fetch",
    "until": ""
   },
   {
@@ -2851,7 +2851,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-12-05T05:09:07Z",
+ "generated_at": "2026-12-05T06:32:38Z",
  "knobs": [],
  "lane": {
   "cases": 721,
