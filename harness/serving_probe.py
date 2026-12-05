@@ -1,0 +1,276 @@
+"""Serving probe: one small real MCP call per active lane from outside, a row per call, per-lane uptime (#2320)."""
+from __future__ import annotations
+
+import argparse
+import ast
+import base64
+import json
+import struct
+import sys
+import time
+import urllib.request
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+#: The active lanes, in report order.
+LANES = ("image", "code", "web", "svg", "agent", "ocr", "pii", "repo", "extract")
+#: The MCP tool a lane is served through; a lane absent here has no route.
+TOOL = {"image": "image", "code": "code", "web": "web", "svg": "svg", "extract": "local_complete"}
+#: Seconds a lane's call may take, image counting its queue wait.
+LIMIT_S = {"image": 900.0, "code": 180.0, "web": 240.0, "svg": 180.0, "extract": 180.0}
+POLL_S = 5.0
+WINDOWS = (("1h", 3600.0), ("24h", 86400.0), ("7d", 7 * 86400.0))
+#: A lane failing this long is an outage.
+OUTAGE_S = 3600.0
+SHIP_BATCH = 500
+SHIP_TOOL = "serving_rows"
+REASON_CHARS = 300
+PNG = b"\x89PNG\r\n\x1a\n"
+EXTRACT_PROMPT = 'Extract the person and the city from this text as JSON with keys "person" and "city", JSON only: "Ana moved to Lisbon in 2019."'
+
+
+class Failed(Exception):
+    pass
+
+
+class Client:
+    """A minimal MCP streamable-HTTP client: initialize, then JSON-RPC calls; stdlib only."""
+
+    def __init__(self, url: str):
+        self.url, self.sid, self.n = url, None, 0
+
+    def _post(self, body: dict, timeout: float):
+        head = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+        if self.sid:
+            head["Mcp-Session-Id"] = self.sid
+        req = urllib.request.Request(self.url, data=json.dumps(body).encode(), headers=head, method="POST")
+        with urllib.request.urlopen(req, timeout=max(1.0, timeout)) as r:
+            self.sid = r.headers.get("Mcp-Session-Id") or self.sid
+            return r.headers.get("Content-Type", ""), r.read().decode("utf-8", "replace")
+
+    def rpc(self, method: str, params: dict, timeout: float) -> dict:
+        self.n += 1
+        kind, text = self._post({"jsonrpc": "2.0", "id": self.n, "method": method, "params": params}, timeout)
+        if "event-stream" in kind:
+            datas = [ln[5:].strip() for ln in text.splitlines() if ln.startswith("data:")]
+            msgs = [json.loads(d) for d in datas if d]
+            got = next((m for m in msgs if m.get("id") == self.n), None)
+        else:
+            got = json.loads(text)
+        if got is None:
+            raise Failed("no answer to " + method)
+        if "error" in got:
+            raise Failed(str(got["error"].get("message", got["error"])))
+        return got["result"]
+
+    def open(self, timeout: float) -> list:
+        self.rpc("initialize", {"protocolVersion": "2025-03-26", "capabilities": {},
+                                "clientInfo": {"name": "serving-probe", "version": "1"}}, timeout)
+        self._post({"jsonrpc": "2.0", "method": "notifications/initialized"}, timeout)
+        return [t["name"] for t in self.rpc("tools/list", {}, timeout).get("tools", [])]
+
+    def call(self, tool: str, args: dict, timeout: float) -> dict:
+        got = self.rpc("tools/call", {"name": tool, "arguments": args}, timeout)
+        if got.get("isError"):
+            raise Failed("tool error: " + _text(got)[:REASON_CHARS])
+        return got
+
+
+def _text(result: dict) -> str:
+    return "".join(c.get("text", "") for c in result.get("content", []) if c.get("type") == "text")
+
+
+def _unfence(s: str) -> str:
+    s = s.strip()
+    if s.startswith("```"):
+        s = s.split("\n", 1)[-1].rsplit("```", 1)[0]
+    return s.strip()
+
+
+def check_svg(text: str) -> None:
+    root = ET.fromstring(_unfence(text))
+    if not root.tag.endswith("svg"):
+        raise Failed("wrong type: the document is <%s>, not svg" % root.tag)
+
+
+def check_web(text: str) -> None:
+    low = text.lower()
+    if "<html" not in low or "</html>" not in low or "<body" not in low:
+        raise Failed("wrong type: not an html page")
+
+
+def check_code(text: str) -> None:
+    if not any(isinstance(n, ast.FunctionDef) for n in ast.walk(ast.parse(_unfence(text)))):
+        raise Failed("wrong type: parses but defines no function")
+
+
+def check_extract(text: str) -> None:
+    got = json.loads(_unfence(text))
+    missing = [k for k in ("person", "city") if not isinstance(got, dict) or not str(got.get(k) or "").strip()]
+    if missing:
+        raise Failed("wrong type: JSON lacks " + ", ".join(missing))
+
+
+def check_png(data: bytes) -> None:
+    if not data.startswith(PNG) or len(data) < 33:
+        raise Failed("wrong type: not a PNG")
+    w, h = struct.unpack(">II", data[16:24])
+    if not w or not h:
+        raise Failed("wrong type: PNG of no size")
+
+
+def _image(c: Client, deadline: float) -> None:
+    left = lambda: deadline - time.monotonic()  # noqa: E731
+    job = c.call("image", {"prompt": "a red apple on a white table", "width": 256, "height": 256}, left())
+    info = job.get("structuredContent") or json.loads(_text(job))
+    while True:
+        state = c.call("job_status", {"job": info["job"]}, left()).get("structuredContent", {}).get("state")
+        if state == "done":
+            break
+        if state in ("failed", "unknown"):
+            raise Failed("image job " + state)
+        if left() <= POLL_S:
+            raise TimeoutError("image job still %s" % state)
+        time.sleep(POLL_S)
+    blobs = [c_["data"] for c_ in c.call("job_result", {"job": info["job"]}, left()).get("content", []) if c_.get("type") == "image"]
+    if not blobs:
+        raise Failed("wrong type: job_result holds no image")
+    check_png(base64.b64decode(blobs[0]))
+
+
+def _text_lane(lane: str, c: Client, deadline: float) -> None:
+    if lane == "extract":
+        got = c.call("local_complete", {"prompt": EXTRACT_PROMPT, "lane": "extract", "max_tokens": 100}, deadline - time.monotonic())
+        text = (got.get("structuredContent") or {}).get("text") or _text(got)
+    else:
+        prompt = {"svg": "A red circle on a white square.", "web": "A page with the heading Hello.",
+                  "code": "A Python function add(a, b) that returns their sum."}[lane]
+        text = _text(c.call(lane, {"prompt": prompt}, deadline - time.monotonic()))
+    if not text.strip():
+        raise Failed("empty answer")
+    {"svg": check_svg, "web": check_web, "code": check_code, "extract": check_extract}[lane](text)
+
+
+def probe_lane(lane: str, c: Client, tools: list) -> dict:
+    start, t0 = time.time(), time.monotonic()
+    reason = ""
+    try:
+        if lane not in TOOL or TOOL[lane] not in tools or (lane == "image" and "job_result" not in tools):
+            raise Failed("no route")
+        deadline = t0 + LIMIT_S[lane]
+        _image(c, deadline) if lane == "image" else _text_lane(lane, c, deadline)
+    except (TimeoutError, OSError) as exc:
+        reason = "timeout" if "timed out" in str(exc) or isinstance(exc, TimeoutError) else "unreachable: %s" % exc
+    except (Failed, ValueError, SyntaxError, ET.ParseError, KeyError, TypeError) as exc:
+        reason = str(exc) or type(exc).__name__
+    return {"lane": lane, "at": start, "seconds": round(time.monotonic() - t0, 2), "ok": not reason, "reason": reason[:REASON_CHARS]}
+
+
+def run_once(url: str) -> list:
+    c = Client(url)
+    try:
+        tools = c.open(30.0)
+    except (OSError, Failed, ValueError) as exc:
+        now = time.time()
+        return [{"lane": ln, "at": now, "seconds": 0.0, "ok": False, "reason": ("unreachable: %s" % exc)[:REASON_CHARS]} for ln in LANES]
+    return [probe_lane(ln, c, tools) for ln in sorted(LANES, key=lambda ln: ln == "image")]
+
+
+def shipped_path() -> Path:
+    """Where the serving machine keeps the rows shipped to it."""
+    from harness import paths
+    return paths.home() / "serving" / "rows.jsonl"
+
+
+def append(path: Path, rows: list) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a", encoding="utf-8") as f:
+        f.write("".join(json.dumps(r, sort_keys=True) + "\n" for r in rows))
+
+
+def load(path: Path) -> list:
+    if not path.exists():
+        return []
+    out = []
+    for ln in path.read_text(encoding="utf-8").splitlines():
+        try:
+            out.append(json.loads(ln))
+        except ValueError:
+            continue
+    return out
+
+
+def ship(url: str, path: Path) -> int:
+    """Send the rows the serving machine has not got; the marker moves only when it took them."""
+    mark = Path(str(path) + ".shipped")
+    done = int(mark.read_text(encoding="utf-8")) if mark.exists() else 0
+    rows = load(path)[done:]
+    sent = 0
+    c = Client(url)
+    c.open(30.0)
+    while sent < len(rows):
+        c.call(SHIP_TOOL, {"rows": rows[sent:sent + SHIP_BATCH]}, 30.0)
+        sent += min(SHIP_BATCH, len(rows) - sent)
+        mark.write_text(str(done + sent), encoding="utf-8")
+    return sent
+
+
+def report(rows: list, now: float) -> dict:
+    """Per lane: (passed, total) over each window, the last failure, and when an unbroken run of failures began."""
+    out = {}
+    for lane in LANES:
+        mine = sorted((r for r in rows if r.get("lane") == lane), key=lambda r: r["at"])
+        wins = {}
+        for name, span in WINDOWS:
+            inside = [r for r in mine if r["at"] >= now - span]
+            wins[name] = (sum(1 for r in inside if r["ok"]), len(inside))
+        fails = [r for r in mine if not r["ok"]]
+        since = None
+        for r in reversed(mine):
+            if r["ok"]:
+                break
+            since = r["at"]
+        out[lane] = {"windows": wins, "last_failure": fails[-1] if fails else None, "failing_since": since,
+                     "outage": since is not None and now - since >= OUTAGE_S}
+    return out
+
+
+def lines(rep: dict, now: float) -> list:
+    out = []
+    for lane, v in rep.items():
+        share = "  ".join("%s %s" % (n, "-" if not t else "%.0f%% of %d" % (100.0 * p / t, t)) for n, (p, t) in v["windows"].items())
+        last = v["last_failure"]
+        why = "" if not last else "  last failure %s ago: %s" % (_ago(now - last["at"]), last["reason"])
+        out.append("%-8s %s%s%s" % (lane, share, why, "  FAILING OVER AN HOUR" if v["outage"] else ""))
+    return out
+
+
+def _ago(s: float) -> str:
+    return "%dh%02dm" % (s // 3600, s % 3600 // 60)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(prog="serving_probe")
+    ap.add_argument("verb", choices=("run", "report"))
+    ap.add_argument("--url", default="")
+    ap.add_argument("--rows", default=str(Path.home() / ".serving-probe" / "rows.jsonl"))
+    a = ap.parse_args(argv)
+    path = Path(a.rows)
+    if a.verb == "report":
+        print("\n".join(lines(report(load(path), time.time()), time.time())))
+        return 0
+    if not a.url:
+        print("no MCP url: pass --url", file=sys.stderr)
+        return 2
+    rows = run_once(a.url)
+    append(path, rows)
+    print("\n".join("%-8s %s %6.1fs %s" % (r["lane"], "pass" if r["ok"] else "FAIL", r["seconds"], r["reason"]) for r in rows))
+    try:
+        ship(a.url, path)
+    except (OSError, Failed, ValueError) as exc:
+        print("not shipped: %s" % exc, file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

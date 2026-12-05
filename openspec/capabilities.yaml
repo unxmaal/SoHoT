@@ -288,6 +288,8 @@ capabilities:
       - harness/availability.py
       - harness/commands/availability.py
       - harness/lane_probe.py
+      - harness/serving_probe.py
+      - harness/commands/serving.py
 
   - name: lane-commands
     summary: The lane verbs and the engines behind them, resolving each lane's adopted model at call time.
