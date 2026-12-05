@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import dataclasses
 import io
 import json
 import os
@@ -37,7 +38,7 @@ from evals.core import (AGENT_MODALITIES, CRAFT_MODALITIES, MODALITIES, REPO_MOD
                         TEXT_SUFFIX, TRAJECTORY_SUFFIX, Case,
                         Receipt, cases_digest, comparable, direction_of,
                         ece_withheld, summarize)
-from evals import core, environment, private, watch
+from evals import code_anchor, core, environment, private, watch
 from evals.runners.base import RunnerError
 from evals.runners.process import ProcessRunner
 from evals.runners.chain import ChainRunner
@@ -959,13 +960,18 @@ SCREEN_PARAMS = {"width": 256, "height": 256, "seconds": None, "frames": None}
 SCREEN_CASES = 6
 
 
+def screen_cap(modality: str) -> int:
+    """The most cases a screen of this lane races: the code anchor subset when it passed its validation, else SCREEN_CASES. #2288."""
+    return len(code_anchor.active()) or SCREEN_CASES if modality == code_anchor.LANE else SCREEN_CASES
+
+
 def screen_pool(cases: list[Case]) -> list[Case]:
     """The dev cases, plus any (modality, language) only holdout covers. #479."""
     from harness import holdout
     dev = holdout.only(cases, "dev")
     have = {(c.modality, c.language) for c in dev}
     return dev + [c for c in cases if c not in dev
-                  and (c.modality, c.language) not in have]
+                  and ((c.modality, c.language) not in have or code_anchor.anchored(c))]
 
 
 def screen_rates(cases: list[Case]) -> dict[tuple[str, str], tuple[float, bool]]:
@@ -996,7 +1002,6 @@ def screen_caveat(rates: dict) -> str:
 
 def _shrunk(c: Case) -> Case:
     """The case at screen settings: only its size is cut, never its steps. #691."""
-    import dataclasses
     params = dict(c.params)
     for k, v in SCREEN_PARAMS.items():
         if k in params and v is not None:
@@ -1009,7 +1014,10 @@ def race_plan(args, pool: list[Case]):
     from harness import screen_race
     if not args.screen:
         return None
-    return screen_race.plan(args.modality, [c.id for c in pool if _shrunk(c).params == c.params], SCREEN_CASES)
+    anchored = code_anchor.active() if args.modality == code_anchor.LANE else []
+    ids = [c.id for c in pool if _shrunk(c).params == c.params and (not anchored or code_anchor.anchored(c))]
+    got = screen_race.plan(args.modality, ids, len(anchored) or SCREEN_CASES)
+    return dataclasses.replace(got, cap=min(got.cap, len(got.order))) if got and anchored else got
 
 
 def _raced_each(cases: list[Case], plan) -> list[Case]:
@@ -1025,6 +1033,7 @@ def _screen_each(cases: list[Case], counts: dict | None = None, plan=None) -> li
     raced = _raced_each(cases, plan) if plan is not None else []
     if raced:
         return raced
+    cases = [c for c in cases if not code_anchor.anchored(c)]
     groups: dict[tuple[str, str], dict[str, list[Case]]] = {}
     for c in sorted(cases, key=lambda c: c.id):
         groups.setdefault((c.modality, c.language), {}).setdefault(c.id.split("-")[0], []).append(c)
