@@ -365,6 +365,42 @@ def local_decide(question: str, schema: dict, context: str = "") -> LocalDecisio
     return LocalDecision(**{k: got[k] for k in LocalDecision.model_fields})
 
 
+class PiiResult(BaseModel):
+    #: The input with each span replaced by [LABEL].
+    text: str
+    spans: list[dict]
+    #: The adopted spec that found them.
+    spec: str
+
+
+@SERVER.tool(description=(
+    "Find personal data (names, emails, numbers, addresses) in `text` with this machine's adopted pii model. "
+    "Returns the text with each span replaced by [LABEL], and the spans as {start, end, label, text}."))
+def pii(text: str, model: str = "") -> PiiResult:
+    from harness import adopt, engines, proc, winners
+    import json
+    spec = model or adopt.serving_default("pii", winners.typed().get("pii", ""))
+    try:
+        engine = engines.resolve(spec)
+        out = _out("pii", ".json")
+        argv = engine.argv(text, out, {})
+        with exclusive.held(engine.modality):
+            r = proc.run(argv, timeout=engine.timeout, stream=engine.stream, cwd=engine.cwd)
+    except (ValueError, OSError, subprocess.TimeoutExpired, exclusive.WaitExpired) as exc:
+        raise ToolError(f"pii: {exc}") from exc
+    if not r.ok or not out.exists():
+        raise ToolError(f"pii: {engine.name} exited {r.returncode}: {(r.stderr or '').strip()[-400:]}")
+    found = sorted(json.loads(out.read_text(encoding="utf-8")).get("spans", []), key=lambda s: s[0])
+    spans = [{"start": int(a), "end": int(b), "label": str(k), "text": text[int(a):int(b)]} for a, b, k in found]
+    done, at = [], 0
+    for sp in spans:
+        if sp["start"] < at:
+            continue
+        done.append(text[at:sp["start"]] + "[" + sp["label"].upper() + "]")
+        at = sp["end"]
+    return PiiResult(text="".join(done) + text[at:], spans=spans, spec=spec)
+
+
 @SERVER.tool(description=(
     "Record what became of a local_complete or local_decide answer: used as-is, "
     "edited, or discarded, with an optional why. `call_id` is the one that "

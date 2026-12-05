@@ -17,9 +17,9 @@ from pathlib import Path
 #: The active lanes, in report order.
 LANES = ("image", "code", "web", "svg", "agent", "ocr", "pii", "repo", "extract")
 #: The MCP tool a lane is served through; a lane absent here has no route.
-TOOL = {"image": "image", "code": "code", "web": "web", "svg": "svg", "agent": "local_complete", "extract": "local_complete", "ocr": "ocr"}
+TOOL = {"image": "image", "code": "code", "web": "web", "svg": "svg", "agent": "local_complete", "extract": "local_complete", "ocr": "ocr", "pii": "pii"}
 #: Seconds a lane's call may take, image counting its queue wait.
-LIMIT_S = {"image": 900.0, "code": 180.0, "web": 240.0, "svg": 180.0, "agent": 180.0, "extract": 180.0, "ocr": 300.0}
+LIMIT_S = {"image": 900.0, "code": 180.0, "web": 240.0, "svg": 180.0, "agent": 180.0, "extract": 180.0, "ocr": 300.0, "pii": 300.0}
 POLL_S = 5.0
 WINDOWS = (("1h", 3600.0), ("24h", 86400.0), ("7d", 7 * 86400.0))
 #: A lane failing this long is an outage.
@@ -37,6 +37,8 @@ EXTRACT_PROMPT = 'Extract the person and the city from this text as JSON with ke
 AGENT_PROMPT = ('Scratch directory with two files. a.txt contains "17". b.txt contains "25". '
                 "Read both and reply with their sum as a number only.")
 AGENT_ANSWER = "42"
+PII_TEXT = "Maria Testwell wrote to maria.testwell@example.com about the invoice."
+PII_PLANTED = ("Maria Testwell", "maria.testwell@example.com")
 
 
 class Failed(Exception):
@@ -126,6 +128,18 @@ def check_agent(text: str) -> None:
         raise Failed("wrong type: the answer is not %s" % AGENT_ANSWER)
 
 
+def check_pii(got: dict) -> None:
+    spans = (got.get("structuredContent") or json.loads(_text(got))).get("spans")
+    if not isinstance(spans, list) or not all(isinstance(s, dict) and isinstance(s.get("start"), int) and isinstance(s.get("end"), int) for s in spans):
+        raise Failed("wrong type: no spans")
+    hit = {i for s in spans for i in range(s["start"], s["end"]) if 0 <= i < len(PII_TEXT) and PII_TEXT[i] != " "}
+    planted = {p: {i for i in range(PII_TEXT.index(p), PII_TEXT.index(p) + len(p)) if PII_TEXT[i] != " "} for p in PII_PLANTED}
+    lost = [p for p, chars in planted.items() if not chars <= hit]
+    extra = "".join(PII_TEXT[i] for i in sorted(hit - set().union(*planted.values())))
+    if lost or extra:
+        raise Failed("wrong type: pii spans missed %s, marked extra %r" % (lost or "nothing", extra))
+
+
 def check_png(data: bytes) -> None:
     if not data.startswith(PNG) or len(data) < 33:
         raise Failed("wrong type: not a PNG")
@@ -181,6 +195,8 @@ def _image(c: Client, deadline: float) -> None:
 
 
 def _text_lane(lane: str, c: Client, deadline: float) -> None:
+    if lane == "pii":
+        return check_pii(c.call("pii", {"text": PII_TEXT}, deadline - time.monotonic()))
     if lane == "extract":
         got = c.call("local_complete", {"prompt": EXTRACT_PROMPT, "lane": "extract", "max_tokens": 100}, deadline - time.monotonic())
         text = (got.get("structuredContent") or {}).get("text") or _text(got)
