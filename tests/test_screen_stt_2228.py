@@ -74,3 +74,17 @@ def test_a_prefilter_refetch_that_differs_only_in_its_age_is_written_once(conn):
     assert count() == 1
     prefilter.record(conn, {"org/big": (prefilter.RUNNER, "no runner")})
     assert count() == 2
+
+
+@pytest.mark.gauntlet("a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null", site="harness/memory_store/transitions.py:restated:verdicts")
+def test_a_restated_check_reads_only_the_named_proposals_state_row(conn):
+    detail = GATE.format(lane="code", p="0.74", n=29)
+    _queued(conn, "org/a", lane="code")
+    _queued(conn, "org/b", lane="code")
+    ms.decide(conn, "org/a", "queued", tier=ms.FETCH, detail=detail)
+    assert ms.restated(conn, "org/a", "queued", ms.FETCH, detail)
+    assert not ms.restated(conn, "org/b", "queued", ms.FETCH, detail)
+    assert not ms.restated(conn, "org/never-seen", "queued", ms.FETCH, detail)
+    ms.record(conn, ms.Seen(name="org/c", source="test", url="", why="", relevance=0, kind="candidate",
+                            registry=ms.HUGGINGFACE, lane="code", resolved="org/c"))
+    assert not ms.restated(conn, "org/c", "queued", ms.FETCH, detail)
