@@ -785,9 +785,9 @@ def _admitted(job: dict) -> bool:
         if not ok and _windowed(job, n):
             job["window"] = ITEM_S
             return True
-        if not ok and job.get("note") != f"waits for memory: {why}":
+        if not ok and job.get("note") != js.waiting(js.WAITS_MEMORY, why):
             c.execute("UPDATE jobs SET note = ? WHERE id = ? AND state = ?",
-                      (f"waits for memory: {why}", int(job["id"]), PENDING))
+                      (js.waiting(js.WAITS_MEMORY, why), int(job["id"]), PENDING))
             c.commit()
     return ok
 
@@ -834,10 +834,10 @@ def _on_node(job: dict, cls: str) -> bool:
     args = run.queued_args(job.get("argv") or [])
     _, held = node_state.placed(run.split_candidates(getattr(args, "candidates", "") or "")) if args else ("", [])
     ok, why = node_state.admits(resources.node_of(cls), held)
-    if not ok and job.get("note") != f"waits for its node: {why}":
+    if not ok and job.get("note") != js.waiting(js.WAITS_NODE, why):
         with _store() as c:
             c.execute("UPDATE jobs SET note = ? WHERE id = ? AND state = ?",
-                      (f"waits for its node: {why}", int(job["id"]), PENDING))
+                      (js.waiting(js.WAITS_NODE, why), int(job["id"]), PENDING))
             c.commit()
     return ok
 

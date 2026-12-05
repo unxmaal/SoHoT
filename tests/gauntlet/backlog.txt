@@ -341,8 +341,6 @@ a-wait-with-no-deadline-owner-or-end-state harness/commands/screen.py:server_bac
 a-wait-with-no-deadline-owner-or-end-state harness/delegate.py:_turn
 a-wait-with-no-deadline-owner-or-end-state harness/deploy_state.py:MOVES:deployed
 a-wait-with-no-deadline-owner-or-end-state harness/deploy_state.py:MOVES:failed_forward
-a-wait-with-no-deadline-owner-or-end-state harness/deploy_state.py:MOVES:interrupted
-a-wait-with-no-deadline-owner-or-end-state harness/deploy_state.py:MOVES:rolled_back
 a-wait-with-no-deadline-owner-or-end-state harness/downloads.py:Landing._run
 a-wait-with-no-deadline-owner-or-end-state harness/exclusive.py:_beating.keep
 a-wait-with-no-deadline-owner-or-end-state harness/exclusive.py:_cloud

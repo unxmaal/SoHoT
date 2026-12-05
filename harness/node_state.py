@@ -10,6 +10,8 @@ from harness import atomic_file
 from harness import paths
 
 GIB = 1024 ** 3
+#: The words a node's refusal for pressure carries in its why; admits writes it, demand reads it.
+PRESSURE = "memory pressure"
 #: How long the Studio trusts a node's report before it asks the node again.
 FRESH_S = 30.0
 #: How long the ssh that reads a node's report may take.
@@ -148,7 +150,7 @@ def admits(name: str, models=(), load=None, read_fn=None, held_fn=None) -> tuple
     if lacks:
         return False, f"node {name}'s report does not say {', '.join(lacks)}, which admission judges by"
     if got.get("alarming"):
-        return False, f"node {name} memory pressure level {got.get('level')}, not normal"
+        return False, f"node {name} {PRESSURE} level {got.get('level')}, not normal"
     if got.get("lock"):
         return False, f"node {name}'s own lock is held by {got['lock'].get('kind') or 'a process'} pid {got['lock'].get('pid')}"
     if got.get("interactive") is None:

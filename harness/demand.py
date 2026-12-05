@@ -5,7 +5,8 @@ import re
 import time
 from collections import Counter, defaultdict
 
-from harness import paths, purpose, usage
+from harness import job_state as js
+from harness import machine_scope, node_state, paths, purpose, usage
 
 DAY = 86400.0
 #: Jobs that run evals, discovery or measurements: what can contend with serving.
@@ -14,6 +15,14 @@ EVAL_JOBS = ("discover", "adopt", "reverify", "incumbent-fill")
 GAP_S = 3600.0
 GIB = 1024 ** 3
 _MONIT = re.compile(r"^\[(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)([+-]\d{4})\] \w+\s*: '?memory_pressure'? status (failed|succeeded)")
+
+
+def _here(conn, rule: str) -> tuple[str, tuple]:
+    return machine_scope.here(conn, rule)
+
+
+def _evals() -> tuple[str, tuple]:
+    return ",".join("?" * len(EVAL_JOBS)), EVAL_JOBS
 
 
 def _local(at: float):
@@ -67,37 +76,42 @@ def held(plan: dict | None, used: dict, window_h: float) -> list[dict]:
 
 def eval_cost(conn, since: float, now: float) -> dict:
     """Eval-side jobs refused or kept waiting on memory, and the owner's holds, in the window."""
-    q = ("SELECT id, requested_by, note, created_at, started_at, finished_at, state FROM jobs "
-         "WHERE created_at >= ? AND (note LIKE 'waits for its node%' OR note LIKE 'refused:%' "
-         "OR note LIKE 'waits for memory%')")
+    waits, wa = _here(conn, "jobs.claimable")
+    q = ("SELECT id, requested_by, note, reason, created_at, started_at, finished_at, state FROM jobs "
+         f"WHERE {waits} AND created_at >= ? AND (note LIKE ? OR note LIKE ? OR reason = ?)")
     got = []
-    for r in conn.execute(q, (since,)).fetchall():
+    for r in conn.execute(q, (*wa, since, f"{js.WAITS_NODE}%", f"{js.WAITS_MEMORY}%", js.NEVER_FITS)).fetchall():
         end = r["started_at"] or r["finished_at"] or now
-        kind = ("refused: never fits" if r["note"].startswith("refused") else
-                "waits for memory" if r["note"].startswith("waits for memory") else
-                "waits: memory pressure" if "memory pressure" in r["note"] else "waits: node busy")
+        kind = ("refused: never fits" if r["reason"] == js.NEVER_FITS else
+                "waits for memory" if r["note"].startswith(js.WAITS_MEMORY) else
+                "waits: memory pressure" if node_state.PRESSURE in r["note"] else "waits: node busy")
         got.append({"id": r["id"], "by": r["requested_by"], "kind": kind, "wait_h": max(end - r["created_at"], 0) / 3600})
     kinds: dict = {}
     for g in got:
         k = kinds.setdefault(g["kind"], {"jobs": 0, "wait_h": 0.0})
         k["jobs"] += 1
         k["wait_h"] += g["wait_h"]
+    mine, ma = _here(conn, "holds.mine")
     holds = [{"kind": h["kind"], "said": h["said"], "hours": (min(h["released_at"] or now, now) - max(h["held_at"], since)) / 3600}
-             for h in conn.execute("SELECT kind, said, held_at, released_at FROM holds WHERE held_at < ? "
-                                   "AND COALESCE(released_at, ?) > ?", (now, now + 1, since)).fetchall()]
+             for h in conn.execute(f"SELECT kind, said, held_at, released_at FROM holds WHERE {mine} AND held_at < ? "
+                                   "AND COALESCE(released_at, ?) > ?", (*ma, now, now + 1, since)).fetchall()]
+    ran_here, ra = _here(conn, "jobs.claimed")
+    marks, names = _evals()
     ran = conn.execute("SELECT COUNT(*), COALESCE(SUM(COALESCE(finished_at, ?) - started_at), 0) / 3600.0 FROM jobs "
-                       "WHERE started_at >= ? AND (finished_at IS NOT NULL OR state = 'running') AND requested_by IN (%s)" % ",".join("?" * len(EVAL_JOBS)),
-                       (now, since, *EVAL_JOBS)).fetchone()
+                       f"WHERE {ran_here} AND started_at >= ? AND (finished_at IS NOT NULL OR state = 'running') "
+                       f"AND requested_by IN ({marks})", (now, *ra, since, *names)).fetchone()
     return {"kinds": kinds, "holds": holds, "eval_jobs": ran[0], "eval_job_hours": ran[1],
             "eval_busy_share": _busy_share(conn, since, now)}
 
 
 def _busy_share(conn, since: float, now: float) -> float:
     """The share of the window with at least one eval-side job running."""
+    here, ha = _here(conn, "jobs.claimed")
+    marks, names = _evals()
     spans = sorted((max(r["started_at"], since), min(r["finished_at"] or now, now)) for r in conn.execute(
-        "SELECT started_at, finished_at FROM jobs WHERE started_at IS NOT NULL AND started_at < ? "
-        "AND (finished_at IS NOT NULL OR state = 'running') AND COALESCE(finished_at, ?) > ? AND requested_by IN (%s)" % ",".join("?" * len(EVAL_JOBS)),
-        (now, now + 1, since, *EVAL_JOBS)).fetchall())
+        f"SELECT started_at, finished_at FROM jobs WHERE {here} AND started_at IS NOT NULL AND started_at < ? "
+        f"AND (finished_at IS NOT NULL OR state = 'running') AND COALESCE(finished_at, ?) > ? AND requested_by IN ({marks})",
+        (*ha, now, now + 1, since, *names)).fetchall())
     total, end = 0.0, since
     for a, b in spans:
         if b > end:
@@ -130,9 +144,11 @@ def pressure_episodes(since: float, lines=None) -> list[dict]:
 
 def _evals_during(conn, start: float, end: float) -> list[str]:
     """Eval-side jobs running at any point of [start, end], as 'by#id'."""
-    rows = conn.execute("SELECT id, requested_by FROM jobs WHERE started_at <= ? AND COALESCE(finished_at, ?) >= ? "
-                        "AND (finished_at IS NOT NULL OR state = 'running') AND requested_by IN (%s)"
-                        % ",".join("?" * len(EVAL_JOBS)), (end, end + 1, start, *EVAL_JOBS)).fetchall()
+    here, ha = _here(conn, "jobs.claimed")
+    marks, names = _evals()
+    rows = conn.execute(f"SELECT id, requested_by FROM jobs WHERE {here} AND started_at <= ? AND COALESCE(finished_at, ?) >= ? "
+                        f"AND (finished_at IS NOT NULL OR state = 'running') AND requested_by IN ({marks})",
+                        (*ha, end, end + 1, start, *names)).fetchall()
     return [f"{r['requested_by']}#{r['id']}" for r in rows]
 
 
@@ -163,7 +179,8 @@ def incidents(conn, since: float, now: float, episodes=None) -> list[dict]:
                     "detail": f"{((e['end'] or now) - e['start']) / 60:.0f} min",
                     "evals": _evals_during(conn, e["start"], e["end"] or now)})
     probes = defaultdict(list)
-    for r in conn.execute("SELECT at, lane FROM lane_probes WHERE outcome = 'down' AND at >= ?", (since,)).fetchall():
+    probed, pa = _here(conn, "lane_probes.mine")
+    for r in conn.execute(f"SELECT at, lane FROM lane_probes WHERE {probed} AND outcome = 'down' AND at >= ?", (*pa, since)).fetchall():
         probes[r["lane"]].append(r["at"])
     for lane, stamps in probes.items():
         for a, b, n in _episodes(stamps):
@@ -175,12 +192,15 @@ def incidents(conn, since: float, now: float, episodes=None) -> list[dict]:
                                 (purpose.EVAL, r["at"] - 60, r["at"] + 60)).fetchone()[0]
             out.append({"at": r["at"], "what": f"work request failed on {r['alias']}", "detail": r["error_class"],
                         "evals": _evals_at(conn, r["at"]), "eval_requests_60s": near})
-    for r in conn.execute("SELECT at, outcome FROM watchdog_actions WHERE at >= ? AND dry_run = 0 "
-                          "AND criterion = 'memory_warn' AND outcome LIKE 'unloaded%'", (since,)).fetchall():
+    from harness import watchdog as wd
+    dogs, da = _here(conn, "watchdog_actions.mine")
+    for r in conn.execute(f"SELECT at, outcome FROM watchdog_actions WHERE {dogs} AND at >= ? AND dry_run = 0 "
+                          "AND criterion = 'memory_warn' AND action = ? AND result = ?", (*da, since, wd.UNLOAD, wd.ACTED)).fetchall():
         out.append({"at": r["at"], "what": "watchdog unloaded a model for memory", "detail": _clean(r["outcome"]),
                     "evals": _evals_at(conn, r["at"])})
-    for r in conn.execute("SELECT started_at, outcome, detail FROM deploys WHERE started_at >= ? "
-                          "AND outcome IN ('failed', 'rolled_back', 'interrupted')", (since,)).fetchall():
+    deployed, dpa = _here(conn, "deploys.mine")
+    for r in conn.execute(f"SELECT started_at, outcome, detail FROM deploys WHERE {deployed} AND started_at >= ? "
+                          "AND outcome IN ('failed', 'rolled_back', 'interrupted')", (*dpa, since)).fetchall():
         out.append({"at": r["started_at"], "what": f"deploy {r['outcome']}", "detail": _clean(r["detail"]),
                     "evals": _evals_at(conn, r["started_at"])})
     return sorted(out, key=lambda i: i["at"])
