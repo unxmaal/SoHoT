@@ -69,8 +69,8 @@
   },
   {
    "candidate": "hf-ocr:datalab-to/indra-ocr",
-   "decided_at": "2026-12-04T23:42:59Z",
-   "detail": "Tongyi-MAI/Z-Image: egress over the last 30 days. To protect our platform health, once you reach your account's max quota (stopped 00:19, fetching resumes tomorrow)",
+   "decided_at": "2026-12-05T05:08:20Z",
+   "detail": "akhilaaa3/Jev-Omni: egress over the last 30 days. To protect our platform health, once you reach your account's max quota (stopped 00:07, fetching resumes tomorrow)",
    "exam": null,
    "outcome": "queued",
    "proposal": "datalab-to/indra-ocr",
@@ -629,7 +629,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-04T23:43:41Z",
+ "generated_at": "2026-12-05T05:09:08Z",
  "knobs": [],
  "lane": {
   "cases": 1508,
