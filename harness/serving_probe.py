@@ -6,19 +6,23 @@ import ast
 import base64
 import json
 import re
+import shutil
 import struct
+import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 import xml.etree.ElementTree as ET
+import zlib
 from pathlib import Path
 
 #: The active lanes, in report order.
 LANES = ("image", "code", "web", "svg", "agent", "ocr", "pii", "repo", "extract")
 #: The MCP tool a lane is served through; a lane absent here has no route.
-TOOL = {"image": "image", "code": "code", "web": "web", "svg": "svg", "agent": "local_complete", "extract": "local_complete"}
+TOOL = {"image": "image", "code": "code", "web": "web", "svg": "svg", "agent": "local_complete", "extract": "local_complete", "ocr": "ocr", "pii": "pii", "repo": "local_complete"}
 #: Seconds a lane's call may take, image counting its queue wait.
-LIMIT_S = {"image": 900.0, "code": 180.0, "web": 240.0, "svg": 180.0, "agent": 180.0, "extract": 180.0}
+LIMIT_S = {"image": 900.0, "code": 180.0, "web": 240.0, "svg": 180.0, "agent": 180.0, "extract": 180.0, "ocr": 300.0, "pii": 300.0, "repo": 600.0}
 POLL_S = 5.0
 WINDOWS = (("1h", 3600.0), ("24h", 86400.0), ("7d", 7 * 86400.0))
 #: A lane failing this long is an outage.
@@ -27,10 +31,22 @@ SHIP_BATCH = 500
 SHIP_TOOL = "serving_rows"
 REASON_CHARS = 300
 PNG = b"\x89PNG\r\n\x1a\n"
+OCR_WORD = "OPEN"
+_GLYPHS = {"O": (".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
+           "P": ("####.", "#...#", "#...#", "####.", "#....", "#....", "#...."),
+           "E": ("#####", "#....", "#....", "####.", "#....", "#....", "#####"),
+           "N": ("#...#", "##..#", "##..#", "#.#.#", "#..##", "#..##", "#...#")}
 EXTRACT_PROMPT = 'Extract the person and the city from this text as JSON with keys "person" and "city", JSON only: "Ana moved to Lisbon in 2019."'
 AGENT_PROMPT = ('Scratch directory with two files. a.txt contains "17". b.txt contains "25". '
                 "Read both and reply with their sum as a number only.")
 AGENT_ANSWER = "42"
+PII_TEXT = "Maria Testwell wrote to maria.testwell@example.com about the invoice."
+PII_PLANTED = ("Maria Testwell", "maria.testwell@example.com")
+REPO_FILES = {"calc.py": "def add(a, b):\n    return a - b\n",
+              "test_calc.py": "from calc import add\n\nassert add(2, 3) == 5\nprint(\"ok\")\n"}
+REPO_TASK = "The test fails: add returns the wrong value. Fix the bug.\n\n" + "\n\n".join(
+    "File %s:\n```\n%s```" % (name, body) for name, body in REPO_FILES.items())
+REPO_STEP_S = 30.0
 
 
 class Failed(Exception):
@@ -120,12 +136,80 @@ def check_agent(text: str) -> None:
         raise Failed("wrong type: the answer is not %s" % AGENT_ANSWER)
 
 
+def check_pii(got: dict) -> None:
+    spans = (got.get("structuredContent") or json.loads(_text(got))).get("spans")
+    if not isinstance(spans, list) or not all(isinstance(s, dict) and isinstance(s.get("start"), int) and isinstance(s.get("end"), int) for s in spans):
+        raise Failed("wrong type: no spans")
+    hit = {i for s in spans for i in range(s["start"], s["end"]) if 0 <= i < len(PII_TEXT) and PII_TEXT[i] != " "}
+    planted = {p: {i for i in range(PII_TEXT.index(p), PII_TEXT.index(p) + len(p)) if PII_TEXT[i] != " "} for p in PII_PLANTED}
+    lost = [p for p, chars in planted.items() if not chars <= hit]
+    extra = "".join(PII_TEXT[i] for i in sorted(hit - set().union(*planted.values())))
+    if lost or extra:
+        raise Failed("wrong type: pii spans missed %s, marked extra %r" % (lost or "nothing", extra))
+
+
+def _diff_of(text: str) -> str:
+    lines = _unfence(text).splitlines()
+    start = next((i for i, ln in enumerate(lines) if ln.startswith(("diff --git", "--- "))), None)
+    if start is None:
+        raise Failed("wrong type: no unified diff")
+    return "\n".join(ln for ln in lines[start:] if not ln.startswith("```")) + "\n"
+
+
+def check_repo(text: str) -> None:
+    try:
+        _check_repo(_diff_of(text))
+    except subprocess.TimeoutExpired as exc:
+        raise Failed("wrong type: %s ran past %gs" % (exc.cmd[0], REPO_STEP_S))
+
+
+def _check_repo(diff: str) -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, body in REPO_FILES.items():
+            Path(tmp, name).write_text(body, encoding="utf-8")
+        Path(tmp, "fix.diff").write_text(diff, encoding="utf-8")
+        apply = ["git", "apply", "fix.diff"] if shutil.which("git") else ["patch", "-p1", "-i", "fix.diff"]
+        done = subprocess.run(apply, cwd=tmp, capture_output=True, text=True, timeout=REPO_STEP_S)
+        if done.returncode:
+            raise Failed("wrong type: the diff does not apply: " + (done.stderr or done.stdout).strip()[:120])
+        done = subprocess.run([sys.executable, "test_calc.py"], cwd=tmp, capture_output=True, text=True, timeout=REPO_STEP_S)
+        if done.returncode:
+            raise Failed("the diff applies but the test still fails: " + done.stderr.strip()[-120:])
+
+
 def check_png(data: bytes) -> None:
     if not data.startswith(PNG) or len(data) < 33:
         raise Failed("wrong type: not a PNG")
     w, h = struct.unpack(">II", data[16:24])
     if not w or not h:
         raise Failed("wrong type: PNG of no size")
+
+
+def check_ocr(text: str) -> None:
+    if OCR_WORD not in "".join(ch for ch in text.upper() if ch.isalnum()):
+        raise Failed("wrong type: the answer lacks the planted word %s" % OCR_WORD)
+
+
+def ocr_png(word: str = OCR_WORD) -> bytes:
+    """A grey PNG of `word` in block letters, black on white, drawn here so the probe needs no imaging library."""
+    scale, margin = 8, 24
+    width = (5 * len(word) + len(word) - 1) * scale + 2 * margin
+    height = 7 * scale + 2 * margin
+    rows = []
+    for y in range(height):
+        line = bytearray(b"\xff" * width)
+        gy = (y - margin) // scale
+        if 0 <= y - margin and 0 <= gy < 7:
+            for i, ch in enumerate(word):
+                for gx, cell in enumerate(_GLYPHS[ch][gy]):
+                    if cell == "#":
+                        x0 = margin + (i * 6 + gx) * scale
+                        line[x0:x0 + scale] = b"\x00" * scale
+        rows.append(b"\x00" + bytes(line))
+
+    def chunk(tag, data):
+        return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+    return PNG + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(b"".join(rows))) + chunk(b"IEND", b"")
 
 
 def _image(c: Client, deadline: float) -> None:
@@ -148,11 +232,18 @@ def _image(c: Client, deadline: float) -> None:
 
 
 def _text_lane(lane: str, c: Client, deadline: float) -> None:
+    if lane == "pii":
+        return check_pii(c.call("pii", {"text": PII_TEXT}, deadline - time.monotonic()))
     if lane == "extract":
         got = c.call("local_complete", {"prompt": EXTRACT_PROMPT, "lane": "extract", "max_tokens": 100}, deadline - time.monotonic())
         text = (got.get("structuredContent") or {}).get("text") or _text(got)
     elif lane == "agent":
         got = c.call("local_complete", {"prompt": AGENT_PROMPT, "lane": "agent", "max_tokens": 300}, deadline - time.monotonic())
+        text = (got.get("structuredContent") or {}).get("text") or _text(got)
+    elif lane == "ocr":
+        text = _text(c.call("ocr", {"image": base64.b64encode(ocr_png()).decode()}, deadline - time.monotonic()))
+    elif lane == "repo":
+        got = c.call("local_complete", {"prompt": REPO_TASK, "lane": "repo", "max_tokens": 6000}, deadline - time.monotonic())
         text = (got.get("structuredContent") or {}).get("text") or _text(got)
     else:
         prompt = {"svg": "A red circle on a white square.", "web": "A page with the heading Hello.",
@@ -160,7 +251,7 @@ def _text_lane(lane: str, c: Client, deadline: float) -> None:
         text = _text(c.call(lane, {"prompt": prompt}, deadline - time.monotonic()))
     if not text.strip():
         raise Failed("empty answer")
-    {"svg": check_svg, "web": check_web, "code": check_code, "agent": check_agent, "extract": check_extract}[lane](text)
+    {"svg": check_svg, "web": check_web, "code": check_code, "agent": check_agent, "extract": check_extract, "ocr": check_ocr, "repo": check_repo}[lane](text)
 
 
 def probe_lane(lane: str, c: Client, tools: list) -> dict:

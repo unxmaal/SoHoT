@@ -30,6 +30,7 @@ import subprocess
 import sys
 import threading
 import time
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
@@ -183,6 +184,70 @@ def code(prompt: str, model: str = "") -> str:
 
 
 # ---------------------------------------------------------------------------
+# The ocr lane: the text read out of an image, by the lane's adopted reader. #2325.
+# ---------------------------------------------------------------------------
+
+_IMAGE_SUFFIX = ((b"\x89PNG\r\n\x1a\n", ".png"), (b"\xff\xd8\xff", ".jpg"))
+
+
+def _ocr_image(image: str, ctx) -> Path:
+    """The image as a file here: a path on this machine (local callers only), else base64."""
+    import base64
+    import binascii
+    if image.startswith(("/", "~")):
+        _from_here(ctx)
+        got = Path(image).expanduser()
+        if not got.is_file():
+            raise ToolError(f"no image at {image}")
+        return got
+    try:
+        data = base64.b64decode(image.split(",", 1)[-1], validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ToolError("`image` is an absolute path on this machine or the image's bytes in base64") from exc
+    suffix = next((s for magic, s in _IMAGE_SUFFIX if data.startswith(magic)), None)
+    if suffix is None:
+        raise ToolError("`image` is not a PNG or JPEG")
+    got = _out("ocr", suffix)
+    got.write_bytes(data)
+    return got
+
+
+def _ocr_engine(spec: str):
+    from harness import engines
+    return engines.resolve(spec)
+
+
+@SERVER.tool(description=(
+    "Read the text out of an image with this machine's adopted ocr model. `image` is the "
+    "picture's bytes in base64 (PNG or JPEG), or an absolute path on this machine for a "
+    "caller running on it. Returns the text read; the model loads on demand."))
+def ocr(image: str, model: str = "", ctx: Context | None = None) -> str:
+    from harness import delegate
+    src = _ocr_image(image, ctx)
+    try:
+        engine = _ocr_engine(delegate.lane_model("ocr", model or None))
+        out = _out("ocr", engine.output_suffix)
+        argv = engine.argv("Read all the text in this image.", out, {"input": str(src)})
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+    try:
+        with (exclusive.held("ocr", wait_s=DEFAULT_TIMEOUT) if engine.spec.startswith("hf-ocr") else nullcontext()):
+            r = subprocess.run(argv, capture_output=True, text=True, timeout=engine.timeout,
+                               env=_child_env(), cwd=engine.cwd)
+    except exclusive.WaitExpired as exc:
+        raise ToolError(f"the machine is busy: {exc}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ToolError(f"{engine.name} timed out after {engine.timeout:g}s") from exc
+    except OSError as exc:
+        raise ToolError(f"could not launch {engine.name}: {exc}") from exc
+    if r.returncode != 0:
+        raise ToolError((r.stderr or r.stdout).strip()[-600:] or f"{engine.name} exited {r.returncode}")
+    if not out.exists():
+        raise ToolError(f"{engine.name} exited 0 but wrote nothing to {out}")
+    return out.read_text(encoding="utf-8").strip()
+
+
+# ---------------------------------------------------------------------------
 # Delegation: a text subtask on the lane's adopted model, answered directly. #475.
 # ---------------------------------------------------------------------------
 
@@ -244,7 +309,7 @@ def _delegated(call, *args, **kw) -> dict:
 
 @SERVER.tool(description=(
     "Hand a text subtask to this machine's adopted local model for a lane "
-    "(code, web, svg, extract, decide) and get the text back with the model "
+    "(code, web, svg, extract, decide, repo) and get the text back with the model "
     "that answered, time to first token and total seconds. Good for "
     "boilerplate, test scaffolding, summaries and bulk rewriting; it sees only "
     "the prompt you pass. To ask about a long log or tool-output file, do not "
@@ -261,7 +326,8 @@ def _delegated(call, *args, **kw) -> dict:
     "For a test or CI log, pass `paths` and mode \"digest\" (question optional): you get the "
     "failing tests, error lines, counts and exits, any the model left out added by a check, "
     "and a pointer to the raw file; read that instead of the log. "
-    "`lane` defaults to code for a prompt and for spans, and extract for paths. "
+    "`lane` defaults to code for a prompt and for spans, and extract for paths; "
+    "lane repo answers a task with the files shown as one unified diff. "
     "`system` replaces the lane's own system prompt. "
     "While a batch run holds the machine it answers at once if the model is "
     "already loaded; otherwise a running eval yields at its next case boundary, "
@@ -303,6 +369,42 @@ def local_decide(question: str, schema: dict, context: str = "") -> LocalDecisio
     got = _delegated(local_tools.decide, question, schema, context=context)
     got["report"] = delegations.instruction(got["call_id"])
     return LocalDecision(**{k: got[k] for k in LocalDecision.model_fields})
+
+
+class PiiResult(BaseModel):
+    #: The input with each span replaced by [LABEL].
+    text: str
+    spans: list[dict]
+    #: The adopted spec that found them.
+    spec: str
+
+
+@SERVER.tool(description=(
+    "Find personal data (names, emails, numbers, addresses) in `text` with this machine's adopted pii model. "
+    "Returns the text with each span replaced by [LABEL], and the spans as {start, end, label, text}."))
+def pii(text: str, model: str = "") -> PiiResult:
+    from harness import adopt, engines, proc, winners
+    import json
+    spec = model or adopt.serving_default("pii", winners.typed().get("pii", ""))
+    try:
+        engine = engines.resolve(spec)
+        out = _out("pii", ".json")
+        argv = engine.argv(text, out, {})
+        with exclusive.held(engine.modality):
+            r = proc.run(argv, timeout=engine.timeout, stream=engine.stream, cwd=engine.cwd)
+    except (ValueError, OSError, subprocess.TimeoutExpired, exclusive.WaitExpired) as exc:
+        raise ToolError(f"pii: {exc}") from exc
+    if not r.ok or not out.exists():
+        raise ToolError(f"pii: {engine.name} exited {r.returncode}: {(r.stderr or '').strip()[-400:]}")
+    found = sorted(json.loads(out.read_text(encoding="utf-8")).get("spans", []), key=lambda s: s[0])
+    spans = [{"start": int(a), "end": int(b), "label": str(k), "text": text[int(a):int(b)]} for a, b, k in found]
+    done, at = [], 0
+    for sp in spans:
+        if sp["start"] < at:
+            continue
+        done.append(text[at:sp["start"]] + "[" + sp["label"].upper() + "]")
+        at = sp["end"]
+    return PiiResult(text="".join(done) + text[at:], spans=spans, spec=spec)
 
 
 @SERVER.tool(description=(
