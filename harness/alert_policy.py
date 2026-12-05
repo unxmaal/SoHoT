@@ -43,7 +43,7 @@ DIGEST_KINDS = ("disk", "volume", "volume-low", "memory", "store-backup", "gpu-r
 #: `service` names that only warn: speech, the interactive window, a refused job, the GPU gate.
 DIGEST_SERVICES = ("service_tts", "interactive", "queue", "gpu")
 #: needs-you keys, or prefixes ending in '-', that only warn.
-DIGEST_KEYS = ("confirm-jobs-piled", "deploys-paused", "discovery-no-decision", "monit-unread", "queue-paused", "router-stale", "check-",
+DIGEST_KEYS = ("confirm-jobs-piled", "deploys-paused", "discovery-no-decision", "monit-unread", "queue-paused", "reddit-credentials", "router-stale", "check-",
                "egress-", "feed-dead-", "hold-", "holdout-source-", "incumbent-down-", "job-", "monit-", "node-", "picks-",
                "runtime-pin-", "service-", "unit-", "unread-")
 MONIT_EXEC = re.compile(r"^\[(\d{4}-\d\d-\d\dT[\d:]+[+-]\d{4})\]\s+\w+\s*: '([^']+)' exec: '.*monit-alert\.sh (\S+)'")

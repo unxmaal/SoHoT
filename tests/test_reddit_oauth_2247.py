@@ -255,3 +255,12 @@ def test_a_test_without_a_fake_reddit_cannot_reach_the_real_one():
     reddit.reset()
     with pytest.raises(RuntimeError, match="a test asked a real registry"):
         reddit.get("https://oauth.reddit.com/r/StableDiffusion/top?t=week")
+
+
+@pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/reddit.py:_day:except")
+@pytest.mark.parametrize("created", ["yesterday", 1e30, None, {"x": 1}])
+def test_a_post_with_an_unreadable_date_is_kept_undated_beside_a_dated_one(created):
+    bad = {"kind": "t3", "data": {"title": "odd date", "permalink": "/r/x/comments/ccc/odd/", "created_utc": created}}
+    good = LISTING["data"]["children"][0]
+    got = reddit.parse_listing(json.dumps({"data": {"children": [bad, good]}}))
+    assert [(e.title, e.updated) for e in got] == [("odd date", ""), ("Flux LoRA cut render time 5x", "2025-12-01")]
