@@ -115,6 +115,7 @@ from harness.commands import holdout_sources as holdout_sources_cmd
 from harness.commands import code_anchor as code_anchor_cmd
 from harness.commands import prior_replay as prior_replay_cmd
 from harness.commands import demand as demand_cmd
+from harness.commands import serving as serving_cmd
 
 # What scripts, tests and other modules take from harness.cli, from where it now lives.
 from harness.commands.common import say  # noqa: F401
@@ -861,6 +862,7 @@ def build_parser() -> argparse.ArgumentParser:
     code_anchor_cmd.add_parser(sub)
     prior_replay_cmd.add_parser(sub)
     demand_cmd.add_parser(sub)
+    serving_cmd.add_parser(sub)
     dlg = sub.add_parser("delegated", help="record what became of a local_complete, local_decide or "
                          "`soh local` answer, show a call_id's rows (no outcome), or --report the rates per lane")
     dlg.add_argument("call_id", nargs="?", default="", help="the call_id the delegation returned")

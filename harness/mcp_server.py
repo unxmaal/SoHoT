@@ -348,6 +348,17 @@ def lane_feed(lane: str, since: int | None = None) -> dict[str, Any]:
     return _lane_feed(lane, since)
 
 
+@SERVER.tool(description=("Record the serving probe's rows (lane, at, seconds, ok, reason), sent from the machine that probes this one. "
+                          "They go to a file `soh serving` reads, never the store."))
+def serving_rows(rows: list[dict]) -> int:
+    from harness import serving_probe
+    keep = [{"lane": r["lane"], "at": float(r["at"]), "seconds": float(r["seconds"]), "ok": bool(r["ok"]),
+             "reason": str(r.get("reason", ""))[:serving_probe.REASON_CHARS]}
+            for r in rows if isinstance(r, dict) and r.get("lane") in serving_probe.LANES and {"at", "seconds", "ok"} <= set(r)]
+    serving_probe.append(serving_probe.shipped_path(), keep)
+    return len(keep)
+
+
 # ---------------------------------------------------------------------------
 # The expensive lanes, on the shared work queue. #353.
 # ---------------------------------------------------------------------------

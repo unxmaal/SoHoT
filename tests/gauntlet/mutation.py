@@ -25,7 +25,7 @@ MODULES = {
         "tests/test_verdict_reasons.py", "tests/test_harness_store.py", "tests/test_rank_881.py",
         "tests/test_coherence_991.py", "tests/test_adopt_retest_1001.py", "tests/test_missing_package_1008.py",
         "tests/test_live_screen_blame_1021.py", "tests/test_whisper_group_1024.py", "tests/test_audio_env_1030.py", "tests/test_drafters_1039.py", "tests/test_plan_refusal_1047.py",
-        "tests/test_cut_sites_1202.py"],
+        "tests/test_cut_sites_1202.py", "tests/test_screen_stt_2228.py"],
     "harness/reasons.py": [
         "tests/test_weedout_1439.py", "tests/test_gguf_first_911.py", "tests/test_verdict_reasons.py", "tests/test_refusal_shapes.py", "tests/test_screen_server_death.py",
         "tests/test_screen_evidence.py", "tests/test_harness_engines_repo_id.py",
@@ -87,6 +87,7 @@ MODULES = {
 # a constant or a type only, too slow, or crashes the forkserver (#596; test_mlx_backlog imports mlx, whose Metal
 # thread segfaults a forked worker). A new importer goes in one or the other (#840).
 LEFT_OUT = {
+    "harness/alert_policy.py": ("test_serving_probe_2320.py",),
     "harness/memory_store/transitions.py": ("test_blame_audit.py", "test_live_audit.py", "test_lane_too_small_1049.py",
                                             "test_lane_until_1053.py", "test_loop_revisit_1055.py",
                                             "test_revisit_tier_1060.py", "test_revisitable_after_deploy_1361.py",

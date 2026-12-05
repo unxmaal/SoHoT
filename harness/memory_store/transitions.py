@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sqlite3
 from pathlib import Path
+import re
 import time
 
 # Patched names are read through the package, so one patch reaches every caller. #484.
@@ -209,6 +210,17 @@ def decide_or_skip(conn, name: str, outcome: str, **kw) -> int | None:
     except IllegalTransition as exc:
         print(f"  skipped {exc}", flush=True)
         return None
+
+
+_NUMBER = re.compile(r"\d+(?:\.\d+)?")
+
+
+def restated(conn, name: str, outcome: str, tier: str, detail: str) -> bool:
+    """True when the state row already says this, digits aside: a gate's power or an age in hours is no new fact. #2228."""
+    held = conn.execute("SELECT v.tier, v.outcome, v.detail FROM proposals p JOIN verdicts v "
+                        "ON v.id = p.state_verdict_id WHERE p.name = ?", (name,)).fetchone()
+    return bool(held and held["tier"] == tier and held["outcome"] == outcome
+                and _NUMBER.sub("#", held["detail"] or "") == _NUMBER.sub("#", detail))
 
 
 def state_audit(conn) -> dict:
