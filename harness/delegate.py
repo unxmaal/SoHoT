@@ -20,7 +20,7 @@ import httpx
 from harness import completion, context, cuts, exclusive, gateway, interactive, purpose, reasons, serving
 
 #: Lanes a delegated completion may name: the ones the gateway aliases as sohot-<lane>.
-LANES = gateway.TEXT_LANES
+LANES = (*gateway.TEXT_LANES, "repo")
 MAX_PROMPT_CHARS = 100_000
 #: The max_tokens cap when the served context is unknown.
 MAX_TOKENS = 8192

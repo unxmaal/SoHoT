@@ -304,7 +304,7 @@ def _delegated(call, *args, **kw) -> dict:
 
 @SERVER.tool(description=(
     "Hand a text subtask to this machine's adopted local model for a lane "
-    "(code, web, svg, extract, decide) and get the text back with the model "
+    "(code, web, svg, extract, decide, repo) and get the text back with the model "
     "that answered, time to first token and total seconds. Good for "
     "boilerplate, test scaffolding, summaries and bulk rewriting; it sees only "
     "the prompt you pass. To ask about a long log or tool-output file, do not "
@@ -321,7 +321,8 @@ def _delegated(call, *args, **kw) -> dict:
     "For a test or CI log, pass `paths` and mode \"digest\" (question optional): you get the "
     "failing tests, error lines, counts and exits, any the model left out added by a check, "
     "and a pointer to the raw file; read that instead of the log. "
-    "`lane` defaults to code for a prompt and for spans, and extract for paths. "
+    "`lane` defaults to code for a prompt and for spans, and extract for paths; "
+    "lane repo answers a task with the files shown as one unified diff. "
     "`system` replaces the lane's own system prompt. "
     "While a batch run holds the machine it answers at once if the model is "
     "already loaded; otherwise a running eval yields at its next case boundary, "

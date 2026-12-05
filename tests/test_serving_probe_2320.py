@@ -16,7 +16,8 @@ from harness.loopback import ThreadingHTTPServer
 
 GOOD_SVG = '<svg xmlns="http://www.w3.org/2000/svg"><circle r="5"/></svg>'
 GOOD = {"svg": GOOD_SVG, "web": "<html><body><h1>Hello</h1></body></html>", "code": "def add(a, b):\n    return a + b\n",
-        "extract": '{"person": "Ana", "city": "Lisbon"}', "agent": "42", "ocr": "OPEN"}
+        "extract": '{"person": "Ana", "city": "Lisbon"}', "agent": "42", "ocr": "OPEN",
+        "repo": "--- a/calc.py\n+++ b/calc.py\n@@ -1,2 +1,2 @@\n def add(a, b):\n-    return a - b\n+    return a + b\n"}
 
 
 def _png() -> bytes:
@@ -111,20 +112,19 @@ def by_lane(rows):
 
 
 @pytest.mark.parametrize("sse", [False, True])
-def test_every_lane_with_a_route_passes_and_the_rest_fail_with_no_route(fake, sse):
+def test_every_active_lane_passes_through_its_route(fake, sse):
     fake.sse = sse
     got = by_lane(sp.run_once(fake.url))
-    assert sorted(lane for lane, r in got.items() if r["ok"]) == ["agent", "code", "extract", "image", "ocr", "pii", "svg", "web"]
+    assert sorted(lane for lane, r in got.items() if r["ok"]) == ["agent", "code", "extract", "image", "ocr", "pii", "repo", "svg", "web"]
     assert list(got)[-1] == "image"
-    for lane in ("repo",):
-        assert got[lane]["ok"] is False and got[lane]["reason"] == "no route"
 
 
 @pytest.mark.parametrize("lane,bad,word", [("svg", "<html></html>", "svg"), ("svg", "no markup here", ""), ("web", "just words", "html"),
                                            ("code", "def f(:", ""), ("code", "x = 1", "function"),
                                            ("extract", '{"person": "Ana"}', "city"), ("extract", "Ana, Lisbon", ""),
                                            ("ocr", "a sign on a door", "OPEN"),
-                                           ("agent", "43", "42"), ("agent", "I cannot read files.", "42"), ("agent", "1042", "42")])
+                                           ("agent", "43", "42"), ("agent", "I cannot read files.", "42"), ("agent", "1042", "42"),
+                                           ("repo", "return a + b", "diff"), ("repo", GOOD["repo"].replace("a + b", "a * b"), "test")])
 def test_an_answer_of_the_wrong_type_fails_with_its_reason(fake, lane, bad, word):
     fake.answers[lane] = bad
     r = by_lane(sp.run_once(fake.url))[lane]
