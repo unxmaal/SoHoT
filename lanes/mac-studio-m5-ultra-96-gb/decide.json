@@ -351,8 +351,8 @@
   },
   {
    "candidate": "akhilaaa3/Jev-Omni",
-   "decided_at": "2026-12-05T09:07:08Z",
-   "detail": "prefilter: refetch: akhilaaa3/Jev-Omni was downloaded 4.0 h ago (22.3 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
+   "decided_at": "2026-12-05T12:28:43Z",
+   "detail": "prefilter: refetch: akhilaaa3/Jev-Omni was downloaded 7.4 h ago (22.3 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
@@ -366,8 +366,8 @@
   },
   {
    "candidate": "akhilaaa3/Jev-Omni,temperature=0",
-   "decided_at": "2026-12-05T09:07:08Z",
-   "detail": "prefilter: refetch: akhilaaa3/Jev-Omni was downloaded 4.0 h ago (22.3 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
+   "decided_at": "2026-12-05T12:28:43Z",
+   "detail": "prefilter: refetch: akhilaaa3/Jev-Omni was downloaded 7.4 h ago (22.3 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
@@ -2851,7 +2851,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-12-05T12:16:13Z",
+ "generated_at": "2026-12-05T18:29:07Z",
  "knobs": [],
  "lane": {
   "cases": 721,
