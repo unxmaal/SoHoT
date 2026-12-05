@@ -257,7 +257,8 @@ def by_registry(conn) -> dict[str, int]:
     return out
 
 
-def judgeable(conn, limit: int = 50, names=None, limit_knob: str = "harness/memory_store/proposals.py:judgeable(limit)") -> list[dict]:
+def judgeable(conn, limit: int = 50, names=None, limit_knob: str = "harness/memory_store/proposals.py:judgeable(limit)",
+              scored: bool = False) -> list[dict]:
     """What the inspect tier queued and no judge has scored, best-corroborated
     first, with everything judge.describe() is shown.
 
@@ -273,6 +274,7 @@ def judgeable(conn, limit: int = 50, names=None, limit_knob: str = "harness/memo
     told apart by that rather than by scoring everything again.
 
     `names` returns those rows in the same shape whatever their state, for a replay of past runs (#1288).
+    `scored` keeps the rows a judge already scored: the judge is retired, and a screen that dropped them stranded 89. #2228.
     """
     columns = """
         SELECT p.name, p.lane, p.registry, p.kind, p.description,
@@ -300,14 +302,13 @@ def judgeable(conn, limit: int = 50, names=None, limit_knob: str = "harness/memo
         GROUP BY p.id
     """
         return with_lineage(conn, [dict(r) for r in conn.execute(q, (ms.machine_row(conn), INSPECT, *names))])
+    unscored = "" if scored else "AND p.id NOT IN (SELECT proposal_id FROM verdicts WHERE tier = ?)"
     q = f"""
         {columns}
         WHERE p.id IN (
             SELECT proposal_id FROM verdicts
             WHERE tier = ? AND outcome = 'queued'
-        ) AND p.id NOT IN (
-            SELECT proposal_id FROM verdicts WHERE tier = ?
-        )
+        ) {unscored}
         -- AND NOBODY HAS ALREADY ANSWERED IT. A terminal verdict from ANY
         -- tier means the question is settled, and this looked only at the
         -- judge: a candidate screened `broken` came straight back round, and
@@ -321,7 +322,8 @@ def judgeable(conn, limit: int = 50, names=None, limit_knob: str = "harness/memo
         ORDER BY times DESC, last_seen DESC
         LIMIT ?
     """
-    rows = conn.execute(q, (ms.machine_row(conn), INSPECT, INSPECT, JUDGE, *TERMINAL, "screened", limit))
+    rows = conn.execute(q, (ms.machine_row(conn), INSPECT, INSPECT, *(() if scored else (JUDGE,)),
+                            *TERMINAL, "screened", limit))
     from harness import cuts
     rows = cuts.filled(rows, limit, limit_knob, "judgeable candidates past the limit", conn=conn)
     return with_lineage(conn, [dict(r) for r in rows])

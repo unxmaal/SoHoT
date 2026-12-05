@@ -5,6 +5,7 @@ import argparse
 import ast
 import base64
 import json
+import re
 import struct
 import sys
 import time
@@ -16,9 +17,9 @@ from pathlib import Path
 #: The active lanes, in report order.
 LANES = ("image", "code", "web", "svg", "agent", "ocr", "pii", "repo", "extract")
 #: The MCP tool a lane is served through; a lane absent here has no route.
-TOOL = {"image": "image", "code": "code", "web": "web", "svg": "svg", "extract": "local_complete", "ocr": "ocr"}
+TOOL = {"image": "image", "code": "code", "web": "web", "svg": "svg", "agent": "local_complete", "extract": "local_complete", "ocr": "ocr"}
 #: Seconds a lane's call may take, image counting its queue wait.
-LIMIT_S = {"image": 900.0, "code": 180.0, "web": 240.0, "svg": 180.0, "extract": 180.0, "ocr": 300.0}
+LIMIT_S = {"image": 900.0, "code": 180.0, "web": 240.0, "svg": 180.0, "agent": 180.0, "extract": 180.0, "ocr": 300.0}
 POLL_S = 5.0
 WINDOWS = (("1h", 3600.0), ("24h", 86400.0), ("7d", 7 * 86400.0))
 #: A lane failing this long is an outage.
@@ -33,6 +34,9 @@ _GLYPHS = {"O": (".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
            "E": ("#####", "#....", "#....", "####.", "#....", "#....", "#####"),
            "N": ("#...#", "##..#", "##..#", "#.#.#", "#..##", "#..##", "#...#")}
 EXTRACT_PROMPT = 'Extract the person and the city from this text as JSON with keys "person" and "city", JSON only: "Ana moved to Lisbon in 2019."'
+AGENT_PROMPT = ('Scratch directory with two files. a.txt contains "17". b.txt contains "25". '
+                "Read both and reply with their sum as a number only.")
+AGENT_ANSWER = "42"
 
 
 class Failed(Exception):
@@ -117,6 +121,11 @@ def check_extract(text: str) -> None:
         raise Failed("wrong type: JSON lacks " + ", ".join(missing))
 
 
+def check_agent(text: str) -> None:
+    if not re.search(r"(?<![\d.,])%s(?!\d|[.,]\d)" % AGENT_ANSWER, text):
+        raise Failed("wrong type: the answer is not %s" % AGENT_ANSWER)
+
+
 def check_png(data: bytes) -> None:
     if not data.startswith(PNG) or len(data) < 33:
         raise Failed("wrong type: not a PNG")
@@ -175,6 +184,9 @@ def _text_lane(lane: str, c: Client, deadline: float) -> None:
     if lane == "extract":
         got = c.call("local_complete", {"prompt": EXTRACT_PROMPT, "lane": "extract", "max_tokens": 100}, deadline - time.monotonic())
         text = (got.get("structuredContent") or {}).get("text") or _text(got)
+    elif lane == "agent":
+        got = c.call("local_complete", {"prompt": AGENT_PROMPT, "lane": "agent", "max_tokens": 300}, deadline - time.monotonic())
+        text = (got.get("structuredContent") or {}).get("text") or _text(got)
     elif lane == "ocr":
         text = _text(c.call("ocr", {"image": base64.b64encode(ocr_png()).decode()}, deadline - time.monotonic()))
     else:
@@ -183,7 +195,7 @@ def _text_lane(lane: str, c: Client, deadline: float) -> None:
         text = _text(c.call(lane, {"prompt": prompt}, deadline - time.monotonic()))
     if not text.strip():
         raise Failed("empty answer")
-    {"svg": check_svg, "web": check_web, "code": check_code, "extract": check_extract, "ocr": check_ocr}[lane](text)
+    {"svg": check_svg, "web": check_web, "code": check_code, "agent": check_agent, "extract": check_extract, "ocr": check_ocr}[lane](text)
 
 
 def probe_lane(lane: str, c: Client, tools: list) -> dict:

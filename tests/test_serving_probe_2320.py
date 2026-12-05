@@ -16,7 +16,7 @@ from harness.loopback import ThreadingHTTPServer
 
 GOOD_SVG = '<svg xmlns="http://www.w3.org/2000/svg"><circle r="5"/></svg>'
 GOOD = {"svg": GOOD_SVG, "web": "<html><body><h1>Hello</h1></body></html>", "code": "def add(a, b):\n    return a + b\n",
-        "extract": '{"person": "Ana", "city": "Lisbon"}', "ocr": "OPEN"}
+        "extract": '{"person": "Ana", "city": "Lisbon"}', "agent": "42", "ocr": "OPEN"}
 
 
 def _png() -> bytes:
@@ -40,7 +40,7 @@ class Fake:
             self.ocr_images.append(args["image"])
             return text(self.answers["ocr"])
         if name == "local_complete":
-            return text(self.answers["extract"])
+            return text(self.answers[args.get("lane", "extract")])
         if name == "image":
             return {"content": [], "structuredContent": {"job": "j1", "state": "queued"}}
         if name == "job_status":
@@ -106,16 +106,17 @@ def by_lane(rows):
 def test_every_lane_with_a_route_passes_and_the_rest_fail_with_no_route(fake, sse):
     fake.sse = sse
     got = by_lane(sp.run_once(fake.url))
-    assert sorted(lane for lane, r in got.items() if r["ok"]) == ["code", "extract", "image", "ocr", "svg", "web"]
+    assert sorted(lane for lane, r in got.items() if r["ok"]) == ["agent", "code", "extract", "image", "ocr", "svg", "web"]
     assert list(got)[-1] == "image"
-    for lane in ("agent", "pii", "repo"):
+    for lane in ("pii", "repo"):
         assert got[lane]["ok"] is False and got[lane]["reason"] == "no route"
 
 
 @pytest.mark.parametrize("lane,bad,word", [("svg", "<html></html>", "svg"), ("svg", "no markup here", ""), ("web", "just words", "html"),
                                            ("code", "def f(:", ""), ("code", "x = 1", "function"),
                                            ("extract", '{"person": "Ana"}', "city"), ("extract", "Ana, Lisbon", ""),
-                                           ("ocr", "a sign on a door", "OPEN")])
+                                           ("ocr", "a sign on a door", "OPEN"),
+                                           ("agent", "43", "42"), ("agent", "I cannot read files.", "42"), ("agent", "1042", "42")])
 def test_an_answer_of_the_wrong_type_fails_with_its_reason(fake, lane, bad, word):
     fake.answers[lane] = bad
     r = by_lane(sp.run_once(fake.url))[lane]
@@ -272,3 +273,11 @@ def test_the_planted_image_is_legible_to_the_real_reader(tmp_path):
     img = tmp_path / "planted.png"
     img.write_bytes(sp.ocr_png())
     sp.check_ocr(" ".join(ocr.read(img)))
+
+
+def test_the_agent_lane_is_asked_of_local_complete_by_lane_and_a_sentence_with_the_sum_passes(fake, monkeypatch):
+    seen, orig = [], Fake.call
+    monkeypatch.setattr(Fake, "call", lambda self, name, args: (seen.append((name, args)), orig(self, name, args))[1])
+    fake.answers["agent"] = "The sum is 42."
+    assert by_lane(sp.run_once(fake.url))["agent"]["ok"] is True
+    assert [a["prompt"] for n, a in seen if n == "local_complete" and a.get("lane") == "agent"] == [sp.AGENT_PROMPT]
