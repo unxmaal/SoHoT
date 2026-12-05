@@ -33,6 +33,9 @@ UNRUN = "unrun"
 #: Passed on fewer shared cases than power.TARGET needs to see a loss of power.effect_for(lane); never a plain pass. #1504.
 UNDERPOWERED = "underpowered"
 FLAGGED = (FAILED, REGRESSED, UNRUN)
+#: Re-runs queued for the same unchanged cases gap before the lane stops and Needs-you says so. #2242.
+REPEAT_MAX = 3
+ONLY_DIR = "reverify-only"
 
 _TEXT_MLX = ("mlx", "mlx-lm", "litellm")
 _TEXT_LLAMA = ("llama.cpp", "litellm")
@@ -177,9 +180,13 @@ _NO_BASELINE = (FAILED, REGRESSED)
 
 
 def _flagged_runs(conn) -> set[int]:
-    return {r["run_id"] for r in conn.execute(
+    got = {r["run_id"] for r in conn.execute(
         "SELECT run_id FROM reverifications WHERE run_id IS NOT NULL AND outcome IN "
         f"({','.join('?' * len(_NO_BASELINE))})", _NO_BASELINE)}
+    # A run of only the unmeasured cases holds too few to be a baseline. #2242.
+    return got | {r["run_id"] for r in conn.execute(
+        "SELECT v.run_id FROM reverifications v JOIN jobs j ON j.id = v.job_id "
+        "WHERE v.run_id IS NOT NULL AND j.argv LIKE '%\"--only\"%'")}
 
 
 def _metric(lane: str) -> str:
@@ -269,15 +276,19 @@ def _measured(conn, lane: str, cid, machines) -> set[str]:
     return {holdout.base_id(r[0]) for r in got}
 
 
+def _unmeasured(conn, item: dict, base: dict, machines) -> tuple[list[str], int]:
+    """The cases the served model was never measured on here, when its baseline shares some to pair on, and the split's size. #1535."""
+    from harness import holdout, runs
+    now = lane_now(item["lane"], item["spec"], base.get("split") or "all")
+    if not now & {holdout.base_id(r["case_id"]) for r in runs.rows(conn, base["id"], item["candidate_id"])}:
+        return [], len(now)
+    return sorted(now - _measured(conn, item["lane"], item["candidate_id"], machines)), len(now)
+
+
 def _cases_trigger(conn, item: dict, base: dict, machines) -> str:
     """Why the lane is due: cases the served model was never measured on here, when its baseline shares some to pair on; else ''. #1535."""
-    from harness import holdout, runs
-    split = base.get("split") or "all"
-    now = lane_now(item["lane"], item["spec"], split)
-    if not now & {holdout.base_id(r["case_id"]) for r in runs.rows(conn, base["id"], item["candidate_id"])}:
-        return ""
-    new = now - _measured(conn, item["lane"], item["candidate_id"], machines)
-    return f"{len(new)} of {len(now)} {split} cases never measured here" if new else ""
+    new, total = _unmeasured(conn, item, base, machines)
+    return f"{len(new)} of {total} {base.get('split') or 'all'} cases never measured here" if new else ""
 
 
 def triggers(conn, item: dict, *, now: float, current: dict, machines) -> tuple[list, dict | None]:
@@ -354,12 +365,48 @@ def _never_here(conn, last: dict | None) -> str:
     return admission.never(admission.need({"argv": argv}, resident=lambda: []))
 
 
+def _streak(conn, item: dict, found: list) -> int:
+    """How many of the lane's newest re-runs, back to back, were queued for exactly these triggers. #2242."""
+    from harness import machine_scope
+    same, args = _same(item["candidate_id"])
+    here, mine = machine_scope.here(conn, "reverifications.mine")
+    got = conn.execute(f"SELECT triggers FROM reverifications WHERE lane = ? AND {same} AND {here} ORDER BY id DESC LIMIT ?",
+                       (item["lane"], *args, *mine, REPEAT_MAX)).fetchall()
+    n = 0
+    for r in got:
+        if json.loads(r["triggers"] or "[]") != found:
+            break
+        n += 1
+    return n
+
+
+def _stuck(conn, item: dict, found: list) -> bool:
+    """Only the cases trigger has fired for this same gap on each of the lane's last REPEAT_MAX re-runs. #2242."""
+    return bool(found) and all(k == CASES for k, _ in found) and _streak(conn, item, found) >= REPEAT_MAX
+
+
+def stalled(conn) -> list[dict]:
+    """The served lanes whose cases gap is the one their last REPEAT_MAX re-runs were queued for and did not close. #2242."""
+    from harness import runs
+    machines = runs.served_for(conn, runs.here(conn))
+    out = []
+    for lane, item in served(conn).items():
+        base = baseline(conn, lane, item["candidate_id"], machines)
+        why = _cases_trigger(conn, item, base, machines) if base is not None else ""
+        if why and _stuck(conn, item, [[CASES, why]]):
+            out.append({"lane": lane, "why": why, "times": REPEAT_MAX})
+    return out
+
+
 def _skip(conn, item: dict, found: list, now: float, base_id=None, force: bool = False) -> str:
     last = _latest(conn, item["lane"], item["candidate_id"])
     if last and not last["outcome"]:
         return f"already queued as job {last['job_id'] or '(gone)'}"
     if not found:
         return "nothing moved"
+    if _stuck(conn, item, found):
+        return (f"re-queued {REPEAT_MAX} times for the same gap ({found[0][1]}) and it did not close; "
+                "stopped until the gap changes")
     never = _never_here(conn, last)
     if never:
         return f"its last re-run never fit and still would not: {never}"
@@ -404,12 +451,22 @@ def plan(conn, *, now: float, facts: dict, lane: str = "", force: bool = False) 
         if want and name != want:
             continue
         found, base = triggers(conn, item, now=now, current=current, machines=machines)
-        out.append({**item, "triggers": found, "skip": _skip(conn, item, found, now, base["id"] if base else None, force),
+        only = _unmeasured(conn, item, base, machines)[0] if base and found and all(k == CASES for k, _ in found) else []
+        out.append({**item, "triggers": found, "only": only, "skip": _skip(conn, item, found, now, base["id"] if base else None, force),
                     "baseline_run_id": base["id"] if base else None,
                     "last_pass_days": None if base is None
                     else round((now - base["generated_at"]) / 86400.0, 1),
                     "days": days_for(conn, name), "argv": argv(item, base)})
     return out
+
+
+def _write_only(entry: dict):
+    """The --only file naming the cases a cases-triggered re-run runs. #2242."""
+    from harness import incumbent_fill, paths
+    path = paths.home() / ONLY_DIR / f"{entry['lane']}-{incumbent_fill.digest(entry['only'])}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(entry["only"]), encoding="utf-8")
+    return path
 
 
 def _queue(conn, entry: dict, now: float, add) -> dict:
@@ -418,6 +475,9 @@ def _queue(conn, entry: dict, now: float, add) -> dict:
         # served() only looks up; the row a reverification names is created here. #1247.
         entry = {**entry, "candidate_id": candidates.ensure(conn, entry["spec"], lane=entry["lane"])}
     from harness import job_state as js
+    argv_ = list(entry["argv"])
+    if entry.get("only"):
+        argv_ += ["--only", str(_write_only(entry))]
 
     def own(jobs):
         return conn.execute(
@@ -426,7 +486,7 @@ def _queue(conn, entry: dict, now: float, add) -> dict:
             (entry["lane"], entry["candidate_id"], entry["spec"], entry["incumbent"],
              json.dumps(entry["triggers"]), int(jobs[0]["id"]), entry["baseline_run_id"],
              ms.machine_row(conn), now)).lastrowid
-    _, [job] = js.add_owned(conn, [(entry["argv"], {
+    _, [job] = js.add_owned(conn, [(argv_, {
         "title": f"reverify {entry['lane']}: {entry['spec']}", "cwd": str(paths.REPO),
         "priority": PRIORITY, "requested_by": REQUESTED_BY})], own, add)
     return {**entry, "job": job["id"]}
@@ -497,6 +557,12 @@ def _reason(cls: str) -> str:
     return reasons.CLASSES.get(cls, ("", reasons.CANDIDATE))[1]
 
 
+def _only_run(job: dict) -> bool:
+    """The job ran just the cases the served model lacked, so its baseline shares none to pair on. #2242."""
+    argv_ = job.get("argv") or []
+    return "--only" in (json.loads(argv_) if isinstance(argv_, str) else argv_)
+
+
 def judge(conn, rv: dict, job: dict | None) -> tuple[str, str, str, str, int | None]:
     """(outcome, reason, failure_class, detail, run_id) for one finished re-run."""
     from harness import adopt, reasons, runs
@@ -522,7 +588,7 @@ def judge(conn, rv: dict, job: dict | None) -> tuple[str, str, str, str, int | N
         return (UNRUN if why == reasons.HARNESS else FAILED, why, cls,
                 f"{rv['spec']} passed 0 of {len(mine)} in run {rid}", rid)
     shared = weak = ""
-    if rv["baseline_run_id"]:
+    if rv["baseline_run_id"] and not _only_run(job):
         before = runs.rows(conn, rv["baseline_run_id"], rv["candidate_id"])
         cell, lost, shared = _paired(before, mine, lane)
         if cell.refused:

@@ -219,14 +219,34 @@ Test: tests/test_reverify_cases_1535.py::test_a_baseline_that_stopped_early_is_n
 Test: tests/test_reverify_cases_1535.py::test_a_baseline_that_shares_no_case_with_the_lane_has_nothing_to_pair_on
 
 #### Scenario: The re-run measured the new cases
-- **WHEN** the re-run for new cases ran every case
-- **THEN** it pairs on the shared cases, becomes the baseline, and the trigger clears
-Test: tests/test_reverify_cases_1535.py::test_the_rerun_pairs_on_the_shared_cases_and_its_new_cases_are_the_next_baseline
+- **WHEN** the cases trigger alone fired
+- **THEN** the re-run runs only the unmeasured cases (`--only`)
+Test: tests/test_reverify_only_2242.py::test_a_cases_rerun_runs_only_the_unmeasured_cases
+
+#### Scenario: An only re-run settles on its cases
+- **WHEN** a re-run of only the unmeasured cases finishes
+- **THEN** it is judged on them without pairing on the baseline, is not taken as a baseline, and the trigger clears
+Test: tests/test_reverify_only_2242.py::test_the_only_run_settles_on_its_cases_and_is_not_the_next_baseline
 
 #### Scenario: Cases the re-run could not run
-- **WHEN** the baseline is a re-run for new cases that left some unrun
-- **THEN** the cases trigger alone queues nothing, and any other trigger still queues
-Test: tests/test_reverify_cases_1535.py::test_cases_a_rerun_for_new_cases_could_not_run_do_not_requeue_it
+- **WHEN** a re-run for new cases left some unrun
+- **THEN** the next re-run is queued for just those
+Test: tests/test_reverify_cases_1535.py::test_cases_a_rerun_could_not_run_are_queued_again_for_just_those
+
+#### Scenario: The same gap past the bound
+- **WHEN** `REPEAT_MAX` re-runs in a row were queued for the same unchanged gap
+- **THEN** no more are queued until the gap changes
+Test: tests/test_reverify_only_2242.py::test_the_same_gap_is_not_requeued_past_the_bound
+
+#### Scenario: A changed gap
+- **WHEN** the gap differs from the one the last re-runs were queued for
+- **THEN** the count starts again
+Test: tests/test_reverify_only_2242.py::test_a_changed_gap_starts_the_count_again
+
+#### Scenario: A stopped gap on Needs-you
+- **WHEN** a lane is stopped on its unchanged gap
+- **THEN** Needs-you names it, and the line goes when the gap does
+Test: tests/test_reverify_only_2242.py::test_a_stopped_gap_is_a_needs_you_line_and_goes_with_the_gap
 
 #### Scenario: A flagged lane
 - **WHEN** a flagged lane has new cases
