@@ -16,6 +16,11 @@ PER_LAB = 40
 TASKS = ("text-generation", "image-text-to-text")
 
 
+def _get_json(url: str, params: dict | None = None):
+    from harness import ratelimit
+    return ratelimit.get_json(url, params)
+
+
 def _age_days(created: str, now: float) -> float:
     try:
         when = datetime.fromisoformat(created.replace("Z", "+00:00")).astimezone(timezone.utc).timestamp()
@@ -47,7 +52,7 @@ def releases(lab: str, get, now: float) -> list:
 def sweep(conn, get=None, now: float | None = None, force: bool = False) -> list:
     """Read each lab's newest releases once per discovery interval and record each as a sighting."""
     from harness import benchmarks, memory_store as ms, ratelimit
-    get = get or ratelimit.get_json
+    get = get or _get_json
     now = time.time() if now is None else float(now)
     if not benchmarks._due(conn, SOURCE, now, force):
         return []

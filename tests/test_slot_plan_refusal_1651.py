@@ -20,6 +20,7 @@ def _plan(tmp_path, monkeypatch, weights, coresident=16 * GIB):
     monkeypatch.setattr(context, "router_rows", lambda conn: [{"path": str(path), "id": 1}])
     monkeypatch.setattr(context, "coresident_bytes", lambda conn: coresident)
     monkeypatch.setattr(context, "_weights", lambda p: weights)
+    monkeypatch.setattr(context, "lane_need", lambda lane: 0)
     return context.plan(None, budget=int(59.8 * GIB), kv_cap=64 * GIB, record=False)[0]
 
 

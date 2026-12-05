@@ -32,6 +32,8 @@ _MONIT_OK = re.compile(r"^(ok|running|accessible|online.*|status ok|initializing
 
 _lock = threading.Lock()
 _cache: dict = {}
+_rebuilding = threading.Event()
+_generation = [0]
 _slow_lock = threading.Lock()
 _slow_seen: dict = {}
 #: Seconds the lane gate, the flow and the yield are reused by the served page: their rows move in hours. #2188.
@@ -364,9 +366,9 @@ def gather(now: float | None = None, *, connect=None, beat=None, where=None, git
            reach=None, flow=None, home: Path | None = None, environ=None, features=None, light: bool = False, memo: bool = False) -> dict:
     """Every section, each with its own as_of; with the store down the store-free sections still read. `light` skips the
     ratio and the 24 h strip, which the Needs-you alert pass does not need. `memo` reuses the slow sections SLOW_TTL_S."""
-    from harness import holdout, lane_gate, morning, needs_you
+    from harness import holdout, lane_gate, morning, needs_you, store
     now = time.time() if now is None else now
-    with holdout.pinned(), lane_gate.remembered():
+    with holdout.pinned(), lane_gate.remembered(), store.reads_remembered():
         return _gather(now, connect, beat, where, git, mon, health, reach, flow, home, environ, features, light, memo)
 
 
@@ -401,7 +403,7 @@ def _gather(now, connect, beat, where, git, mon, health, reach, flow, home, envi
         tree = fetched.get("tree") or {}
         r["deploy"] = _section(deploy_section, conn, now, where, git, None if "error" in tree else {k: v for k, v in tree.items() if k != "as_of"})
         r["stops"] = {"holds": _section(needs_you.read_holds, conn, now), "jobs": _section(needs_you.read_jobs, conn, now),
-                      "gateway": _section(needs_you.read_gateway), "incumbent": _section(needs_you.read_incumbent), "runtimes": _section(needs_you.read_runtimes, conn), "router": _section(needs_you.read_router), "confirms": _section(needs_you.read_confirms, conn, now), "reverify": _section(needs_you.read_reverify, conn), "deploying": _section(needs_you.read_deploying, now, r["queue"]), "gate": _section(needs_you.read_gate), "egress": _section(needs_you.read_egress, conn, now), "proposals": _section(needs_you.read_proposals),
+                      "gateway": _section(needs_you.read_gateway), "incumbent": _section(needs_you.read_incumbent), "runtimes": _section(needs_you.read_runtimes, conn), "router": _section(needs_you.read_router), "confirms": _section(needs_you.read_confirms, conn, now), "reverify": _section(needs_you.read_reverify, conn), "deploying": _section(needs_you.read_deploying, now, r["queue"]), "gate": _section(needs_you.read_gate), "tip": _section(needs_you.read_tip), "unserved": _section(needs_you.read_unserved, conn), "egress": _section(needs_you.read_egress, conn, now), "proposals": _section(needs_you.read_proposals),
                       "picks": _section(needs_you.read_picks, conn, now),
                       "monit": _section(needs_you.read_monit, now, home, r["monitor"], conn)}
         if (r["queue"].get("deploy_hold") or {}).get("live"):
@@ -419,19 +421,43 @@ def _memoed(now: float) -> dict:
 
 
 def cached(now: float | None = None, gather_=None) -> dict:
-    """The last gather while it is younger than REFRESH_S, else a new one; one gather at a time."""
+    """The last gather while it is younger than REFRESH_S, else a new one; one gather at a time. Without `gather_`, an older copy is returned at once and rebuilt in the background. #2280."""
     now = time.time() if now is None else now
     with _lock:
         got = _cache.get("r")
+        if got is not None and gather_ is None and now - got["generated"] >= REFRESH_S:
+            _rebuild()
+            return got
         if got is None or now - got["generated"] >= REFRESH_S:
             got = _cache["r"] = (gather_ or _memoed)(now)
         return got
+
+
+def _rebuild() -> None:
+    """Start one background gather unless one runs; its result replaces the copy unless `forget` came first."""
+    if _rebuilding.is_set():
+        return
+    _rebuilding.set()
+    gen = _generation[0]
+
+    def build():
+        try:
+            fresh = _memoed(time.time())
+            with _lock:
+                if gen == _generation[0]:
+                    _cache["r"] = fresh
+        except Exception as exc:  # noqa: BLE001 - the stale copy keeps serving
+            print(f"status rebuild failed: {type(exc).__name__}: {exc}"[:300], file=sys.stderr, flush=True)
+        finally:
+            _rebuilding.clear()
+    threading.Thread(target=build, name="status-rebuild", daemon=True).start()
 
 
 def forget() -> None:
     """Drop the cached gather: the next read shows what an owner action just changed. #2116."""
     with _lock:
         _cache.clear()
+        _generation[0] += 1
     with _slow_lock:
         _slow_seen.clear()
 

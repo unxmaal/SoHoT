@@ -54,8 +54,16 @@ STEP = 1024
 
 def _stepped(tokens: int) -> int:
     return tokens // STEP * STEP
+
+
+def _stepped_up(tokens: int) -> int:
+    return _stepped(tokens + STEP - 1)
 #: Default ceiling on one model's KV cache, which llama-server allocates whole at load; set on a 32 GB machine.
 KV_MAX_GIB = 8
+#: GiB the router's budget leaves for CPU-class queue jobs that run beside it: a merge-gate pass (make check, 9 python workers) held about 5 GiB. #2243.
+CPU_RESERVE_GIB = 5.0
+#: Headroom over a lane's longest prompt plus its reply budget when a model's context is sized from its cases. #2243.
+CASE_MARGIN = 1.25
 #: The unified memory KV_MAX_GIB was set on; other machines scale it by their RAM, as inspect.MEMORY_CEILING does. #692.
 KV_MAX_RAM_GB = 32
 #: Tokens llama-server keeps per sliding-window layer beyond the window: one ubatch. #692.
@@ -89,6 +97,17 @@ LLAMACPP_SLOTS = 4
 SLOT_PLANS = {EVAL_7B_STEM: ("EVAL_7B_SLOTS", "EVAL_7B_SLOT_CTX", "MIN_SLOT_CTX", "a claims request"),
               ORNITH_STEM: ("ORNITH_SLOTS", "ORNITH_SLOT_CTX", "MIN_LONG_SLOT_CTX",
                             "the agent lane and the 64k ladder rung")}
+
+
+#: Slot plans whose slot context is also capped at the lane's case need, so the router never asks for more KV than its cases fill. #2243.
+NEED_CAPPED = {ORNITH_STEM}
+
+
+def _capped(fixed: tuple[int, int] | None, need: int) -> tuple[int, int] | None:
+    """`fixed` with its slot context cut to what the cases need (never below it), unchanged for no need."""
+    if not fixed or not need:
+        return fixed
+    return fixed[0], min(fixed[1], _stepped_up(need))
 
 
 def slot_plan(stem: str) -> tuple[int, int] | None:
@@ -166,6 +185,8 @@ class Choice(NamedTuple):
     slot_ctx: int = 0
     #: Which limit refused it (SHAPE, WEIGHTS, SLOT_CAP, POOL, FLOOR_CUT, HEADER), "" when it was not refused. #1780.
     refused: str = ""
+    #: True when the longest case, not memory or the model, set the context. #2243.
+    by_cases: bool = False
 
 
 SHAPE, WEIGHTS, SLOT_CAP, POOL, FLOOR_CUT, HEADER = "shape", "weights", "slot_cap", "pool", "floor", "header"
@@ -288,8 +309,8 @@ def _too_big_why(weights: int, budget: int, coresident: int = 0) -> str:
 
 def choose(meta: dict, weights: int, budget: int, slots: int = 1,
            cache_type: str = "f16", floor: int = FLOOR,
-           kv_cap: int | None = None, coresident: int = 0) -> Choice:
-    """A pool of slots x min(trained, each slot's share of the room under kv_cap), in steps of 1024; 0 when a slot is below `floor`."""
+           kv_cap: int | None = None, coresident: int = 0, need: int = 0) -> Choice:
+    """A pool of slots x min(trained, need, each slot's share of the room under kv_cap), in steps of 1024; 0 when a slot is below `floor`."""
     full = trained(meta)
     per = kv_bytes_per_token(meta, cache_type)
     if not full or not per:
@@ -303,12 +324,17 @@ def choose(meta: dict, weights: int, budget: int, slots: int = 1,
     room = max(room - swa_bytes(meta, cache_type) * slots, 0)
     fits = _stepped(room // per // slots)
     ctx = min(_stepped(full) or full, fits)
+    wanted = max(_stepped_up(need), floor) if need else 0
     if ctx < floor:
         limit = (f"trained for {full}" if full < floor else
                  f"{room / 1024 ** 3:.1f} GiB of KV room "
                  f"holds {fits} tokens at {per} B/token")
         return Choice(0, full, per, f"refused: {limit}, under the {floor}-token floor", refused=FLOOR_CUT)
     shape = f"{slots} x " if slots > 1 else ""
+    if wanted and wanted < ctx:
+        return Choice(wanted * slots, full, per, f"cases: {shape}{wanted} tokens cover the longest prompt and reply "
+                      f"({min(fits, full)} would fit, trained {full}), {per * wanted * slots / 1024 ** 3:.1f} GiB of KV "
+                      "(#2243)", wanted, by_cases=True)
     if ctx < full:
         return Choice(ctx * slots, full, per, f"memory: {shape}{fits} tokens fit in "
                       f"{room / 1024 ** 3:.1f} GiB of KV at {per} B/token "
@@ -342,9 +368,43 @@ def _weights(path) -> int:
 
 
 def budget_bytes(conn=None) -> int:
-    """The machine's ceiling less its measured reserve (#415): what weights plus KV may take."""
+    """The machine's ceiling less its measured reserve (#415) and the CPU-class jobs' share: what weights plus KV may take."""
     from harness import memory
-    return int((memory.ceiling_gb() - memory.measured_reserve_gb(conn)) * 1024 ** 3)
+    return int((memory.ceiling_gb() - memory.measured_reserve_gb(conn)) * 1024 ** 3) - cpu_reserve_bytes()
+
+
+def cpu_reserve_bytes() -> int:
+    """What the router's budget leaves for CPU-class queue jobs (the merge gate, agents' pytest runs) beside it. #2243."""
+    return int(CPU_RESERVE_GIB * 1024 ** 3)
+
+
+_NEED: dict[str, int] = {}
+
+
+def lane_need(lane: str) -> int:
+    """Tokens one request of `lane` may take: its longest case's prompt plus reply budget, times CASE_MARGIN; 0 for no cases. #2243."""
+    if lane not in _NEED:
+        from evals import agent_pad, core
+        from harness import completion
+        chars = agent_pad.CHARS_PER_TOKEN
+        longest = max((int(c.params.get("pad_tokens") or 0) + (len(c.prompt) + len(c.context)) // chars
+                       for c in core.load_suite(lane=lane)), default=0)
+        reply = max((completion.budget(lane), *completion.ladder(lane)))
+        _NEED[lane] = int((longest + reply) * CASE_MARGIN) if longest else 0
+    return _NEED[lane]
+
+
+def stem_need(conn, row: dict) -> int:
+    """Tokens a router GGUF's context must hold: the lane it was proposed for, else any lane llama-server serves, and agent beside a text lane. #2243."""
+    from harness import lanes
+    lane = ""
+    if row.get("proposal_id") is not None:
+        got = conn.execute("SELECT lane FROM proposals WHERE id = ?", (row["proposal_id"],)).fetchone()
+        lane = (got[0] if got else "") or ""
+    served = (lane,) if lane in lanes.GGUF_SERVED else lanes.GGUF_SERVED
+    if set(served) & set(lanes.TEXT_SERVED) and "agent" not in served:
+        served += ("agent",)
+    return max(lane_need(name) for name in served)
 
 
 def kv_cap_bytes() -> int:
@@ -436,32 +496,34 @@ def models_max_path(preset) -> Path:
 
 
 def _sized(meta: dict, weights: int, alone: int, room: int, fixed, n: int, cache_type: str,
-           kv_cap: int | None, coresident: int = 0) -> tuple[int, Choice]:
+           kv_cap: int | None, coresident: int = 0, need: int = 0) -> tuple[int, Choice]:
     """(slots, choice) for one GGUF: its own slot plan when it has one, else the most slots up to `n` that fit."""
     if fixed:
         # The slots it serves alone, sharing whatever pool the k-resident room holds. #748.
         n, got = fitting_slots(meta, weights, alone, *fixed, cache_type, kv_cap, coresident)
         pooled = shared_pool(meta, weights, room, n, fixed[1], cache_type, kv_cap) if got.ctx else got
         return n, (got if pooled.ctx == got.ctx else pooled)
-    got = choose(meta, weights, room, n, cache_type, kv_cap=kv_cap, coresident=coresident)
+    got = choose(meta, weights, room, n, cache_type, kv_cap=kv_cap, coresident=coresident, need=need)
     while not got.ctx and n > 1:
         n -= 1
-        got = choose(meta, weights, room, n, cache_type, kv_cap=kv_cap, coresident=coresident)
+        got = choose(meta, weights, room, n, cache_type, kv_cap=kv_cap, coresident=coresident, need=need)
     return n, got
 
 
 def _bound(meta: dict, weights: int, alone: int, room: int, fixed, n: int, cache_type: str, kv_cap: int | None,
-           got: Choice) -> str:
+           got: Choice, need: int = 0) -> str:
     """The limit that made this plan smaller than the room allows: cap, floor, plan, pool, slots; "" for none."""
-    if _sized(meta, weights, alone, room, fixed, n, cache_type, None)[1].ctx > got.ctx:
+    if _sized(meta, weights, alone, room, fixed, n, cache_type, None, need=need)[1].ctx > got.ctx:
         return "cap"
+    if need and got.by_cases:
+        return "cases"
     if not got.ctx:
         if fixed:
             return "plan" if choose(meta, weights, room, 1, cache_type).ctx else ""
         return "floor" if got.refused == FLOOR_CUT else ""
     if fixed and n > 1 and got.ctx < n * fixed[1]:
         return "pool"
-    if not fixed and n > 1 and choose(meta, weights, room, 1, cache_type, kv_cap=kv_cap).slot_ctx > got.slot_ctx:
+    if not fixed and n > 1 and choose(meta, weights, room, 1, cache_type, kv_cap=kv_cap, need=need).slot_ctx > got.slot_ctx:
         return "slots"
     return ""
 
@@ -483,6 +545,9 @@ def _cuts(conn, bound: dict, slots: int) -> None:
         slots_knob = "eval7b_slots" if stem == EVAL_7B_STEM else "ornith_slots"
         cuts.cut(slots_knob, f"{stem}: its slots share a pool smaller than each one's context, so busy slots can run "
                  "out of room", conn=conn)
+    if bound.get("cases"):
+        cuts.cut("case_margin", f"GGUFs whose context was cut to the longest case's prompt and reply: "
+                 f"{', '.join(bound['cases'])}", dropped=len(bound["cases"]), conn=conn)
     if bound.get("slots"):
         cuts.cut("llamacpp_slots", f"GGUFs whose slots split the context one request may use: "
                  f"{', '.join(bound['slots'])}", value=slots, conn=conn)
@@ -495,6 +560,7 @@ def plan(conn, budget: int | None = None, slots: int = 1,
     `models_max` of them resident at once fit the budget together. #699."""
     import time
 
+    held = budget is None
     budget = budget_bytes(conn) if budget is None else budget
     kv_cap = kv_cap_bytes() if kv_cap is None else kv_cap
     from harness import serving
@@ -530,9 +596,14 @@ def plan(conn, budget: int | None = None, slots: int = 1,
             # With k resident, each gets an equal share of what the k heaviest weights leave. #699.
             room = budget - beside if k == 1 else weights + max(budget - beside - heaviest, 0) // k
             asked = n
-            n, got = _sized(meta, weights, budget - beside, room, fixed, n, cache_type, kv_cap, mlx)
+            need = stem_need(conn, row) if not fixed or stem in NEED_CAPPED else 0
+            asked_ctx = fixed[1] if fixed else 0
+            fixed = _capped(fixed, need)
+            n, got = _sized(meta, weights, budget - beside, room, fixed, n, cache_type, kv_cap, mlx, need)
+            if record and fixed and fixed[1] < asked_ctx and got.ctx:
+                bound.setdefault("cases", []).append(stem)
             if record:
-                bound.setdefault(_bound(meta, weights, budget - beside, room, fixed, asked, cache_type, kv_cap, got),
+                bound.setdefault(_bound(meta, weights, budget - beside, room, fixed, asked, cache_type, kv_cap, got, need),
                                  []).append(stem)
         except gguf.Auxiliary as exc:
             got = Choice(0, 0, 0, f"refused: {exc}, not a model llama-server serves alone ({gguf.REPAIR})", refused=HEADER)
@@ -551,6 +622,10 @@ def plan(conn, budget: int | None = None, slots: int = 1,
                       time.time(), kv_cap, beside, row["id"]))
     if record:
         _cuts(conn, bound, slots)
+        if held:
+            from harness import cuts
+            cuts.cut("cpu_reserve_gib", "router budget held back for CPU-class queue jobs beside it",
+                     value=CPU_RESERVE_GIB, conn=conn)
         conn.commit()
     return out
 

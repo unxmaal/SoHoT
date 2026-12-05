@@ -29,7 +29,7 @@ def quiet_s(now: float | None = None, conn=None) -> float:
     return float("inf") if last is None else max(now - last, 0.0)
 
 
-def _idle(need_gb: float, now: float | None) -> bool:
+def idle(need_gb: float, now: float | None) -> bool:
     quiet = quiet_s(now)
     if quiet < IDLE_S:
         cuts.cut("sweep_window_idle", f"a {need_gb:.1f} GiB load: the last interactive request ended {quiet:.0f} s ago",
@@ -43,11 +43,11 @@ def wanted(need_gb: float | None, now: float | None = None, landing: float = 0.0
     if not isinstance(need_gb, (int, float)) or need_gb <= 0:
         return False
     if memory.held_back(need_gb):
-        return memory.can_load(need_gb, landing)[0] == "window" and (modality not in IDLE_ONLY or _idle(need_gb, now))
+        return memory.can_load(need_gb, landing)[0] == "window" and (modality not in IDLE_ONLY or idle(need_gb, now))
     room = memory.room_gb() - landing
     if need_gb <= room + 1e-9 or need_gb > room + memory.pinned_gb() + 1e-9:
         return False
-    return _idle(need_gb, now)
+    return idle(need_gb, now)
 
 
 def still_short(need_gb: float | None) -> str:
