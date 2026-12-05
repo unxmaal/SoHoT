@@ -224,3 +224,31 @@ def test_a_lane_failing_over_an_hour_is_an_outage_the_alert_policy_holds(tmp_pat
     assert got[0]["since"] == now - 4000
     assert alert_policy.outage("needs-you", needs_you.SERVICE + "serving-failing") == "serving"
     assert needs_you._serving({"stops": {"serving": {"rows": []}}}) == []
+
+
+@pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/commands/serving.py:cmd_serving:none-message")
+def test_soh_serving_says_no_rows_only_when_there_are_none_and_not_when_every_lane_fails(tmp_path, capsys):
+    from harness import cli
+    empty, failing = tmp_path / "empty.jsonl", tmp_path / "failing.jsonl"
+    empty.write_text("", encoding="utf-8")
+    sp.append(failing, [{"lane": lane, "at": time.time(), "seconds": 1.0, "ok": False, "reason": "boom"} for lane in sp.LANES])
+    assert cli.main(["serving", "--rows", str(empty)]) == 0
+    out = capsys.readouterr()
+    assert "no probe rows" in out.out + out.err
+    assert cli.main(["serving", "--rows", str(failing)]) == 0
+    out = capsys.readouterr()
+    assert "no probe rows" not in out.out + out.err and "boom" in out.out + out.err
+
+
+@pytest.mark.gauntlet("an-effect-reachable-from-a-run-that-is-not-the-live-deploy", site="harness/serving_probe.py:Client._post:urlopen")
+def test_a_probe_pass_posts_only_to_the_one_url_it_was_given(fake, monkeypatch):
+    import urllib.request
+    seen = []
+    real = urllib.request.urlopen
+
+    def spy(req, *a, **kw):
+        seen.append((req.full_url, req.get_method()))
+        return real(req, *a, **kw)
+    monkeypatch.setattr(urllib.request, "urlopen", spy)
+    sp.run_once(fake.url)
+    assert seen and set(seen) == {(fake.url, "POST")}
