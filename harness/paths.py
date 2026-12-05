@@ -192,14 +192,18 @@ def scratch_home(where: Path) -> Path:
         raise NoMachineHome(f"{where} is the machine home ({ENV_VAR} or {MACHINE_ENV}), not a scratch one; "
                             f"name a scratch home other than the home whose services it should reach")
     where.mkdir(parents=True, exist_ok=True)
-    from harness import store
-    os.environ[MACHINE_ENV] = str(machine)
-    os.environ[MACHINE_FOR_ENV] = str(where)
-    os.environ[MACHINE_STORE_ENV] = os.environ.get(store.BACKEND_ENV, "")
-    os.environ[ENV_VAR] = str(where)
-    # A scratch home's store is its own SQLite file, even where LOCALHARNESS_STORE names a shared Postgres. #1579.
-    os.environ[store.BACKEND_ENV] = store.SQLITE
+    os.environ.update(scratch_env(where))
     return where
+
+
+def scratch_env(where: Path) -> dict[str, str]:
+    """The variables that make `where` a scratch home reading this machine's gpu lease from the home it replaces. #2317"""
+    from harness import store
+    where = Path(where).expanduser().resolve()
+    machine = Path(os.environ.get(MACHINE_ENV) or home()).expanduser().resolve()
+    # A scratch home's store is its own SQLite file, even where LOCALHARNESS_STORE names a shared Postgres. #1579.
+    return {MACHINE_ENV: str(machine), MACHINE_FOR_ENV: str(where), MACHINE_STORE_ENV: os.environ.get(store.BACKEND_ENV, ""),
+            ENV_VAR: str(where), store.BACKEND_ENV: store.SQLITE}
 
 
 def unbound_scratch() -> bool:
