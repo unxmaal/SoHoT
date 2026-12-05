@@ -464,18 +464,18 @@
   },
   {
    "candidate": "tts:OpenMOSS-Team/MOSS-TTS-Nano-100M",
-   "decided_at": "2026-12-04T23:16:39Z",
-   "detail": "unknown: runners wanted: its weights are .bin, and no tts runner here loads that format",
+   "decided_at": "2026-12-05T05:08:18Z",
+   "detail": "not screened: needs 0.2 GB but only -1.9 GB is safely available (16.0 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: no engine bounds the screen, so the window could not be given an end",
    "exam": null,
    "outcome": "queued",
    "proposal": "OpenMOSS-Team/MOSS-TTS-Nano-100M",
-   "reason": "harness",
+   "reason": "memory",
    "receipt_key": "MOSS-TTS-Nano-100M",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "inspect",
-   "until": "format:.bin"
+   "tier": "screen",
+   "until": "room_gb:>0.2"
   },
   {
    "candidate": "tts:nvidia/magpie_tts_multilingual_357m",
@@ -508,7 +508,7 @@
    "until": "format:.pt"
   }
  ],
- "cursor": 1796420021436433,
+ "cursor": 1796447298520772,
  "events": [
   {
    "at": "2026-09-19T21:17:40Z",
@@ -1394,6 +1394,21 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-05T05:08:18Z",
+   "candidate": "OpenMOSS-Team/MOSS-TTS-Nano-100M",
+   "chosen": null,
+   "detail": "not screened: needs 0.2 GB but only -1.9 GB is safely available (16.0 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: no engine bounds the screen, so the window could not be given an end",
+   "how": "",
+   "id": 1796447298520772,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -1668,7 +1683,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-04T23:43:43Z",
+ "generated_at": "2026-12-05T05:09:10Z",
  "knobs": [],
  "lane": {
   "cases": 1310,
