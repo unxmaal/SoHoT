@@ -63,6 +63,23 @@ def read_runtimes(conn) -> dict:
     return {"rows": runtime_trials.held_for_move(conn)}
 
 
+def read_serving(now: float) -> dict:
+    """Lanes the probe has seen fail for over an hour, from the rows it shipped here. #2320."""
+    from harness import serving_probe
+    rep = serving_probe.report(serving_probe.load(serving_probe.shipped_path()), now)
+    return {"rows": [{"lane": k, "since": v["failing_since"], "why": (v["last_failure"] or {}).get("reason", "")}
+                     for k, v in rep.items() if v["outage"]]}
+
+
+def _serving(r: dict) -> list[dict]:
+    rows = ((r.get("stops") or {}).get("serving") or {}).get("rows") or []
+    if not rows:
+        return []
+    why = "; ".join(f"{x['lane']}: {x['why']}" for x in rows)
+    return [cond("serving-failing", "Lanes the serving probe cannot use: " + ", ".join(x["lane"] for x in rows), why,
+                 since=min(x["since"] for x in rows), source="serving", none="the probe calls each lane through MCP; it clears when a call passes")]
+
+
 def _runtimes(r: dict) -> list[dict]:
     out = []
     for x in ((r.get("stops") or {}).get("runtimes") or {}).get("rows") or []:
@@ -575,7 +592,7 @@ def _machine(r: dict) -> list[dict]:
 def conditions(r: dict) -> list[dict]:
     """Every condition that stops work in the gathered status `r`, oldest first; each from the source its CLI reads."""
     held = bool(_holds_of(r, "benchmarks"))
-    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _reverify_stalled(r) + _router(r) + _incumbent(r) + _runtimes(r) + _gateway(r) + _gate(r) + _egress(r) + _canary(r) + _proposals(r) + _monit(r) + _picks(r))
+    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _reverify_stalled(r) + _router(r) + _incumbent(r) + _runtimes(r) + _serving(r) + _gateway(r) + _gate(r) + _egress(r) + _canary(r) + _proposals(r) + _monit(r) + _picks(r))
     out += [cond(f"unread-{k}", f"{k.capitalize()} was not read", r[k]["error"], source=k, alert=False,
                  line=f"{k} not read: {r[k]['error']}") for k in ("store", "queue", "deploy", "discovery", "services", "ratio",
                                                                   "timeline") if (r.get(k) or {}).get("error")]
