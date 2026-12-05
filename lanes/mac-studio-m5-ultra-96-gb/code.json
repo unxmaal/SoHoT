@@ -3020,36 +3020,6 @@
    "until": ""
   },
   {
-   "candidate": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit",
-   "decided_at": "2026-11-28T02:09:35Z",
-   "detail": "extract: held for confirmation: no case outside the holdout ran, so the incumbent serves until a night run of the dev cases confirms it (beats mlx-community/Qwen2.5-7B-Instruct-4bit on the lane's metr",
-   "exam": null,
-   "outcome": "declined",
-   "proposal": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit",
-   "reason": "limit",
-   "receipt_key": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit",
-   "run_id": 1463,
-   "serves": false,
-   "status": "rejected",
-   "tier": "adopt",
-   "until": ""
-  },
-  {
-   "candidate": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit,temperature=0",
-   "decided_at": "2026-11-28T02:09:35Z",
-   "detail": "extract: held for confirmation: no case outside the holdout ran, so the incumbent serves until a night run of the dev cases confirms it (beats mlx-community/Qwen2.5-7B-Instruct-4bit on the lane's metr",
-   "exam": null,
-   "outcome": "declined",
-   "proposal": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit",
-   "reason": "limit",
-   "receipt_key": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit",
-   "run_id": 1463,
-   "serves": false,
-   "status": "rejected",
-   "tier": "adopt",
-   "until": ""
-  },
-  {
    "candidate": "mlx-community/gemma-2-2b-it-4bit",
    "decided_at": "2026-11-07T06:54:09Z",
    "detail": "code: does not beat the incumbent on the lane's metric; significantly worse: 88 lost against 1 gained, p=0.00; comparison 21 on this holdout, so alpha 0.05/21 = 0.0024; dev: not run, dev and holdout a",
@@ -9103,6 +9073,36 @@
    "proposal": "mlx-community/Qwen3.5-9B-MLX-4bit",
    "reason": "candidate",
    "receipt_key": "mlx-community/Qwen3.5-9B-MLX-4bit",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit",
+   "decided_at": "2026-12-05T02:35:29Z",
+   "detail": "prefilter: family: 2 of the qwen3.8-27b family lost at the paired gate in code since its last win, so the rest rank lower",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit",
+   "reason": "candidate",
+   "receipt_key": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "fetch",
+   "until": ""
+  },
+  {
+   "candidate": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit,temperature=0",
+   "decided_at": "2026-12-05T02:35:29Z",
+   "detail": "prefilter: family: 2 of the qwen3.8-27b family lost at the paired gate in code since its last win, so the rest rank lower",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit",
+   "reason": "candidate",
+   "receipt_key": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit",
    "run_id": null,
    "serves": false,
    "status": "pending",
@@ -28016,7 +28016,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-04T23:43:38Z",
+ "generated_at": "2026-12-05T02:37:44Z",
  "knobs": [],
  "lane": {
   "cases": 2851,
