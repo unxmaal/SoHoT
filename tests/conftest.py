@@ -711,6 +711,12 @@ def _no_real_registry(monkeypatch):
     # Nor the papers API: a recorded fixture is passed instead. #576.
     from harness import papers
     monkeypatch.setattr(papers, "_get_json", refuse)
+    # Nor the top-labs listing: the sweep is handed a fixture. #2309.
+    from harness import labs
+    monkeypatch.setattr(labs, "_get_json", refuse)
+    # Nor reddit's token or OAuth host: a fixture fetcher is passed instead. #2247.
+    from harness import reddit
+    monkeypatch.setattr(reddit, "_fetch", lambda url, *a, **k: refuse(url))
     # Nor the Hub API over httpx, which the fetch listing reads through ratelimit. #675.
     import httpx
     real_get = httpx.get

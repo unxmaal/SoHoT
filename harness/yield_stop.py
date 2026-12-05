@@ -1,8 +1,10 @@
 """Stop a task once continuing is worth less than starting the next one: a lane-model's stop point in generated tokens (#1127)."""
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
+from threading import local as _Local
 
 from harness import convertible, knobs, reasons
 
@@ -28,10 +30,36 @@ def _field(row, name):
         return None
 
 
+_memo = _Local()
+
+
+@contextlib.contextmanager
+def parsed():
+    """Each distinct JSON text of a stored row is parsed once in this block, the result shared and read only. #2284."""
+    if getattr(_memo, "seen", None) is not None:
+        yield
+        return
+    _memo.seen = {}
+    try:
+        yield
+    finally:
+        _memo.seen = None
+
+
+def loads(text: str):
+    """json.loads, remembered inside `parsed`; a text that does not parse raises each time."""
+    seen = getattr(_memo, "seen", None)
+    if seen is None:
+        return json.loads(text)
+    if text not in seen:
+        seen[text] = json.loads(text)
+    return seen[text]
+
+
 def _json(value, empty):
     if isinstance(value, str):
         try:
-            return json.loads(value or "null") or empty
+            return loads(value or "null") or empty
         except ValueError:
             return empty
     return value or empty
@@ -119,22 +147,27 @@ def stop_point(pts, ratio: float | None = None) -> dict:
     return got
 
 
-def rescore(rows, tokens: int | None) -> dict:
-    """Each row as the stop at `tokens` would have graded it, without re-running; with passes kept and lost and seconds saved."""
+def rescore(rows, tokens: int | None, counts=None, keep_rows: bool = True) -> dict:
+    """Each row as the stop at `tokens` would have graded it, without re-running; with passes kept and lost and seconds saved.
+
+    `counts` is tokens_of per row when the caller has it already; `keep_rows` False skips the graded copies."""
     out, kept, lost, stopped, saved, total = [], 0, 0, 0, 0.0, 0.0
-    for r in rows:
-        row = dict(r)
-        n, secs = tokens_of(r), float(_field(r, "seconds") or 0.0)
+    for i, r in enumerate(rows):
+        n, secs = (tokens_of(r) if counts is None else counts[i]), float(_field(r, "seconds") or 0.0)
         total += secs
         if tokens is not None and n is not None and n > tokens:
             stopped += 1
-            lost += bool(row.get("passed"))
+            lost += bool(_field(r, "passed"))
             saved += secs * (1 - tokens / n)
-            row.update(passed=False, failure_class=reasons.STOPPED_LOW_YIELD)
-            row["hit_limit" if "hit_limit" in row else "limit"] = knobs.limit(LIMIT, tokens, "tokens")
+            if keep_rows:
+                row = dict(r)
+                row.update(passed=False, failure_class=reasons.STOPPED_LOW_YIELD)
+                row["hit_limit" if "hit_limit" in row else "limit"] = knobs.limit(LIMIT, tokens, "tokens")
+                out.append(row)
         else:
-            kept += bool(row.get("passed"))
-        out.append(row)
+            kept += bool(_field(r, "passed"))
+            if keep_rows:
+                out.append(dict(r))
     return {"rows": out, "kept": kept, "lost": lost, "stopped": stopped,
             "seconds": round(total, 1), "saved_s": round(saved, 1), "saved_share": round(saved / total, 4) if total else 0.0}
 

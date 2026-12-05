@@ -70,7 +70,7 @@ def test_a_real_outage_seen_by_the_deploy_alerts_once_and_names_its_writer(tmp_p
     for kind in ("eval", "external", "image"):
         got = _refused(kind)
         assert not isinstance(got, exclusive.StoreSkewed) and "the store is unreachable" in str(got)
-    assert [s[0] for s in _no_real_notifier] == ["desktop", "webhook"]
+    assert [s[0] for s in _no_real_notifier] == ["desktop"]
     assert "eval refused: the store is unreachable" in _no_real_notifier[0][2]
     mark = exclusive.refusal()
     assert (mark["who"], mark["writer"], mark["cause"]) == ("eval", str(paths.REPO), DOWN)
@@ -97,7 +97,7 @@ def test_a_standing_marker_never_hides_an_outage_from_another_cause_or_writer(
     _down(monkeypatch)
     _refused("image")
     _refused("eval")
-    assert [s[0] for s in _no_real_notifier] == ["desktop", "webhook"]
+    assert [s[0] for s in _no_real_notifier] == ["desktop"]
     mark = exclusive.refusal()
     assert (mark["who"], mark["writer"], mark["cause"]) == ("image", str(paths.REPO), DOWN)
 
@@ -112,4 +112,4 @@ def test_only_the_deploy_ends_a_standing_refusal(tmp_path, monkeypatch, _no_real
     monkeypatch.setattr(paths, "runs_elsewhere", lambda: None)
     assert exclusive.gpu_leases() == 0
     assert not exclusive.refused_path().exists()
-    assert [s[0] for s in _no_real_notifier] == ["desktop", "webhook"] and "reachable again" in _no_real_notifier[0][2]
+    assert [s[0] for s in _no_real_notifier] == ["desktop"] and "reachable again" in _no_real_notifier[0][2]

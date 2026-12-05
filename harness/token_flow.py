@@ -117,15 +117,39 @@ def pr_of(opened: list, at: float, kind: str) -> str | None:
     return opened[-1][1] if opened and kind == SUB else None
 
 
-#: One transcript's usage records and marks by (path, mtime_ns, size), kept on disk: a restart reads only the files that grew. #2191.
+#: One transcript's usage records and marks, kept on disk one file each by path and stamp (mtime_ns, size); a grown file is read from its saved offset on. #2191, #2282.
 _SCANS: dict = {}
-_SCAN_FORMAT = 1
+_SCAN_FORMAT = 2
+_SCAN_PART = "transcripts-by-file"
 
 
-def _scan(path) -> dict:
-    """What `read` takes from one transcript: its usage records cut to the fields it folds, and its compaction and pull request marks."""
-    marks, recs, agent = Marks(), [], ""
-    for _p, rec, msg, at in ledger.usage_records([path], marks.line):
+def _head(path, offset: int) -> str:
+    import hashlib
+    with open(path, "rb") as fh:
+        return hashlib.sha1(fh.read(min(offset, 4096))).hexdigest()
+
+
+def _scan(path, prior: dict | None = None) -> dict:
+    """What `read` takes from one transcript: its usage records cut to the fields it folds, and its compaction and pull request marks. With `prior`, the scan of the file's first `prior["offset"]` bytes, extended over the rest."""
+    marks, recs, agent, start = Marks(), [], "", 0
+    if prior:
+        marks.compactions[path], marks.prs[path] = list(prior["compactions"]), list(prior["prs"])
+        marks._asked[path] = set(prior["asked"])
+        recs, agent, start = list(prior["recs"]), prior["agent"], prior["offset"]
+    with open(path, "rb") as fh:
+        fh.seek(start)
+        data = fh.read()
+    cut = data.rfind(b"\n") + 1
+    tail = data[cut:]
+    if tail.strip():
+        try:
+            json.loads(tail)
+            whole = True
+        except ValueError:
+            whole = False
+        cut = len(data) if whole else cut
+    lines = [b.decode("utf-8", errors="ignore") + "\n" for b in data[:cut].split(b"\n")]
+    for _p, rec, msg, at in ledger.usage_lines(path, lines, marks.line):
         agent = str(rec.get("attributionAgent") or agent)
         tool = None
         for block in msg.get("content") if isinstance(msg.get("content"), list) else ():
@@ -135,29 +159,40 @@ def _scan(path) -> dict:
                      {"model": msg.get("model"), "stop_reason": msg.get("stop_reason"),
                       "usage": {src: msg["usage"].get(src) for src, _name in ledger.USAGE_KEYS}},
                      lifetime(msg["usage"]), tool))
-    return {"recs": recs, "agent": agent, "compactions": marks.compactions.get(path, []), "prs": marks.prs.get(path, [])}
+    return {"recs": recs, "agent": agent, "compactions": marks.compactions.get(path, []), "prs": marks.prs.get(path, []),
+            "offset": start + cut, "head": _head(path, start + cut), "asked": sorted(marks._asked.get(path, ()), key=str)}
+
+
+def _extends(path, got: dict, size: int) -> bool:
+    """Whether the file still begins with the bytes `got` read: appended to, not rewritten or cut short."""
+    try:
+        return 0 < got.get("offset", 0) <= size and _head(path, got["offset"]) == got.get("head")
+    except OSError:
+        return False
 
 
 def _scans(files) -> dict:
-    """path -> `_scan` of each file, from the disk index when the file is unchanged, written back when any was read."""
+    """path -> `_scan` of each file: the disk part when the file is unchanged, only its new lines when it grew, written back when read."""
     import os
     from harness import file_index
-    if not _SCANS:
-        _SCANS.update(file_index.read("transcripts", _SCAN_FORMAT))
-    out, fresh = {}, False
+    out, wrote = {}, False
     for path in files:
         try:
             st = os.stat(path)
         except OSError:
             continue
-        key = (str(path), st.st_mtime_ns, st.st_size)
-        if key not in _SCANS:
-            _SCANS[key] = _scan(path)
-            fresh = True
-        out[path] = _SCANS[key]
-    if fresh:
-        here = {str(p) for p in out}
-        file_index.write("transcripts", _SCAN_FORMAT, {k: v for k, v in _SCANS.items() if k[0] in here})
+        stamp, part = (st.st_mtime_ns, st.st_size), file_index.part_name(_SCAN_PART, str(path))
+        held = _SCANS.get(str(path)) or file_index.read(part, _SCAN_FORMAT).get(str(path))
+        if held and held[0] == stamp:
+            _SCANS[str(path)] = held
+        else:
+            prior = held[1] if held and _extends(path, held[1], st.st_size) else None
+            _SCANS[str(path)] = (stamp, _scan(path, prior))
+            wrote = file_index.write(part, _SCAN_FORMAT, {str(path): _SCANS[str(path)]}) or wrote
+        out[path] = _SCANS[str(path)][1]
+    if wrote:
+        file_index.file_for("transcripts").unlink(missing_ok=True)
+        file_index.prune_parts(_SCAN_PART, 30 * 86400.0)
     return out
 
 
@@ -257,12 +292,15 @@ def account(reqs: list[dict], top: int = TOP) -> dict:
     prs = [{"pr": p, **g, "share": _share(g["counted"], n), "models": by_pr[p]}
            for p, g in _group([r for r in reqs if r.get("pr")], lambda r: r["pr"]).items()]
     no_pr = n - sum(p["counted"] for p in prs)
+    lives = [{"kind": k, "agent": a if k == SUB else "", "ttl": t, **g, "share": _share(g["counted"], n)}
+             for (k, a, t), g in _group(reqs, lambda r: (r["kind"], r["agent"] or UNNAMED, r["ttl"])).items()]
     return {"counted": n, "tokens": {k: total[k] for k in ledger._zero()}, "requests": total["requests"],
             "streams": total["streams"], "kinds": kinds, "agents": big(agents, "counted"),
             "models": big(models, "counted"),
             "causes": big(causes, "cache_write"), "expiry": expiry(rewrites, n), "terms": big(terms, "tokens"),
             "top": big(streams, "counted")[:max(0, top)], "prs": big(prs, "counted"),
-            "no_pr": {"counted": no_pr, "share": _share(no_pr, n)}}
+            "no_pr": {"counted": no_pr, "share": _share(no_pr, n)},
+            "lifetimes": big(lives, "counted")}
 
 
 def merged_only(account_: dict, merged: set) -> dict:
@@ -290,10 +328,17 @@ def expiry(rewrites: list[dict], counted: int) -> dict:
         t["events"] += 1
     size = sum(r["cache_write"] for r in rewrites)
     by_ttl = {ttl: sum(r["cache_write"] for r in rewrites if r["ttl"] == ttl) for ttl in TTL_S}
+    kt: dict = {}
+    for r in rewrites:
+        kt.setdefault((r["kind"], r["ttl"]), []).append(r)
+    by_kind = [{"kind": k, "ttl": t, "cache_write": sum(r["cache_write"] for r in rs), "events": len(rs),
+                "share": _share(sum(r["cache_write"] for r in rs), counted),
+                "median_idle_s": statistics.median(r["idle_s"] for r in rs)} for (k, t), rs in kt.items()]
     return {"cache_write": size, "events": len(rewrites), "share": _share(size, counted),
             "median_tokens": statistics.median(r["cache_write"] for r in rewrites) if rewrites else None,
             "median_idle_s": statistics.median(r["idle_s"] for r in rewrites) if rewrites else None,
             "by_ttl": {k: v for k, v in by_ttl.items() if v},
+            "by_kind": sorted(by_kind, key=lambda g: (-g["cache_write"], g["kind"], g["ttl"])),
             "tools": sorted(({"tool": k, **v, "share": _share(v["cache_write"], size)} for k, v in tools.items()),
                             key=lambda t: (-t["cache_write"], t["tool"]))}
 
@@ -317,7 +362,12 @@ def morning(now: float, *, root=None) -> dict:
         return got
     return {"available": True, "first_day": first, "last_day": ledger.day_of(now - 86400), "days": ledger.RATIO_DAYS,
             "counted": got["counted"], "expiry": {k: got["expiry"][k] for k in ("cache_write", "events", "share")},
-            "terms": got["terms"][:TERMS]}
+            "terms": got["terms"][:TERMS], "short_lived": short_lived(got["lifetimes"])}
+
+
+def short_lived(lifetimes: list[dict]) -> list[str]:
+    """Subagent types that wrote a cache of the short lifetime, which any idle past it writes again whole (#2036)."""
+    return sorted({g["agent"] for g in lifetimes if g["kind"] == SUB and g["ttl"] == "5m" and g["cache_write"]})
 
 
 def _pct(share: float | None) -> str:
@@ -331,5 +381,6 @@ def terms_line(m: dict | None) -> str:
     if not m.get("available"):
         return f"cloud     terms n/a: {m.get('why')}"
     parts = "; ".join(f"{t['term']} {ledger._mtok(t['tokens'])} ({_pct(t['share'])})" for t in m["terms"])
+    short = f"; subagents on a 5m cache: {', '.join(m['short_lived'])}" if m.get("short_lived") else ""
     return (f"cloud     {m['days']}d {ledger._mtok(m['counted'])} counted in transcripts; largest: {parts or 'none'}; "
-            f"expiry rewrites {_pct(m['expiry']['share'])}")
+            f"expiry rewrites {_pct(m['expiry']['share'])}{short}")

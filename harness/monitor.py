@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from harness import atomic_file
+from harness import alert_policy, atomic_file
 from harness import paths
 
 #: Free GiB on the system Data volume below which monit alerts.
@@ -219,6 +219,12 @@ def render(s: dict) -> str:
     out += [f'check program needs_you_pass with path "{prefix} {s["scripts"]}/monit-needs-you.sh" '
             f"with timeout {NEEDS_YOU_TIMEOUT_S} seconds",
             f"    if status != 0 for {NEEDS_YOU_FAILS} cycles {then('needs-you')}", ""]
+    out += [f'check program status_page with path "{prefix} {s["scripts"]}/monit-status.sh" '
+            f"with timeout {CLI_TIMEOUT_S} seconds",
+            f"    if status != 0 for {cycles(SERVICE_DOWN_S)} cycles {then('service')}", ""]
+    out += [f'check program mcp_server with path "{prefix} {s["scripts"]}/monit-mcp.sh" '
+            f"with timeout {CLI_TIMEOUT_S} seconds",
+            f"    if status != 0 for {cycles(SERVICE_DOWN_S)} cycles {then('service')}", ""]
     for name, port in s.get("services") or []:
         out += [f"check host service_{_word(name)} with address 127.0.0.1",
                 f"    if failed port {int(port)} type tcp for {cycles(SERVICE_DOWN_S)} cycles {then('service')}", ""]
@@ -585,17 +591,69 @@ def alert(kind: str, environ=None, *, notify=None, send=None, pause=None, measur
                     f"{DISK_PAUSE_GIB + DISK_RESUME_GIB} GiB free, and a deploy still runs")
     entry["message"] = message
     entry["desktop"] = notify(TITLE, entry["message"])
-    entry["webhook"] = _scrub(send(f"{TITLE}: {entry['message']}", url), url) if url else "no webhook set"
+    with alert_policy.locked(home):
+        state, text = alert_policy.load(home), ""
+        if kind == RECOVERED:
+            text = alert_policy.end(state, service, entry["at"]) if "held" not in entry else ""
+            entry["policy"] = "recovery posted" if text else entry.get("held") or "its start never reached Discord"
+        else:
+            entry["policy"] = alert_policy.begin(state, entry, _since(kind, environ, entry["at"]))
+        alert_policy.save(state, home)
+    entry["webhook"] = publish(text, home, send=send, clock=clock)["webhook"] if text else entry["policy"]
     record(entry, home)
     _bound(kind, f"monit {service}: {desc}")
     if kind in DISK_KINDS:
         rows = (measure or (lambda: du(growers(home), DU_TIMEOUT_S)))()
         line = du_line(rows)
-        after = {"at": clock(), "kind": "du", "service": service, "event": "", "description": line, "rows": rows}
-        after["webhook"] = _scrub(send(f"{TITLE}: {service}: {line}", url), url) if url else "no webhook set"
+        after = {"at": clock(), "kind": "du", "service": service, "event": "", "description": line, "rows": rows,
+                 "webhook": "held: the line joins the disk outage's post"}
         record(after, home)
         entry["du"] = line
+        with alert_policy.locked(home):
+            later = alert_policy.load(home)
+            if service in later[alert_policy.OPEN]:
+                o = later[alert_policy.OPEN][service]
+                o["text"] = f"{o['text']}; {line}"[:alert_policy.TEXT_CHARS * 2]
+                alert_policy.save(later, home)
     return entry
+
+
+def _since(kind: str, environ, at: float) -> float:
+    """When the fault began: MONIT_SINCE when the caller knows, else `at` less the cycles monit waited before alerting."""
+    try:
+        known = float(environ.get("MONIT_SINCE") or 0)
+    except ValueError:
+        known = 0.0
+    return known or at - (cycles(SERVICE_DOWN_S) - 1) * CYCLE_S * (kind in ("service", "store"))
+
+
+def publish(text: str, home: Path | None = None, send=None, clock=time.time) -> dict:
+    """One post the alert policy decided on: to the webhook of the live home, and a line in the policy's own log."""
+    url = read_env(env_path(home)).get(WEBHOOK, "")
+    if not live_home(home):
+        result = f"not sent: {Path(home or paths.home())} is not the live home {paths.DEFAULT_HOME}"
+    else:
+        result = _scrub((send or post)(f"{TITLE}: {text}", url), url) if url else "no webhook set"
+    row = {"at": clock(), "text": _scrub(text, url), "webhook": result}
+    log = state_dir(home) / alert_policy.POSTS
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row, sort_keys=True) + "\n")
+    return row
+
+
+def govern(open_alerts: list[dict], now: float, *, complete: bool = True, home: Path | None = None, send=None) -> list[dict]:
+    """The Discord posts due at `now` for the alerts open in the log: starts held long enough, reminders, recoveries, the digest."""
+    with alert_policy.locked(home):
+        state = alert_policy.load(home)
+        held = [o for o in state[alert_policy.OPEN].values() if not o.get("posted")]
+        texts = alert_policy.tick(state, open_alerts, now, complete=complete)
+        if held:
+            from harness import cuts
+            cuts.cut("harness/alert_policy.py:HOLD_S", f"{len(held)} outage(s) held back from Discord until they last "
+                     f"{alert_policy.HOLD_S:g} s", kept=len(texts), dropped=len(held))
+        alert_policy.save(state, home)
+    return [publish(t, home, send=send, clock=lambda: now) for t in texts]
 
 
 def _held_alerted() -> Path:

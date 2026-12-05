@@ -169,7 +169,7 @@ def report(conn, now: float | None = None, gate: dict | None = None) -> dict:
     shut = {g["lane"] for g in (gate.get("closed") or [])} | {g["lane"] for g in (gate.get("down") or [])}
     open_rows = [r for lane, rs in by_lane.items() if lane and lane not in shut for r in rs]
     held = prefilter.split(conn, open_rows)[1] if open_rows else {}
-    used = {w["lane"]: w for w in wip.status(conn)}
+    used = {w["lane"]: w for w in wip.status(conn, shut if not gate.get("error") else None)}
     states: dict[str, dict[str, int]] = {}
     for r in conn.execute("SELECT lane, state, COUNT(*) AS n FROM proposals GROUP BY lane, state"):
         mine = states.setdefault(lanes.canonical(r["lane"]), {})

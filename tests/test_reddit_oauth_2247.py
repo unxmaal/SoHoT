@@ -89,6 +89,7 @@ def fake(monkeypatch):
     monkeypatch.setattr(reddit, "API_BASE", f.url)
     monkeypatch.setattr(reddit, "TOKEN_URL", f.url + "/api/v1/access_token")
     monkeypatch.setattr(reddit, "MIN_GAP_S", 0.0)
+    monkeypatch.setattr(reddit, "_fetch", feeds.fetch)
     yield f
     f.close()
 
@@ -247,3 +248,10 @@ def test_no_token_or_secret_reaches_the_log_the_store_or_an_error(fake, tmp_path
 
 def test_the_secrets_path_lives_under_the_home_not_the_repo():
     assert reddit.secrets_path() == paths.home() / "secrets" / "reddit.json"
+
+
+def test_a_test_without_a_fake_reddit_cannot_reach_the_real_one():
+    _write()
+    reddit.reset()
+    with pytest.raises(RuntimeError, match="a test asked a real registry"):
+        reddit.get("https://oauth.reddit.com/r/StableDiffusion/top?t=week")

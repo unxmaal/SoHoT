@@ -101,6 +101,8 @@ capabilities:
       - harness/remote_code.py
       - harness/inspect.py
       - harness/screen_race.py
+      - harness/memtest.py
+      - harness/commands/memtest.py
       - harness/unlaned.py
 
   - name: fetch-weights
@@ -152,6 +154,7 @@ capabilities:
       - harness/technique_triage.py
       - harness/candidates.py
       - harness/reddit.py
+      - harness/owner_request.py
       - harness/labs.py
 
   - name: discovery-loop
@@ -542,6 +545,8 @@ capabilities:
       - harness/commands/volume.py
       - harness/monitor.py
       - harness/commands/monitor.py
+      - harness/alert_policy.py
+      - harness/status_probe.py
 
   - name: machine-identity
     summary: What this machine can run, where its weights live and which accelerator it has.

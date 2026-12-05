@@ -173,18 +173,26 @@ def power_cells(gain: float, lose: float, n: int, alpha: float) -> float:
     lo = max(1, math.floor(mean - 12.0 * sd) - 1)
     hi = min(n, math.ceil(mean + 12.0 * sd) + 1)
     total = 0.0
+    if disc >= 1.0:
+        weight = lambda d: _pmf(n, d, disc)  # noqa: E731
+    else:
+        lg, lp, lq = math.lgamma(n + 1), math.log(disc), math.log(1.0 - disc)
+        weight = lambda d: math.exp(lg - math.lgamma(d + 1) - math.lgamma(n - d + 1) + d * lp + (n - d) * lq)  # noqa: E731
     for d in range(lo, hi + 1):
         need = _critical(d, alpha)
         if need > d:
             continue
-        total += _pmf(n, d, disc) * _tail(d, need, r)
+        total += weight(d) * _tail(d, need, r)
     return min(1.0, total)
 
 
 @functools.lru_cache(maxsize=1 << 16)
 def _tail(d: int, need: int, r: float) -> float:
     """P(at least `need` gains of d discordant cells), shared by every n whose range reaches d. #1292."""
-    return sum(_pmf(d, j, r) for j in range(need, d + 1))
+    if not 0.0 < r < 1.0 or need < 0:
+        return sum(_pmf(d, j, r) for j in range(need, d + 1))
+    lg, lr, lq = math.lgamma(d + 1), math.log(r), math.log(1.0 - r)
+    return sum(math.exp(lg - math.lgamma(j + 1) - math.lgamma(d - j + 1) + j * lr + (d - j) * lq) for j in range(need, d + 1))
 
 
 def _cell_odds(rates, effect: float) -> tuple[float, float]:
@@ -568,27 +576,42 @@ def _row_metric(row, name: str):
     except (KeyError, IndexError):
         return None
     if isinstance(got, str):
-        import json
+        from harness import yield_stop
         try:
-            got = json.loads(got or "{}")
+            got = yield_stop.loads(got or "{}")
         except ValueError:
             return None
     value = (got or {}).get(name)
     return float(value) if isinstance(value, (int, float)) else None
 
 
-def draw(row, lane: str = "", scored: bool = False):
-    """A row's planning draw: where the gate pairs on a lane metric, whether the row's is at its best, else its pass bit; its capped error rate when `scored` on a continuous lane. #1007, #2181."""
+def drawer(lane: str = "", scored: bool = False):
+    """`draw` for one lane, with the lane's metric and direction looked up once. #2284."""
     from harness import continuous, winners
     if scored and continuous.metric_of(lane):
-        got = _row_metric(row, continuous.metric_of(lane))
-        return continuous.SCORE_CAP if got is None else min(continuous.SCORE_CAP, max(0.0, got))
+        metric = continuous.metric_of(lane)
+
+        def scored_draw(row):
+            got = _row_metric(row, metric)
+            return continuous.SCORE_CAP if got is None else min(continuous.SCORE_CAP, max(0.0, got))
+        return scored_draw
     name = winners.PRIMARY.get((lane or "").strip().lower(), "")
-    value = _row_metric(row, name) if name else None
-    if value is None:
-        return int(bool(row["passed"]))
+    if not name:
+        return lambda row: int(bool(row["passed"]))
     from evals.core import direction_of
-    return int(value >= 1.0 if direction_of(name) == "higher" else value <= 0.0)
+    higher = direction_of(name) == "higher"
+
+    def primary_draw(row):
+        value = _row_metric(row, name)
+        if value is None:
+            return int(bool(row["passed"]))
+        return int(value >= 1.0 if higher else value <= 0.0)
+    return primary_draw
+
+
+def draw(row, lane: str = "", scored: bool = False):
+    """A row's planning draw: where the gate pairs on a lane metric, whether the row's is at its best, else its pass bit; its capped error rate when `scored` on a continuous lane. #1007, #2181."""
+    return drawer(lane, scored)(row)
 
 
 def draws_from(rows, key: str, lane: str = "", scored: bool = False) -> tuple[dict[str, list[int]], float | None]:
@@ -596,10 +619,11 @@ def draws_from(rows, key: str, lane: str = "", scored: bool = False) -> tuple[di
     from harness import holdout
     by: dict[str, list[int]] = {}
     secs = []
+    drawn = drawer(lane, scored)
     for r in rows:
         if r["candidate"] != key:
             continue
-        by.setdefault(holdout.base_id(r["case_id"]), []).append(draw(r, lane, scored))
+        by.setdefault(holdout.base_id(r["case_id"]), []).append(drawn(r))
         if r["seconds"] is not None:
             secs.append(float(r["seconds"]))
     return by, (statistics.fmean(secs) if secs else None)
@@ -631,16 +655,21 @@ def prefetched(conn):
     cands = [(r["id"], r["spec"], r["receipt_key"]) for r in conn.execute("SELECT id, spec, receipt_key FROM candidates")]
     specs = {i: spec for i, spec, _ in cands}
     by: dict[str, list] = {}
+    names = None
     for r in conn.execute("SELECT x.run_id, x.candidate_id, x.candidate, x.case_id, x.repeat_index, x.passed, x.seconds, "
                           "x.failure_class, x.hit_limit, x.metrics, x.attempts FROM results x JOIN runs u ON u.id = x.run_id "
                           "WHERE u.tier = 'measure' ORDER BY x.run_id, x.seq"):
-        run = receipts[r["run_id"]]
-        spec = specs.get(r["candidate_id"])
-        by.setdefault(run["lane"], []).append(dict(r, spec=r["candidate"] if spec is None else spec,
-                                                   receipt=run["receipt"], machine_id=run["machine_id"]))
+        names = names or r.keys()
+        row = dict(zip(names, r))
+        run = receipts[row["run_id"]]
+        spec = specs.get(row["candidate_id"])
+        row.update(spec=row["candidate"] if spec is None else spec, receipt=run["receipt"], machine_id=run["machine_id"])
+        by.setdefault(run["lane"], []).append(row)
+    from harness import yield_stop
     _prefetch.held = (id(conn), by, cands)
     try:
-        yield
+        with yield_stop.parsed():
+            yield
     finally:
         _prefetch.held = None
 
@@ -783,6 +812,10 @@ def stored_size(conn, key: str) -> int:
     row = conn.execute(
         "SELECT MAX(p.size_bytes) AS b FROM candidates c JOIN proposals p ON p.id = c.proposal_id "
         "WHERE c.receipt_key = ? OR c.spec = ?", (key, key)).fetchone()
+    if row and row["b"]:
+        return int(row["b"])
+    # A model inspect sized and nothing has built a candidate for yet. #2291.
+    row = conn.execute("SELECT MAX(size_bytes) AS b FROM proposals WHERE name = ? OR resolved = ?", (key, key)).fetchone()
     return int(row["b"] or 0) if row else 0
 
 
@@ -883,6 +916,12 @@ def challenger_seconds(conn, lane: str, key: str, *, incumbent: str, incumbent_s
     own = _median(_candidate_rows(conn, lane, key, ("screen", "measure")), lane, key, settings, machines)
     if own is not None:
         return own, "measured", "its own screen or measure rows here at the run's budget"
+    from harness import owner_request
+    mine_b, theirs_b = owner_request.active_b(conn, key), max(
+        filter(None, (owner_request.active_b(conn, k) for k in (incumbent, *incumbent_keys))), default=None)
+    if incumbent_s is not None and mine_b and theirs_b:
+        return (incumbent_s * mine_b / theirs_b, "active parameters",
+                f"the incumbent's {incumbent_s:.0f}s x {mine_b:g}B active over its {theirs_b:g}B active")
     mine, theirs = stored_size(conn, key), max(stored_size(conn, k) for k in (incumbent, *incumbent_keys))
     if incumbent_s is not None and mine and theirs:
         return incumbent_s * mine / theirs, "size ratio", f"the incumbent's {incumbent_s:.0f}s x weights {mine}/{theirs} bytes"

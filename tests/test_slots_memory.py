@@ -342,6 +342,7 @@ def _studio(conn, models, monkeypatch):
     """Ornith beside a 4B second model on the Studio's numbers in #748: 54 GiB budget, 16 GiB MLX beside."""
     monkeypatch.delenv("LLAMACPP_MAX_MODELS", raising=False)
     monkeypatch.setattr(memory, "total_gb", lambda: 96.0)
+    monkeypatch.setattr(context, "lane_need", lambda lane: 0)
     monkeypatch.setattr(context, "ORNITH_SLOTS", 4)
     monkeypatch.setattr(context, "ORNITH_SLOT_CTX", 262144)
     monkeypatch.setattr(context, "coresident_bytes", lambda conn: 16 * GIB)

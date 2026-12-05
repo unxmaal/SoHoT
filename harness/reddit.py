@@ -124,10 +124,15 @@ def _wait(sleep, now) -> None:
     _state.last = now()
 
 
-def token(force: bool = False, fetcher=feeds.fetch, sleep=time.sleep, now=time.time) -> str:
+def _fetch(*a, **k) -> str:
+    return feeds.fetch(*a, **k)
+
+
+def token(force: bool = False, fetcher=None, sleep=time.sleep, now=time.time) -> str:
     """The bearer token, fetched with client credentials and kept until shortly before it ends."""
     if not force and _state.token and now() < _state.expires:
         return _state.token
+    fetcher = fetcher or _fetch
     cid, secret = credentials()
     basic = base64.b64encode(f"{cid}:{secret}".encode()).decode()
     _wait(sleep, now)
@@ -147,10 +152,11 @@ def token(force: bool = False, fetcher=feeds.fetch, sleep=time.sleep, now=time.t
     return tok
 
 
-def get(url: str, fetcher=feeds.fetch, sleep=time.sleep, now=time.time) -> str:
+def get(url: str, fetcher=None, sleep=time.sleep, now=time.time) -> str:
     """The JSON at `url` on the OAuth host; one new token and one retry when reddit answers 401."""
     parts = urllib.parse.urlsplit(url)
     target = API_BASE + parts.path + (f"?{parts.query}" if parts.query else "")
+    fetcher = fetcher or _fetch
     for attempt in (0, 1):
         tok = token(force=attempt == 1, fetcher=fetcher, sleep=sleep, now=now)
         _wait(sleep, now)
