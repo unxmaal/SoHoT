@@ -178,26 +178,23 @@ def test_the_alert_script_from_a_scratch_home_pauses_records_and_runs_du_but_sen
     assert [x["kind"] for x in lines] == ["disk-pause", "du"]
     assert "paused the job queue and 1 running eval(s)" in lines[0]["message"]
     assert lines[1]["description"].startswith("growers: ")
-    for said in (lines[0]["desktop"], lines[0]["webhook"], lines[1]["webhook"]):
-        assert said.startswith("not sent: ") and "is not the live home" in said
+    assert lines[0]["desktop"].startswith("not sent: ") and "is not the live home" in lines[0]["desktop"]
+    assert lines[0]["webhook"].startswith("held: ") and lines[1]["webhook"].startswith("held: ")
     assert _Hook.bodies == [] and not calls.exists()
     log = (home / "logs" / "monit-alert.log").read_text(encoding="utf-8")
     for where in (log, monitor.alerts_path().read_text(encoding="utf-8"), got.stdout, got.stderr):
         assert SECRET not in where and "/api/webhooks" not in where
 
 
-def test_a_disk_pause_in_the_live_home_notifies_posts_and_runs_du(hook, live):
+def test_a_disk_pause_in_the_live_home_notifies_holds_the_post_and_runs_du(hook, live):
     _env_file(hook)
     got = monitor.alert("disk-pause", _monit_env(), pause=lambda why: {"queue": "paused", "runs": []},
                         measure=lambda: [{"name": "runs", "path": "/r", "kib": 1024 ** 2, "why": ""}])
     lines = [json.loads(ln) for ln in monitor.alerts_path().read_text(encoding="utf-8").splitlines()]
     assert [x["kind"] for x in lines] == ["disk-pause", "du"] and got["desktop"] == "notified"
     assert live == [("desktop", monitor.TITLE, lines[0]["message"])]
-    assert lines[0]["webhook"] == "posted: HTTP 204"
-    posted = [json.loads(b) for b in _Hook.bodies]
-    assert [list(p) for p in posted] == [["content"], ["content"]]
-    assert posted[0]["content"] == f"{monitor.TITLE}: {lines[0]['message']}"
-    assert posted[1]["content"].startswith(f"{monitor.TITLE}: system_data: growers: runs ")
+    assert lines[0]["webhook"].startswith("held: disk full, work paused") and _Hook.bodies == []
+    assert "growers: runs " in monitor.alert_policy.load()[monitor.alert_policy.OPEN]["system_data"]["text"]
     assert SECRET not in monitor.alerts_path().read_text(encoding="utf-8")
 
 
@@ -207,21 +204,24 @@ def test_an_alert_from_a_scratch_home_records_it_and_calls_neither_notifier_nor_
     got = monitor.alert("gpu-refused", {"MONIT_SERVICE": "gpu", "MONIT_DESCRIPTION": "eval refused: the store is unreachable"},
                         notify=lambda *a: told.append(a) or "notified", send=lambda *a: told.append(a) or "posted")
     assert told == [] and _no_real_notifier == [] and _Hook.bodies == []
-    assert got["desktop"].startswith("not sent: ") and got["webhook"].startswith("not sent: ")
+    assert got["desktop"].startswith("not sent: ") and got["webhook"].startswith("digest: ")
     assert [x["description"] for x in monitor.alerts(0)] == ["eval refused: the store is unreachable"]
 
 
 def test_the_url_is_never_in_the_line_even_when_the_post_fails_or_monit_quotes_it(tmp_path, hook, live):
     _Hook.code = 404
     _env_file(hook)
-    got = monitor.alert("service", _monit_env("service_gateway", f"failed {hook}"), notify=lambda t, m: m,
-                        measure=lambda: [])
-    assert got["webhook"] == "post failed: HTTP 404"
+    at = time.time()
+    monitor.alert("service", _monit_env("service_gateway", f"failed {hook}"), notify=lambda t, m: m, measure=lambda: [],
+                  clock=lambda: at)
+    got = monitor.govern(monitor.still_open(monitor.alerts(0)), at + monitor.alert_policy.HOLD_S)
+    assert [g["webhook"] for g in got] == ["post failed: HTTP 404"]
     _env_file(f"http://127.0.0.1:9/{SECRET}")
-    got = monitor.alert("service", _monit_env("service_gateway"), notify=lambda t, m: "notified", measure=lambda: [])
-    assert got["webhook"].startswith("post failed: ") and SECRET not in got["webhook"]
+    again = monitor.publish("x", clock=lambda: at)
+    assert again["webhook"].startswith("post failed: ") and SECRET not in again["webhook"]
     assert monitor.post("x", f"discord/{SECRET}") == "post failed: ValueError"
-    assert SECRET not in monitor.alerts_path().read_text(encoding="utf-8")
+    for where in (monitor.alerts_path(), monitor.state_dir() / monitor.alert_policy.POSTS, monitor.alert_policy.state_path()):
+        assert SECRET not in where.read_text(encoding="utf-8")
 
 
 def test_a_disk_alert_does_not_pause_and_only_the_pause_threshold_does(tmp_path):
@@ -240,10 +240,9 @@ def test_du_runs_only_on_a_disk_alert(tmp_path):
     assert len(measured) == 2
 
 
-def test_with_no_webhook_nothing_posts_and_the_line_says_so(tmp_path):
+def test_with_no_webhook_nothing_posts_and_the_line_says_so(tmp_path, live):
     sent = []
-    got = monitor.alert("memory", _monit_env("memory_pressure", "level 2"), notify=lambda t, m: "notified",
-                        send=lambda t, u: sent.append(u) or "posted")
+    got = monitor.publish("a post", send=lambda t, u: sent.append(u) or "posted")
     assert sent == [] and got["webhook"] == "no webhook set"
     probs = monitor.status(which=lambda n: "/x/monit", expected="")["problems"]
     assert any(p.startswith(f"no {monitor.WEBHOOK}") and "desktop and the morning brief only" in p for p in probs)

@@ -20,7 +20,7 @@ def test_each_mutant_tree_gets_its_own_home_and_hf_cache(tmp_path):
 def test_every_module_and_its_selected_tests_exist():
     assert set(mutation.MODULES) == {
         "harness/memory_store/transitions.py", "harness/screen.py", "harness/adopt.py",
-        "harness/reasons.py", "harness/serving.py", "harness/router.py"}
+        "harness/reasons.py", "harness/serving.py", "harness/router.py", "harness/alert_policy.py"}
     for module, tests in mutation.MODULES.items():
         assert (REPO / module).is_file(), module
         assert tests, module

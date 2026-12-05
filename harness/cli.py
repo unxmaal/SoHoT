@@ -109,6 +109,7 @@ from harness.commands import node_park as node_park_cmd
 from harness.commands import pipeline_yield as pipeline_yield_cmd
 from harness.commands import lane_gate as lane_gate_cmd
 from harness.commands import owner_picks as owner_picks_cmd
+from harness.commands import memtest as memtest_cmd
 from harness.commands import lane_bottleneck as lane_bottleneck_cmd
 from harness.commands import holdout_sources as holdout_sources_cmd
 from harness.commands import code_anchor as code_anchor_cmd
@@ -443,6 +444,11 @@ def build_parser() -> argparse.ArgumentParser:
                         "here, before anything is downloaded")
     d.add_argument("--repos", nargs="*", default=[],
                    help="with --inspect, specific repos instead of the crowd")
+    d.add_argument("--try", nargs="+", default=[], dest="try_repos", metavar="REPO",
+                   help="an owner request: put these HuggingFace models through inspect and the prefilter, tagged "
+                        "owner-requested, ranked first for the fetch, screen and measure; --lane files them (#2291)")
+    d.add_argument("--active-b", type=float, default=0.0, dest="active_b", help="with --try, billions of parameters active per token (an MoE's)")
+    d.add_argument("--params-b", type=float, default=0.0, dest="params_b", help="with --try --active-b, billions of parameters in all")
     d.add_argument("--from-store", action="store_true",
                    help="with --inspect, take candidates the sweep already "
                         "found and nothing has answered, most-corroborated "
@@ -724,6 +730,8 @@ def build_parser() -> argparse.ArgumentParser:
                      help="counted cloud tokens by main or subagent, agent type and cache write cause, from the "
                           "transcripts (#2031)")
     led.add_argument("--top", type=int, default=10, metavar="N", help="with --by: the N largest streams (default 10)")
+    led.add_argument("--until", default="", help="with --by: window end, same forms as --since (default now); "
+                     "with --by a bare date is that local day's start")
     led.add_argument("--merged", action="store_true",
                      help="with --by: pull request rows only for merged ones, merged state from gh (#2031)")
     led.add_argument("--sample-power", action="store_true",
@@ -770,10 +778,13 @@ def build_parser() -> argparse.ArgumentParser:
     mor.set_defaults(func=morning_cmd.cmd_morning)
     mon = sub.add_parser("monitor", help="machine monitoring through monit: render or install its config, its "
                          "status, and the alert action monit runs (#1485)")
-    mon.add_argument("action", choices=("render", "install", "status", "alert"))
+    mon.add_argument("action", choices=("render", "install", "status", "alert", "replay"))
     mon.add_argument("kind", nargs="?", default="", help="with alert: what monit saw (disk, disk-pause, volume, "
                      "volume-low, memory, service, gpu-refused, recovered)")
     mon.add_argument("--problems", action="store_true", help="with status: one line per problem, nothing when well")
+    mon.add_argument("--days", type=float, default=7.0, help="with replay: how many days of monit.log and the alert log to run through the policy")
+    mon.add_argument("--also", action="append", default=[], metavar="KIND:SERVICE=START[,END]",
+                     help="with replay: an alert the logs do not hold, from START to END (local ISO times); repeatable")
     mon.set_defaults(func=monitor_cmd.cmd_monitor)
     swc = sub.add_parser("sweep-check", help="whether tonight's discovery sweep is running and progressing, "
                          "read from launchd and the loop heartbeat; --notify records a row and notifies on a change")
@@ -843,6 +854,7 @@ def build_parser() -> argparse.ArgumentParser:
     pipeline_yield_cmd.add_parser(sub)
     lane_gate_cmd.add_parser(sub)
     owner_picks_cmd.add_parser(sub)
+    memtest_cmd.add_parser(sub)
     lane_bottleneck_cmd.add_parser(sub)
     holdout_sources_cmd.add_parser(sub)
     code_anchor_cmd.add_parser(sub)

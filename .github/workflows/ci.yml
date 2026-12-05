@@ -705,6 +705,7 @@ jobs:
             shard: 2/2
           - module: harness/serving.py
           - module: harness/router.py
+          - module: harness/alert_policy.py
     timeout-minutes: 120
 
     steps:

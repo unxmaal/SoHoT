@@ -6,6 +6,10 @@ FILL = ("KB sohot-2026-10-31-hang-disk-full / sohot-1485-disk-measurements-2026-
         "about 2 GiB per 8 min to 6.9 GiB free and the machine hung; the reboot released about 90 GiB")
 
 KNOBS = [
+    _k("alert_hold", ["harness/alert_policy.py:HOLD_S"], [1800, 3600, 7200], unit="s",
+       note="seconds an outage of SoHoT's work must last before Discord hears of it; owner, 2026-12-04: 'more than an hour or so' (#2310)"),
+    _k("alert_remind", ["harness/alert_policy.py:REMIND_S"], [21600, 43200, 86400], unit="s",
+       note="seconds between reminders while a posted outage lasts; 86400 is one post a day per outage, where 21600 made the screen lockout alone 26 posts in a week (#2310)"),
     _k("monitor_cycle", [f"{M}:CYCLE_S"], [60, 120, 300, 600], unit="s",
        note="seconds between monit's checks; every 'for N cycles' below is its seconds over this (owner, 2026-11-01)"),
     _k("monitor_disk_alert", [f"{M}:DISK_ALERT_GIB"], [25, 50, 100, 150], unit="GiB",
@@ -32,6 +36,12 @@ KNOBS = [
 ]
 
 NOT_GATING = {
+    "harness/alert_policy.py:SAME_EVENT_S": "how close an alert-log row and a monit.log exec line must be to count as one event in the replay; the replay posts nothing (#2310)",
+    "harness/alert_policy.py:MAX_PASSES": "the most passes one replay runs, a bound no real log window reaches; the replay posts nothing (#2312)",
+    "harness/alert_policy.py:replay(lead_s)": "the cycles monit waited before a service alert, which the replay backs the start up by; the replay posts nothing (#2310)",
+    "harness/status_probe.py:INITIALIZE[id]": "the JSON-RPC request number of monit's MCP initialize probe; the server echoes it and nothing branches on it (#2313)",
+    "harness/status_probe.py:STATUS_PROBE_S": "how long monit's probe waits for the status page; a slow page is the failure it reports, and the check alerts only after SERVICE_DOWN_S (#2310)",
+    "harness/monitor.py:environ(MONIT_SINCE)": "when a fault began, as the caller knows it; it dates a post and the hold's start, and nothing waits on it (#2310)",
     f"{M}:POST_TIMEOUT_S": "how long the Discord webhook post may take; a timeout is reported in the alert line (#1485)",
     f"{M}:CLI_TIMEOUT_S": "how long monit -t, monit summary, launchctl or the notifier may take; a hang only (#1485)",
     f"{M}:POST_CHARS": "Discord's message length limit; presentation only (#1485)",
@@ -40,8 +50,12 @@ NOT_GATING = {
     f"{M}:BOOTSTRAP_TRIES": "bootstraps install tries before it says monit is not loaded; a failure is loud (#1521)",
     f"{M}:POLL_S": "the pause between launchctl polls; a pace only (#1521)",
     "harness/monitor.py:NEEDS_YOU_TIMEOUT_S": "monit's bound on one Needs-you pass; a pass cut short is retried next cycle and no verdict reads it (#2134)",
+    "harness/alert_policy.py:DIGEST_HOUR": "the local hour after which the day's digest line posts; a presentation time, nothing waits on it (#2310)",
+    "harness/alert_policy.py:TEXT_CHARS": "characters of an alert's text kept in a post; presentation only (#2310)",
+    "harness/alert_policy.py:DIGEST_KEEP": "held alerts the policy state keeps for the digest; a day's worth, the digest line counts them (#2310)",
 }
 
 NEVER_CUTS = {
+    "harness/alert_policy.py:REMIND_S": "paces the reminders of a posted outage; every reminder is posted when due, so it discards no post (#2310)",
     f"{M}:CYCLE_S": "how often monit checks; a pace, it cuts no work (#1485)",
 }

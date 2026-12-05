@@ -29,7 +29,7 @@ def test_a_recovery_whose_failure_never_alerted_sends_nothing(live, hook):
     _alert("service", "service_mlx", "port 8081 closed", T)
     got = _alert(monitor.RECOVERED, "service_gateway", UP, T + 300)
     assert live == [("desktop", monitor.TITLE, "service: service_mlx: port 8081 closed")]
-    assert len(_Hook.bodies) == 1 and got["desktop"].startswith("not sent: ") and got["webhook"].startswith("not sent")
+    assert _Hook.bodies == [] and got["desktop"].startswith("not sent: ") and got["webhook"].startswith("not sent")
     row = _rows()[-1]
     assert row["held"] and row["kind"] == monitor.RECOVERED and row["service"] == "service_gateway"
     assert {"at", "kind", "service", "event", "description", "message", "desktop", "webhook"} <= set(row)
@@ -40,7 +40,7 @@ def test_a_second_recovery_of_one_failure_sends_nothing(live, hook):
     _alert("memory", "memory_pressure", "memory pressure level 2", T)
     _alert(monitor.RECOVERED, "memory_pressure", "memory pressure level 1", T + 7200)
     _alert(monitor.RECOVERED, "memory_pressure", "memory pressure level 1", T + 9000)
-    assert len(live) == 2 and len(_Hook.bodies) == 2
+    assert len(live) == 2 and _Hook.bodies == []
     assert [bool(r.get("held")) for r in _rows()] == [False, False, True]
     assert [monitor.line(r).endswith(" (not sent)") for r in _rows()] == [False, False, True]
 
@@ -49,12 +49,12 @@ def test_a_recovery_after_an_alerted_failure_alerts_once_and_names_the_down_time
     _env_file(hook)
     _alert("service", "service_gateway", "failed protocol test at [127.0.0.1]:4000", T)
     got = _alert(monitor.RECOVERED, "service_gateway", UP, T + 1500)
-    assert len(live) == 2 and len(_Hook.bodies) == 2
+    assert len(live) == 2 and _Hook.bodies == [] and got["webhook"] == "its start never reached Discord"
     # The port was closed one cycle before monit's second failed check alerted.
     lead = (monitor.cycles(monitor.SERVICE_DOWN_S) - 1) * monitor.CYCLE_S
     assert got["message"] == f"recovered: service_gateway: {UP}; down about 30m (alerted " \
                              f"{time.strftime('%m-%d %H:%M', time.localtime(T))})"
-    assert live[1][2] == got["message"] and json.loads(_Hook.bodies[1])["content"].endswith(got["message"])
+    assert live[1][2] == got["message"]
     row = _rows()[-1]
     assert row["down_s"] == 1500 + lead and row["failed_at"] == T and not row.get("held")
 

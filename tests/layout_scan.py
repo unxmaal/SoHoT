@@ -10,6 +10,8 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from harness import repo as _repo
+
 REPO = Path(__file__).resolve().parents[1]
 CODE_ROOTS = ("harness", "evals", "gateway")
 SCAN_ROOTS = CODE_ROOTS + ("scripts", "tests", "tools")
@@ -27,14 +29,17 @@ def module_name(path: Path, root: Path = REPO) -> str:
     return ".".join(parts)
 
 
+@functools.cache
+def _published(root: Path) -> tuple[str, ...]:
+    """What a push would publish, as git prints it: git-ignored tmp/, worktrees and .venv are not the repo. #2314."""
+    return tuple(sorted(n for n in _repo.names(root) if (root / n).is_file()))
+
+
 def py_files(roots, root: Path = REPO):
     for r in roots:
-        base = root / r
-        if not base.exists():
-            continue
-        for p in sorted(base.rglob("*.py")):
-            if not SKIP_DIRS.intersection(p.relative_to(root).parts):
-                yield p
+        for n in _published(Path(root)):
+            if n.startswith(r + "/") and n.endswith(".py") and not SKIP_DIRS.intersection(n.split("/")):
+                yield root / n
 
 
 def code_modules(root: Path = REPO) -> dict[str, str]:
@@ -314,11 +319,12 @@ def ineffective(graph: Graph, found, strict=()) -> list[str]:
 _TEXT_REF = re.compile(r"\b(harness\.(?:cli|memory_store))[.:]([A-Za-z_]\w*)")
 
 
-def references(watched=("harness.cli", "harness.memory_store")) -> set:
+def references(watched=("harness.cli", "harness.memory_store"), root: Path = REPO) -> set:
     """(module, name) every file in the repo takes from the watched modules."""
-    modules = set(code_modules())
+    modules = set(code_modules(root))
     got = set()
-    entries = [(module_name(p), p.read_text(encoding="utf-8"), _is_pkg(module_name(p))) for p in py_files(SCAN_ROOTS)]
+    entries = [(module_name(p, root), p.read_text(encoding="utf-8"), _is_pkg(module_name(p, root), root))
+               for p in py_files(SCAN_ROOTS, root)]
     for f in many(entries, modules):
         for m, n, _ in f.imported:
             if m in watched:
@@ -329,10 +335,9 @@ def references(watched=("harness.cli", "harness.memory_store")) -> set:
         for m, n, _ in f.patches:
             if m in watched:
                 got.add((m, n))
-    for p in REPO.rglob("*"):
-        if p.suffix in TEXT_SUFFIXES and p.is_file() \
-                and not SKIP_DIRS.intersection(p.relative_to(REPO).parts) \
-                and not p.relative_to(REPO).as_posix().startswith(FROZEN):
+    for rel in _published(Path(root)):
+        p = root / rel
+        if p.suffix in TEXT_SUFFIXES and not SKIP_DIRS.intersection(rel.split("/")) and not rel.startswith(FROZEN):
             for m, n in _TEXT_REF.findall(p.read_text(encoding="utf-8", errors="ignore")):
                 if n != "py" and m in watched:
                     got.add((m, n))
