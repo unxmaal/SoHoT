@@ -245,6 +245,76 @@
    "until": "cases:decide>730"
   },
   {
+   "candidate": "llamacpp:Qwen3.5-0.8B-Q4_K_M",
+   "decided_at": "2026-11-28T17:56:49Z",
+   "detail": "retracted: cases:code>1200 is met here",
+   "exam": {
+    "about": "family Qwen/Qwen3.5-0.8B, 0.8B params, Q4_K_M, by unsloth",
+    "candidate": "llamacpp:Qwen3.5-0.8B-Q4_K_M",
+    "cases": 166,
+    "first_s": null,
+    "median_s": null,
+    "metrics": {},
+    "model": "llamacpp:Qwen3.5-0.8B-Q4_K_M",
+    "not_run": "refused_by_gateway",
+    "pass_rate": null,
+    "passed": null,
+    "peak_gb": null,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-12-05T04:34:11Z",
+    "served_as": "",
+    "source": "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF",
+    "total": 166,
+    "ttft_median_s": null,
+    "ttft_p95_s": null
+   },
+   "outcome": "screened",
+   "proposal": "unsloth/Qwen3.5-0.8B-GGUF",
+   "reason": "reopened",
+   "receipt_key": "llamacpp:Qwen3.5-0.8B-Q4_K_M",
+   "run_id": null,
+   "serves": false,
+   "status": "screened",
+   "tier": "screen",
+   "until": ""
+  },
+  {
+   "candidate": "llamacpp:Qwen3.5-0.8B-Q4_K_M,temperature=0",
+   "decided_at": "2026-11-28T17:56:49Z",
+   "detail": "retracted: cases:code>1200 is met here",
+   "exam": {
+    "about": "family Qwen/Qwen3.5-0.8B, 0.8B params, Q4_K_M, by unsloth",
+    "candidate": "llamacpp:Qwen3.5-0.8B-Q4_K_M",
+    "cases": 166,
+    "first_s": null,
+    "median_s": null,
+    "metrics": {},
+    "model": "llamacpp:Qwen3.5-0.8B-Q4_K_M",
+    "not_run": "refused_by_gateway",
+    "pass_rate": null,
+    "passed": null,
+    "peak_gb": null,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-12-05T04:34:11Z",
+    "served_as": "",
+    "source": "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF",
+    "total": 166,
+    "ttft_median_s": null,
+    "ttft_p95_s": null
+   },
+   "outcome": "screened",
+   "proposal": "unsloth/Qwen3.5-0.8B-GGUF",
+   "reason": "reopened",
+   "receipt_key": "llamacpp:Qwen3.5-0.8B-Q4_K_M",
+   "run_id": null,
+   "serves": false,
+   "status": "screened",
+   "tier": "screen",
+   "until": ""
+  },
+  {
    "candidate": "Mapika/decider-4b-GGUF",
    "decided_at": "",
    "detail": "",
@@ -976,6 +1046,21 @@
    "tier": "screen"
   },
   {
+   "at": "2026-10-30T03:17:07Z",
+   "candidate": "llamacpp:Qwen3.5-0.8B-Q4_K_M",
+   "chosen": null,
+   "detail": "1 case(s) passed a screen",
+   "how": "",
+   "id": 1793330227148863,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "screened",
+   "reason": "candidate",
+   "run_id": 619,
+   "tier": "screen"
+  },
+  {
    "at": "2026-11-01T01:50:23Z",
    "candidate": "akhilaaa3/Jev-Omni",
    "chosen": null,
@@ -1034,6 +1119,21 @@
    "reason": "candidate",
    "run_id": 688,
    "tier": "screen"
+  },
+  {
+   "at": "2026-11-05T04:50:30Z",
+   "candidate": "llamacpp:Qwen3.5-0.8B-Q4_K_M",
+   "chosen": null,
+   "detail": "code: lane too small, needs 360 holdout cases: 135 cannot show +0.10 per cell at power 0.8 at any repeat up to 16, so about 750 more code cases are needed before a null says anything about llamacpp:Qw",
+   "how": "",
+   "id": 1793854230932722,
+   "incumbent": "",
+   "kind": "verdict",
+   "knob": "",
+   "outcome": "declined",
+   "reason": "limit",
+   "run_id": 678,
+   "tier": "adopt"
   },
   {
    "at": "2026-11-05T05:47:33Z",
@@ -1846,6 +1946,21 @@
    "tier": "adopt"
   },
   {
+   "at": "2026-11-28T17:56:49Z",
+   "candidate": "unsloth/Qwen3.5-0.8B-GGUF",
+   "chosen": null,
+   "detail": "retracted: cases:code>1200 is met here",
+   "how": "",
+   "id": 1795888609735600,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "screened",
+   "reason": "reopened",
+   "run_id": null,
+   "tier": "screen"
+  },
+  {
    "at": "2026-12-03T23:32:00Z",
    "candidate": "akhilaaa3/Jev-Omni",
    "chosen": null,
@@ -1922,6 +2037,35 @@
   }
  ],
  "exams": [
+  {
+   "cases": 166,
+   "differs": [],
+   "first_run_at": "2026-12-05T04:34:11Z",
+   "repeat": 1,
+   "rows": [
+    {
+     "about": "family Qwen/Qwen3.5-0.8B, 0.8B params, Q4_K_M, by unsloth",
+     "candidate": "llamacpp:Qwen3.5-0.8B-Q4_K_M",
+     "first_s": null,
+     "median_s": null,
+     "metrics": {},
+     "model": "llamacpp:Qwen3.5-0.8B-Q4_K_M",
+     "not_run": "refused_by_gateway",
+     "pass_rate": null,
+     "passed": null,
+     "peak_gb": null,
+     "reference": false,
+     "run_at": "2026-12-05T04:34:11Z",
+     "served_as": "",
+     "source": "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF",
+     "total": 166,
+     "ttft_median_s": null,
+     "ttft_p95_s": null
+    }
+   ],
+   "run_at": "2026-12-05T04:34:11Z",
+   "runs": 1
+  },
   {
    "cases": 132,
    "differs": [],
@@ -2692,7 +2836,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-12-05T00:22:40Z",
+ "generated_at": "2026-12-05T04:46:19Z",
  "knobs": [],
  "lane": {
   "cases": 721,
