@@ -19,7 +19,9 @@ import xml.etree.ElementTree as ET
 import zlib
 from pathlib import Path
 
-from harness import purpose
+#: harness.purpose.CALLER_HEADER and SMOKE, copied: this file runs alone on the probe machine. #2345.
+CALLER_HEADER = "x-sohot-purpose"
+SMOKE = "smoke"
 
 #: The active lanes, in report order.
 LANES = ("image", "code", "web", "svg", "agent", "ocr", "pii", "repo", "extract")
@@ -71,7 +73,7 @@ class Client:
 
     def _post(self, body: dict, timeout: float):
         head = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
-                purpose.CALLER_HEADER: purpose.SMOKE}
+                CALLER_HEADER: SMOKE}
         if self.sid:
             head["Mcp-Session-Id"] = self.sid
         req = urllib.request.Request(self.url, data=json.dumps(body).encode(), headers=head, method="POST")
