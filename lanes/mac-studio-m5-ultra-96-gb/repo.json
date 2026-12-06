@@ -4150,7 +4150,7 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-12-04T15:14:17Z",
+ "generated_at": "2026-12-06T00:42:23Z",
  "knobs": [
   {
    "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
@@ -4236,7 +4236,7 @@
   "pass_rate": 0.042,
   "serves": "llamacpp:Ornith-1.5-35B-Q4_K_M",
   "serves_model": "llamacpp:Ornith-1.5-35B-Q4_K_M; 35B (3B active) params, Q4_K_M, by ornith-ai",
-  "stale": false
+  "stale": true
  },
  "since": 0
 }
