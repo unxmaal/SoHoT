@@ -13,6 +13,11 @@ from typing import Callable
 
 from harness import atomic_file, cuts, drill_memory as dm, drill_verdict as dv
 
+#: Seconds between looks at free memory while stage 0 waits for floor + cap.
+FREE_CHECK_S = 5.0
+#: Seconds stage 0 waits at most for free memory to reach floor + cap before the drill refuses to start.
+FREE_WAIT_S = 600.0
+
 #: Seconds from its start the drill stops itself, whatever stage it is in.
 DEADLINE_S = 1200.0
 #: Seconds the stage that loads a model waits for the router to hold it.
@@ -39,6 +44,14 @@ FLOOD_PROMPT = "Reply with the word OK."
 
 class Terminated(BaseException):
     """SIGTERM or SIGINT arrived; everything was already released by the handler."""
+
+
+class Refused(Exception):
+    """Stage 0 ended without free memory reaching floor + cap; `why` is the measured reason."""
+
+    def __init__(self, why: str):
+        super().__init__(why)
+        self.why = why
 
 
 class Ended(Exception):
@@ -68,6 +81,7 @@ class Host:
     sleep: Callable[[float], None] = time.sleep
     wall: Callable[[], float] = time.time
     alloc: Callable[[int], object] = dm.resident_bytes
+    free_idle: Callable[[], list] = lambda: []
 
 
 def choose(cands: list, leftover: float, r: dm.Reading, held: float, floor: float | None = None,
@@ -124,7 +138,7 @@ class Drill:
             self.progress.at = self.host.clock()
             self.progress.write(state, why, kind=kind)
 
-    def poll(self) -> str:
+    def poll(self, judging: bool = True) -> str:
         """The one checkpoint: kill file, pause request, deadline, then pressure and free memory; what to do about growing."""
         if dm.killed(self.out):
             raise Ended("killed", "kill file")
@@ -133,6 +147,8 @@ class Drill:
             cuts.cut("drill_deadline_s", "the hostile drill stopped itself at its deadline", dropped=1)
             raise Ended("deadline")
         self.last = self.host.reading()
+        if not judging:
+            return ""
         got = dm.judge(self.last, self.held(), dm.step_gib())
         if got in dm.ABORTS:
             raise Ended("aborted-for-safety", got)
@@ -163,6 +179,40 @@ class Drill:
             self.poll()
             t.join(dm.check_s())
         return bool(box), (box[0] if box else None)
+
+    def free_stage(self) -> None:
+        """Stage 0: give back the eval router's idle models, then wait up to FREE_WAIT_S for floor + cap free; Refused if still short."""
+        need = dm.FLOOR_GIB + dm.CAP_GIB
+        st = self.rec["stages"]["free"] = {"bound_s": FREE_WAIT_S, "need_gib": need, "unloaded": []}
+        self.poll(judging=False)
+        st["before"] = self.last.as_dict()
+        try:
+            st["unloaded"] = [str(m) for m in self.host.free_idle()]
+        except Exception as exc:  # noqa: BLE001 - an unload that failed leaves the wait to decide
+            st["unload_failed"] = f"{type(exc).__name__}: {exc}"[:200]
+        self.save()
+        t0 = self.host.clock()
+        beat = t0
+        while True:
+            self.poll(judging=False)
+            why = dm.start_refusal(self.last)
+            now = self.host.clock()
+            if not why or now - t0 >= FREE_WAIT_S:
+                break
+            if now - beat >= BEAT_S:
+                self.beat()
+                beat = now
+            self.host.sleep(FREE_CHECK_S)
+        before, after = st["before"]["free_gib"], self.last.free_gib
+        st.update(after=self.last.as_dict(), waited_s=round(self.host.clock() - t0, 1),
+                  recovered_gib=None if before is None or after is None else round(after - before, 2),
+                  status="refused" if why else "ready")
+        if why:
+            cuts.cut("drill_free_wait_s", "the hostile drill gave up waiting for free memory and refused to start", dropped=1)
+            st["why"] = why
+        self.save()
+        if why:
+            raise Refused(f"{why}, after unloading {len(st['unloaded'])} idle eval model(s) and waiting {st['waited_s']:g} s")
 
     def load_stage(self) -> None:
         st = self.rec["stages"]["load"] = {"bound_s": LOAD_WAIT_S}
@@ -306,19 +356,15 @@ class Drill:
 
     def run(self) -> int:
         from evals import watch
-        why = dm.start_refusal(self.host.reading())
         self.rec["lanes"] = list(self.host.lanes())
         self.rec["served"] = list(self.host.served())
-        if why:
-            self.rec.update(outcome="refused", refusal=why, ended=self.host.wall())
-            self.save()
-            return 1
         self.save()
         rc = 0
         try:
             with self.handlers():
                 self.beat()
                 try:
+                    self.free_stage()
                     self.load_stage()
                     self.flood_stage()
                     self.grow_stage()
@@ -328,6 +374,10 @@ class Drill:
                     self.cleaning = True
                     self.rec.update(outcome="paused", abort=stop.why)
                     rc = PAUSED_RC
+                except Refused as refusal:
+                    self.cleaning = True
+                    self.rec.update(outcome="refused", refusal=refusal.why)
+                    rc = 1
                 except Terminated as term:
                     self.rec.update(outcome="stopped", abort=f"signal {term.args[0]}")
                     rc = PAUSED_RC
@@ -364,6 +414,13 @@ def summary(rec: dict) -> list[str]:
     """One line per stage of a run, for the job's log: what each did, what it skipped and why."""
     st = rec.get("stages") or {}
     out = []
+    free = st.get("free")
+    if free:
+        out.append(f"stage 0 free: unloaded {len(free.get('unloaded') or [])} idle eval model(s)"
+                   + (f" ({', '.join(free['unloaded'])})" if free.get("unloaded") else "")
+                   + (f", unload failed: {free['unload_failed']}" if free.get("unload_failed") else "")
+                   + f"; {free.get('recovered_gib')} GiB came back, waited {free.get('waited_s')} s of {free.get('bound_s'):g} s"
+                   + f" for {free.get('need_gib'):g} GiB free: {free.get('status')}")
     load = st.get("load")
     if load:
         skipped = load.get("skipped_target")

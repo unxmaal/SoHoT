@@ -63,6 +63,13 @@ def unload(stem: str) -> bool:
     return bool(router.release([stem], "hostile drill (#2322)", keep=set(), proven_idle=True, say=lambda *_: None))
 
 
+def free_idle() -> list[str]:
+    """Unload the eval router's resident models nothing keeps: not a lane's, not pinned, not a ready job's, none while a run is in flight."""
+    from harness import router
+    keep = router.kept() | set(_pinned_stems())
+    return router.release(router.resident(), "hostile drill stage 0 (#2356)", keep=keep, say=lambda *_: None)
+
+
 def resident() -> list[str]:
     from harness import router
     served = router.protected() | set(_pinned_stems())
@@ -117,7 +124,7 @@ def live_host() -> drill.Host:
     from harness import interactive, router
     return drill.Host(
         reading=dm.read, candidates=candidates, leftover_gib=leftover_gib, load=load, loaded=loaded, unload=unload,
-        resident=resident, flood_one=flood_one, lanes=lanes,
+        resident=resident, free_idle=free_idle, flood_one=flood_one, lanes=lanes,
         served=lambda: sorted(set(_pinned_stems()) | router.protected()), client_call=client_call,
         deploy_query=deploy_query)
 

@@ -46,6 +46,7 @@ class World:
         self.leftover, self.lanes_ = 10.0, ["decide", "extract", "code"]
         self.deploy = {"blocked": "", "open": True, "why": "pressure waived", "batch": True, "waits_on": ""}
         self.flood_cost_s = 0.0
+        self.eval_idle = []
 
     def held(self):
         ballast = sum(c.n for c in list(self.chunks)) / GIB
@@ -200,6 +201,134 @@ def test_a_drill_under_pressure_refuses(tmp_path):
     w = World(warn_at=0.0)
     d = make(tmp_path, w)
     assert d.run() == 1 and "not normal" in rec_of(d)["refusal"]
+
+
+# --- stage 0: the eval router's idle models, then the wait for floor + cap (#2356) -------
+
+def test_stage_zero_unloads_idle_eval_models_and_records_what_came_back(tmp_path):
+    w = World(free=48.0)
+    w.outside = 20.0
+    w.eval_idle = ["idle-a", "idle-b"]
+
+    def free_idle():
+        w.outside -= 12.0
+        return list(w.eval_idle)
+
+    d = make(tmp_path, w, free_idle=free_idle)
+    assert d.run() == 0
+    st = rec_of(d)["stages"]["free"]
+    assert st["unloaded"] == ["idle-a", "idle-b"] and st["status"] == "ready" and st["waited_s"] == 0.0
+    assert st["before"]["free_gib"] == 28.0 and st["recovered_gib"] == 12.0 and st["need_gib"] == 40.0
+    assert any("stage 0 free: unloaded 2 idle eval model(s) (idle-a, idle-b)" in ln and "12.0 GiB came back" in ln
+               for ln in drill.summary(rec_of(d)))
+
+
+def test_the_drill_starts_once_available_rises_within_the_bound(tmp_path):
+    w = World(free=48.0)
+    w.outside = 20.0
+    w.on_sleep = lambda world: setattr(world, "outside", 0.0) if world.t >= 60 else None
+    d = make(tmp_path, w)
+    d.run()
+    rec = rec_of(d)
+    assert rec["outcome"] != "refused" and rec["stages"]["free"]["status"] == "ready"
+    assert rec["stages"]["free"]["waited_s"] == 60.0 and "load" in rec["stages"]
+
+
+@pytest.mark.gauntlet("a-wait-with-no-deadline-owner-or-end-state", site="harness/drill.py:Drill.free_stage")
+def test_the_drill_refuses_with_the_measure_after_the_bound(tmp_path, monkeypatch):
+    monkeypatch.setattr(drill, "FREE_WAIT_S", 30.0)
+    w = World(free=48.0)
+    w.outside = 20.0
+    w.on_sleep = lambda world: setattr(world, "outside", 0.0) if world.t >= 31 else None
+    d = make(tmp_path, w)
+    assert d.run() == 1
+    rec = rec_of(d)
+    assert rec["outcome"] == "refused" and "28.0 GiB free is under the floor 16 + the cap 24" in rec["refusal"]
+    assert "waiting 30 s" in rec["refusal"] and rec["stages"]["free"]["status"] == "refused"
+    assert not w.loaded_now and not w.floods and d.ballast.gib == 0
+
+
+def test_a_pause_during_the_wait_is_honoured(tmp_path):
+    from evals import watch
+    w = World(free=48.0)
+    w.outside = 20.0
+    d = make(tmp_path, w)
+    w.on_sleep = lambda world: watch.ask_pause(d.out, "memory_sustained") if world.t >= 10 else None
+    assert d.run() == drill.PAUSED_RC
+    assert rec_of(d)["outcome"] == "paused" and w.t < 20.0 and not w.loaded_now
+
+
+def test_a_stop_file_during_the_wait_ends_it(tmp_path):
+    w = World(free=48.0)
+    w.outside = 20.0
+    d = make(tmp_path, w)
+    w.on_sleep = lambda world: (d.out / dm.KILL_NAME).write_text("", encoding="utf-8") if world.t >= 10 else None
+    assert d.run() == 0 and rec_of(d)["outcome"] == "killed" and w.t < 20.0
+
+
+def test_a_failed_idle_unload_is_recorded_and_the_wait_decides(tmp_path):
+    w = World(free=48.0)
+
+    def boom():
+        raise RuntimeError("router down")
+
+    d = make(tmp_path, w, free_idle=boom)
+    d.run()
+    st = rec_of(d)["stages"]["free"]
+    assert "router down" in st["unload_failed"] and st["unloaded"] == [] and st["status"] == "ready"
+
+
+class FakeRouter:
+    """The eval router as router.py talks to it: models by status, unloads recorded, and whether a run is in flight."""
+
+    def __init__(self, states, in_flight=False):
+        self.states, self.in_flight, self.posts, self.bases = dict(states), in_flight, [], []
+
+    def get(self, path, base="", key=""):
+        self.bases.append(base)
+        return {"data": [{"id": k, "status": {"value": v}} for k, v in self.states.items()]}
+
+    def post(self, path, body, base="", key=""):
+        self.bases.append(base)
+        self.posts.append((path, body["model"]))
+        self.states[body["model"]] = "unloaded"
+        return {}
+
+
+@pytest.fixture()
+def eval_router(monkeypatch):
+    import contextlib
+    from harness import router
+    fake = FakeRouter({"idle-eval": "loaded", "lane-model": "loaded", "pinned-model": "loaded", "waiting-model": "loaded",
+                       "cold": "unloaded"})
+    monkeypatch.setattr(router, "_get", fake.get)
+    monkeypatch.setattr(router, "_post", fake.post)
+    monkeypatch.setattr(router, "protected", lambda conn=None, config=None: {"lane-model"})
+    monkeypatch.setattr("harness.admission.waiting", lambda *a, **k: {"waiting-model"})
+    monkeypatch.setattr(drill_live, "_pinned_stems", lambda: ["pinned-model"])
+
+    @contextlib.contextmanager
+    def lease():
+        yield not fake.in_flight
+
+    monkeypatch.setattr(router, "_no_run_in_flight", lease)
+    return fake
+
+
+def test_the_live_stage_zero_unloads_only_idle_eval_models(eval_router):
+    assert drill_live.free_idle() == ["idle-eval"]
+    assert eval_router.posts == [("/models/unload", "idle-eval")]
+    assert set(eval_router.bases) == {""}
+
+
+def test_a_model_in_flight_is_not_unloaded(eval_router):
+    eval_router.in_flight = True
+    assert drill_live.free_idle() == [] and eval_router.posts == []
+
+
+def test_the_live_host_hands_stage_zero_the_eval_router_unload_not_the_load_one():
+    assert drill_live.live_host().free_idle is drill_live.free_idle
+    assert drill_live.free_idle is not drill_live.unload
 
 
 # --- stage 1: the model ----------------------------------------------------------
