@@ -32,6 +32,11 @@ capabilities:
       - harness/memory_wait.py
       - harness/store_home.py
       - harness/queue_stale.py
+      - harness/drill.py
+      - harness/commands/drill.py
+      - harness/drill_memory.py
+      - harness/drill_verdict.py
+      - harness/drill_live.py
 
   - name: watchdog
     summary: The periodic judge of running jobs and served models, acting from a fixed set and recording each act.
