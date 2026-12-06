@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import dataclasses
+import json
 import subprocess
 import sys
 import threading
@@ -54,29 +55,25 @@ def _run(job, world, sleep):
     return wq.run_one(job, popen=popen)
 
 
+@pytest.mark.gauntlet("a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates", site="harness/queue_pause.py:stop_running")
 @pytest.mark.sqlite_store
 @posix
-def test_a_deploy_does_not_migrate_until_the_old_release_job_running_here_has_ended(world):
+def test_a_deploy_stops_the_old_release_job_running_here_before_it_migrates_and_the_job_waits_to_resume(world):
     job = _queue(world, NEXT)
     other, proc = _old_job()
-    seen = []
-
-    def sleep(s):
-        seen.append((wq.paused(), _schema(), "planted_by_migration" in _tables()))
-        if len(seen) == 2:
-            _end(proc)
-
     handed = []
     _claim(job)
     try:
         # This test's own code speaks the old schema, as the old worker does, so the switch is not run here.
         rc = deploy.run(job["output"], job["id"], link=world["link"], steps=_steps(world),
-                        spawn=lambda path, release: handed.append(path) or "planted", sleep=sleep)
+                        spawn=lambda path, release: handed.append(path) or "planted",
+                        sleep=lambda s: pytest.fail("a deploy waited for a job it stops"))
+        assert proc.wait(timeout=30) is not None, "the old release's job was stopped, not waited for"
     finally:
         if proc.poll() is None:
             _end(proc)
     assert rc == deploy.HANDED_OFF
-    assert seen[:2] == [(True, ms.SCHEMA_VERSION, False)] * 2, "paused, and not migrated while the job ran"
+    assert "argv" in json.loads(job_procs._stop_flag(other["id"]).read_text(encoding="utf-8")), "stopped to resume after"
     assert _schema() == ms.SCHEMA_VERSION + 1 and "planted_by_migration" in _tables()
     assert "migrate paused=True" in world["log"].read_text(encoding="utf-8")
     rec = deploy_switch.load(handed[0])
@@ -89,6 +86,7 @@ def test_a_deploy_does_not_migrate_until_the_old_release_job_running_here_has_en
 def test_a_job_that_never_ends_fails_the_deploy_not_quiesced_with_the_store_unmigrated(world, monkeypatch, alerts,
                                                                                       owner_paused):
     monkeypatch.setattr(deploy, "QUIESCE_TIMEOUT_S", 0.3)
+    monkeypatch.setattr(queue_pause, "stop_running", lambda *a, **k: [])
     job = _queue(world, NEXT)
     if owner_paused:
         wq.pause("owner")

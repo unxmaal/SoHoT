@@ -323,17 +323,14 @@ def test_a_job_that_pauses_on_its_own_is_not_repended_as_the_deploy_s():
     assert wq.get(job["id"])["state"] == wq.PAUSED, "an ask left from an earlier start is not this one's"
 
 
-def test_measurement_waits_while_a_deploy_waits_for_a_running_eval(monkeypatch):
+def test_a_deploy_runs_before_measurement_and_does_not_wait_for_a_running_eval(monkeypatch):
     measure, fetch = _measuring(), wq.add(["true"], title="fetch", cwd=str(paths.home()))
     job = _deploy(time.time())
     monkeypatch.setattr("harness.sweep_guard.running", lambda root, **kw: [
         {"what": "eval x", "pid": 4242, "started": None, "commit": "", "command": "evals.run"}])
-    assert [j["title"] for j in wq.ready()] == ["fetch"]
+    assert [j["id"] for j in wq.ready()] == [job["id"], measure["id"], fetch["id"]]
     deploy.pause()
     assert [j["title"] for j in wq.ready()] == ["measure", "fetch"], "a paused deploy holds nothing back"
-    deploy.resume()
-    monkeypatch.setattr("harness.sweep_guard.running", lambda root, **kw: [])
-    assert [j["id"] for j in wq.ready()] == [job["id"], measure["id"], fetch["id"]]
 
 
 def test_evals_under_a_job_are_read_from_ps_in_any_session(monkeypatch):

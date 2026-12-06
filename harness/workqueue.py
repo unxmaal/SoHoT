@@ -468,14 +468,18 @@ def itemized(job: dict) -> bool:
 def _pressed(level, now: float) -> tuple[bool, str]:
     """Memory pressure holds every job but a deploy at the head of the queue past its bound on it. #1672."""
     from harness import contention, deploy
+    shed = False
     try:
         with _store() as c:
             head = ready(c, now)[:1]
             since = deploy.waiting_since(c, head[0]["id"])[0] if head and head[0]["kind"] == DEPLOY else None
+            shed = since is not None and bool(contention.batch_work(c))
     except RuntimeError:
         since = None
     if since is None:
         return False, f"memory pressure level {level}"
+    if shed:
+        return True, f"memory pressure level {level}; only the deploy starts, and it stops the batch work first"
     if now - since < contention.DEPLOY_PRESSURE_S:
         return False, f"memory pressure level {level}; the deploy waits on it until {contention.pressure_until(since)}"
     return True, (f"memory pressure level {level}; only the deploy starts, past its "
@@ -742,8 +746,12 @@ def needs(job: dict) -> str:
 
 def _free(cls: str, live: dict) -> bool:
     """Whether a job of this class may start beside the jobs in `live` (thread -> (class, id)). #1153, #1508."""
-    if cls == DEPLOY or any(c == DEPLOY for c, _ in live.values()):
-        return not live
+    if any(c == DEPLOY for c, _ in live.values()):
+        return False
+    if cls == DEPLOY:
+        from harness import contention
+        # Batch work is stopped by the deploy, not waited for; only a job a client waits on holds it. #2322.
+        return not any(not contention.batch(get(i) or {}) for _, i in live.values())
     mine = sum(1 for c, _ in live.values() if c == cls)
     if resources.node_of(cls):
         # A run started by hand holds the node's lease too. #1689.

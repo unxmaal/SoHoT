@@ -77,9 +77,13 @@ def save(path: Path, rec: dict) -> None:
     atomic_file.replace(tmp, path)
 
 
+#: scripts/launchd.sh stops a running sweep or eval for the install and resumes it after, instead of refusing. #2322.
+SWEEP_OVERRIDE = "LH_DEPLOY_DURING_SWEEP"
+
+
 def env(base=None) -> dict:
     base = os.environ if base is None else base
-    return {k: v for k, v in base.items() if k not in DROP_ENV}
+    return {**{k: v for k, v in base.items() if k not in DROP_ENV}, SWEEP_OVERRIDE: "1"}
 
 
 def flip(link: Path, target: Path) -> None:

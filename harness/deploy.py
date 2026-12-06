@@ -124,18 +124,14 @@ def resume() -> None:
     _pause_flag().unlink(missing_ok=True)
 
 
-def blocked(running=None) -> str:
-    """Why a deploy may not start now, or ''; the queue also holds it behind the contention gate (#1509)."""
+def blocked() -> str:
+    """Why a deploy may not start now, or ''; the queue also holds it behind the contention gate (#1509). Never a sweep or an eval: the deploy stops those. #2322."""
     if paused():
         return "deploys are paused (soh deploy resume)"
     from harness import deploy_repair
     waiting = deploy_repair.lines(deploy_repair.pending())
     if waiting:
         return "; ".join(waiting)
-    from harness import sweep_guard
-    found = (running or sweep_guard.running)(paths.home())
-    if found:
-        return "waiting for " + "; ".join(sweep_guard.describe(r) for r in found)
     return ""
 
 
@@ -250,7 +246,7 @@ def wait(conn, now: float | None = None, sample=None) -> dict | None:
     if not why:
         v = contention.verdict(conn, now, sample, since)
         why = "" if v["open"] else f"the contention gate is closed: {v['why']}"
-    busy = [] if why else wq.running_here(conn)
+    busy = [] if why else [j for j in wq.running_here(conn) if not contention.batch(j)]
     if busy:
         why = "waiting for the running job(s) " + ", ".join(j["id"] for j in busy)
     return {"job": job["id"], "sha": job["output"], "since": since, "first": first, "waited": now - since,
@@ -897,6 +893,9 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
             schema = {"schema_from": have, "schema_to": max(have, want)}
             saved, migrated = "", want > have
             if migrated:
+                # Old-release jobs cannot read a newer store: they are stopped and resume after, not waited for. #2322.
+                for line in queue_pause.stop_running():
+                    log.write(f"--- {line}\n")
                 why = _quiesce(c, job_id, log, sleep)
                 if why:
                     return stop(f"{NOT_QUIESCED}: {why}; the store stays at schema {have}")

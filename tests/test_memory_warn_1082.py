@@ -71,16 +71,16 @@ def test_warn_with_an_unknown_swap_rate_is_not_read_as_swapping(tmp_path):
     assert [a for _, a in done] == [wd.NOTIFY, wd.NOTIFY, wd.UNLOAD]
 
 
-def test_swapouts_over_the_limit_still_pause(tmp_path):
+def test_swapouts_over_the_limit_pause_at_once_then_stop(tmp_path):
     step = int(wd.SWAPOUT_MAX_PER_MIN * 5) * 2
     done, _ = _wakes(tmp_path, [Pressure(level=2, alarming=True, swapouts=1000 + i * step) for i in range(4)])
     # The first wake has no earlier counter to rate against: warn alone.
-    assert done == [("memory_warn", wd.NOTIFY), ("memory", wd.NOTIFY), ("memory", wd.NOTIFY), ("memory", wd.PAUSE)]
+    assert done == [("memory_warn", wd.NOTIFY), ("memory", wd.PAUSE), ("memory", wd.PAUSE), ("memory", wd.STOP)]
 
 
-def test_critical_pressure_pauses_with_no_swapping(tmp_path):
+def test_critical_pressure_pauses_at_once_then_stops_with_no_swapping(tmp_path):
     done, _ = _wakes(tmp_path, [Pressure(level=4, alarming=True, swapouts=0)] * 3)
-    assert done == [("memory", wd.NOTIFY), ("memory", wd.NOTIFY), ("memory", wd.PAUSE)]
+    assert done == [("memory", wd.PAUSE), ("memory", wd.PAUSE), ("memory", wd.STOP)]
 
 
 def _idle(tmp_path, **kw):

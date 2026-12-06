@@ -33,7 +33,6 @@ a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates harness/inspect
 a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates harness/inventory_weight.py:ci_failures.one
 a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates harness/nodes.py:_record
 a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates harness/publish.py:set_enabled
-a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates harness/queue_pause.py:hold_for_deploy
 a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates harness/review.py:write
 a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates harness/runner_gaps.py:diffusers_pipelines
 a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates harness/runner_gaps.py:mlx_lm_types

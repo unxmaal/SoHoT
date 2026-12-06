@@ -61,8 +61,6 @@ def paused_for_deploy(environ=None) -> bool:
 
 def hold_for_deploy(grace: float | None = None, stop=None, tree=None, stop_rest=None, holder=None) -> list[str]:
     """LH_DEPLOY_DURING_SWEEP: pause the queue for the install, then stop each job running here, every process under it, to resume after. #1675."""
-    from harness import executors, sweep_guard, workqueue as wq
-    grace = wq.CANCEL_GRACE_S if grace is None else grace
     said = queue_hold.lift([_held_flag(), _pause_flag()])
     if not paused():
         # The marker goes down before the pause it marks, so no death between them leaves an owner-looking pause. #1754.
@@ -74,8 +72,16 @@ def hold_for_deploy(grace: float | None = None, stop=None, tree=None, stop_rest=
         said.append("queue already held for a deploy; it is released when the install ends")
     else:
         said.append("queue was already paused by its owner and stays paused after the deploy (soh jobs resume)")
+    return said + stop_running(grace, stop, tree, stop_rest)
+
+
+def stop_running(grace: float | None = None, stop=None, tree=None, stop_rest=None) -> list[str]:
+    """Stop each job running here but a deploy, every process under it, and re-pend it to resume after the deploy. #1675, #2322."""
+    from harness import contention, executors, sweep_guard, workqueue as wq
+    grace = wq.CANCEL_GRACE_S if grace is None else grace
+    said = []
     for job in wq.running_here():
-        if job["kind"] == resources.DEPLOY:
+        if job["kind"] == resources.DEPLOY or not contention.batch(job):
             continue
         # A job its worker claimed just before the pause starts in a moment; it is stopped with the rest. #1895.
         pid = job_claim.await_pid(job["id"], grace)
