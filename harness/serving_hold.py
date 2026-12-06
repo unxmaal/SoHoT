@@ -99,13 +99,13 @@ def lines(rows: list[dict]) -> list[str]:
 
 
 def reload(plan: dict, requested: dict[str, float], where: str, *, get=None, post=None, sleep=time.sleep,
-           clock=time.monotonic, wall=time.time, say=print) -> list[str]:
+           clock=time.monotonic, wall=None, say=print) -> list[str]:
     """Load back the stems in `requested` (stem -> when a work request for it started), hold the loaded ones to the end of the hour and record each reload's latency; the stems not loaded. #2322."""
     lanes = {lane: e for lane, e in (plan.get("lanes") or {}).items() if e.get("stem") in requested}
     errors: dict = {}
     t0 = clock()
     missing = screen_window.restore({**plan, "lanes": lanes}, get, post, sleep, clock, errors=errors)
-    took, done = clock() - t0, wall()
+    took, done = clock() - t0, (wall or time.time)()
     loaded = [s for s in requested if s not in missing]
     if loaded:
         hold_hour(loaded, done)
@@ -126,11 +126,11 @@ class Watcher:
     """In a screen window, loads a released stem again as soon as a work request for its lane is in the store, and keeps it for the hour. #2322."""
 
     def __init__(self, plan: dict, gone, kept, *, start_at: float | None = None, get=None, post=None, sleep=time.sleep,
-                 clock=time.monotonic, say=print) -> None:
+                 clock=time.monotonic, wall=None, say=print) -> None:
         self.plan, self.kept, self.pending = plan, set(kept), set(gone)
         self.reloaded: list[str] = []
-        self.start_at = time.time() if start_at is None else start_at
-        self.kw = {"get": get, "post": post, "sleep": sleep, "clock": clock, "say": say}
+        self.start_at = (wall or time.time)() if start_at is None else start_at
+        self.kw = {"get": get, "post": post, "sleep": sleep, "clock": clock, "wall": wall, "say": say}
         self._stop, self._thread = threading.Event(), None
 
     def poll_once(self) -> list[str]:
@@ -175,7 +175,7 @@ class Watcher:
             self._thread.join(interactive.WARM_WAIT_S + 30)
 
 
-def _tick(conn, now: float, act: bool, get, post, sampler, sleep, clock) -> list[str]:
+def _tick(conn, now: float, act: bool, get, post, sampler, sleep, clock, wall) -> list[str]:
     plan = interactive.read()
     if not plan.get("lanes") or not interactive.reserved_bytes() or interactive.windowed(now):
         return []
@@ -192,7 +192,7 @@ def _tick(conn, now: float, act: bool, get, post, sampler, sleep, clock) -> list
     if want:
         out.append(f"serving hold: {', '.join(sorted(want))} asked for by a work request while released")
         if act:
-            missing = reload(plan, want, "idle", get=get, post=post, sleep=sleep, clock=clock, say=lambda m: out.append(m))
+            missing = reload(plan, want, "idle", get=get, post=post, sleep=sleep, clock=clock, wall=wall, say=lambda m: out.append(m))
             for stem in want:
                 if stem not in missing:
                     rel.pop(stem, None)
@@ -217,6 +217,7 @@ def tick(conn, now: float | None = None, *, act: bool = True, get=None, post=Non
          sleep=time.sleep, clock=time.monotonic) -> list[str]:
     """One watchdog wake with no window open: load a stem this module released when a work request has asked for its lane since, and release the stems this hour of the day needs no lane for when memory pressure is above normal. The lines to say. #2322."""
     try:
-        return _tick(conn, time.time() if now is None else now, act, get, post, sampler, sleep, clock)
+        wall = time.time if now is None else (lambda: now)
+        return _tick(conn, wall(), act, get, post, sampler, sleep, clock, wall)
     except Exception as exc:  # noqa: BLE001 - a hold that fails leaves the pinned set as it is, and says so
         return [f"serving hold: failed ({exc}); the pinned set is left as it is"]
