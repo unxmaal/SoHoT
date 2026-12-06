@@ -54,6 +54,7 @@ NOT_GATING = {
     f"{_SRC}:Unit.active_s": "a unit's measured wall time, summed from its records (#1151)",
     f"{_SRC}:Unit.tokens_in": "a unit's measured input tokens, summed from its messages (#1151)",
     f"{_SRC}:Unit.tokens_out": "a unit's measured output tokens, summed from its messages (#1151)",
+    "harness/serving_hold.py:POLL_S": "how often a screen window looks for a work request on a released lane; a request found reloads the lane whatever the interval, so no request is refused or cut by it (#2322)",
     "harness/demand.py:GAP_S": "groups probe rows into one printed incident; no request or job is decided by it (#2321)",
     "harness/demand.py:report(days)": "the report window for a read-only printout; nothing is admitted, refused or cut by it (#2321)",
 }

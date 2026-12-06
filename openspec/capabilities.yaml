@@ -106,6 +106,7 @@ capabilities:
       - harness/unlaned.py
       - evals/code_anchor.py
       - harness/commands/code_anchor.py
+      - harness/serving_hold.py
 
   - name: fetch-weights
     summary: Fetching the weights a test is about to run, removing what no test is about to run, and what may be obtained or fit.

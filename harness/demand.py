@@ -230,12 +230,19 @@ def report(conn, days: int = 30, now: float | None = None, plan: dict | None = N
     per = by_hour(rows)
     eval_n = conn.execute("SELECT COUNT(*) FROM gateway_requests WHERE at >= ? AND purpose = ?",
                           (since, purpose.EVAL)).fetchone()[0]
+    from harness import serving_hold
     deleg = conn.execute("SELECT lane, COUNT(*) FROM delegations WHERE at >= ? GROUP BY lane", (since,)).fetchall()
     return {"days": days, "since": since, "work": len(rows), "eval": eval_n, "per": per,
-            "delegations": {r[0]: r[1] for r in deleg},
+            "delegations": {r[0]: r[1] for r in deleg}, "reloads": serving_hold.reloads(since),
             "held": held(plan, per["lanes"], days * 24.0), "cost": eval_cost(conn, since, now),
             "incidents": incidents(conn, since, now), "day": day_count(conn, day) if day else None,
             "plan": {"bytes": (plan or {}).get("bytes"), "budget": (plan or {}).get("budget_bytes")}}
+
+
+def asked_since(conn, plan: dict | None, since: float) -> list[tuple[str, float]]:
+    """(pinned stem, start) of each purpose=work request since `since` on a lane pinned in `plan`, oldest first; eval, probe and watchdog rows are not work. #2322."""
+    stems = {lane: e["stem"] for lane, e in ((plan or {}).get("lanes") or {}).items() if e.get("stem")}
+    return [(stems[_lane(r)], r["at"]) for r in work_rows(conn, since) if _lane(r) in stems]
 
 
 def hold_split(conn, plan: dict | None, now: float | None = None) -> dict | None:

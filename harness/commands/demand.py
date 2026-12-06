@@ -54,6 +54,10 @@ def cmd_demand(a) -> int:
                  f"{h['idle_share']:>6.1%} {h['gib_hours_idle']:>11.0f}")
         pl = rep["plan"]
         note(f"pinned {(pl['bytes'] or 0) / 1024 ** 3:.1f} GiB of a {(pl['budget'] or 0) / 1024 ** 3:.1f} GiB budget")
+    from harness import serving_hold
+    note("\nreloads of a released lane for a work request (seconds from the request to the lane loaded)")
+    for ln in serving_hold.lines(rep["reloads"]):
+        note(ln)
     cost = rep["cost"]
     note(f"\n3. what the reserve cost evals: {cost['eval_jobs']} eval-side jobs ran {cost['eval_job_hours']:.0f} h")
     for k, v in sorted(cost["kinds"].items()):

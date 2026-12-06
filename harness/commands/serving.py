@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from harness import lane_served, serving_probe
+from harness import lane_served, serving_hold, serving_probe
 from harness.commands.common import emit, err, lent_store, note
 
 
@@ -39,5 +39,8 @@ def cmd_serving(a) -> int:
     rep = serving_probe.report(rows, now)
     for ln in serving_probe.lines(rep, now):
         note(ln)
-    emit(lanes=rep)
+    held = serving_hold.reloads(now - 7 * 86400)
+    for ln in serving_hold.lines(held):
+        note(ln)
+    emit(lanes=rep, reloads=held)
     return 0

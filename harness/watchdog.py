@@ -852,7 +852,7 @@ def _alone(probes: watchdog_observe.Probes):
 
 
 def wake(conn, probes: watchdog_observe.Probes | None = None, hands: watchdog_hands.Hands | None = None, act: bool = False,
-         now: float | None = None, say=print) -> dict:
+         now: float | None = None, say=print, hold=None) -> dict:
     """Observe, judge, act (or say what it would), record each act. Returns what happened."""
     probes = probes or watchdog_observe.Probes()
     hands = hands or watchdog_hands.Hands(say=say)
@@ -891,6 +891,9 @@ def wake(conn, probes: watchdog_observe.Probes | None = None, hands: watchdog_ha
             say(f"skipped {cid}: {why}")
         from harness import lane_probe, owned
         for line in owned.reap(act=act):
+            say(f"{'' if act else '[dry-run] '}{line}")
+        from harness import serving_hold
+        for line in (hold or serving_hold.tick)(conn, now, act=act):
             say(f"{'' if act else '[dry-run] '}{line}")
         for r in world.lanes or []:
             say(lane_probe.line(r))
