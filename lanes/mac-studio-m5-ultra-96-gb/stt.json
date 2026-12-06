@@ -2083,7 +2083,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-12-03T22:45:20Z",
+ "generated_at": "2026-12-06T00:42:24Z",
  "knobs": [],
  "lane": {
   "cases": 1420,
@@ -2113,7 +2113,7 @@
   "pass_rate": 0.964,
   "serves": "mlx-community/parakeet-tdt-0.6b-v2",
   "serves_model": "mlx-community/parakeet-tdt-0.6b-v2; 0.6B params, by mlx-community",
-  "stale": false
+  "stale": true
  },
  "since": 0
 }
