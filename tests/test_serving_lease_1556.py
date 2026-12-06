@@ -1,4 +1,5 @@
 """Serving preempts measurement: a delegation takes a lease and a running eval yields to it between cases. #1556."""
+import contextlib
 import threading
 import time
 
@@ -466,10 +467,8 @@ def test_a_smoke_eval_or_discover_call_never_cuts_the_case_in_flight(fake, monke
     monkeypatch.setattr(delegate, "busy", lambda: "eval for 1s (pid 1)")
     monkeypatch.setattr(serve_lease, "CUT_AFTER_S", 0.0)
     try:
-        try:
+        with contextlib.suppress(delegate.Refused):
             delegate.complete("code", "write add", delegated=True, tag=tag)
-        except delegate.Refused:
-            pass
         assert not eye.cut_asked() and serve_lease.holders() == []
     finally:
         eye.close()
