@@ -291,6 +291,7 @@ capabilities:
       - harness/lane_probe.py
       - harness/serving_probe.py
       - harness/commands/serving.py
+      - harness/lane_served.py
 
   - name: lane-commands
     summary: The lane verbs and the engines behind them, resolving each lane's adopted model at call time.

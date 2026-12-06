@@ -263,6 +263,8 @@ class LocalCompletion(BaseModel):
     completion_tokens: int | None = None
     #: An adopted method's cost: method, base, calls, and for best-of samples and chosen. #581.
     method: dict | None = None
+    #: Why `spec` is not the lane's adopted model, when it is not and the reason is on record. #2334.
+    fallback: str = ""
     #: Pass to `delegated` with used, edited or discarded. #829.
     call_id: str
     #: How to report what became of the answer, and what happens if you do not. #1158.

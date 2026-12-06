@@ -4,17 +4,33 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from harness import serving_probe
-from harness.commands.common import emit, note
+from harness import lane_served, serving_probe
+from harness.commands.common import emit, err, lent_store, note
 
 
 def add_parser(sub) -> None:
     p = sub.add_parser("serving", help="per-lane uptime of what the second machine's probe calls through MCP, over 1 h, 24 h and 7 d")
     p.add_argument("--rows", default="", help="the probe's rows file (default: the one the probe ships to this machine)")
+    p.add_argument("--adopted", action="store_true",
+                   help="print each active lane's adopted model against the one its MCP tool serves; exit 1 when one differs with no reason recorded (#2334)")
     p.set_defaults(func=cmd_serving)
 
 
+def _adopted() -> int:
+    try:
+        with lent_store() as conn:
+            report = lane_served.rows(conn)
+    except Exception as exc:  # noqa: BLE001 - an unreadable store is the answer, not a crash
+        return err(f"cannot compare adopted with served: {exc}")
+    for ln in lane_served.lines(report):
+        note(ln)
+    emit(lanes=report)
+    return 1 if lane_served.failed(report) else 0
+
+
 def cmd_serving(a) -> int:
+    if a.adopted:
+        return _adopted()
     path = Path(a.rows) if a.rows else serving_probe.shipped_path()
     now = time.time()
     rows = serving_probe.load(path)

@@ -32,6 +32,8 @@ DEMAND_DAYS = 30
 COMPUTE_BYTES = 512 * 1024 ** 2
 #: Gateway entry key: the MLX model a GGUF entry stands in for on this server.
 STANDS_IN_KEY = "interactive_for"
+#: A pinned entry that stands in for the lane's adopted model names it here.
+FELL_BACK_KEY = "fell_back_from"
 PLAN_NAME = "interactive.json"
 MODELS_NAME = "interactive-models"
 WARM_WAIT_S = 600.0
@@ -223,7 +225,7 @@ def choose(defaults: dict, typed: dict, config=None, models_dir=None, budget_gb:
                     cuts.cut("interactive_budget_gb", f"{lane}: {tried[-1]}", kept=0, dropped=1)
                 continue
             _, _, opts = spec.partition(",")
-            lanes[lane] = {**got, "spec": spec,
+            lanes[lane] = {**got, "spec": spec, **({FELL_BACK_KEY: defaults[lane]} if defaults.get(lane) not in (None, spec) else {}),
                            "served": serving.LLAMACPP_PREFIX + stem + (f",{opts}" if opts else ""),
                            "why": "the lane's model" if spec == defaults.get(lane) else
                                   f"its typed default ({'; '.join(tried)})"}

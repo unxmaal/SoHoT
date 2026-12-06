@@ -564,9 +564,17 @@ def complete(lane: str, prompt: str, system: str | None = None,
             got = replies[-1]
             out.update({"text": text, "lane": lane, "spec": spec,
                         "model": _answered_by(got.model or where.model), "method": cost or None,
-                        "call_id": got.call_id, **_timing(got, started, replies), **_waited(turn)})
+                        "call_id": got.call_id, **_timing(got, started, replies), **_waited(turn),
+                        **_fell_back(lane, spec, model)})
         turn["call_id"] = out.get("call_id", "")
     return out
+
+
+def _fell_back(lane: str, spec: str, chosen: str | None) -> dict:
+    """{"fallback": why} when the lane answered with other than its adopted model for a reason on record. #2334."""
+    from harness import lane_served
+    why = "" if chosen else lane_served.fallback(lane, spec)
+    return {"fallback": why} if why else {}
 
 
 def _waited(turn: dict) -> dict:
