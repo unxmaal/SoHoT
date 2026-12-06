@@ -19,6 +19,8 @@ import xml.etree.ElementTree as ET
 import zlib
 from pathlib import Path
 
+from harness import purpose
+
 #: The active lanes, in report order.
 LANES = ("image", "code", "web", "svg", "agent", "ocr", "pii", "repo", "extract")
 #: The MCP tool a lane is served through; a lane absent here has no route.
@@ -65,7 +67,8 @@ class Client:
         self.url, self.sid, self.n = url, None, 0
 
     def _post(self, body: dict, timeout: float):
-        head = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+        head = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
+                purpose.CALLER_HEADER: purpose.SMOKE}
         if self.sid:
             head["Mcp-Session-Id"] = self.sid
         req = urllib.request.Request(self.url, data=json.dumps(body).encode(), headers=head, method="POST")

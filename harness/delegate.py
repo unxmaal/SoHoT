@@ -459,12 +459,13 @@ def _timing(got: completion.Completion, started: float, replies=()) -> dict:
 
 @contextlib.contextmanager
 def as_work(lane: str, spec: str, where: serving.Route, stream: bool, delegation: bool = False,
-            tag: str = purpose.WORK):
-    """Send the block's requests tagged `tag`; one that skips the gateway is logged as the gateway would. #825.
+            tag: str = ""):
+    """Send the block's requests tagged `tag` (work, or smoke inside a serving probe's call); one that skips the gateway is logged as the gateway would. #825.
 
     `delegation` also records the result as a delegations row sharing the request row's call_id. #829.
     """
     direct = not completion.is_gateway(where.base)
+    tag = tag or marked()
     from harness import delegations, usage
     # A delegation's request row goes where its delegations row goes, the live store included. #1717.
     write = delegations.request if delegation or delegations.behalf() else usage.record
@@ -486,10 +487,15 @@ def as_work(lane: str, spec: str, where: serving.Route, stream: bool, delegation
         got.update(delegations.note(got, call_id, gateway=bool(got.get("call_id"))))
 
 
+def marked() -> str:
+    """work, or smoke when the serving probe marked this call, whose requests are not a client being served. #2322"""
+    return purpose.SMOKE if purpose.current() == purpose.SMOKE else purpose.WORK
+
+
 def tag_of(delegated: bool) -> str:
-    """work for a delegation; eval or smoke inside a process measuring the lane; else internal. #1701"""
+    """work for a delegation, smoke when the probe marked it; eval or smoke inside a process measuring the lane; else internal. #1701"""
     if delegated:
-        return purpose.WORK
+        return marked()
     return purpose.current() if purpose.current() in purpose.MEASURING else purpose.INTERNAL
 
 

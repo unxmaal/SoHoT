@@ -3143,8 +3143,9 @@ back to pending and it resumes from its checkpoint when the lanes are idle
 again. `soh gate` shows the gate and its signals; `soh hold gpu "<who, why>"
 [--until HH:MM]` keeps GPU work off the machine (and pauses a running job)
 until `soh hold release gpu`. A deploy waits on memory pressure only for the
-`deploy_pressure_wait` knob, counted from the first deploy it superseded, then
-starts at warn while the lanes are idle and nothing is held (#1672); one that
+`deploy_pressure_wait` knob (0: not at all), counted from the first deploy it
+superseded, then starts at warn while the lanes are idle and nothing is held
+(#1672, #2322); one that
 has waited `deploy_wait_alert` for anything but a deploy pause or a sweep
 alerts once through `scripts/monit-alert.sh`, and `soh jobs list` and
 `soh morning` say why a pending deploy waits. While a deploy is due, the worker

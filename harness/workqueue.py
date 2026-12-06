@@ -480,8 +480,10 @@ def _pressed(level, now: float) -> tuple[bool, str]:
         return False, f"memory pressure level {level}"
     if shed:
         return True, f"memory pressure level {level}; only the deploy starts, and it stops the batch work first"
-    if now - since < contention.DEPLOY_PRESSURE_S:
+    if contention.DEPLOY_PRESSURE_S > 0 and now - since < contention.DEPLOY_PRESSURE_S:
         return False, f"memory pressure level {level}; the deploy waits on it until {contention.pressure_until(since)}"
+    if contention.DEPLOY_PRESSURE_S <= 0:
+        return True, f"memory pressure level {level}; only the deploy starts, which does not wait on it"
     return True, (f"memory pressure level {level}; only the deploy starts, past its "
                   f"{contention.DEPLOY_PRESSURE_S:.0f} s bound on memory pressure")
 

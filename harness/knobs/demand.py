@@ -11,8 +11,14 @@ KNOBS = [
        note="days of transcripts the census population reaches back from --now (#1151)"),
     _k("demand_floor", [f"{_SRC}:FLOOR"], [1, 2],
        note="draws every stratum gets before the rest go by output tokens (#1151)"),
+    _k("demand_hold_days", ["harness/demand.py:HOLD_DAYS"], [7, 14, 30, 60], unit="d",
+       note="days of purpose=work gateway requests read to decide which hours of the day a pinned lane is held in; the probe and evals do not count (#2322, #2321: code's 21.1 GiB pin called in 27 of 720 h) (#2322)"),
+    _k("demand_hold_min_requests", ["harness/demand.py:HOLD_MIN_REQUESTS"], [1, 2, 5, 10],
+       note="work requests a pinned lane needs in an hour of the day over the lookback to stay held through that hour; fewer and the hour is released to batch work (#2322)"),
     _k("demand_idle_gap", [f"{_SRC}:IDLE_GAP_S"], [120, 600, 1800],
        note="seconds between two records past which the gap counts as idle, not a subtask's wall time (#1151)"),
+    _k("demand_live", ["harness/demand.py:LIVE_S"], [900.0, 1800.0, 3600.0], unit="s",
+       note="a pinned lane with a purpose=work request this recently stays held (or is reloaded) in an hour its history had released to batch work (#2322)"),
     _k("demand_min_final", [f"{_SRC}:MIN_FINAL"], [20, 200, 2000],
        note="final-count messages the output-token fit needs before partial counts are estimated (#1151)"),
     _k("demand_request_cap", [f"{_SRC}:REQUEST_CAP"], [500, 1500, 4000],
@@ -53,6 +59,8 @@ NOT_GATING = {
 }
 
 NEVER_CUTS = {
+    "harness/demand.py:HOLD_DAYS": "how far back the hourly history reads; it widens or narrows evidence, and "
+                                   "demand_hold_min_requests and demand_live are what release a lane (#2322)",
     f"{_REPLAY}:AGREE_MIN": "the pass bar of the report's agreement verdict; the report records the rate and PASS or FAIL, "
                             "and no grade or reply is dropped (#1087)",
     f"{_REPLAY}:CONTROL_MAX": "the bar of the report's control-near-zero verdict; the report records the rate beside it, "
