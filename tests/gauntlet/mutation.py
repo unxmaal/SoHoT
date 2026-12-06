@@ -138,7 +138,7 @@ LEFT_OUT = {
         "test_power_table_603.py", "test_store_errors_1432.py", "test_futility_lane_too_small_1452.py",
         "test_weedout_1439.py", "test_adopt_dry_run_1548.py", "test_residency_sim_1559.py", "test_incumbent_silent_1656.py",
         "test_lifecycle_stateful_1766.py", "test_machine_scope_1769.py", "test_crash_between_writes_1758.py",
-        "test_verdict_event_1942.py"),
+        "test_verdict_event_1942.py", "test_lane_served_2334.py"),
     "harness/serving.py": ("test_refetch_2161.py",
         "test_kv_layers_2033.py", "test_store_down_refuse_1648.py", "test_styx_batch_1689.py", "test_engine_build_1607.py", "test_install_env_1518.py", "test_runtime_trials_1474.py", "test_mlx_backlog.py", "test_runner_gap_until_950.py", "test_agent_limits.py", "test_claims_lane.py", "test_decide_lane.py",
         "test_delegate_resident.py", "test_delegations.py", "test_lane_probe_924.py", "test_machine_host.py",
@@ -147,14 +147,14 @@ LEFT_OUT = {
         "test_limit_cuts_1087_harness_ps.py", "test_sustained_warn_1482.py", "test_interactive_1561.py",
         "test_interactive_node_1562.py", "test_lane_probe_node_1653.py", "test_pinned_incumbent_1578.py",
         "test_node_digest_1683.py", "test_scratch_home_serving_1711.py", "test_scratch_home_flag_1867.py",
-        "test_vs_readers_1960.py", "test_ca_inventory_1776.py"),
+        "test_vs_readers_1960.py", "test_ca_inventory_1776.py", "test_lane_served_2334.py"),
     "harness/router.py": (
         "test_screen_window_2045.py", "test_delegate_resident.py", "test_machine_host.py", "test_router_ready_1012.py", "test_sweep_ceiling_806.py",
         "test_watchdog.py", "test_memory_warn_1082.py", "test_idle_unload_1157.py", "test_router_down_1181.py",
         "test_limit_cuts_1087_harness_ac.py", "test_sustained_warn_1482.py", "test_interactive_1561.py",
         "test_interactive_node_1562.py", "test_pinned_incumbent_1578.py", "test_tts_footprint_1671.py",
         "test_scratch_home_serving_1711.py", "test_scratch_home_flag_1867.py", "test_router_relist_2018.py",
-        "test_owner_buttons_2138.py"),
+        "test_owner_buttons_2138.py", "test_lane_served_2334.py"),
 }
 
 # Tests that parse harness source, list the repo with git or run a serve script; under mutmut they fail unmutated.
