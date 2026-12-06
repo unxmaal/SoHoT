@@ -2,6 +2,8 @@
 from harness.knobs.base import _k
 
 KNOBS = [
+    _k("serve_lease_cut_after", ["harness/serve_lease.py:CUT_AFTER_S"], [5.0, 10.0, 30.0], unit="s",
+       note="seconds a work call waits behind an eval case before it asks the case to be cut (#2352)"),
     _k("serve_lease_cut_factor", ["harness/serve_lease.py:CUT_FACTOR"], [1.5, 2.0, 4.0],
        note="times its planned seconds a case in flight may run before a waiting delegation has it cut (#1556)"),
     _k("serve_lease_cut_wait", ["harness/serve_lease.py:CUT_WAIT_S"], [10.0, 30.0, 120.0],

@@ -25,6 +25,8 @@ GRACE_S = 120.0
 WAIT_S = 300.0
 #: Seconds between looks at the lease, or at an eval that has not yielded yet.
 POLL_S = 0.5
+#: Seconds a delegation waits behind a case in flight before it asks that case to be cut. #2352.
+CUT_AFTER_S = 10.0
 #: A case this many times past its planned seconds is cut at once for a waiting delegation. #1556.
 CUT_FACTOR = 2.0
 #: Seconds a delegation waits for a case it asked to cut to end, past which it refuses. #1556.
