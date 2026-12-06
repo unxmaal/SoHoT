@@ -865,7 +865,7 @@ def _affine(job: dict, rest: list[dict], blocked) -> dict:
 def _startable(live: dict, now: float) -> tuple[dict, str] | None:
     """The first ready job, in run order, whose lock class is free; a GPU job or deploy only past the contention gate. #1153, #1509."""
     from harness import contention
-    started, held = {i for _, i in live.values()}, []
+    started, held, deploy_held = {i for _, i in live.values()}, [], False
     jobs = [j for j in ready(now=now) if j["id"] not in started]
 
     def blocked(job) -> bool:
@@ -878,14 +878,16 @@ def _startable(live: dict, now: float) -> tuple[dict, str] | None:
         return held[0]
     for at, job in enumerate(jobs):
         cls = needs(job)
+        if deploy_held and contention.batch(job):
+            continue
         if resources.node_of(cls):
             # A node's work loads nothing here, so this machine's contention and memory never hold it. #1689.
             if _free(cls, live) and _on_node(job, cls):
                 return job, cls
             continue
         if cls in (GPU, DEPLOY) and blocked(job):
-            if cls == DEPLOY:
-                return None
+            # A deploy held for idle lanes waits on client traffic; a job a client waits on is that traffic. #2339.
+            deploy_held = deploy_held or cls == DEPLOY
             continue
         if cls == GPU and _free(cls, live) and (pick := _affine(job, jobs[at + 1:], blocked)) is not job \
                 and _admitted(pick):
