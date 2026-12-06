@@ -170,9 +170,9 @@ def release_now(plan: dict, stems, why: str, get=None, post=None, say=print) -> 
 
 @contextlib.contextmanager
 def opened(hold_s: float | None, why: str, *, keep=(), get=None, post=None, sleep=time.sleep, clock=time.monotonic,
-           say=print):
+           say=print, now: float | None = None):
     """Send interactive work to a node or the cloud, release the pinned set but `keep` for at most `hold_s`, then put it back."""
-    keep = hour_keep(keep)
+    keep = hour_keep(keep, now)
     refused, plan, stems, base, _ = _grantable(hold_s, keep, get)
     if refused:
         raise Refused(refused)
@@ -236,7 +236,7 @@ def idle_release(hold_s: float | None, why: str, keep=(), *, now: float | None =
         return
     with contextlib.ExitStack() as stack:
         try:
-            got = stack.enter_context(opened(hold_s, why, keep=keep, say=say, **kw))
+            got = stack.enter_context(opened(hold_s, why, keep=keep, say=say, now=now, **kw))
         except Refused as exc:
             say(f"   window: not opened: {exc}")
             got = []
