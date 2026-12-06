@@ -28,6 +28,9 @@ TOOL = {"image": "image", "code": "code", "web": "web", "svg": "svg", "agent": "
 #: Seconds a lane's call may take, image counting its queue wait.
 LIMIT_S = {"image": 900.0, "code": 180.0, "web": 240.0, "svg": 180.0, "agent": 360.0, "extract": 180.0, "ocr": 300.0, "pii": 300.0, "repo": 600.0}
 POLL_S = 5.0
+#: Seconds between image attempts: its job queues like a client's and preempts batch work. #2322.
+IMAGE_EVERY_S = 3600.0
+STATE_FILE = "state.json"
 WINDOWS = (("1h", 3600.0), ("24h", 86400.0), ("7d", 7 * 86400.0))
 #: A lane failing this long is an outage.
 OUTAGE_S = 3600.0
@@ -299,15 +302,37 @@ def probe_lane(lane: str, c: Client, tools: list) -> dict:
     return {"lane": lane, "at": start, "seconds": round(time.monotonic() - t0, 2), "ok": not reason, "reason": reason[:REASON_CHARS]}
 
 
-def run_once(url: str) -> list:
+def image_due(state: Path | None, now: float) -> bool:
+    """Whether the image lane is attempted this pass: the last attempt is IMAGE_EVERY_S old, or unknown. #2322."""
+    try:
+        return now - float(json.loads(state.read_text(encoding="utf-8"))["image_at"]) >= IMAGE_EVERY_S
+    except FileNotFoundError:
+        return True
+    except (AttributeError, OSError, ValueError, KeyError, TypeError):
+        return True  # a state nothing can read: attempt, so the lane is never left unprobed
+
+
+def _attempted(state: Path | None, at: float) -> None:
+    if state is not None:
+        state.parent.mkdir(parents=True, exist_ok=True)
+        state.write_text(json.dumps({"image_at": at}), encoding="utf-8")
+
+
+def run_once(url: str, state: Path | None = None) -> list:
+    """One row per lane; image only when due by `state` (always with none), and its attempt recorded there. #2322."""
+    now = time.time()
+    lanes = tuple(ln for ln in LANES if ln != "image" or state is None or image_due(state, now))
     c = Client(url)
     try:
         tools = c.open(30.0)
     except (OSError, Failed, ValueError) as exc:
-        now = time.time()
         reason = why(exc, url) if isinstance(exc, OSError) else "unreachable: %s" % exc
-        return [{"lane": ln, "at": now, "seconds": 0.0, "ok": False, "reason": reason[:REASON_CHARS]} for ln in LANES]
-    return [probe_lane(ln, c, tools) for ln in sorted(LANES, key=lambda ln: ln == "image")]
+        if "image" in lanes:
+            _attempted(state, now)
+        return [{"lane": ln, "at": now, "seconds": 0.0, "ok": False, "reason": reason[:REASON_CHARS]} for ln in lanes]
+    if "image" in lanes:
+        _attempted(state, now)
+    return [probe_lane(ln, c, tools) for ln in sorted(lanes, key=lambda ln: ln == "image")]
 
 
 def shipped_path() -> Path:
@@ -409,7 +434,7 @@ def main(argv=None) -> int:
         return 2
     if a.verb == "check":
         return check(a.url)
-    rows = run_once(a.url)
+    rows = run_once(a.url, path.with_name(STATE_FILE))
     append(path, rows)
     print("\n".join("%-8s %s %6.1fs %s" % (r["lane"], "pass" if r["ok"] else "FAIL", r["seconds"], r["reason"]) for r in rows))
     try:

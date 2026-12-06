@@ -239,7 +239,7 @@ def wait(conn, now: float | None = None, sample=None) -> dict | None:
     if job is None:
         return None
     since, first = waiting_since(conn, job["id"])
-    why = held = blocked()
+    why = held = blocked() or queue_pause.loop_wait(now)
     if not why:
         ok, said = wq.gate(sample, now=now)
         why = "" if ok else said
