@@ -464,18 +464,18 @@
   },
   {
    "candidate": "tts:OpenMOSS-Team/MOSS-TTS-Nano-100M",
-   "decided_at": "2026-12-05T05:08:18Z",
-   "detail": "not screened: needs 0.2 GB but only -1.9 GB is safely available (16.0 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: no engine bounds the screen, so the window could not be given an end",
+   "decided_at": "2026-12-06T01:05:07Z",
+   "detail": "unknown: runners wanted: its weights are .bin, and no tts runner here loads that format",
    "exam": null,
    "outcome": "queued",
    "proposal": "OpenMOSS-Team/MOSS-TTS-Nano-100M",
-   "reason": "memory",
+   "reason": "harness",
    "receipt_key": "MOSS-TTS-Nano-100M",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>0.2"
+   "tier": "inspect",
+   "until": "format:.bin"
   },
   {
    "candidate": "tts:nvidia/magpie_tts_multilingual_357m",
@@ -1683,7 +1683,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-05T05:09:10Z",
+ "generated_at": "2026-12-06T03:10:38Z",
  "knobs": [],
  "lane": {
   "cases": 1310,
