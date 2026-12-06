@@ -234,6 +234,7 @@ def test_the_drill_starts_once_available_rises_within_the_bound(tmp_path):
     assert rec["stages"]["free"]["waited_s"] == 60.0 and "load" in rec["stages"]
 
 
+@pytest.mark.gauntlet("a-wait-with-no-deadline-owner-or-end-state", site="harness/drill.py:Drill.free_stage")
 def test_the_drill_refuses_with_the_measure_after_the_bound(tmp_path, monkeypatch):
     monkeypatch.setattr(drill, "FREE_WAIT_S", 30.0)
     w = World(free=48.0)
