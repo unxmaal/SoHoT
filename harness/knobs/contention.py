@@ -21,4 +21,6 @@ KNOBS = [
     _k("deploy_wait_alert", ["harness/contention.py:DEPLOY_ALERT_S"], [3600.0, 10800.0, 21600.0], unit="s",
        note="seconds a pending deploy waits, counted from its first superseded job, before one alert through "
             "scripts/monit-alert.sh names why; a deploy pause or a running sweep (its own budget) does not alert (#1672)"),
+    _k("serving_yield", ["harness/contention.py:SERVING_YIELD_S"], [60, 120, 300], unit="s",
+       note="seconds a queued job a client waits on (an MCP image or video) lets a running batch measurement finish its case before the worker stops it to resume after; 2026-12-06 the probe's image job waited 895 s behind one eval case of about 327 s per call (#2339)"),
 ]
