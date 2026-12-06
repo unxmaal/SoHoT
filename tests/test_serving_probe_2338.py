@@ -1,11 +1,13 @@
-"""The serving probe on a plain LAN: HTTP through /usr/bin/curl, errno 65 read as Local Network privacy, an installer that proves one call first (#2338)."""
+"""The serving probe on a plain LAN: errno 65 read as Local Network privacy, installed as a LaunchDaemon that proves one call first (#2338)."""
 from __future__ import annotations
 
 import errno
 import os
+import plistlib
 import stat
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -16,6 +18,7 @@ from tests.test_serving_probe_2320 import fake  # noqa: F401  (the fixture)
 
 REPO = Path(__file__).resolve().parent.parent
 INSTALLER = REPO / "scripts" / "serving-probe-install.sh"
+LABEL = "com.unxmaal.serving-probe"
 NO_ROUTE = OSError(errno.EHOSTUNREACH, "No route to host")
 
 
@@ -31,8 +34,6 @@ def _reasons(url):
 
 @pytest.fixture
 def no_route_urllib(monkeypatch):
-    monkeypatch.setattr(sp, "CURL", "/nonexistent/curl")
-
     def refuse(*a, **kw):
         raise urllib.error.URLError(NO_ROUTE)
     monkeypatch.setattr(urllib.request, "urlopen", refuse)
@@ -43,8 +44,9 @@ def test_errno_65_to_a_host_that_answers_ping_is_local_network_privacy_not_unrea
     got = _reasons("http://serving.example:8899/mcp")
     assert len(got) == 1
     (why,) = got
-    assert why.startswith("blocked by macOS Local Network privacy") and "System Settings" in why and "/usr/bin/curl" in why
-    assert not why.startswith("unreachable")
+    assert why.startswith("blocked by macOS Local Network privacy")
+    assert "LaunchDaemon" in why and "AllowedEthernetLocalNetworkAddresses" in why and "TN3179" in why
+    assert len(why) <= sp.REASON_CHARS and not why.startswith("unreachable")
 
 
 def test_errno_65_to_a_host_that_does_not_answer_ping_stays_unreachable(no_route_urllib, monkeypatch):
@@ -54,7 +56,6 @@ def test_errno_65_to_a_host_that_does_not_answer_ping_stays_unreachable(no_route
 
 
 def test_another_errno_to_a_host_that_answers_ping_is_not_called_privacy(monkeypatch):
-    monkeypatch.setattr(sp, "CURL", "/nonexistent/curl")
     monkeypatch.setattr(sp, "answers_ping", lambda host: True)
 
     def refuse(*a, **kw):
@@ -62,42 +63,6 @@ def test_another_errno_to_a_host_that_answers_ping_is_not_called_privacy(monkeyp
     monkeypatch.setattr(urllib.request, "urlopen", refuse)
     (why,) = _reasons("http://serving.example:8899/mcp")
     assert why.startswith("unreachable") and "Local Network" not in why
-
-
-def test_errno_65_seen_through_curl_is_diagnosed_the_same(tmp_path, monkeypatch):
-    fake_curl = _script(tmp_path / "curl", "echo '* connect to 192.0.2.1 port 8899 failed: No route to host' >&2\necho 'curl: (7) Failed to connect' >&2\nexit 7\n")
-    monkeypatch.setattr(sp, "CURL", fake_curl)
-    monkeypatch.setattr(sp, "answers_ping", lambda host: True)
-    (why,) = _reasons("http://serving.example:8899/mcp")
-    assert why.startswith("blocked by macOS Local Network privacy")
-
-
-def test_a_curl_timeout_is_a_timeout_and_a_refusal_is_unreachable(tmp_path, monkeypatch):
-    monkeypatch.setattr(sp, "CURL", _script(tmp_path / "slow", "echo 'curl: (28) Operation timed out' >&2\nexit 28\n"))
-    assert _reasons("http://127.0.0.1:9/mcp") == {"timeout"}
-    monkeypatch.setattr(sp, "CURL", _script(tmp_path / "refused", "echo 'curl: (7) Failed to connect to 127.0.0.1 port 9: Couldn'\"'\"'t connect to server' >&2\nexit 7\n"))
-    (why,) = _reasons("http://127.0.0.1:9/mcp")
-    assert why.startswith("unreachable") and "Couldn't connect" in why
-
-
-def test_the_probe_makes_its_http_calls_through_curl_to_the_one_url_and_passes(fake, monkeypatch):
-    seen = []
-    real = subprocess.run
-
-    def spy(cmd, *a, **kw):
-        seen.append(cmd)
-        return real(cmd, *a, **kw)
-    monkeypatch.setattr(subprocess, "run", spy)
-    monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **kw: pytest.fail("the probe must not open a socket from python"))
-    assert all(r["ok"] for r in sp.run_once(fake.url) if r["lane"] != "repo")
-    curls = [c for c in seen if c[0] == sp.CURL]
-    assert curls and all(c[-1] == fake.url and "POST" in c for c in curls)
-
-
-def test_a_server_error_through_curl_is_a_failure_with_its_status(tmp_path, monkeypatch):
-    monkeypatch.setattr(sp, "CURL", _script(tmp_path / "curl", "cat >/dev/null\nprintf 'HTTP/1.1 500 Internal Server Error\\r\\nContent-Length: 0\\r\\n\\r\\n'\n"))
-    (why,) = _reasons("http://127.0.0.1:9/mcp")
-    assert "500" in why
 
 
 def test_check_says_reached_for_a_live_url_and_the_reason_for_a_dead_one(fake, capsys):
@@ -109,41 +74,111 @@ def test_check_says_reached_for_a_live_url_and_the_reason_for_a_dead_one(fake, c
 
 @pytest.fixture
 def installer(tmp_path):
-    """Run the installer against a fake launchctl that runs a bootstrapped job's program at once."""
-    home, bindir = tmp_path / "home", tmp_path / "bin"
-    home.mkdir()
-    bindir.mkdir()
-    log = tmp_path / "launchctl.log"
+    """Run the installer with fake id, dscl, chown, chmod and launchctl on PATH: no sudo and no launchd."""
+    home, bindir, daemons = tmp_path / "home", tmp_path / "bin", tmp_path / "daemons"
+    for d in (home, bindir, daemons):
+        d.mkdir()
+    log, chowns = tmp_path / "launchctl.log", tmp_path / "chown.log"
+    _script(bindir / "id", 'case "$#" in 0) echo "${FAKE_UID:-0}" ;; *) [ "$1" = -u ] && [ "$#" = 1 ] && echo "${FAKE_UID:-0}" || echo 501 ;; esac\n')
+    _script(bindir / "dscl", f'echo "NFSHomeDirectory: {home}"\n')
+    _script(bindir / "chown", f'echo "$@" >> {chowns}\n')
+    _script(bindir / "chmod", f'echo "chmod $@" >> {chowns}\n')
     _script(bindir / "launchctl", f'''echo "$@" >> {log}
 case "$1" in
-  print) exit 1 ;;
+  print) case " $LOADED " in *" $2 "*) exit 0 ;; esac; exit 1 ;;
   bootstrap)
     case "$3" in
-      *.check.plist) "$PYX" -c 'import plistlib,subprocess,sys;a=plistlib.load(open(sys.argv[1],"rb"))["ProgramArguments"];subprocess.run(a,stdout=open(sys.argv[2],"w"),stderr=subprocess.STDOUT)' "$3" "$HOME/.serving-probe/check.log" ;;
+      *.check.plist) "$PYX" -c 'import plistlib,subprocess,sys;p=plistlib.load(open(sys.argv[1],"rb"));subprocess.run(p["ProgramArguments"],stdout=open(p["StandardOutPath"],"w"),stderr=subprocess.STDOUT)' "$3" ;;
     esac ;;
 esac
 ''')
-    _script(bindir / "id", "echo 501\n")
 
-    def run(url):
-        env = dict(os.environ, HOME=str(home), PATH=str(bindir) + os.pathsep + os.environ["PATH"],
-                   SERVING_PROBE_PYTHON=sys.executable, PYX=sys.executable)
-        got = subprocess.run(["/bin/bash", str(INSTALLER), url], capture_output=True, text=True, env=env, timeout=120)
-        return got, home, log
+    def run(*args, sudo_user="alice", uid="0", loaded="", python=None):
+        env = {k: v for k, v in os.environ.items() if k != "SUDO_USER"}
+        env.update(HOME="/nonexistent-home", PATH=str(bindir) + os.pathsep + env["PATH"], FAKE_UID=uid, LOADED=loaded, PYX=sys.executable,
+                   SERVING_PROBE_PYTHON=python or sys.executable, SERVING_PROBE_DAEMON_DIR=str(daemons))
+        if sudo_user:
+            env["SUDO_USER"] = sudo_user
+        got = subprocess.run(["/bin/bash", str(INSTALLER), *args], capture_output=True, text=True, env=env, timeout=120)
+        return got
+    run.home, run.daemons, run.log, run.chowns = home, daemons, log, chowns
     return run
 
 
-def test_the_installer_reports_success_only_after_one_call_reaches_the_url(fake, installer):
-    got, home, log = installer(fake.url)
+def _calls(path):
+    return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+
+
+def test_the_installer_writes_a_daemon_that_runs_as_the_invoking_user_after_one_call_got_through(fake, installer):
+    got = installer(fake.url)
     assert got.returncode == 0, got.stderr
-    assert "reached " in got.stdout and "installed com.unxmaal.serving-probe" in got.stdout
-    plist = (home / "Library/LaunchAgents/com.unxmaal.serving-probe.plist").read_text(encoding="utf-8")
-    assert fake.url in plist and "<string>run</string>" in plist
-    assert log.read_text(encoding="utf-8").count("bootstrap") == 2
+    assert "reached " in got.stdout and "installed %s as a LaunchDaemon running as alice" % LABEL in got.stdout
+    plist = plistlib.loads((installer.daemons / (LABEL + ".plist")).read_bytes())
+    mine = str(installer.home / ".serving-probe")
+    assert plist["Label"] == LABEL and plist["UserName"] == "alice" and plist["StartInterval"] == 300 and plist["RunAtLoad"] is True
+    assert plist["ProgramArguments"][-5:] == ["run", "--url", fake.url, "--rows", mine + "/rows.jsonl"]
+    assert plist["StandardOutPath"] == plist["StandardErrorPath"] == mine + "/last.log"
+    assert plist["EnvironmentVariables"]["HOME"] == str(installer.home)
+    assert [c for c in _calls(installer.log) if c.startswith("bootstrap")] == ["bootstrap system %s" % (installer.daemons / (LABEL + ".check.plist")),
+                                                                              "bootstrap system %s" % (installer.daemons / (LABEL + ".plist"))]
+    assert not (installer.daemons / (LABEL + ".check.plist")).exists()
+
+
+def test_the_daemon_plist_is_root_owned_and_every_file_in_the_users_directory_is_the_users(fake, installer):
+    assert installer(fake.url).returncode == 0
+    calls = _calls(installer.chowns)
+    plist = str(installer.daemons / (LABEL + ".plist"))
+    assert "root:wheel " + plist in calls and "chmod 0644 " + plist in calls
+    mine = str(installer.home / ".serving-probe")
+    assert calls.count("-R alice " + mine) == 2
+    assert not [c for c in calls if mine in c and c.startswith("root")]
+    assert (installer.home / ".serving-probe" / "last.log").exists()
+
+
+def test_the_installer_boots_out_and_removes_an_old_launchagent_of_the_same_label(fake, installer):
+    agents = installer.home / "Library" / "LaunchAgents"
+    agents.mkdir(parents=True)
+    (agents / (LABEL + ".plist")).write_text("old", encoding="utf-8")
+    assert installer(fake.url, loaded="gui/501/" + LABEL).returncode == 0
+    assert "bootout gui/501/" + LABEL in _calls(installer.log)
+    assert not (agents / (LABEL + ".plist")).exists()
+    assert not [c for c in _calls(installer.log) if c.startswith("bootstrap gui")]
 
 
 def test_the_installer_installs_nothing_when_the_call_does_not_get_through(installer):
-    got, home, log = installer("http://127.0.0.1:9/mcp")
-    assert got.returncode != 0 and "not installed" in got.stderr and "FAIL" in got.stderr
-    assert not (home / "Library/LaunchAgents/com.unxmaal.serving-probe.plist").exists()
-    assert log.read_text(encoding="utf-8").count("bootstrap") == 1
+    got = installer("http://127.0.0.1:9/mcp")
+    assert got.returncode == 1 and "not installed" in got.stderr and "FAIL" in got.stderr and "exemption" not in got.stderr
+    assert not (installer.daemons / (LABEL + ".plist")).exists()
+    assert len([c for c in _calls(installer.log) if c.startswith("bootstrap")]) == 1
+
+
+def test_an_errno_65_from_the_daemon_is_said_plainly_to_mean_the_exemption_does_not_hold(tmp_path, installer):
+    blocked = _script(tmp_path / "py", "echo 'FAIL blocked by macOS Local Network privacy (errno 65, host answers ping)'\n")
+    got = installer("http://127.0.0.1:9/mcp", python=blocked)
+    assert got.returncode == 1 and "daemon exemption does not hold on this build" in got.stderr and "CIDR" in got.stderr
+    assert not (installer.daemons / (LABEL + ".plist")).exists()
+
+
+@pytest.mark.parametrize("who,uid", [("alice", "501"), ("", "0"), ("root", "0")])
+def test_the_installer_refuses_without_sudo_from_a_user_account_and_touches_nothing(installer, who, uid):
+    got = installer("http://127.0.0.1:9/mcp", sudo_user=who, uid=uid)
+    assert got.returncode == 2 and "run this with sudo" in got.stderr
+    assert not list(installer.daemons.iterdir()) and not list(installer.home.iterdir())
+    assert not _calls(installer.log) and not _calls(installer.chowns)
+
+
+def test_uninstall_removes_the_daemon_and_the_old_agent_and_keeps_the_rows(installer):
+    mine = installer.home / ".serving-probe"
+    mine.mkdir()
+    (mine / "rows.jsonl").write_text("{}\n", encoding="utf-8")
+    (installer.daemons / (LABEL + ".plist")).write_text("x", encoding="utf-8")
+    got = installer("--uninstall", loaded="system/%s gui/501/%s" % (LABEL, LABEL))
+    assert got.returncode == 0, got.stderr
+    assert not list(installer.daemons.iterdir()) and (mine / "rows.jsonl").exists()
+    assert {"bootout system/" + LABEL, "bootout gui/501/" + LABEL} <= set(_calls(installer.log))
+
+
+def test_uninstall_refuses_without_sudo(installer):
+    (installer.daemons / (LABEL + ".plist")).write_text("x", encoding="utf-8")
+    got = installer("--uninstall", sudo_user="", uid="501")
+    assert got.returncode == 2 and (installer.daemons / (LABEL + ".plist")).exists()

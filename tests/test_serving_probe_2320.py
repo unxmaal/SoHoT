@@ -300,7 +300,6 @@ def test_a_probe_pass_posts_only_to_the_one_url_it_was_given(fake, monkeypatch):
         seen.append((req.full_url, req.get_method()))
         return real(req, *a, **kw)
     monkeypatch.setattr(urllib.request, "urlopen", spy)
-    monkeypatch.setattr(sp, "CURL", "/nonexistent/curl")
     sp.run_once(fake.url)
     assert seen and set(seen) == {(fake.url, "POST")}
 

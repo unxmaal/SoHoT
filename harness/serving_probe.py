@@ -6,7 +6,6 @@ import ast
 import base64
 import errno
 import json
-import os
 import re
 import shutil
 import struct
@@ -14,7 +13,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.error
 import urllib.request
 from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
@@ -34,11 +32,9 @@ OUTAGE_S = 3600.0
 SHIP_BATCH = 500
 SHIP_TOOL = "serving_rows"
 REASON_CHARS = 300
-#: An Apple platform binary: macOS Local Network privacy lets it reach a LAN host with no grant, which the python3 behind /usr/bin/python3 is not.
-CURL = "/usr/bin/curl"
 PING_S = 5.0
-BLOCKED = ("blocked by macOS Local Network privacy (errno %d to a host that answers ping): allow this program in "
-           "System Settings > Privacy & Security > Local Network, or reach the host through /usr/bin/curl, which needs no grant")
+BLOCKED = ("blocked by macOS Local Network privacy (errno %d, host answers ping): run the probe as a LaunchDaemon (sudo scripts/serving-probe-install.sh), "
+           "or as admin set AllowedEthernetLocalNetworkAddresses and AllowedWiFiLocalNetworkAddresses defaults and restart (Apple TN3179)")
 PNG = b"\x89PNG\r\n\x1a\n"
 OCR_WORD = "OPEN"
 _GLYPHS = {"O": (".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
@@ -72,15 +68,10 @@ class Client:
         head = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
         if self.sid:
             head["Mcp-Session-Id"] = self.sid
-        data = json.dumps(body).encode()
-        if os.access(CURL, os.X_OK):
-            kind, sid, text = _curl_post(self.url, data, head, max(1.0, timeout))
-        else:
-            req = urllib.request.Request(self.url, data=data, headers=head, method="POST")
-            with urllib.request.urlopen(req, timeout=max(1.0, timeout)) as r:
-                kind, sid, text = r.headers.get("Content-Type", ""), r.headers.get("Mcp-Session-Id"), r.read().decode("utf-8", "replace")
-        self.sid = sid or self.sid
-        return kind, text
+        req = urllib.request.Request(self.url, data=json.dumps(body).encode(), headers=head, method="POST")
+        with urllib.request.urlopen(req, timeout=max(1.0, timeout)) as r:
+            self.sid = r.headers.get("Mcp-Session-Id") or self.sid
+            return r.headers.get("Content-Type", ""), r.read().decode("utf-8", "replace")
 
     def rpc(self, method: str, params: dict, timeout: float) -> dict:
         self.n += 1
@@ -108,34 +99,6 @@ class Client:
         if got.get("isError"):
             raise Failed("tool error: " + _text(got)[:REASON_CHARS])
         return got
-
-
-def _curl_post(url: str, data: bytes, head: dict, timeout: float):
-    """POST through CURL; returns (content type, session id, body) and raises OSError the way urllib does."""
-    cmd = [CURL, "-sS", "-v", "-i", "-X", "POST", "-H", "Expect:", "--max-time", "%.0f" % (timeout + 1), "--data-binary", "@-"]
-    for k, v in head.items():
-        cmd += ["-H", "%s: %s" % (k, v)]
-    got = subprocess.run(cmd + [url], input=data, capture_output=True, timeout=timeout + 10)
-    if got.returncode:
-        err = got.stderr.decode("utf-8", "replace")
-        if got.returncode == 28:
-            raise TimeoutError("timed out")
-        if "No route to host" in err:
-            raise OSError(errno.EHOSTUNREACH, "No route to host")
-        last = [ln for ln in err.splitlines() if ln.startswith("curl:")]
-        raise OSError(last[-1][5:].strip() if last else "curl exit %d" % got.returncode)
-    out = got.stdout
-    while True:
-        raw, _, rest = out.partition(b"\r\n\r\n")
-        lines = raw.decode("utf-8", "replace").split("\r\n")
-        status = int(lines[0].split()[1])
-        if status >= 200:
-            break
-        out = rest
-    if status >= 400:
-        raise OSError("HTTP Error %d" % status)
-    heads = {ln.split(":", 1)[0].strip().lower(): ln.split(":", 1)[1].strip() for ln in lines[1:] if ":" in ln}
-    return heads.get("content-type", ""), heads.get("mcp-session-id"), rest.decode("utf-8", "replace")
 
 
 def answers_ping(host: str) -> bool:

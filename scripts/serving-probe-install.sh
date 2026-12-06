@@ -1,51 +1,84 @@
 #!/usr/bin/env bash
-# Run ON the probe machine: installs the serving probe as a user LaunchAgent that calls every lane through the serving machine's MCP every 5 minutes. #2320.
-# It first proves one call reaches the URL from a launchd job (the context macOS Local Network privacy judges), and installs nothing if it does not. #2338.
-# usage: scripts/serving-probe-install.sh http://<serving-host>.local:8899/mcp
+# Run ON the probe machine, with sudo: installs the serving probe as a LaunchDaemon that runs as the invoking user and calls every lane through the serving machine's MCP every 5 minutes. #2320, #2338.
+# A launchd daemon is exempt from macOS Local Network privacy (Apple TN3179, "macOS considerations"); a LaunchAgent is not.
+# usage: sudo scripts/serving-probe-install.sh http://<serving-host>.local:8899/mcp
+#        sudo scripts/serving-probe-install.sh --uninstall
 set -euo pipefail
-URL="${1:?usage: serving-probe-install.sh <mcp url>}"
-DIR="$HOME/.serving-probe"
+ARG="${1:?usage: sudo serving-probe-install.sh <mcp url> | --uninstall}"
 LABEL="com.unxmaal.serving-probe"
 CHECK_LABEL="$LABEL.check"
-AGENTS="$HOME/Library/LaunchAgents"
-PLIST="$AGENTS/$LABEL.plist"
-CHECK_PLIST="$DIR/$CHECK_LABEL.plist"
+DAEMONS="${SERVING_PROBE_DAEMON_DIR:-/Library/LaunchDaemons}"
 PY="${SERVING_PROBE_PYTHON:-/usr/bin/python3}"
-GUI="gui/$(id -u)"
-mkdir -p "$DIR" "$AGENTS"
-cp "$(dirname "$0")/../harness/serving_probe.py" "$DIR/serving_probe.py"
+if [ "$(id -u)" != 0 ] || [ -z "${SUDO_USER:-}" ] || [ "$SUDO_USER" = root ]; then
+  echo "run this with sudo from your own account: sudo $0 $ARG (the daemon runs as that account, not as root)" >&2
+  exit 2
+fi
+WHO="$SUDO_USER"
+UID_="$(id -u "$WHO")"
+HOME_DIR="$(dscl . -read "/Users/$WHO" NFSHomeDirectory | awk '{print $2}')"
+DIR="$HOME_DIR/.serving-probe"
+PLIST="$DAEMONS/$LABEL.plist"
+CHECK_PLIST="$DAEMONS/$CHECK_LABEL.plist"
 
-agent() { # label out-file then the program and its arguments
-  local label="$1" out="$2" tail="$3" args="" a; shift 3
+unload_daemon() { if launchctl print "system/$1" >/dev/null 2>&1; then launchctl bootout "system/$1"; fi; }
+drop_agent() { # the LaunchAgent form of the same label that earlier installs left in the user's session
+  if launchctl print "gui/$UID_/$LABEL" >/dev/null 2>&1; then launchctl bootout "gui/$UID_/$LABEL"; fi
+  rm -f "$HOME_DIR/Library/LaunchAgents/$LABEL.plist"
+}
+
+if [ "$ARG" = "--uninstall" ]; then
+  unload_daemon "$LABEL"
+  unload_daemon "$CHECK_LABEL"
+  drop_agent
+  rm -f "$PLIST" "$CHECK_PLIST"
+  echo "uninstalled $LABEL; rows and logs stay in $DIR"
+  exit 0
+fi
+URL="$ARG"
+
+daemon() { # label out-file extra-plist-keys then the probe's arguments
+  local label="$1" out="$2" extra="$3" args="" a; shift 3
   for a in "$PY" -I "$DIR/serving_probe.py" "$@"; do args="$args<string>$a</string>"; done
   cat <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>Label</key><string>$label</string>
+<key>UserName</key><string>$WHO</string>
 <key>ProgramArguments</key><array>$args</array>
-$tail
+<key>EnvironmentVariables</key><dict><key>HOME</key><string>$HOME_DIR</string></dict>
+$extra
 <key>StandardOutPath</key><string>$out</string>
 <key>StandardErrorPath</key><string>$out</string>
 </dict></plist>
 PL
 }
-unload() { if launchctl print "$GUI/$1" >/dev/null 2>&1; then launchctl bootout "$GUI/$1"; fi; }
+install_plist() { chown root:wheel "$1"; chmod 0644 "$1"; }
 
-unload "$CHECK_LABEL"
-rm -f "$DIR/check.log"
-agent "$CHECK_LABEL" "$DIR/check.log" "<key>RunAtLoad</key><true/>" check --url "$URL" > "$CHECK_PLIST"
-launchctl bootstrap "$GUI" "$CHECK_PLIST"
+mkdir -p "$DIR"
+cp "$(dirname "$0")/../harness/serving_probe.py" "$DIR/serving_probe.py"
+touch "$DIR/last.log"
+: > "$DIR/check.log"
+chown -R "$WHO" "$DIR"
+drop_agent
+unload_daemon "$CHECK_LABEL"
+daemon "$CHECK_LABEL" "$DIR/check.log" "<key>RunAtLoad</key><true/>" check --url "$URL" > "$CHECK_PLIST"
+install_plist "$CHECK_PLIST"
+launchctl bootstrap system "$CHECK_PLIST"
 for _ in $(seq 1 60); do [ -s "$DIR/check.log" ] && break; sleep 1; done
-unload "$CHECK_LABEL"
+unload_daemon "$CHECK_LABEL"
 rm -f "$CHECK_PLIST"
 if ! grep -q '^reached ' "$DIR/check.log" 2>/dev/null; then
-  echo "not installed: one call to $URL from a launchd job did not get through: $(cat "$DIR/check.log" 2>/dev/null || echo 'no answer in 60s')" >&2
+  got="$(cat "$DIR/check.log" 2>/dev/null || echo 'no answer in 60s')"
+  echo "not installed: one call to $URL from a launchd daemon did not get through: $got" >&2
+  case "$got" in *"Local Network privacy"*) echo "the daemon was blocked too, so the documented daemon exemption does not hold on this build; use the CIDR defaults named above" >&2 ;; esac
   exit 1
 fi
-echo "$(cat "$DIR/check.log")"
+cat "$DIR/check.log"
 
-agent "$LABEL" "$DIR/last.log" "<key>StartInterval</key><integer>300</integer><key>RunAtLoad</key><true/>" run --url "$URL" > "$PLIST"
-unload "$LABEL"
-launchctl bootstrap "$GUI" "$PLIST"
-echo "installed $LABEL; rows in $DIR/rows.jsonl, last pass in $DIR/last.log"
+unload_daemon "$LABEL"
+daemon "$LABEL" "$DIR/last.log" "<key>StartInterval</key><integer>300</integer><key>RunAtLoad</key><true/>" run --url "$URL" --rows "$DIR/rows.jsonl" > "$PLIST"
+install_plist "$PLIST"
+launchctl bootstrap system "$PLIST"
+chown -R "$WHO" "$DIR"
+echo "installed $LABEL as a LaunchDaemon running as $WHO; rows in $DIR/rows.jsonl, last pass in $DIR/last.log"
