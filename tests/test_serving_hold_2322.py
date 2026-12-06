@@ -13,7 +13,8 @@ from harness.commands import demand as demand_cmd
 from test_idle_window_2087 import CODE, DECIDE, Clock, Server, _asked, night  # noqa: F401 - night is a fixture
 from tests.test_watchdog import Fake
 
-NOW = time.time()
+NOW = time.mktime((2026, 12, 2, 12, 30, 0, 0, 0, -1))
+BOUNDARY = time.mktime((2026, 12, 2, 13, 0, 0, 0, 0, -1))
 PLAN = {"url": "http://127.0.0.1:18083", "lanes": {"code": {"stem": CODE}, "decide": {"stem": DECIDE}}}
 CALM = lambda: pressure.Pressure(level=1)  # noqa: E731
 WARN = lambda: pressure.Pressure(level=2)  # noqa: E731
@@ -29,7 +30,7 @@ def _released(*stems):
 def _watch(server, gone=(DECIDE,), kept=(CODE,), start=None):
     clock = Clock()
     return serving_hold.Watcher(PLAN, gone, kept, start_at=NOW - 60 if start is None else start, get=server.get,
-                                post=server.post, sleep=clock.sleep, clock=clock, say=lambda m: None)
+                                post=server.post, sleep=clock.sleep, clock=clock, wall=lambda: NOW, say=lambda m: None)
 
 
 def test_a_work_request_reloads_a_released_lane_at_once_and_holds_it_for_the_hour(night):
@@ -85,9 +86,9 @@ def test_a_window_that_was_reloaded_mid_way_restores_without_a_failed_alert(nigh
     _asked(NOW - 3 * 86400, lane="code")
     server, clock, said = Server(), Clock(), []
     with screen_window.opened(3600.0, "a screen", get=server.get, post=server.post, sleep=clock.sleep, clock=clock,
-                              say=said.append) as gone:
+                              say=said.append, now=NOW) as gone:
         assert gone == [DECIDE] and server.status[DECIDE] == "unloaded"
-        _asked(time.time(), lane="decide", alias="sohot-decide")
+        _asked(NOW + 1, lane="decide", alias="sohot-decide")
         end = time.monotonic() + 10
         while server.status[DECIDE] != "loaded" and time.monotonic() < end:
             time.sleep(0.02)
@@ -102,7 +103,7 @@ def test_a_window_with_no_work_request_reloads_nothing(night, monkeypatch):
     _asked(NOW - 3 * 86400, lane="code")
     server, clock = Server(), Clock()
     with screen_window.opened(3600.0, "a screen", get=server.get, post=server.post, sleep=clock.sleep, clock=clock,
-                              say=lambda m: None):
+                              say=lambda m: None, now=NOW):
         time.sleep(0.1)
     assert serving_hold.reloads() == [] and server.calls.count(("/models/load", DECIDE)) == 1, "only the restore"
 
@@ -119,6 +120,46 @@ def test_a_failed_reload_check_in_a_window_says_so_and_leaves_the_restore(night,
         err += capsys.readouterr().err
     w.stop()
     assert "reload check failed" in err
+
+
+class WallClock:
+    """time.time as a test sets it; the code under test must read it when it runs."""
+
+    def __init__(self, monkeypatch, at):
+        self.at = at
+        monkeypatch.setattr(time, "time", lambda: self.at)
+
+
+@pytest.mark.parametrize("before,after", [(BOUNDARY - 1, BOUNDARY + 1), (NOW, BOUNDARY + 1), (BOUNDARY - 1, BOUNDARY + 3600)])
+def test_a_hold_runs_to_the_end_of_the_hour_the_clock_was_in_when_the_lane_reloaded(night, monkeypatch, before, after):
+    wall = WallClock(monkeypatch, before)
+    server = _released(DECIDE)
+    clock = Clock()
+    watch = serving_hold.Watcher(PLAN, (DECIDE,), (CODE,), start_at=before - 60, get=server.get, post=server.post,
+                                 sleep=clock.sleep, clock=clock, say=lambda m: None)
+    _asked(before - 10, lane="decide", alias="sohot-decide")
+    assert watch.poll_once() == [DECIDE]
+    assert serving_hold.hour_held() == {DECIDE}
+    wall.at = after
+    assert serving_hold.hour_held() == set(), "the hold ended with the hour it began in"
+
+
+def test_a_window_opened_one_second_before_the_hour_holds_that_hours_lanes_whatever_the_clock_does_next(night, monkeypatch):
+    wall = WallClock(monkeypatch, BOUNDARY - 1)
+    monkeypatch.setattr(serving_hold, "POLL_S", 0.01)
+    _asked(BOUNDARY - 1 - 3 * 86400, lane="code")
+    server, clock, said = Server(), Clock(), []
+    with screen_window.opened(3600.0, "a screen", get=server.get, post=server.post, sleep=clock.sleep, clock=clock,
+                              say=said.append) as gone:
+        assert gone == [DECIDE]
+        wall.at = BOUNDARY + 1
+        _asked(BOUNDARY + 1, lane="decide", alias="sohot-decide")
+        end = time.monotonic() + 10
+        while server.status[DECIDE] != "loaded" and time.monotonic() < end:
+            time.sleep(0.02)
+        assert server.status[DECIDE] == "loaded"
+    assert not any("NOT restored" in m for m in said)
+    assert [r["where"] for r in serving_hold.reloads()] == ["window"]
 
 
 def _split_hour(night):
@@ -252,7 +293,8 @@ def test_a_line_of_the_reload_log_that_does_not_parse_is_skipped(night):
     assert [r["lane"] for r in serving_hold.reloads()] == ["code"]
 
 
-def test_soh_demand_reports_the_reloads(night, capsys):
+def test_soh_demand_reports_the_reloads(night, capsys, monkeypatch):
+    WallClock(monkeypatch, NOW + 5)
     server = _released(DECIDE)
     _asked(NOW - 10, lane="decide", alias="sohot-decide")
     _watch(server).poll_once()

@@ -170,8 +170,10 @@ def release_now(plan: dict, stems, why: str, get=None, post=None, say=print) -> 
 
 @contextlib.contextmanager
 def opened(hold_s: float | None, why: str, *, keep=(), get=None, post=None, sleep=time.sleep, clock=time.monotonic,
-           say=print, now: float | None = None):
+           say=print, now: float | None = None, wall=None):
     """Send interactive work to a node or the cloud, release the pinned set but `keep` for at most `hold_s`, then put it back."""
+    wall = wall or (time.time if now is None else (lambda: now))
+    now = wall() if now is None else now
     keep = hour_keep(keep, now)
     refused, plan, stems, base, _ = _grantable(hold_s, keep, get)
     if refused:
@@ -183,7 +185,8 @@ def opened(hold_s: float | None, why: str, *, keep=(), get=None, post=None, slee
     released: list[str] = []
     errors: dict = {}
     from harness import serving_hold
-    watch = serving_hold.Watcher(plan, gone, [s for s in stems if s not in gone], get=get, post=post, sleep=sleep, clock=clock, say=say)
+    watch = serving_hold.Watcher(plan, gone, [s for s in stems if s not in gone], get=get, post=post, sleep=sleep, clock=clock,
+                                 wall=wall, say=say)
     try:
         ask = interactive._ask(base, get) or (lambda path: router._get(path, base))
         start, busy = clock(), node_state._busy(ask, gone)
