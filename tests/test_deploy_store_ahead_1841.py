@@ -158,7 +158,7 @@ def test_the_restore_repair_puts_back_the_store_and_the_previous_units_and_lets_
     rec = deploy_switch.load(path)
     assert rec["repair"] == deploy_repair.RESTORE
     assert [p["deploy"] for p in deploy_repair.pending()] == [rec["id"]]
-    assert "soh deploy repair" in deploy.blocked(running=lambda home: [])
+    assert "soh deploy repair" in deploy.blocked()
     world["log"].write_text("", encoding="utf-8")
     got = deploy_repair.repair(rec["id"])
     assert got["ok"], got["detail"]
@@ -168,7 +168,7 @@ def test_the_restore_repair_puts_back_the_store_and_the_previous_units_and_lets_
     previous = Path(rec["previous"]).resolve().name
     assert f"reinstall {previous}" in steps and f"smoke {previous}" in steps, steps
     assert not wq.paused()
-    assert deploy_repair.pending() == [] and deploy.blocked(running=lambda home: []) == ""
+    assert deploy_repair.pending() == [] and deploy.blocked() == ""
     assert deploy_repair.repair(rec["id"])["ok"] is False, "a repaired deploy was repaired twice"
     _old_worker_settles()
     d = _deploys()[0]

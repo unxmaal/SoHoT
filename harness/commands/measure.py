@@ -15,7 +15,7 @@ from harness.measure_slices import case_s as _case_s, short_slice as _short_slic
 from harness.commands import jobs as jobs_cmd
 
 #: The watchdog criteria whose pause frees memory rather than asking the sweep to stop. #1082.
-MEMORY_PAUSES = ("memory", "memory_warn", "memory_stuck", watch.MEMORY_HEADROOM)
+MEMORY_PAUSES = ("memory", "memory_warn", "memory_sustained", "memory_stuck", watch.MEMORY_HEADROOM)
 #: Look slices in a row that may run no case before a paired run pauses; the first may be a cold start. #1554.
 IDLE_SLICES = 2
 

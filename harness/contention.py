@@ -54,6 +54,13 @@ def pressure_until(since: float) -> str:
     return time.strftime("%H:%M", time.localtime(since + DEPLOY_PRESSURE_S))
 
 
+def batch_work(conn) -> list[str]:
+    """What runs here that no client waits on, which a deploy stops rather than waits for: queue jobs, the discover loop, evals. #2322."""
+    from harness import paths, resources, sweep_guard, workqueue as wq
+    jobs = [f"job {wq.label(j['id'])}" for j in wq.running_here(conn) if j["kind"] != resources.DEPLOY and batch(j)]
+    return jobs + [sweep_guard.describe(r) for r in sweep_guard.running(paths.home())]
+
+
 def verdict(conn, now: float | None = None, sample=None, since: float | None = None) -> dict:
     """Whether a GPU job, or with `since` a deploy waiting since then, may start now, why, and each signal read."""
     from harness import cuts, hold, pressure
@@ -65,7 +72,9 @@ def verdict(conn, now: float | None = None, sample=None, since: float | None = N
            "last_served": use["last"], "hold": hold_now, "idle_s": IDLE_S}
     if hold_now is not None:
         return {**got, "why": f"held by the owner: {hold_now['said']} ({hold.RELEASE} {hold.GPU})"}
-    waived = p.alarming and since is not None and now - since >= DEPLOY_PRESSURE_S
+    # A deploy stops the batch work itself, so pressure that work may be causing is no reason to wait. #2322.
+    late = since is not None and now - since >= DEPLOY_PRESSURE_S
+    waived = p.alarming and since is not None and (late or (conn is not None and bool(batch_work(conn))))
     if p.alarming and not waived:
         bound = f"; a deploy waits on it until {pressure_until(since)}" if since is not None else ""
         return {**got, "why": f"memory pressure level {p.level}, not normal{bound}"}
@@ -80,7 +89,8 @@ def verdict(conn, now: float | None = None, sample=None, since: float | None = N
     if waived:
         cuts.cut("deploy_pressure_wait", "deploy starts at memory pressure past normal", dropped=1, conn=conn)
         level = (f"level {p.level}, but the deploy has waited past its {DEPLOY_PRESSURE_S:.0f} s bound on it "
-                 f"(queued {time.strftime('%H:%M', time.localtime(since))})")
+                 f"(queued {time.strftime('%H:%M', time.localtime(since))})") if late else (
+                 f"level {p.level}, with batch work running that the deploy stops")
     return {**got, "open": True, "why": f"memory pressure {level}, served lanes idle {IDLE_S:.0f} s, no hold"}
 
 

@@ -85,10 +85,10 @@ def _acts(rows):
     return [(r["criterion"], r["action"]) for r in rows]
 
 
-def test_three_warn_samples_with_a_served_model_nothing_uses_give_it_back(shown_live, tmp_path):
+def test_three_warn_samples_pause_the_job_before_a_served_model_nothing_uses_is_given_back(shown_live, tmp_path):
     done, rows = _wakes(tmp_path, [WARN] * 3, spare=True)
-    assert _acts(rows) == [("memory_warn", wd.NOTIFY)] * 2 + [("memory_sustained", wd.UNLOAD)]
-    assert done[-1] == ("memory_sustained", wd.UNLOAD)
+    assert _acts(rows) == [("memory_warn", wd.NOTIFY)] * 2 + [("memory_sustained", wd.PAUSE)]
+    assert done[-1] == ("memory_sustained", wd.PAUSE) and wd.UNLOAD not in [a for _, a in done]
     ev = json.loads(rows[-1]["evidence"])
     assert ev["spare"] == [{"server": "router", "model": SPARE}]
     assert ev["samples"] == 3 and ev["limit_samples"] == wd.WARN_SUSTAINED
