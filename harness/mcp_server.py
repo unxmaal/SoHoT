@@ -607,9 +607,11 @@ def _queue(kind: str, prompt: str, argv: list[str], out: Path, start: str = "") 
         not_before = workqueue.start_at(start)
     except ValueError as exc:
         raise ToolError(str(exc)) from exc
+    from harness import contention
+    by = contention.PROBE if purpose.current() == purpose.SMOKE else "mcp"
     job = workqueue.add(argv, title=f"{kind}: {prompt[:80]}", kind=kind,
                         output=str(out), cwd=str(Path(__file__).resolve().parents[1]),
-                        priority=INTERACTIVE_PRIORITY, requested_by="mcp",
+                        priority=INTERACTIVE_PRIORITY, requested_by=by,
                         not_before=not_before)
     return _describe(job)
 

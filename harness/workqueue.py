@@ -301,7 +301,7 @@ def ready(conn=None, now: float | None = None) -> list[dict]:
         from harness import deploy
         if deploy.paused():
             got = [j for j in got if j["kind"] != DEPLOY]
-        elif deploy.blocked():
+        elif deploy.blocked() or queue_pause.loop_wait(now):
             got = [j for j in got if j["kind"] != DEPLOY and not hold.measurement(j)]
     return hold.startable(got, conn, now)
 
