@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import ast
 import base64
+import errno
 import json
 import re
 import shutil
@@ -13,6 +14,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
 import zlib
 from pathlib import Path
@@ -30,6 +32,9 @@ OUTAGE_S = 3600.0
 SHIP_BATCH = 500
 SHIP_TOOL = "serving_rows"
 REASON_CHARS = 300
+PING_S = 5.0
+BLOCKED = ("blocked by macOS Local Network privacy (errno %d, host answers ping): run the probe as a LaunchDaemon (sudo scripts/serving-probe-install.sh), "
+           "or as admin set AllowedEthernetLocalNetworkAddresses and AllowedWiFiLocalNetworkAddresses defaults and restart (Apple TN3179)")
 PNG = b"\x89PNG\r\n\x1a\n"
 OCR_WORD = "OPEN"
 _GLYPHS = {"O": (".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
@@ -94,6 +99,25 @@ class Client:
         if got.get("isError"):
             raise Failed("tool error: " + _text(got)[:REASON_CHARS])
         return got
+
+
+def answers_ping(host: str) -> bool:
+    """True when HOST answers one ping; used only to tell a host that is down from one this machine may not reach."""
+    exe = shutil.which("ping") or "/sbin/ping"
+    try:
+        return subprocess.run([exe, "-c", "1", host], capture_output=True, timeout=PING_S).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+def why(exc: BaseException, url: str) -> str:
+    """The reason a call to URL failed: a timeout, macOS Local Network privacy blocking a host that is up, or unreachable."""
+    if isinstance(exc, TimeoutError) or "timed out" in str(exc):
+        return "timeout"
+    code = getattr(exc, "errno", None) or getattr(getattr(exc, "reason", None), "errno", None)
+    if code == errno.EHOSTUNREACH and answers_ping(urlsplit(url).hostname or ""):
+        return BLOCKED % code
+    return "unreachable: %s" % exc
 
 
 def _text(result: dict) -> str:
@@ -266,7 +290,7 @@ def probe_lane(lane: str, c: Client, tools: list) -> dict:
         deadline = t0 + LIMIT_S[lane]
         _image(c, deadline) if lane == "image" else _text_lane(lane, c, deadline)
     except (TimeoutError, OSError) as exc:
-        reason = "timeout" if "timed out" in str(exc) or isinstance(exc, TimeoutError) else "unreachable: %s" % exc
+        reason = why(exc, c.url)
     except (Failed, ValueError, SyntaxError, ET.ParseError, KeyError, TypeError) as exc:
         reason = str(exc) or type(exc).__name__
     return {"lane": lane, "at": start, "seconds": round(time.monotonic() - t0, 2), "ok": not reason, "reason": reason[:REASON_CHARS]}
@@ -278,7 +302,8 @@ def run_once(url: str) -> list:
         tools = c.open(30.0)
     except (OSError, Failed, ValueError) as exc:
         now = time.time()
-        return [{"lane": ln, "at": now, "seconds": 0.0, "ok": False, "reason": ("unreachable: %s" % exc)[:REASON_CHARS]} for ln in LANES]
+        reason = why(exc, url) if isinstance(exc, OSError) else "unreachable: %s" % exc
+        return [{"lane": ln, "at": now, "seconds": 0.0, "ok": False, "reason": reason[:REASON_CHARS]} for ln in LANES]
     return [probe_lane(ln, c, tools) for ln in sorted(LANES, key=lambda ln: ln == "image")]
 
 
@@ -355,9 +380,20 @@ def _ago(s: float) -> str:
     return "%dh%02dm" % (s // 3600, s % 3600 // 60)
 
 
+def check(url: str) -> int:
+    """One call to URL, the way the probe makes it: what the installer asks before it says the probe works."""
+    try:
+        tools = Client(url).open(30.0)
+    except (OSError, Failed, ValueError) as exc:
+        print("FAIL " + (why(exc, url) if isinstance(exc, OSError) else "unreachable: %s" % exc))
+        return 1
+    print("reached %s: %d tools" % (url, len(tools)))
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="serving_probe")
-    ap.add_argument("verb", choices=("run", "report"))
+    ap.add_argument("verb", choices=("run", "report", "check"))
     ap.add_argument("--url", default="")
     ap.add_argument("--rows", default=str(Path.home() / ".serving-probe" / "rows.jsonl"))
     a = ap.parse_args(argv)
@@ -368,6 +404,8 @@ def main(argv=None) -> int:
     if not a.url:
         print("no MCP url: pass --url", file=sys.stderr)
         return 2
+    if a.verb == "check":
+        return check(a.url)
     rows = run_once(a.url)
     append(path, rows)
     print("\n".join("%-8s %s %6.1fs %s" % (r["lane"], "pass" if r["ok"] else "FAIL", r["seconds"], r["reason"]) for r in rows))
