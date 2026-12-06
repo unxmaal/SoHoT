@@ -69,7 +69,7 @@
   },
   {
    "candidate": "hf-ocr:datalab-to/indra-ocr",
-   "decided_at": "2026-12-05T05:08:20Z",
+   "decided_at": "2026-12-06T01:30:30Z",
    "detail": "akhilaaa3/Jev-Omni: egress over the last 30 days. To protect our platform health, once you reach your account's max quota (stopped 00:07, fetching resumes tomorrow)",
    "exam": null,
    "outcome": "queued",
@@ -629,7 +629,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-05T05:09:08Z",
+ "generated_at": "2026-12-06T03:10:36Z",
  "knobs": [],
  "lane": {
   "cases": 1508,
