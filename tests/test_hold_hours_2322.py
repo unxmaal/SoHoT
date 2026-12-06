@@ -217,3 +217,14 @@ def test_an_unreadable_request_history_is_zero_quiet_and_never_the_infinite_quie
     capsys.readouterr()
     assert screen_window.hour_keep({"x"}, NOW) == {"x"}
     assert "the hourly request history could not be read" in capsys.readouterr().err
+
+
+def test_a_window_reads_the_hour_it_was_given_not_the_wall_clock(night, monkeypatch):
+    """The window's own hour decides what it keeps; a wall clock in a busy hour must not leak in."""
+    busy = NOW - 3 * DAY + 4 * 3600
+    _asked(busy, lane="code")
+    real = time.time
+    monkeypatch.setattr(time, "time", lambda: busy + 3 * DAY + (real() - real()))
+    server, clock = Server(), Clock()
+    with _window(server, clock, NOW) as released:
+        assert sorted(released) == sorted([CODE, DECIDE])
