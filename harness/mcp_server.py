@@ -480,8 +480,9 @@ def agent_run(task: str, files: dict[str, str]) -> AgentRun:
     try:
         spec, where = _agent_route()
         with _agent_serving(where, AGENT_REPLY_TOKENS) as turn:
+            granted = time.monotonic()  # the wait for the turn is the lease's (serve_lease.WAIT_S), not the run's seconds
             for step in range(1, AGENT_STEPS + 1):
-                if step > 1 and time.monotonic() - started > AGENT_SECONDS:
+                if step > 1 and time.monotonic() - granted > AGENT_SECONDS:
                     cuts.cut("harness/mcp_server.py:AGENT_SECONDS", "an agent_run stopped without an answer", kept=0, dropped=1)
                     raise ToolError(f"agent run used its {AGENT_SECONDS:g}s; transcript so far: {json.dumps(transcript)}")
                 got = _agent_chat(messages, where, tools, turn["timeout"])

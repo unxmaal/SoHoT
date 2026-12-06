@@ -1,6 +1,7 @@
 """agent_run: the agent lane's model over a scratch directory with read-only file tools. #2327."""
 import contextlib
 import json
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -113,6 +114,34 @@ def test_a_model_that_never_stops_calling_tools_is_cut_at_the_step_cap(srv, monk
 def test_a_run_past_its_seconds_is_cut_between_steps(srv, monkeypatch):
     monkeypatch.setattr(srv, "AGENT_SECONDS", -1.0)
     script(srv, monkeypatch, [_tool("list_files")], "done")
+    with pytest.raises(Exception, match="used its"):
+        _call(srv, task="t", files={})
+
+
+def _waits(srv, monkeypatch, seconds):
+    @contextlib.contextmanager
+    def serving(where, max_tokens):
+        time.sleep(seconds)
+        yield {"timeout": 5.0}
+    monkeypatch.setattr(srv, "_agent_serving", serving)
+
+
+def test_a_wait_for_the_serving_turn_does_not_spend_the_runs_seconds(srv, monkeypatch):
+    monkeypatch.setattr(srv, "AGENT_SECONDS", 0.2)
+    _waits(srv, monkeypatch, 0.4)
+    script(srv, monkeypatch, [_tool("read_file", path="a.txt")], "42")
+    got = run(srv, task="t", files={"a.txt": "17"})
+    assert got["answer"] == "42" and got["steps"] == 2
+
+
+def test_the_seconds_still_bind_the_models_own_steps_after_a_wait(srv, monkeypatch):
+    monkeypatch.setattr(srv, "AGENT_SECONDS", 0.2)
+    _waits(srv, monkeypatch, 0.05)
+
+    def chat(messages, where, tools, timeout):
+        time.sleep(0.3)
+        return completion.Completion("", {}, [], {}, model="m", message={"content": "", "tool_calls": [_tool("list_files")]})
+    monkeypatch.setattr(srv, "_agent_chat", chat)
     with pytest.raises(Exception, match="used its"):
         _call(srv, task="t", files={})
 
