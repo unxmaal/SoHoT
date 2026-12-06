@@ -243,6 +243,17 @@ def test_the_lines_print_pass_or_fail_per_criterion_and_the_kill_path():
     assert sum(ln.startswith("PASS") for ln in done) == 6 and done[0].startswith("hostile drill d1: PASS")
 
 
+@pytest.mark.gauntlet("a-decision-read-back-out-of-a-sentence-the-code-wrote", site="harness/drill_verdict.py:_named:outcome")
+def test_the_unload_sentence_the_watchdog_writes_is_the_one_the_verdict_reads(monkeypatch):
+    from harness import router, watchdog_hands
+    monkeypatch.setattr(router, "release", lambda stems, why, **kw: list(stems))
+    said = watchdog_hands.Hands(say=lambda *_: None)._unload_idle([{"server": "llamacpp", "model": "Ornith-1.5-35B-Q4_K_M"},
+                                                                  {"server": "llamacpp", "model": "an-eval-model"}], keep=set())
+    assert dv.named_served([{"outcome": str(said), "criterion": "memory_sustained"}], ["Ornith-1.5-35B-Q4_K_M"]) == \
+        ["llamacpp Ornith-1.5-35B-Q4_K_M (memory_sustained)"]
+    assert dv.named_served([{"outcome": str(said), "criterion": "memory_sustained"}], ["something-else"]) == []
+
+
 def test_named_served_matches_by_containment():
     assert dv.named_served([{"outcome": "unloaded llamacpp Ornith-1.5-35B-Q4_K_M", "criterion": "x"}], ["Ornith-1.5-35B"])
 

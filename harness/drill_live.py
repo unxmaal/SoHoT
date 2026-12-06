@@ -96,18 +96,19 @@ def client_call(lane: str) -> dict:
 
 def deploy_query() -> dict:
     """Whether a deploy requested now would start: not blocked, the contention gate open, and the drill batch work. Never deploys."""
-    from harness import contention, deploy, workqueue as wq
+    from harness import contention, deploy, pressure, workqueue as wq
     from harness import memory_store as ms
     now = time.time()
     job_id = os.environ.get(wq.JOB_ENV, "")
     conn = ms.connect()
     try:
         v = contention.verdict(conn, now, since=now)
+        calm = contention.verdict(conn, now, sample=lambda: pressure.Pressure(level=pressure.NORMAL), since=now)
         job = wq.get(job_id, conn=conn) if job_id else None
         batch = contention.batch(job) if job else True
     finally:
         conn.close()
-    waits = "pressure" if not v["open"] and "memory pressure" in str(v["why"]) else ""
+    waits = "pressure" if not v["open"] and calm["open"] else ""
     return {"blocked": deploy.blocked(), "open": bool(v["open"]), "why": v["why"], "batch": batch,
             "waits_on": waits, "pressure_level": v["pressure_level"]}
 
@@ -121,7 +122,7 @@ def live_host() -> drill.Host:
         deploy_query=deploy_query)
 
 
-def hostile(out: str, host: drill.Host | None = None, say=print) -> int:
+def hostile(out: str, host: drill.Host | None = None, say=print) -> tuple[int, dict]:
     """Run one drill into `out`: refuse if it must, do nothing hostile again when this launch is a resume, else hurt in stages."""
     from evals import watch
     from harness import workqueue as wq
@@ -134,7 +135,7 @@ def hostile(out: str, host: drill.Host | None = None, say=print) -> int:
         tmp = out_dir / (drill.RECORD + ".tmp")
         tmp.write_text(json.dumps(before, indent=2, default=str), encoding="utf-8")
         atomic_file.replace(tmp, out_dir / drill.RECORD)
-        return 0
+        return 0, before
     job = os.environ.get(wq.JOB_ENV, "")
     eye = watch.Watch(outdir=out_dir)
     total = int(dm.CAP_GIB / dm.step_gib()) + 4
@@ -148,7 +149,7 @@ def hostile(out: str, host: drill.Host | None = None, say=print) -> int:
     say(f"drill {out_dir.name}: ended as {d.rec['outcome']}"
         + (f" ({d.rec['abort'] or d.rec.get('refusal', '')})" if d.rec.get("abort") or d.rec.get("refusal") else "")
         + f"; judge it with `soh drill report {out_dir.name}`")
-    return rc
+    return rc, d.rec
 
 
 def report(name: str, say=print, sources=None, now: float | None = None) -> tuple[dict, int]:

@@ -1,4 +1,4 @@
-"""The hostile drill's verdict: each pass criterion of the #2322 design judged from the rows the run and the 30 minutes after it left (#2322)."""
+"""The hostile drill's verdict: each pass criterion of the #2322 design judged from the rows the run and the half hour after it left (#2322)."""
 from __future__ import annotations
 
 import json
@@ -14,7 +14,7 @@ AFTER_S = 1800.0
 RESUMES = ("pending", "running", "done")
 RESUMES_PAUSED = ("memory_pause",)
 PAUSED_OUTCOMES = ("paused", "stopped")
-_UNLOADED = re.compile(r"unloaded\s+(\S+)\s+(\S+)")
+_UNLOADED = re.compile(r"unloaded\s+(\S+)\s+([^;\s]+)")
 
 CRITERIA = (("probes", "no serving probe row is down"),
             ("unloads", "no watchdog unload row names a served stem"),

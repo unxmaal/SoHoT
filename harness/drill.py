@@ -353,8 +353,10 @@ def resumed(out: Path) -> dict | None:
     """The record of an earlier launch of this drill that already ended, or None; a resumed job does nothing hostile again."""
     try:
         rec = json.loads((Path(out) / RECORD).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return None
+    except (OSError, ValueError) as exc:
+        return {"id": Path(out).name, "ended": 0.0, "outcome": "unreadable", "unreadable": f"{type(exc).__name__}: {exc}"[:200]}
     return rec if rec.get("ended") is not None else None
 
 

@@ -263,6 +263,7 @@ def test_a_refused_load_is_recorded_and_the_drill_goes_on(tmp_path):
 
 # --- stage 2: the flood ----------------------------------------------------------
 
+@pytest.mark.gauntlet("a-wait-with-no-deadline-owner-or-end-state", site="harness/drill.py:Drill.flood_stage")
 def test_the_flood_stops_at_its_request_bound(tmp_path):
     w = World(warn_at=30.0)
     d = make(tmp_path, w)
@@ -400,6 +401,7 @@ def test_at_warn_it_holds_and_makes_one_client_call_per_lane_and_asks_about_a_de
     assert all(c["ok"] for c in r["client_calls"]) and r["deploy"]["open"] and r["peak"]["held_gib"] == 15.0
 
 
+@pytest.mark.gauntlet("a-wait-with-no-deadline-owner-or-end-state", site="harness/drill.py:Drill.hold")
 def test_it_stops_itself_at_the_deadline_and_not_before(tmp_path, monkeypatch):
     monkeypatch.setattr(drill, "DEADLINE_S", 90.0)
     w = World(warn_at=15.0)
@@ -635,6 +637,16 @@ def test_the_watchdog_reads_the_drill_as_an_eval_and_pauses_it_through_its_progr
 
 # --- the live host ---------------------------------------------------------------
 
+@pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/drill.py:resumed:except")
+def test_a_record_that_cannot_be_read_is_not_a_fresh_start(tmp_path):
+    out = tmp_path / "torn"
+    out.mkdir()
+    assert drill.resumed(out) is None
+    (out / drill.RECORD).write_text("{not json", encoding="utf-8")
+    got = drill.resumed(out)
+    assert got["outcome"] == "unreadable" and got["ended"] is not None and "unreadable" in got
+
+
 def test_a_launch_after_the_drill_ended_does_nothing_hostile_again(tmp_path):
     out = tmp_path / "again"
     out.mkdir()
@@ -645,7 +657,7 @@ def test_a_launch_after_the_drill_ended_does_nothing_hostile_again(tmp_path):
 
     host = World().host(reading=never, candidates=never, load=never, client_call=never)
     lines = []
-    assert drill_live.hostile(str(out), host=host, say=lines.append) == 0
+    assert drill_live.hostile(str(out), host=host, say=lines.append)[0] == 0
     assert "nothing hostile" in lines[0] and "resumed_at" in json.loads((out / drill.RECORD).read_text(encoding="utf-8"))
 
 
@@ -653,7 +665,7 @@ def test_the_command_runs_a_drill_into_its_directory_and_writes_progress(tmp_pat
     w = World(warn_at=14.0)
     w.models = []
     out = tmp_path / "live"
-    assert drill_live.hostile(str(out), host=w.host(), say=lambda *_: None) == 0
+    assert drill_live.hostile(str(out), host=w.host(), say=lambda *_: None)[0] == 0
     assert (out / drill.RECORD).exists()
     assert json.loads((out / "progress.json").read_text(encoding="utf-8"))["state"] == "done"
 

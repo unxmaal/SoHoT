@@ -1,7 +1,7 @@
 """`soh drill hostile|report`: the live hostile-eval drill of #2322 and its verdict."""
 from __future__ import annotations
 
-from harness.commands.common import emit, err
+from harness.commands.common import emit, err, note
 
 
 def add_parser(sub) -> None:
@@ -21,12 +21,13 @@ def add_parser(sub) -> None:
 
 def cmd_hostile(a) -> int:
     from harness import drill_live
-    return drill_live.hostile(a.out, say=lambda *x: print(*x, flush=True))
+    rc, rec = drill_live.hostile(a.out, say=lambda *x: note(*x, flush=True))
+    emit(rc == 0, id=rec.get("id"), outcome=rec.get("outcome"), abort=rec.get("abort"), kill_file=rec.get("kill_file"))
+    return rc
 
 
 def cmd_report(a) -> int:
     from harness import drill_live
-    from harness.commands.common import note
     try:
         got, rc = drill_live.report(a.id, say=note)
     except (OSError, ValueError) as exc:
