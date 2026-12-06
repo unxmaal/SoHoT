@@ -35,7 +35,7 @@ class Fake:
     def __init__(self):
         self.answers, self.tools, self.delay, self.shipped, self.sse = dict(GOOD), None, {}, [], False
         self.png, self.states, self.ship_fails = _png(), ["queued", "done"], False
-        self.ocr_images = []
+        self.ocr_images, self.agent_reads = [], True
         self.pii_spans = [_span(sp.PII_PLANTED[0]), _span(sp.PII_PLANTED[1])]
 
     def call(self, name, args):
@@ -48,6 +48,9 @@ class Fake:
             return text(self.answers["ocr"])
         if name == "local_complete":
             return text(self.answers[args.get("lane", "extract")])
+        if name == "agent_run":
+            steps = [{"step": 1, "tool": "read_file", "arguments": {"path": "a.txt"}, "result": "17"}] if self.agent_reads else []
+            return {"content": [], "structuredContent": {"answer": self.answers["agent"], "transcript": steps}}
         if name == "pii":
             return {"content": [], "structuredContent": {"text": "", "spec": "fake", "spans": self.pii_spans}}
         if name == "image":
@@ -67,7 +70,7 @@ class Fake:
 @pytest.fixture
 def fake(monkeypatch):
     f = Fake()
-    names = ["svg", "web", "code", "local_complete", "ocr", "pii", "image", "job_status", "job_result", sp.SHIP_TOOL]
+    names = ["svg", "web", "code", "local_complete", "agent_run", "ocr", "pii", "image", "job_status", "job_result", sp.SHIP_TOOL]
 
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -316,9 +319,16 @@ def test_the_planted_image_is_legible_to_the_real_reader(tmp_path):
     sp.check_ocr(" ".join(ocr.read(img)))
 
 
-def test_the_agent_lane_is_asked_of_local_complete_by_lane_and_a_sentence_with_the_sum_passes(fake, monkeypatch):
+def test_the_agent_lane_is_asked_of_agent_run_with_the_two_files_and_a_sentence_with_the_sum_passes(fake, monkeypatch):
     seen, orig = [], Fake.call
     monkeypatch.setattr(Fake, "call", lambda self, name, args: (seen.append((name, args)), orig(self, name, args))[1])
     fake.answers["agent"] = "The sum is 42."
     assert by_lane(sp.run_once(fake.url))["agent"]["ok"] is True
-    assert [a["prompt"] for n, a in seen if n == "local_complete" and a.get("lane") == "agent"] == [sp.AGENT_PROMPT]
+    assert [a for n, a in seen if n == "agent_run"] == [{"task": sp.AGENT_PROMPT, "files": {"a.txt": "17", "b.txt": "25"}}]
+    assert not [a for n, a in seen if n == "local_complete" and a.get("lane") == "agent"]
+
+
+def test_a_right_answer_with_no_read_file_call_fails_the_agent_lane(fake):
+    fake.agent_reads = False
+    r = by_lane(sp.run_once(fake.url))["agent"]
+    assert r["ok"] is False and "read_file" in r["reason"]

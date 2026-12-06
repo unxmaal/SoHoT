@@ -20,9 +20,9 @@ from pathlib import Path
 #: The active lanes, in report order.
 LANES = ("image", "code", "web", "svg", "agent", "ocr", "pii", "repo", "extract")
 #: The MCP tool a lane is served through; a lane absent here has no route.
-TOOL = {"image": "image", "code": "code", "web": "web", "svg": "svg", "agent": "local_complete", "extract": "local_complete", "ocr": "ocr", "pii": "pii", "repo": "local_complete"}
+TOOL = {"image": "image", "code": "code", "web": "web", "svg": "svg", "agent": "agent_run", "extract": "local_complete", "ocr": "ocr", "pii": "pii", "repo": "local_complete"}
 #: Seconds a lane's call may take, image counting its queue wait.
-LIMIT_S = {"image": 900.0, "code": 180.0, "web": 240.0, "svg": 180.0, "agent": 180.0, "extract": 180.0, "ocr": 300.0, "pii": 300.0, "repo": 600.0}
+LIMIT_S = {"image": 900.0, "code": 180.0, "web": 240.0, "svg": 180.0, "agent": 360.0, "extract": 180.0, "ocr": 300.0, "pii": 300.0, "repo": 600.0}
 POLL_S = 5.0
 WINDOWS = (("1h", 3600.0), ("24h", 86400.0), ("7d", 7 * 86400.0))
 #: A lane failing this long is an outage.
@@ -37,8 +37,8 @@ _GLYPHS = {"O": (".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."),
            "E": ("#####", "#....", "#....", "####.", "#....", "#....", "#####"),
            "N": ("#...#", "##..#", "##..#", "#.#.#", "#..##", "#..##", "#...#")}
 EXTRACT_PROMPT = 'Extract the person and the city from this text as JSON with keys "person" and "city", JSON only: "Ana moved to Lisbon in 2019."'
-AGENT_PROMPT = ('Scratch directory with two files. a.txt contains "17". b.txt contains "25". '
-                "Read both and reply with their sum as a number only.")
+AGENT_PROMPT = "The scratch directory holds a.txt and b.txt, each a number. Read both and reply with their sum as a number only."
+AGENT_FILES = {"a.txt": "17", "b.txt": "25"}
 AGENT_ANSWER = "42"
 PII_TEXT = "Maria Testwell wrote to maria.testwell@example.com about the invoice."
 PII_PLANTED = ("Maria Testwell", "maria.testwell@example.com")
@@ -238,8 +238,11 @@ def _text_lane(lane: str, c: Client, deadline: float) -> None:
         got = c.call("local_complete", {"prompt": EXTRACT_PROMPT, "lane": "extract", "max_tokens": 100}, deadline - time.monotonic())
         text = (got.get("structuredContent") or {}).get("text") or _text(got)
     elif lane == "agent":
-        got = c.call("local_complete", {"prompt": AGENT_PROMPT, "lane": "agent", "max_tokens": 300}, deadline - time.monotonic())
-        text = (got.get("structuredContent") or {}).get("text") or _text(got)
+        got = c.call("agent_run", {"task": AGENT_PROMPT, "files": AGENT_FILES}, deadline - time.monotonic())
+        run = got.get("structuredContent") or json.loads(_text(got))
+        if not any(t.get("tool") == "read_file" for t in run.get("transcript") or [] if isinstance(t, dict)):
+            raise Failed("wrong type: the answer came without a read_file call")
+        text = str(run.get("answer") or "")
     elif lane == "ocr":
         text = _text(c.call("ocr", {"image": base64.b64encode(ocr_png()).decode()}, deadline - time.monotonic()))
     elif lane == "repo":
