@@ -3,6 +3,14 @@ from harness.knobs.base import _k
 from harness.knobs.base import MACHINE, TEXT_LANES, _k
 
 KNOBS = [
+    _k("agent_run_reply_tokens", ["harness/mcp_server.py:AGENT_REPLY_TOKENS"], [1000, 4000, 8000],
+       note="tokens one step of the agent_run tool may reply, reasoning included (#2327)"),
+    _k("agent_run_result_chars", ["harness/mcp_server.py:AGENT_RESULT_CHARS"], [2000, 8000, 32000],
+       note="characters of one tool result agent_run shows its model; the rest is cut (#2327)"),
+    _k("agent_run_seconds", ["harness/mcp_server.py:AGENT_SECONDS"], [60.0, 150.0, 300.0], unit="s",
+       note="seconds agent_run goes on starting steps before it stops without an answer (#2327)"),
+    _k("agent_run_steps", ["harness/mcp_server.py:AGENT_STEPS"], [4, 8, 16],
+       note="model steps agent_run makes before it stops without an answer (#2327)"),
     _k("case_margin", ["harness/context.py:CASE_MARGIN"], [1.0, 1.25, 1.5], unit="x",
        note="margin over a lane's longest case prompt plus reply budget that a router GGUF's context is sized to; the agent lane's 32k pad case sets the largest need (#2243)"),
     _k("cloud_evals", ["harness/exclusive.py:CLOUD_SLOTS"], [1, 2, 3, 4],

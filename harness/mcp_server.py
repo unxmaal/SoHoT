@@ -38,7 +38,7 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel
 
-from harness import ask, completion, cuts, delegations, env, exclusive, local_tools, paths, workqueue
+from harness import ask, completion, cuts, delegate, delegations, env, exclusive, local_tools, paths, workqueue
 
 
 class JobInfo(BaseModel):
@@ -369,6 +369,124 @@ def local_decide(question: str, schema: dict, context: str = "") -> LocalDecisio
     got = _delegated(local_tools.decide, question, schema, context=context)
     got["report"] = delegations.instruction(got["call_id"])
     return LocalDecision(**{k: got[k] for k in LocalDecision.model_fields})
+
+
+class AgentRun(BaseModel):
+    answer: str
+    #: One entry per tool call: step, tool, arguments, and the result or the refusal.
+    transcript: list[dict]
+    model: str
+    steps: int
+    seconds: float
+    #: The scratch directory the files were written to; it stays on the serving machine.
+    path: str
+
+
+AGENT_STEPS = 8
+AGENT_SECONDS = 150.0
+AGENT_REPLY_TOKENS = 4000
+AGENT_RESULT_CHARS = 8000
+AGENT_SYSTEM = ("You answer a task about files in a scratch directory. Use list_files and read_file to look at them; "
+                "do not guess their contents. When you know the answer, reply with it and no tool call.")
+
+
+def _agent_route() -> tuple[str, Any]:
+    return delegate.route("agent")
+
+
+def _agent_serving(where, max_tokens: int):
+    return delegate._serving(where, "agent", max_tokens, None, True)
+
+
+def _agent_chat(messages: list, where, tools: list, timeout: float):
+    return completion.chat(messages, model=where.model, gateway=where.base, tools=tools, timeout=timeout,
+                           max_tokens=AGENT_REPLY_TOKENS, sampling=where.sampling or None)
+
+
+def _agent_tools(box) -> tuple[list, dict]:
+    from evals import sandbox
+    schemas = {"list_files": sandbox.TOOLS["list_dir"], "read_file": sandbox.TOOLS["read_file"]}
+    run = {"list_files": lambda a: box.list_dir(a.get("path") or "."), "read_file": lambda a: box.read_file(a.get("path"))}
+    return sandbox.openai_tools(list(schemas), schemas), {n: (schemas[n]["parameters"], run[n]) for n in schemas}
+
+
+def _agent_call(call: dict, tools: dict) -> tuple[str, dict, str]:
+    """(name, arguments, result): a refusal comes back as the result so the model can correct itself."""
+    import json
+
+    from evals import sandbox
+    fn = call.get("function") or {}
+    name = fn.get("name") or ""
+    args: dict = {}
+    try:
+        args = json.loads(fn.get("arguments") or "{}")
+        if not isinstance(args, dict):
+            raise ValueError("arguments must be a JSON object")
+        if name not in tools:
+            raise sandbox.Refused(f"no such tool: {name}")
+        problem = sandbox.schema_problem(tools[name][0], args)
+        if problem:
+            raise sandbox.Refused(problem)
+        result = tools[name][1](args)
+        if len(result) > AGENT_RESULT_CHARS:
+            cuts.cut("harness/mcp_server.py:AGENT_RESULT_CHARS", "an agent_run tool result cut short",
+                     kept=AGENT_RESULT_CHARS, dropped=len(result) - AGENT_RESULT_CHARS)
+        return name, args, result[:AGENT_RESULT_CHARS]
+    except (sandbox.Refused, ValueError) as exc:
+        return name, args, f"refused: {exc}"
+
+
+@SERVER.tool(description=(
+    "Give this machine's adopted agent model a task over a scratch directory and get its answer with "
+    "the transcript of the tool calls it made. `files` maps file names to their text; they are written "
+    "to a fresh directory on the serving machine, and the model may only list and read them "
+    "(list_files, read_file), never leave the directory. Bounded in steps and seconds; "
+    "the model is loaded on demand."))
+def agent_run(task: str, files: dict[str, str]) -> AgentRun:
+    import json
+    import shutil
+
+    from evals import sandbox
+    if not (task or "").strip():
+        raise ToolError("empty task")
+    started = time.monotonic()
+    root = _out("agent", "")
+    root.mkdir()
+    box = sandbox.Sandbox(root)
+    try:
+        for name, text in (files or {}).items():
+            box.write_file(name, text)
+    except (sandbox.Refused, OSError) as exc:
+        shutil.rmtree(root, ignore_errors=True)
+        raise ToolError(f"files: {exc}") from exc
+    tools, table = _agent_tools(box)
+    messages: list = [{"role": "system", "content": AGENT_SYSTEM}, {"role": "user", "content": task}]
+    transcript: list = []
+    try:
+        spec, where = _agent_route()
+        with _agent_serving(where, AGENT_REPLY_TOKENS) as turn:
+            for step in range(1, AGENT_STEPS + 1):
+                if step > 1 and time.monotonic() - started > AGENT_SECONDS:
+                    cuts.cut("harness/mcp_server.py:AGENT_SECONDS", "an agent_run stopped without an answer", kept=0, dropped=1)
+                    raise ToolError(f"agent run used its {AGENT_SECONDS:g}s; transcript so far: {json.dumps(transcript)}")
+                got = _agent_chat(messages, where, tools, turn["timeout"])
+                message = got.message or {"content": got.text}
+                calls = message.get("tool_calls") or []
+                if got.finish == "length":
+                    cuts.cut("harness/mcp_server.py:AGENT_REPLY_TOKENS", "an agent_run step cut at its reply budget", kept=0, dropped=1)
+                if not calls:
+                    return AgentRun(answer=(message.get("content") or "").strip(), transcript=transcript,
+                                    model=got.model or where.model, steps=step,
+                                    seconds=round(time.monotonic() - started, 3), path=str(root))
+                messages.append({"role": "assistant", "content": message.get("content") or "", "tool_calls": calls})
+                for i, call in enumerate(calls):
+                    name, args, result = _agent_call(call, table)
+                    transcript.append({"step": step, "tool": name, "arguments": args, "result": result})
+                    messages.append({"role": "tool", "tool_call_id": call.get("id") or f"call_{step}_{i}", "content": result})
+        cuts.cut("harness/mcp_server.py:AGENT_STEPS", "an agent_run stopped without an answer", kept=0, dropped=1)
+        raise ToolError(f"agent run made {AGENT_STEPS} steps without an answer; transcript: {json.dumps(transcript)}")
+    except (delegate.Refused, completion.CompletionError) as exc:
+        raise ToolError(str(exc)) from exc
 
 
 class PiiResult(BaseModel):
