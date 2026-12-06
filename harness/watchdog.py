@@ -109,7 +109,7 @@ FILE_ENV = "LH_WATCHDOG_FILE"
 FINGERPRINT = "watchdog-fingerprint:"
 LABEL = "com.unxmaal.localharness"
 
-_EVAL = re.compile(r"(?:-m\s+evals\.run\b|evals/run\.py\b)")
+_EVAL = re.compile(r"(?:-m\s+evals\.run\b|evals/run\.py\b|(?:\bsoh|harness\.cli)\s+drill\s+hostile\b)")
 _DISCOVER = re.compile(r"(?:serve-discover\.sh|\bdiscover\b.*--loop)")
 
 
