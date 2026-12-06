@@ -15,8 +15,8 @@ CRITERION = "contention"
 SERVING = ("mcp",)
 #: Seconds a job a client waits on may wait behind a running batch measurement before that is stopped to resume after it. #2339.
 SERVING_YIELD_S = 120.0
-#: Seconds a deploy waits on memory pressure past normal before it starts anyway; it loads no model, it restarts them. #1672.
-DEPLOY_PRESSURE_S = 1800.0
+#: Seconds a deploy waits on memory pressure past normal before it starts anyway; it loads no model, it restarts them. 0: none. #1672, #2322.
+DEPLOY_PRESSURE_S = 0.0
 #: Seconds a deploy may wait, for any reason, before one alert names why. #1672.
 DEPLOY_ALERT_S = 10800.0
 #: Seconds between alerts while a queue pause keeps a pending deploy waiting. #2064.
@@ -90,9 +90,13 @@ def verdict(conn, now: float | None = None, sample=None, since: float | None = N
     level = "normal" if p.level is not None else "unknown"
     if waived:
         cuts.cut("deploy_pressure_wait", "deploy starts at memory pressure past normal", dropped=1, conn=conn)
-        level = (f"level {p.level}, but the deploy has waited past its {DEPLOY_PRESSURE_S:.0f} s bound on it "
-                 f"(queued {time.strftime('%H:%M', time.localtime(since))})") if late else (
-                 f"level {p.level}, with batch work running that the deploy stops")
+        if DEPLOY_PRESSURE_S <= 0:
+            level = f"level {p.level}, which a deploy does not wait on"
+        elif late:
+            level = (f"level {p.level}, but the deploy has waited past its {DEPLOY_PRESSURE_S:.0f} s bound on it "
+                     f"(queued {time.strftime('%H:%M', time.localtime(since))})")
+        else:
+            level = f"level {p.level}, with batch work running that the deploy stops"
     return {**got, "open": True, "why": f"memory pressure {level}, served lanes idle {IDLE_S:.0f} s, no hold"}
 
 

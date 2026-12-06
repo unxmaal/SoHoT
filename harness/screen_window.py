@@ -5,7 +5,7 @@ import contextlib
 import sys
 import time
 
-from harness import cuts, gateway_switch, interactive, memory, node_state, router
+from harness import cuts, demand, gateway_switch, interactive, memory, node_state, router
 
 DRAIN_S = 120.0
 IDLE_S = 1800.0
@@ -22,11 +22,26 @@ def quiet_s(now: float | None = None, conn=None) -> float:
     now = time.time() if now is None else now
     try:
         with runs.store(conn) as c:
+            split = demand.hold_split(c, interactive.read(), now)
+            if split is not None and split["released"] and not split["held"]:
+                return float("inf")
             last = interactive.last_request(c, now=now)
     except Exception as exc:  # noqa: BLE001 - an unread history never releases the pinned set
         print(f"window: the interactive requests could not be read ({exc}); the pinned set stays", file=sys.stderr)
         return 0.0
     return float("inf") if last is None else max(now - last, 0.0)
+
+
+def hour_keep(keep=(), now: float | None = None, conn=None) -> set[str]:
+    """`keep` plus the pinned stems held through this hour of the day by the lanes' work requests; unread history adds none. #2322."""
+    from harness import runs
+    try:
+        with runs.store(conn) as c:
+            split = demand.hold_split(c, interactive.read(), now)
+    except Exception as exc:  # noqa: BLE001 - an unread history holds nothing extra, and says so
+        print(f"window: the hourly request history could not be read ({exc}); no lane is held by the hour", file=sys.stderr)
+        return set(keep)
+    return set(keep) | set((split or {}).get("held") or [])
 
 
 def idle(need_gb: float, now: float | None) -> bool:
@@ -139,13 +154,14 @@ def _grantable(hold_s: float | None, keep=(), get=None) -> tuple[str, dict, list
 
 def refusal(hold_s: float | None, keep=(), get=None) -> str:
     """Why a window of `hold_s` would be refused now, "" when it would open: asked before a candidate is fetched for it. #2127."""
-    return _grantable(hold_s, keep, get)[0]
+    return _grantable(hold_s, hour_keep(keep), get)[0]
 
 
 @contextlib.contextmanager
 def opened(hold_s: float | None, why: str, *, keep=(), get=None, post=None, sleep=time.sleep, clock=time.monotonic,
            say=print):
     """Send interactive work to a node or the cloud, release the pinned set but `keep` for at most `hold_s`, then put it back."""
+    keep = hour_keep(keep)
     refused, plan, stems, base, _ = _grantable(hold_s, keep, get)
     if refused:
         raise Refused(refused)
@@ -191,7 +207,7 @@ def opened(hold_s: float | None, why: str, *, keep=(), get=None, post=None, slee
 @contextlib.contextmanager
 def idle_release(hold_s: float | None, why: str, keep=(), *, now: float | None = None, say=print, **kw):
     """A sweep step's window: the pinned set but `keep` released when no interactive request ran in IDLE_S, else nothing released. #2087."""
-    plan = interactive.read()
+    plan, keep = interactive.read(), hour_keep(keep, now)
     gone = {e["stem"] for e in (plan.get("lanes") or {}).values()} - set(keep)
     if not hold_s or hold_s <= 0 or not gone or not interactive.reserved_bytes():
         yield []

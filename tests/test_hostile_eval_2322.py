@@ -48,11 +48,13 @@ def test_a_deploy_starts_beside_a_hostile_eval_at_critical_pressure(warn, monkey
 
 @posix
 @pytest.mark.sqlite_store
-def test_with_no_batch_work_to_blame_a_deploy_still_waits_out_critical_pressure(warn):
+def test_with_no_batch_work_to_blame_a_deploy_starts_at_critical_pressure_at_once(warn):
     warn["p"] = CRITICAL
     _deploy(time.time())
     now = time.time()
-    assert not wq.gate(now=now)[0] and contention.batch_work(ms.connect()) == []
+    assert contention.batch_work(ms.connect()) == []
+    ok, why = wq.gate(now=now)
+    assert ok and "only the deploy starts" in why
 
 
 def test_critical_pressure_pauses_the_eval_at_once_then_stops_it_and_never_gives_back_a_served_model(shown_live, tmp_path):

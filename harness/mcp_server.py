@@ -38,7 +38,7 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel
 
-from harness import ask, completion, cuts, delegate, delegations, env, exclusive, local_tools, paths, workqueue
+from harness import ask, completion, cuts, delegate, delegations, env, exclusive, local_tools, paths, purpose, workqueue
 
 
 class JobInfo(BaseModel):
@@ -75,7 +75,19 @@ DEFAULT_TIMEOUT = 300.0
 #: Under launchd's 20 s exit timeout; without a bound uvicorn waits on a client's GET stream forever. #1155.
 SHUTDOWN_GRACE_S = 10.0
 
-SERVER = MCPServer(
+class _Server(MCPServer):
+    """An MCPServer whose tool calls carry the purpose their caller's header names, so the serving probe's are not work. #2322."""
+
+    async def call_tool(self, name, arguments, context=None):
+        try:
+            claim = purpose.of_caller(context.request_context.request.headers.get(purpose.CALLER_HEADER))
+        except (AttributeError, ValueError):
+            claim = ""
+        with purpose.using(claim) if claim else nullcontext():
+            return await super().call_tool(name, arguments, context)
+
+
+SERVER = _Server(
     name="SoHoT",
     instructions=(
         "Local media generation on Apple Silicon. svg, web and code answer "
@@ -113,6 +125,7 @@ def run_lh(argv: list[str], timeout: float = DEFAULT_TIMEOUT) -> str:
 def _child_env() -> dict:
     import os
     child = dict(os.environ)
+    child[purpose.ENV] = purpose.current() or child.get(purpose.ENV, "")
     # The server may itself be started by launchd with nothing sourced, and an
     # unset HF_HOME sends huggingface_hub to ~/.cache to re-download weights
     # that are already on the volume.

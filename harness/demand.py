@@ -5,6 +5,7 @@ import re
 import time
 from collections import Counter, defaultdict
 
+from harness import cuts
 from harness import job_state as js
 from harness import machine_scope, node_state, paths, purpose, usage
 
@@ -14,6 +15,12 @@ EVAL_JOBS = ("discover", "adopt", "reverify", "incumbent-fill")
 #: Probe or error rows closer than this are one incident.
 GAP_S = 3600.0
 GIB = 1024 ** 3
+#: Days of purpose=work requests that decide which hours of the day a pinned lane is held in. #2322.
+HOLD_DAYS = 30
+#: Work requests a lane needs in an hour of the day over HOLD_DAYS to be held through it. #2322.
+HOLD_MIN_REQUESTS = 1
+#: A lane with a work request this recently is held whatever its history says: the on-demand reload. #2322.
+LIVE_S = 1800.0
 _MONIT = re.compile(r"^\[(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)([+-]\d{4})\] \w+\s*: '?memory_pressure'? status (failed|succeeded)")
 
 
@@ -229,3 +236,32 @@ def report(conn, days: int = 30, now: float | None = None, plan: dict | None = N
             "held": held(plan, per["lanes"], days * 24.0), "cost": eval_cost(conn, since, now),
             "incidents": incidents(conn, since, now), "day": day_count(conn, day) if day else None,
             "plan": {"bytes": (plan or {}).get("bytes"), "budget": (plan or {}).get("budget_bytes")}}
+
+
+def hold_split(conn, plan: dict | None, now: float | None = None) -> dict | None:
+    """The pinned stems held and released in the local hour of `now`: held when a lane on one had HOLD_MIN_REQUESTS work requests in this hour of the day over HOLD_DAYS or any in the last LIVE_S; None when the history cannot be read. Eval, probe and watchdog rows are not purpose work. #2322."""
+    now = time.time() if now is None else now
+    lanes = (plan or {}).get("lanes") or {}
+    try:
+        got = conn.execute(f"SELECT lane, alias, at, {usage.ENDED_SQL} AS ended FROM gateway_requests WHERE at >= ? AND at <= ? AND purpose = ?",
+                           (now - HOLD_DAYS * DAY, now, purpose.WORK)).fetchall()
+    except Exception:  # noqa: BLE001 - history that cannot be read holds nothing back
+        return None
+    hour = _local(now).tm_hour
+    seen, live = Counter(), set()
+    for r in got:
+        lane = _lane(r)
+        if _local(r["at"]).tm_hour == hour:
+            seen[lane] += 1
+        if r["ended"] >= now - LIVE_S:
+            live.add(lane)
+    busy = {lane for lane in lanes if seen[lane] >= HOLD_MIN_REQUESTS or lane in live}
+    if thin := [lane for lane in lanes if 0 < seen[lane] < HOLD_MIN_REQUESTS and lane not in live]:
+        cuts.cut("demand_hold_min_requests", f"pinned lane(s) {', '.join(thin)} had work this hour of the day, too few to hold",
+                 kept=0, dropped=len(thin), conn=conn)
+    if soon := [lane for lane in lanes if seen[lane] < HOLD_MIN_REQUESTS and lane in live]:
+        cuts.cut("demand_live", f"pinned lane(s) {', '.join(soon)} held by a work request just now in a released hour",
+                 kept=len(soon), dropped=0, conn=conn)
+    stems = {lane: e["stem"] for lane, e in lanes.items() if e.get("stem")}
+    held = {stems[lane] for lane in busy if lane in stems}
+    return {"held": sorted(held), "released": sorted(set(stems.values()) - held), "hour": hour}

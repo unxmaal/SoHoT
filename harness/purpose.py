@@ -78,6 +78,15 @@ def delegation_of(tags) -> str:
     return ""
 
 
+#: The HTTP header an MCP caller sends to say its calls measure the service and are not work. #2322.
+CALLER_HEADER = "x-sohot-purpose"
+
+
+def of_caller(value) -> str:
+    """The purpose an MCP caller's header claims: only smoke, the serving probe's, else "" (work)."""
+    return SMOKE if str(value or "").strip().lower() == SMOKE else ""
+
+
 def set_process(p: str) -> None:
     """This process and its children send purpose `p`."""
     os.environ[ENV] = _known(p)

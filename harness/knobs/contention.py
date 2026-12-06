@@ -16,7 +16,7 @@ KNOBS = [
     _k("deploy_pressure_wait", ["harness/contention.py:DEPLOY_PRESSURE_S"], [0.0, 900.0, 1800.0, 3600.0], unit="s",
        note="seconds a deploy waits on memory pressure past normal, counted from its first superseded job, before "
             "it starts anyway; a deploy loads no model, it restarts the servers, and smoke's cold loads are what a "
-            "short wait spares. 2026-11-09: a tts server's 43 GB held pressure at warn and deploy job 1620 waited 15 h "
+            "short wait spares; 0 (2322: nothing to wait for once batch work is stopped) starts at once. 2026-11-09: a tts server's 43 GB held pressure at warn and deploy job 1620 waited 15 h "
             "(#1672)"),
     _k("deploy_wait_alert", ["harness/contention.py:DEPLOY_ALERT_S"], [3600.0, 10800.0, 21600.0], unit="s",
        note="seconds a pending deploy waits, counted from its first superseded job, before one alert through "
