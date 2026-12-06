@@ -13,8 +13,12 @@ SERVED = (purpose.WORK, purpose.UNKNOWN)
 CRITERION = "contention"
 #: Who queues a job a client waits on (an MCP image or video): it is serving, never held or paused as batch work.
 SERVING = ("mcp",)
+#: Who queues a job the serving probe asked for: queued as batch, so it neither preempts a measurement nor passes a held deploy. #2322.
+PROBE = "probe"
 #: Seconds a job a client waits on may wait behind a running batch measurement before that is stopped to resume after it. #2339.
 SERVING_YIELD_S = 120.0
+#: Seconds a due deploy waits for the discover loop to yield at its next checkpoint before it stops the loop. #2322.
+LOOP_YIELD_S = 900.0
 #: Seconds a deploy waits on memory pressure past normal before it starts anyway; it loads no model, it restarts them. 0: none. #1672, #2322.
 DEPLOY_PRESSURE_S = 0.0
 #: Seconds a deploy may wait, for any reason, before one alert names why. #1672.
