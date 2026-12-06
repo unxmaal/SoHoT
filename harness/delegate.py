@@ -342,7 +342,7 @@ def _holder(held: str) -> str:
 def _turn(where: serving.Route, lane: str = "", clock=time.monotonic, sleep=time.sleep) -> dict:
     """{resident, waited, holder, beside, cut}: go now when nothing is held or the model is resident, beside any case in
     flight (both timings record it); else wait for a running eval to yield between cases. Its case is cut, a harness
-    cut it runs again, once the wait reaches WAIT_S or the case is CUT_FACTOR past its plan; CUT_WAIT_S on, refuse. #1556."""
+    cut it runs again, once the wait reaches CUT_AFTER_S or the case is CUT_FACTOR past its plan; CUT_WAIT_S on, refuse. #1556, #2352."""
     from harness import serve_lease
     started = clock()
     held = held_now()
@@ -367,9 +367,9 @@ def _turn(where: serving.Route, lane: str = "", clock=time.monotonic, sleep=time
             return {"resident": False if found else resident, "waited": waited, "holder": holder,
                     "beside": "", "cut": cut_at is not None}
         case = serve_lease.in_flight(found)
-        if cut_at is None and case and (waited >= serve_lease.WAIT_S or serve_lease.past_plan(found)):
-            past = waited < serve_lease.WAIT_S
-            cuts.cut("serve_lease_cut_factor" if past else "serve_lease_wait",
+        past = serve_lease.past_plan(found)
+        if cut_at is None and case and (waited >= serve_lease.CUT_AFTER_S or past):
+            cuts.cut("serve_lease_cut_factor" if past else "serve_lease_cut_after",
                      f"a case cut to serve a delegation behind {held}", kept=0, dropped=1)
             serve_lease.ask_cut(found, f"a {lane} delegation waited {waited:.0f}s"
                                 + (", the case past its plan" if past else ""))

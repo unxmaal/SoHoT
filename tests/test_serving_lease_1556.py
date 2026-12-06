@@ -1,4 +1,5 @@
 """Serving preempts measurement: a delegation takes a lease and a running eval yields to it between cases. #1556."""
+import contextlib
 import threading
 import time
 
@@ -226,7 +227,7 @@ def _endless():
 def test_a_streaming_case_past_the_bound_is_cut_run_again_after_the_yield_and_never_charged(
         fake, monkeypatch, tmp_path, quiet, clock, held, polls):  # noqa: F811
     from harness import completion
-    monkeypatch.setattr(serve_lease, "WAIT_S", 0.3)
+    monkeypatch.setattr(serve_lease, "CUT_AFTER_S", 0.3)
     monkeypatch.setattr(serve_lease, "GRACE_S", 0.3)
     runners, log = _pair(monkeypatch, clock)
     runner, inside, tried = runners[INC], threading.Event(), []
@@ -389,3 +390,85 @@ def test_a_yield_is_a_wait_no_measuring_scope_counts(monkeypatch, clock, polls):
         assert eye.before("k", "c1") is True
     assert waits.within(kind=watch.SERVING_YIELD) > 0
     assert eye.before("k", "c2") is False
+
+
+class _Ticks:
+    """_turn's clock and sleep: each sleep moves the clock one second and notes whether a cut was asked by then."""
+
+    def __init__(self, yielder):
+        self.now, self.yielder, self.asked_at = 100.0, yielder, None
+
+    def clock(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += 1.0
+        if self.asked_at is None and self.yielder.cut_asked():
+            self.asked_at = self.now - 100.0
+        if self.now - 100.0 > 40.0:
+            raise AssertionError("the delegation waited 40 s and was neither served nor refused")
+
+
+def _behind_a_case(monkeypatch, tmp_path, planned_s=None, eval_held=True):
+    """An eval of this process in a case against `planned_s`, the lane's model not resident, a work call about to wait."""
+    eye = serve_lease.Yielder(tmp_path / "run")
+    eye.case("cand", "c1", planned_s)
+    ticks = _Ticks(eye)
+    monkeypatch.setattr(delegate, "held_now", lambda who="delegate": "eval for 1s (pid 1)" if eval_held and (
+        ticks.asked_at is None) else "")
+    monkeypatch.setattr(delegate, "loaded", lambda where, **k: False)
+    monkeypatch.setattr(exclusive, "holder", lambda: {})
+    monkeypatch.setattr(pressure, "sample", lambda *a, **k: pressure.Pressure(level=pressure.NORMAL))
+    return eye, ticks
+
+
+def test_a_work_call_waiting_behind_a_case_asks_for_the_cut_at_cut_after_s_and_no_sooner(monkeypatch, tmp_path):
+    eye, ticks = _behind_a_case(monkeypatch, tmp_path, planned_s=600.0)
+    try:
+        turn = delegate._turn(None, "agent", clock=ticks.clock, sleep=ticks.sleep)
+    finally:
+        eye.close()
+    # Nothing was asked before the bound; the cut, far under WAIT_S, let the call through once the eval took it.
+    assert ticks.asked_at == serve_lease.CUT_AFTER_S + 1.0
+    assert serve_lease.CUT_AFTER_S < serve_lease.WAIT_S and turn["cut"] is True
+    assert turn["waited"] == serve_lease.CUT_AFTER_S + 1.0
+
+
+def test_a_call_that_waited_one_second_under_the_bound_has_asked_for_no_cut(monkeypatch, tmp_path):
+    eye, ticks = _behind_a_case(monkeypatch, tmp_path, planned_s=600.0)
+    monkeypatch.setattr(serve_lease, "CUT_AFTER_S", 5.0)
+    seen = []
+    sleep = ticks.sleep
+
+    def watching(seconds):
+        seen.append((ticks.now - 100.0, eye.cut_asked()))
+        sleep(seconds)
+    try:
+        delegate._turn(None, "agent", clock=ticks.clock, sleep=watching)
+    finally:
+        eye.close()
+    assert [asked for at, asked in seen if at < 5.0] == [False] * 5
+    assert seen[-1][1] is True
+
+
+def test_with_no_eval_running_a_work_call_does_not_wait_or_cut(monkeypatch, tmp_path):
+    eye, ticks = _behind_a_case(monkeypatch, tmp_path, eval_held=False)
+    try:
+        turn = delegate._turn(None, "agent", clock=ticks.clock, sleep=ticks.sleep)
+    finally:
+        eye.close()
+    assert (turn["waited"], turn["cut"], turn["holder"]) == (0.0, False, "") and ticks.now == 100.0
+    assert not eye.cut_asked()
+
+
+@pytest.mark.parametrize("tag", ["smoke", "eval", "discover"])
+def test_a_smoke_eval_or_discover_call_never_cuts_the_case_in_flight(fake, monkeypatch, tmp_path, tag):  # noqa: F811
+    eye, ticks = _behind_a_case(monkeypatch, tmp_path, planned_s=0.01)
+    monkeypatch.setattr(delegate, "busy", lambda: "eval for 1s (pid 1)")
+    monkeypatch.setattr(serve_lease, "CUT_AFTER_S", 0.0)
+    try:
+        with contextlib.suppress(delegate.Refused):
+            delegate.complete("code", "write add", delegated=True, tag=tag)
+        assert not eye.cut_asked() and serve_lease.holders() == []
+    finally:
+        eye.close()
