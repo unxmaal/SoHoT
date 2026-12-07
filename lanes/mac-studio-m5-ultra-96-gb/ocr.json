@@ -629,7 +629,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-06T15:50:29Z",
+ "generated_at": "2026-12-07T10:35:12Z",
  "knobs": [],
  "lane": {
   "cases": 1508,
@@ -659,7 +659,7 @@
   "pass_rate": 0.835,
   "serves": "hf-ocr:PaddlePaddle/PaddleOCR-VL-1.6",
   "serves_model": "hf-ocr:PaddlePaddle/PaddleOCR-VL-1.6",
-  "stale": false
+  "stale": true
  },
  "since": 0
 }
