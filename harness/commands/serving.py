@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from harness import lane_served, serving_hold, serving_probe
+from harness import lane_served, serving_hold, serving_probe, workqueue
 from harness.commands.common import emit, err, lent_store, note
 
 
@@ -28,6 +28,17 @@ def _adopted() -> int:
     return 1 if lane_served.failed(report) else 0
 
 
+def _report(rows: list, now: float) -> dict:
+    """The report, each lane's last failure naming the queue jobs that ran on this machine through it. #2392."""
+    try:
+        with lent_store() as conn:
+            return serving_probe.report(rows, now, lambda r: workqueue.running_between(r["at"], r["at"] + float(r.get("seconds") or 0), conn))
+    except Exception as exc:  # noqa: BLE001 - an unreadable store is reported on each failure, not a crash
+        def gone(r):
+            raise exc
+        return serving_probe.report(rows, now, gone)
+
+
 def cmd_serving(a) -> int:
     if a.adopted:
         return _adopted()
@@ -36,7 +47,7 @@ def cmd_serving(a) -> int:
     rows = serving_probe.load(path)
     if not rows:
         note(f"no probe rows in {path}: the probe has not run, or has not shipped here")
-    rep = serving_probe.report(rows, now)
+    rep = _report(rows, now)
     for ln in serving_probe.lines(rep, now):
         note(ln)
     held = serving_hold.reloads(now - 7 * 86400)

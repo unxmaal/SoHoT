@@ -14,5 +14,6 @@ if [ -z "$MODELS" ]; then
 fi
 # Only the pinned files are in its models dir, its models-max holds them all, and it never sleeps.
 export LLAMACPP_MODELS_DIR="$MODELS" LLAMACPP_SLEEP_IDLE=-1
+export LLAMACPP_LOG_STAMP=1
 uv run python -m harness.interactive warm &
 exec scripts/serve-llamacpp.sh

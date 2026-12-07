@@ -376,8 +376,10 @@ def ship(url: str, path: Path) -> int:
     return sent
 
 
-def report(rows: list, now: float) -> dict:
-    """Per lane: (passed, total) over each window, the last failure, and when an unbroken run of failures began."""
+def report(rows: list, now: float, jobs_during=None) -> dict:
+    """Per lane: (passed, total) over each window, the last failure, and when an unbroken run of failures began.
+
+    `jobs_during(row)` names the queue jobs that ran through a failure; its jobs, or why it could not, ride on last_failure. #2392."""
     out = {}
     for lane in LANES:
         mine = sorted((r for r in rows if r.get("lane") == lane), key=lambda r: r["at"])
@@ -391,7 +393,13 @@ def report(rows: list, now: float) -> dict:
             if r["ok"]:
                 break
             since = r["at"]
-        out[lane] = {"windows": wins, "last_failure": fails[-1] if fails else None, "failing_since": since,
+        last = dict(fails[-1]) if fails else None
+        if last and jobs_during:
+            try:
+                last["jobs"] = jobs_during(last)
+            except Exception as exc:  # noqa: BLE001 - unreadable history is its own answer, never "no job"
+                last["jobs_error"] = "%s: %s" % (type(exc).__name__, exc)
+        out[lane] = {"windows": wins, "last_failure": last, "failing_since": since,
                      "outage": since is not None and now - since >= OUTAGE_S}
     return out
 
@@ -401,9 +409,20 @@ def lines(rep: dict, now: float) -> list:
     for lane, v in rep.items():
         share = "  ".join("%s %s" % (n, "-" if not t else "%.0f%% of %d" % (100.0 * p / t, t)) for n, (p, t) in v["windows"].items())
         last = v["last_failure"]
-        why = "" if not last else "  last failure %s ago: %s" % (_ago(now - last["at"]), last["reason"])
+        why = "" if not last else "  last failure %s ago: %s%s" % (_ago(now - last["at"]), last["reason"], _during(last))
         out.append("%-8s %s%s%s" % (lane, share, why, "  FAILING OVER AN HOUR" if v["outage"] else ""))
     return out
+
+
+def _during(last: dict) -> str:
+    if "jobs_error" in last:
+        return "; job history unreadable (%s)" % last["jobs_error"]
+    if "jobs" not in last:
+        return ""
+    if not last["jobs"]:
+        return "; no job running then"
+    return "; running then: " + ", ".join(
+        "job %s %s (%s to %s)" % (j["id"], j["title"], j["started"][11:16], j["finished"][11:16] or "still running") for j in last["jobs"])
 
 
 def _ago(s: float) -> str:
