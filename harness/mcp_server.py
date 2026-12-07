@@ -696,8 +696,12 @@ def _describe(job: dict) -> JobInfo:
     if job["state"] == workqueue.PENDING:
         everyone = workqueue.jobs()
         line = [j["id"] for j in workqueue.pending()]
+        if job["id"] not in line:
+            now = workqueue.get(job["id"])
+            if now is None or now["state"] != workqueue.PENDING:
+                return _describe(now) if now else JobInfo(job=job["id"], kind=info.kind, state="unknown", error="no such job")
         info.ahead = (sum(1 for j in everyone if j["state"] == workqueue.RUNNING)
-                      + line.index(job["id"]))
+                      + line.index(job["id"])) if job["id"] in line else None
         running = next((j for j in everyone if j["state"] == workqueue.RUNNING), None)
         if not workqueue.due(job):
             info.waiting_for = f"its start time {job['not_before']}"
