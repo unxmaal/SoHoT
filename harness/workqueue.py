@@ -326,6 +326,14 @@ def current(conn=None) -> dict | None:
     return (gpu or got or [None])[-1]
 
 
+def running_between(t0: float, t1: float, conn=None) -> list[dict]:
+    """Jobs this machine ran at any moment of [t0, t1], oldest first: started by t1, not finished before t0. #2392."""
+    with _store(conn) as c:
+        where, args = _claimed(c)
+        return _select(c, "WHERE started_at IS NOT NULL AND started_at <= ? AND "
+                          f"(finished_at >= ? OR (finished_at IS NULL AND state = ?)) AND {where}", (t1, t0, RUNNING, *args))
+
+
 def durations(title: str, conn=None, anywhere: bool = False) -> list[float]:
     """Seconds each finished, successful job with this title took here, or on any machine. #588, #697."""
     with _store(conn) as c:
