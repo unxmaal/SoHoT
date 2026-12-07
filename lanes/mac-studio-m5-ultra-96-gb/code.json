@@ -83,7 +83,7 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-06T22:46:43Z",
+    "run_at": "2026-12-07T10:30:31Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 110,
@@ -123,7 +123,7 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-06T22:46:43Z",
+    "run_at": "2026-12-07T10:30:31Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 110,
@@ -163,7 +163,7 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-06T22:46:43Z",
+    "run_at": "2026-12-07T10:30:31Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 110,
@@ -203,7 +203,7 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-06T22:46:43Z",
+    "run_at": "2026-12-07T10:30:31Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 110,
@@ -5269,7 +5269,7 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-06T22:46:43Z",
+    "run_at": "2026-12-07T10:30:31Z",
     "served_as": "",
     "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF",
     "total": 152,
@@ -25336,7 +25336,7 @@
      "passed": 103,
      "peak_gb": 0.0,
      "reference": false,
-     "run_at": "2026-12-06T22:46:43Z",
+     "run_at": "2026-12-07T10:30:31Z",
      "served_as": "",
      "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF",
      "total": 152,
@@ -25360,7 +25360,7 @@
      "passed": 73,
      "peak_gb": 0.0,
      "reference": false,
-     "run_at": "2026-12-06T22:46:43Z",
+     "run_at": "2026-12-07T10:30:31Z",
      "served_as": "",
      "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
      "total": 110,
@@ -25391,7 +25391,7 @@
      "ttft_p95_s": 11.972
     }
    ],
-   "run_at": "2026-12-06T22:46:43Z",
+   "run_at": "2026-12-07T10:30:31Z",
    "runs": 5
   },
   {
@@ -28079,7 +28079,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-06T23:03:05Z",
+ "generated_at": "2026-12-07T10:35:09Z",
  "knobs": [],
  "lane": {
   "cases": 2851,
@@ -28098,7 +28098,7 @@
   "adopted_at": "2026-10-06T01:35:47Z",
   "adopted_how": "measured",
   "incumbent": "",
-  "measured_at": "2026-12-06T22:46:43Z",
+  "measured_at": "2026-12-07T10:30:31Z",
   "median_s": 51.846,
   "metrics": {
    "co_tenant": 1.0,
