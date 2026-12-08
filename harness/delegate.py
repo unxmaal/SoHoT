@@ -332,12 +332,6 @@ def _gate(where: serving.Route) -> bool | None:
     return resident
 
 
-def _pressed(where: serving.Route) -> bool:
-    """Whether a batch holds the machine, the model is resident and memory pressure is raised: the case admit() refuses. #2390."""
-    from harness import pressure
-    return bool(held_now()) and bool(loaded(where)) and pressure.sample().level > pressure.NORMAL
-
-
 def _holder(held: str) -> str:
     """The lock's holder with its own queued job, never the queue's current one: that may be this caller. #1349."""
     owner = str(exclusive.machine_holder().get("job") or "").strip()
@@ -345,11 +339,11 @@ def _holder(held: str) -> str:
     return f"{held} under {job}" if job else held
 
 
-def _turn(where: serving.Route, lane: str = "", clock=time.monotonic, sleep=time.sleep, cut: bool = True) -> dict:
+def _turn(where: serving.Route, lane: str = "", clock=time.monotonic, sleep=time.sleep) -> dict:
     """{resident, waited, holder, beside, cut}: go now when nothing is held or the model is resident, beside any case in
     flight (both timings record it); else wait for a running eval to yield between cases. Its case is cut, a harness
     cut it runs again, once the wait reaches CUT_AFTER_S or the case is CUT_FACTOR past its plan; CUT_WAIT_S on, refuse.
-    `cut` False waits for the yield alone, never asking the case to go. #1556, #2352, #2390."""
+    The serving probe's call cuts as a client's does, so it sees what a client gets. #1556, #2352, #2396."""
     from harness import serve_lease
     started = clock()
     held = held_now()
@@ -375,7 +369,7 @@ def _turn(where: serving.Route, lane: str = "", clock=time.monotonic, sleep=time
                     "beside": "", "cut": cut_at is not None}
         case = serve_lease.in_flight(found)
         past = serve_lease.past_plan(found)
-        if cut and cut_at is None and case and (waited >= serve_lease.CUT_AFTER_S or past):
+        if cut_at is None and case and (waited >= serve_lease.CUT_AFTER_S or past):
             cuts.cut("serve_lease_cut_factor" if past else "serve_lease_cut_after",
                      f"a case cut to serve a delegation behind {held}", kept=0, dropped=1)
             serve_lease.ask_cut(found, f"a {lane} delegation waited {waited:.0f}s"
@@ -399,8 +393,8 @@ def _turn(where: serving.Route, lane: str = "", clock=time.monotonic, sleep=time
 def _serving(where: serving.Route, lane: str, max_tokens: int, timeout: float | None, serves: bool,
              probes: bool = False):
     """{timeout, waited, beside, ...}: work for a caller holds the serving lease from its wait through its grace;
-    a program's call gates as before, but the serving probe's, with the model resident under raised pressure, waits
-    for the eval to yield as a client does, never cutting its case. #2390. Its call_id, set by the caller, joins the serve_waits row to the delegation. #1556."""
+    a program's call gates as before, but the serving probe's, with a batch holding the machine, waits and cuts the
+    case as a client's does, so it reports what a client gets. #2396. Its call_id, set by the caller, joins the serve_waits row to the delegation. #1556."""
     from harness import serve_lease
     try:
         base, _ = upstream(where)
@@ -418,12 +412,12 @@ def _serving(where: serving.Route, lane: str, max_tokens: int, timeout: float | 
         return
     # A server on another host is not this machine's to preempt; the interactive server's models are never evicted.
     elsewhere = (base and not serving.loopback(base)) or interactive.upstream(where) or interactive.hosted(where)
-    if elsewhere or not (serves or (probes and _pressed(where))):
+    if elsewhere or not (serves or (probes and held_now())):
         yield {"timeout": _allowance(where, max_tokens, timeout), "waited": 0.0, "beside": ""}
         return
     lease = serve_lease.Lease(lane, f"a {lane} delegation")
     try:
-        turn = _turn(where, lane, cut=serves)
+        turn = _turn(where, lane)
     except Refused:
         lease.drop()
         raise
