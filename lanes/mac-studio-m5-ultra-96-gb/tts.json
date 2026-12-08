@@ -1698,7 +1698,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-08T13:35:37Z",
+ "generated_at": "2026-12-08T17:33:40Z",
  "knobs": [],
  "lane": {
   "cases": 1310,
@@ -1728,7 +1728,7 @@
   "pass_rate": 0.866,
   "serves": "mlx-community/Kokoro-82M-bf16",
   "serves_model": "mlx-community/Kokoro-82M-bf16; family yl4579/StyleTTS2-LJSpeech, 82M params, bf16, by mlx-community",
-  "stale": false
+  "stale": true
  },
  "since": 0
 }
