@@ -31,6 +31,8 @@ CUT_AFTER_S = 10.0
 CUT_FACTOR = 2.0
 #: Seconds a delegation waits for a case it asked to cut to end, past which it refuses. #1556.
 CUT_WAIT_S = 30.0
+#: Seconds past a case's planned end that a delegation allows for, waiting for a case that ignored a cut. #2407.
+PLAN_SLACK_S = 15.0
 #: The warm p95 a decide or extract delegation should answer in, wait included; the report flags a lane past it. #1556.
 P95_TARGET_S = 10.0
 #: Lanes held to P95_TARGET_S.
@@ -267,6 +269,20 @@ def past_plan(found: list[dict], now: float | None = None) -> bool:
         if r.get("state") == CASE and plan and now - float(r.get("case_started") or now) > CUT_FACTOR * float(plan):
             return True
     return False
+
+
+def plan_left(found: list[dict], now: float | None = None) -> float | None:
+    """Seconds until the last case in flight reaches its planned end, negative past it; None when a case has no plan."""
+    now = time.time() if now is None else now
+    ends = []
+    for r in found:
+        if r.get("state") != CASE:
+            continue
+        try:
+            ends.append(float(r["case_started"]) + float(r["planned_s"]) - now)
+        except (KeyError, TypeError, ValueError):
+            return None
+    return max(ends) if ends else None
 
 
 def mark_beside(found: list[dict], lane: str) -> int:
