@@ -117,6 +117,15 @@ def deprecation(spec: str, config=None) -> str:
             f"use {new}")
 
 
+def current(spec: str, config=None) -> str:
+    """`spec` with a deprecated nickname as its base spelled by the real id, a method's prefix kept. #2401."""
+    from harness import methods
+    spec = spec or ""
+    base = methods.base_of(spec) or spec
+    new = deprecated(config).get(base) if base and spec.endswith(base) else ""
+    return spec[:len(spec) - len(base)] + new if new else spec
+
+
 def warn(spec: str, config=None) -> None:
     """Print deprecation() to stderr when there is one."""
     import sys
