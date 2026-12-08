@@ -25,6 +25,8 @@ CHECKPOINT = run_state.CHECKPOINT
 PROGRESS = run_state.PROGRESS
 #: Touch this file in a run's directory, or send the run SIGUSR1, and it pauses after the case in flight.
 PAUSE_FILE = run_state.PAUSE_FILE
+#: The run's count of cuts per case across its jobs, so CUT_TRIES holds over a resume. #2394.
+CUTS_FILE = "serving_cuts.json"
 #: How a run that paused at its stop time says so. #1618.
 AT_STOP_TIME = "paused at its stop time"
 #: How a run that paused after its look's cases says so. #2167.
@@ -180,11 +182,27 @@ class Watch:
         print(f"  cut {case} of {key} to serve ({why}); it runs again after the yield", flush=True)
         self._changed()
         from harness import cuts, serve_lease
-        n = sum(1 for c in self.cuts if c["candidate"] == key and c["case"] == case)
+        n = self._cut_count(key, case)
         if n >= serve_lease.CUT_TRIES:
             what = f"{case} of {key} was cut {n} times to serve delegations"
             cuts.cut("serving_cut_tries", what, dropped=self.left_cases())
             self._serving_pause(what)
+
+    def _cut_count(self, key: str, case: str) -> int:
+        """This case's cuts over every job of the run, this one's included; the file keeps them for the next job. #2394."""
+        if self.outdir is None:
+            return sum(1 for c in self.cuts if c["candidate"] == key and c["case"] == case)
+        path, at = Path(self.outdir) / CUTS_FILE, f"{key}|{case}"
+        try:
+            seen = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            seen = {}
+        seen[at] = int(seen.get(at) or 0) + 1
+        tmp = path.with_suffix(".tmp")
+        with contextlib.suppress(OSError):
+            tmp.write_text(json.dumps(seen, sort_keys=True), encoding="utf-8")
+            atomic_file.replace(tmp, path)
+        return seen[at]
 
     def _serving_pause(self, what: str) -> None:
         """Pause the run for serving it cannot outwait: its queue job waits again behind the serving gate. #1765."""
@@ -347,6 +365,7 @@ class Checkpoint:
             atomic_file.replace(tmp, self.path)
         elif not keep:
             self.path.write_text(json.dumps({"identity": identity}) + "\n", encoding="utf-8")
+            self.path.with_name(CUTS_FILE).unlink(missing_ok=True)
         else:
             self._cut_torn()
 

@@ -460,6 +460,8 @@ def _next(a, me: Step, cycle: str, sweep, seen: list, rc: int) -> int:
     if worn:
         from harness import cuts
         cuts.cut("measure_tries", f"{worn} failed again; the sweep does not queue its measure step for it again", kept=0, dropped=1)
+        print(f"sweep {cycle}: {worn} {MEASURE_TRIES} times; its measure step is not queued again, "
+              f"and its pause waits behind other candidates", flush=True)
     again = me.name == "measure" and (sweep.halted or sweep.more) and not worn
     after = me if again else (None if me is STEPS[-1] else STEPS[STEPS.index(me) + 1])
     if after is None:

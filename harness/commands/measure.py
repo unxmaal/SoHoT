@@ -231,10 +231,14 @@ def takes(row: dict, want: str = "") -> bool:
 def resume_first(store, fresh: list[dict], want: str = "") -> list[dict]:
     """Paused measurements before anything new, each once. #813, #2105."""
     from harness import paused
-    every = [{"name": p["proposal"] or p["challenger"], "lane": p["lane"]} for p in paused.waiting(store)]
+    every = [{"name": p["proposal"] or p["challenger"], "lane": p["lane"], "stalled": str(p["why"] or "").endswith(paused.NO_PROGRESS)}
+             for p in paused.waiting(store)]
     held = [r for i, r in enumerate(every) if takes(r, want) and r not in every[:i] and not lane_gate.hold_back(store, r["name"], r["lane"])]
     names = {r["name"] for r in held}
-    return held + [r for r in fresh if r.get("name") not in names]
+    # A pause that finished no case last time waits behind the fresh candidates, so it cannot hold the run's turn. #2394.
+    first = [{k: v for k, v in r.items() if k != "stalled"} for r in held if not r["stalled"]]
+    last = [{k: v for k, v in r.items() if k != "stalled"} for r in held if r["stalled"]]
+    return first + [r for r in fresh if r.get("name") not in names] + last
 
 
 def headroom_gb() -> float:
@@ -1044,8 +1048,12 @@ def _paused(name: str, lane: str, inc_spec: str, spec: str, split, plan, out, he
     per = plan.budget_s or 0.0
     rest = None if not plan.projected_s or not per else max(
         1, math.ceil(plan.projected_s * (1 - done / max(total, 1)) / per))
+    still = bool(held) and not interim and done <= int(held.get("done") or 0)
     why = (f"paused at {done}/{total} case(s); {look.text}"
-           f"{f'; about {rest} more sweep(s) at {power._hm(per)} each' if rest else ''}{f'; {note}' if note else ''}")
+           f"{f'; about {rest} more sweep(s) at {power._hm(per)} each' if rest else ''}{f'; {note}' if note else ''}"
+           f"{f'; {paused.NO_PROGRESS}' if still else ''}")
+    if still and sweep is not None:
+        sweep.stalled = name
     store = ms.connect()
     try:
         paused.save(store, lane=lane, inc_spec=inc_spec, spec=spec, proposal=name, out=str(out),

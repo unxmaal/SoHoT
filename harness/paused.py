@@ -12,6 +12,8 @@ STATES = (PAUSED, STALE, DONE, DEFECT)
 #: Each legal move of a paused_runs row, (leaves, enters); None is no row yet. Nothing leaves stale, done or defect. #1730.
 MOVES = frozenset({(None, PAUSED), (PAUSED, PAUSED), (PAUSED, STALE), (PAUSED, DONE), (PAUSED, DEFECT)})
 #: Columns a move may set beside state; `sweeps` is added to, the rest replaced.
+#: Ends the why of a pause whose job finished no case the last one had not: the next sweep takes others first. #2394.
+NO_PROGRESS = "no progress since its last job"
 _COLS = ("done", "total", "looks", "run_id", "why", "paused_at", "sweeps")
 
 #: What a runs/*-adopt-<lane> directory is to a pairing's pause: these, or the run_state name of one not RESUMABLE. #1730.

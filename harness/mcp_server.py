@@ -410,7 +410,9 @@ def _agent_route() -> tuple[str, Any]:
 
 
 def _agent_serving(where, max_tokens: int):
-    return delegate._serving(where, "agent", max_tokens, None, True)
+    """The agent call's turn: a client's cuts an eval case, the serving probe's (smoke) waits for it to yield. #2394."""
+    kind = delegate.marked()
+    return delegate._serving(where, "agent", max_tokens, None, kind == purpose.WORK, kind == purpose.SMOKE)
 
 
 def _agent_chat(messages: list, where, tools: list, timeout: float):
