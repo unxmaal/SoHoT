@@ -24,6 +24,9 @@ def test_an_agent_call_cuts_a_case_only_for_a_client_not_for_the_serving_probe(m
     assert seen == [(None, serves, probes)]
 
 
+COPY = "a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates"
+
+
 def _eye(out, case="lc3457"):
     eye = watch.Watch(outdir=out, left={"k": 5})
     eye.cuts.clear()
@@ -44,6 +47,31 @@ def test_cuts_of_other_cases_and_of_another_run_do_not_add_up(tmp_path):
     for i in range(serve_lease.CUT_TRIES):
         (tmp_path / f"run{i}").mkdir()
         _eye(tmp_path / f"run{i}").cut("k", "c", "x")
+
+
+@pytest.mark.gauntlet(COPY, site="evals/watch.py:Watch._cut_count")
+@pytest.mark.gauntlet(COPY, site="evals/watch.py:Watch.finished")
+def test_the_cuts_of_a_case_that_finished_no_longer_count_toward_the_knob(tmp_path):
+    for _ in range(serve_lease.CUT_TRIES - 1):
+        _eye(tmp_path).cut("k", "c", "x")
+    _eye(tmp_path).finished("k", "c")
+    for _ in range(serve_lease.CUT_TRIES - 1):
+        _eye(tmp_path).cut("k", "c", "x")
+    with pytest.raises(watch.Deferred):
+        _eye(tmp_path).cut("k", "c", "x")
+
+
+@pytest.mark.gauntlet(COPY, site="evals/watch.py:Watch._cut_count")
+def test_a_case_that_finishes_under_attempt_clears_its_count(tmp_path):
+    import types
+
+    from evals import run as R
+    eye = watch.Watch(outdir=tmp_path, yielder=serve_lease.Yielder(""), left={"k": 5})
+    for _ in range(serve_lease.CUT_TRIES - 1):
+        eye.cut("k", "c", "x")
+    assert R._attempt(eye, "k", "c", lambda: types.SimpleNamespace(metrics={}, warnings=[])) is not None
+    for _ in range(serve_lease.CUT_TRIES - 1):
+        eye.cut("k", "c", "x")
 
 
 def test_a_fresh_run_in_the_directory_forgets_the_cuts_of_the_last(tmp_path):
@@ -68,6 +96,25 @@ def test_a_job_that_finished_no_case_marks_its_pause_and_a_progress_job_clears_i
     finally:
         conn.close()
     assert (first.stalled, again.stalled, more.stalled) == ("", CH, "")
+
+
+def test_the_next_sweep_reads_the_stall_from_the_pause_not_from_its_sentence(monkeypatch, world):
+    monkeypatch.setattr(measure_cmd, "_launch", Eval(rows=_rows(10)))
+    _measure(_sweep())
+    _measure(_sweep())
+    fresh = [{"name": "org/fresh", "lane": "code"}]
+    conn = world()
+    try:
+        conn.execute("UPDATE paused_runs SET why = 'paused at 20/40 case(s)'")
+        conn.commit()
+        assert [r["name"] for r in measure_cmd.resume_first(conn, fresh)] == ["org/fresh", CH]
+        _measure(_sweep())
+        conn.execute("UPDATE paused_runs SET why = ?", (f"paused; {paused.NO_PROGRESS}",))
+        conn.execute("UPDATE paused_runs SET looks = REPLACE(looks, 'true', 'false')")
+        conn.commit()
+        assert [r["name"] for r in measure_cmd.resume_first(conn, fresh)] == [CH, "org/fresh"]
+    finally:
+        conn.close()
 
 
 def test_a_stalled_pause_waits_behind_the_fresh_candidates(monkeypatch, world):

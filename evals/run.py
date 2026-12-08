@@ -2257,6 +2257,7 @@ def _attempt(eye, key: str, case_id: str, run_case, *args, **kw):
     if hit:
         eye.cut(key, case_id, said.get("why", ""))
         return None
+    eye.finished(key, case_id)
     beside = yielder.contended()
     if beside:
         row.metrics["co_tenancy"] = len(beside)

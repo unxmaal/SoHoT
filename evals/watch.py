@@ -204,6 +204,21 @@ class Watch:
             atomic_file.replace(tmp, path)
         return seen[at]
 
+    def finished(self, key: str, case: str) -> None:
+        """The case ended with a row: its cuts no longer count toward CUT_TRIES, whatever a resume reads next. #2394."""
+        if self.outdir is None:
+            return
+        path, at = Path(self.outdir) / CUTS_FILE, f"{key}|{case}"
+        try:
+            seen = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            seen = {}
+        if seen.pop(at, None) is not None:
+            tmp = path.with_suffix(".tmp")
+            with contextlib.suppress(OSError):
+                tmp.write_text(json.dumps(seen, sort_keys=True), encoding="utf-8")
+                atomic_file.replace(tmp, path)
+
     def _serving_pause(self, what: str) -> None:
         """Pause the run for serving it cannot outwait: its queue job waits again behind the serving gate. #1765."""
         from harness import serve_lease
