@@ -68,43 +68,6 @@
    "until": "version:mlx-audio>0.5.3"
   },
   {
-   "candidate": "tts:OpenMOSS-Team/MOSS-TTS-v1.5",
-   "decided_at": "2026-12-01T17:01:17Z",
-   "detail": "tts: futility: look 1 at 307/391 holdout cells: 59 gained, 68 lost, conditional power 0.00, alpha 0.0000 of 0.0250 spendable here, no adopt until 84 more case(s) have a cell; under the plan's +0.03 th",
-   "exam": {
-    "about": "",
-    "candidate": "MOSS-TTS-v1.5",
-    "cases": 391,
-    "first_s": 21.989,
-    "median_s": 2.567,
-    "metrics": {
-     "wer": 0.0824
-    },
-    "model": "MOSS-TTS-v1.5",
-    "not_run": "",
-    "pass_rate": 0.866,
-    "passed": 266,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-12-01T17:01:15Z",
-    "served_as": "",
-    "source": "",
-    "total": 307,
-    "ttft_median_s": null,
-    "ttft_p95_s": null
-   },
-   "outcome": "declined",
-   "proposal": "OpenMOSS-Team/MOSS-TTS-v1.5",
-   "reason": "candidate",
-   "receipt_key": "MOSS-TTS-v1.5",
-   "run_id": 1833,
-   "serves": false,
-   "status": "rejected",
-   "tier": "adopt",
-   "until": ""
-  },
-  {
    "candidate": "tts:ScenemaAI/scenema-audio",
    "decided_at": "2026-11-03T02:35:52Z",
    "detail": "needs its own runner: the stock loader could not assemble it: long-clause: tts failed: HTTP 500: {\"detail\":\"Failed to load model 'ScenemaAI/scenema-audio': Could not determine model type for ScenemaAI/scenema-audio\"}; numbers-and-units: tts failed: HTTP 500: {\"detail\":\"Failed to load model 'ScenemaAI/scenema-audio': Could not determine model type for ScenemaAI",
@@ -478,6 +441,43 @@
    "until": "room_gb:>0.2"
   },
   {
+   "candidate": "tts:OpenMOSS-Team/MOSS-TTS-v1.5",
+   "decided_at": "2026-12-08T18:01:10Z",
+   "detail": "not screened: needs 15.8 GB but only 7.5 GB is safely available (25.5 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "exam": {
+    "about": "",
+    "candidate": "MOSS-TTS-v1.5",
+    "cases": 391,
+    "first_s": 21.989,
+    "median_s": 2.567,
+    "metrics": {
+     "wer": 0.0824
+    },
+    "model": "MOSS-TTS-v1.5",
+    "not_run": "",
+    "pass_rate": 0.866,
+    "passed": 266,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-12-01T17:01:15Z",
+    "served_as": "",
+    "source": "",
+    "total": 307,
+    "ttft_median_s": null,
+    "ttft_p95_s": null
+   },
+   "outcome": "queued",
+   "proposal": "OpenMOSS-Team/MOSS-TTS-v1.5",
+   "reason": "memory",
+   "receipt_key": "MOSS-TTS-v1.5",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "screen",
+   "until": "room_gb:>15.8"
+  },
+  {
    "candidate": "tts:nvidia/magpie_tts_multilingual_357m",
    "decided_at": "2026-12-04T23:16:44Z",
    "detail": "unknown: runners wanted: its weights are .gguf, .nemo, and no tts runner here loads that format",
@@ -508,7 +508,7 @@
    "until": "format:.pt"
   }
  ],
- "cursor": 1796736727408461,
+ "cursor": 1796752870755522,
  "events": [
   {
    "at": "2026-09-19T21:17:40Z",
@@ -1424,6 +1424,21 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-08T18:01:10Z",
+   "candidate": "OpenMOSS-Team/MOSS-TTS-v1.5",
+   "chosen": null,
+   "detail": "not screened: needs 15.8 GB but only 7.5 GB is safely available (25.5 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "how": "",
+   "id": 1796752870755522,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -1698,7 +1713,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-08T17:33:40Z",
+ "generated_at": "2026-12-08T19:35:43Z",
  "knobs": [],
  "lane": {
   "cases": 1310,
