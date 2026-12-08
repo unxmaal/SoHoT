@@ -56,13 +56,13 @@ def test_the_tool_is_registered():
 
 def test_base64_bytes_are_read_by_the_adopted_engine_and_the_text_comes_back(lane):
     png = sp.ocr_png()
-    assert mcp_server.ocr(base64.b64encode(png).decode()) == "read %d bytes" % len(png)
+    assert mcp_server.ocr(base64.b64encode(png).decode()).content[0].text == "read %d bytes" % len(png)
     assert lane["model"] == [("ocr", None)] and lane["held"] == []
 
 
 def test_a_data_url_and_a_jpeg_are_accepted(lane):
     jpeg = b"\xff\xd8\xff\xe0" + b"x" * 20
-    assert mcp_server.ocr("data:image/jpeg;base64," + base64.b64encode(jpeg).decode()) == "read 24 bytes"
+    assert mcp_server.ocr("data:image/jpeg;base64," + base64.b64encode(jpeg).decode()).content[0].text == "read 24 bytes"
     assert lane["params"][-1]["input"].endswith(".jpg")
 
 
