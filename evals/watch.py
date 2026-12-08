@@ -156,7 +156,7 @@ class Watch:
     def _requested(self) -> bool:
         return self.asked or (self.outdir is not None and (self.outdir / PAUSE_FILE).exists())
 
-    def before(self, key: str, case: str = "") -> bool:
+    def before(self, key: str, case: str = "", cuttable: bool = True) -> bool:
         """Raise Stop when the run pauses here; whether it yielded to serving first. #813, #1556."""
         served = self._serve()
         if self._requested():
@@ -166,15 +166,15 @@ class Watch:
             raise Stop(f"{AT_STOP_TIME}, {self.left_cases()} case(s) left", STOP_TIME)
         if self.stop_cases is not None and self.laps >= self.stop_cases:
             raise Stop(f"{AT_LOOK}, {self.left_cases()} case(s) left", STOP_LOOK)
-        self.restart(key, case)
+        self.restart(key, case, cuttable)
         return served
 
-    def restart(self, key: str = "", case: str = "") -> None:
+    def restart(self, key: str = "", case: str = "", cuttable: bool = True) -> None:
         """Start the case's clock now, after any warm-up a yield made it need."""
         self.began = clock()
         if self.yielder is not None and key:
             self.yielder.contended()
-            self.yielder.case(key, case, self.planned.get(key))
+            self.yielder.case(key, case, self.planned.get(key), cuttable)
 
     def cut(self, key: str, case: str, why: str) -> None:
         """A case cut to serve a delegation: a harness cut, its row thrown away, the case run again. #1556."""

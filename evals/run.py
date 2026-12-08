@@ -2279,8 +2279,9 @@ def _race_cut(race, key: str) -> None:
 def _run_turn(args, candidate, runner, mine, results, outdir, evicted, ladder, eye, ckpt, progress,
               kept, reload) -> None:
     eye = eye or watch.Watch()
+    cut_ok = getattr(runner, "cuttable", True)
     # A pause due now is taken before a warm-up loads the model for nothing.
-    eye.before(runner.candidate)
+    eye.before(runner.candidate, cuttable=cut_ok)
     runner.screening = bool(args.screen)
     first = "base" not in kept
     if first:
@@ -2311,10 +2312,10 @@ def _run_turn(args, candidate, runner, mine, results, outdir, evicted, ladder, e
         for case in mine:
             tries = 0
             while True:
-                eye.before(runner.candidate, case.id)
+                eye.before(runner.candidate, case.id, cut_ok)
                 if _rewarm(runner, kept, eye):
                     cold = kept["cold"]
-                    eye.restart(runner.candidate, case.id)
+                    eye.restart(runner.candidate, case.id, cut_ok)
                 if not tries:
                     stop = _case_stop(kept.get("stop"), case, outdir)
                 tries += 1

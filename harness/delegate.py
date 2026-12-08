@@ -369,7 +369,7 @@ def _turn(where: serving.Route, lane: str = "", clock=time.monotonic, sleep=time
                     "beside": "", "cut": cut_at is not None}
         case = serve_lease.in_flight(found)
         past = serve_lease.past_plan(found)
-        if cut_at is None and case and (waited >= serve_lease.CUT_AFTER_S or past):
+        if cut_at is None and case and serve_lease.cuttable(found) and (waited >= serve_lease.CUT_AFTER_S or past):
             cuts.cut("serve_lease_cut_factor" if past else "serve_lease_cut_after",
                      f"a case cut to serve a delegation behind {held}", kept=0, dropped=1)
             serve_lease.ask_cut(found, f"a {lane} delegation waited {waited:.0f}s"
