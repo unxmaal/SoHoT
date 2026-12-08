@@ -351,33 +351,33 @@
   },
   {
    "candidate": "akhilaaa3/Jev-Omni",
-   "decided_at": "2026-12-06T16:27:15Z",
-   "detail": "prefilter: refetch: akhilaaa3/Jev-Omni was downloaded 6.4 h ago (22.3 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
+   "decided_at": "2026-12-07T11:37:50Z",
+   "detail": "not screened: needs 23.1 GB but only -10.5 GB is safely available (7.5 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "limit",
+   "reason": "memory",
    "receipt_key": "akhilaaa3/Jev-Omni",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "fetch",
-   "until": ""
+   "tier": "screen",
+   "until": "room_gb:>23.1"
   },
   {
    "candidate": "akhilaaa3/Jev-Omni,temperature=0",
-   "decided_at": "2026-12-06T16:27:15Z",
-   "detail": "prefilter: refetch: akhilaaa3/Jev-Omni was downloaded 6.4 h ago (22.3 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
+   "decided_at": "2026-12-07T11:37:50Z",
+   "detail": "not screened: needs 23.1 GB but only -10.5 GB is safely available (7.5 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "limit",
+   "reason": "memory",
    "receipt_key": "akhilaaa3/Jev-Omni",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "fetch",
-   "until": ""
+   "tier": "screen",
+   "until": "room_gb:>23.1"
   },
   {
    "candidate": "apus-ailab/APUS-OpenJev-v1-4B-GGUF",
@@ -451,8 +451,8 @@
   },
   {
    "candidate": "decider:StrandsAgents/strands-decider-2B-hobson-v21",
-   "decided_at": "2026-12-03T23:20:07Z",
-   "detail": "retest 3/3: broken at screen",
+   "decided_at": "2026-12-07T11:38:11Z",
+   "detail": "not screened: needs 5.8 GB but only 5.6 GB is safely available (23.5 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
    "exam": {
     "about": "2B params",
     "candidate": "decider/strands-decider-2B-hobson-v21",
@@ -481,13 +481,13 @@
    },
    "outcome": "queued",
    "proposal": "StrandsAgents/strands-decider-2B-hobson-v21",
-   "reason": "reopened",
+   "reason": "memory",
    "receipt_key": "decider/strands-decider-2B-hobson-v21",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "inspect",
-   "until": ""
+   "tier": "screen",
+   "until": "room_gb:>5.8"
   },
   {
    "candidate": "eval-imajev-4b",
@@ -848,7 +848,7 @@
    "until": ""
   }
  ],
- "cursor": 1796551455057460,
+ "cursor": 1796643491026245,
  "events": [
   {
    "at": "2026-09-22T13:14:31Z",
@@ -2064,6 +2064,36 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-07T11:37:50Z",
+   "candidate": "akhilaaa3/Jev-Omni",
+   "chosen": null,
+   "detail": "not screened: needs 23.1 GB but only -10.5 GB is safely available (7.5 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "how": "",
+   "id": 1796643470338401,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
+  },
+  {
+   "at": "2026-12-07T11:38:11Z",
+   "candidate": "StrandsAgents/strands-decider-2B-hobson-v21",
+   "chosen": null,
+   "detail": "not screened: needs 5.8 GB but only 5.6 GB is safely available (23.5 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "how": "",
+   "id": 1796643491026245,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -2866,7 +2896,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-12-06T23:03:08Z",
+ "generated_at": "2026-12-08T03:49:03Z",
  "knobs": [],
  "lane": {
   "cases": 721,
