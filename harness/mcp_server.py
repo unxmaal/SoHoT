@@ -117,9 +117,14 @@ def run_lh(argv: list[str], timeout: float = DEFAULT_TIMEOUT) -> str:
                         f"or a long reasoning reply can take longer") from exc
     if r.returncode != 0:
         # ToolError, or the SDK hides the message from the caller. #477.
-        raise ToolError(
-            (r.stderr or r.stdout).strip()[:600] or f"{_verb(argv)} exited {r.returncode}")
+        raise ToolError(_failure(r, _verb(argv)))
     return r.stdout.strip()
+
+
+def _failure(r, verb: str) -> str:
+    """What a failed `lh` said: the tail of stderr past its warning lines, else stdout, else its exit code. #2401."""
+    said = [ln for ln in (r.stderr or "").strip().splitlines() if ln.strip() and not ln.startswith("warning:")]
+    return "\n".join(said).strip()[-600:] or (r.stdout or "").strip()[:600] or f"{verb} exited {r.returncode}"
 
 
 def _child_env() -> dict:
