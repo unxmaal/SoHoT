@@ -54,13 +54,24 @@ def busy_text(conn=None) -> str:
     return "\n".join(a if isinstance(a, str) else json.dumps(a) for a in argvs)
 
 
-def pick(models: list[dict], busy: str = "") -> str:
-    """The smallest loaded router model no running job names; "" when there is none."""
+def served_by(gateway: str, headers=None) -> set[str] | None:
+    """The model ids the gateway lists for this key; None when it cannot say, so nothing is filtered. #2399."""
+    try:
+        r = httpx.get(gateway.rstrip("/") + "/v1/models", headers=headers or {}, timeout=_timeout())
+        r.raise_for_status()
+        return {str(m["id"]) for m in (r.json().get("data") or []) if m.get("id")}
+    except (httpx.HTTPError, ValueError, AttributeError, KeyError, TypeError):
+        return None
+
+
+def pick(models: list[dict], busy: str = "", served: set[str] | None = None) -> str:
+    """The smallest loaded router model no running job names and the gateway serves (any, when `served` is None); "" when there is none."""
     loaded = []
     for m in models:
         status = m.get("status")
         value = status.get("value") if isinstance(status, dict) else status
-        if m.get("id") and str(value) == "loaded" and str(m["id"]) not in busy:
+        if m.get("id") and str(value) == "loaded" and str(m["id"]) not in busy \
+                and (served is None or str(m["id"]) in served):
             loaded.append((_size(m), str(m["id"])))
     return min(loaded)[1] if loaded else ""
 
@@ -147,11 +158,12 @@ def main(argv=None) -> int:
     except (httpx.HTTPError, ValueError) as exc:
         print(f"SKIP  slot probe: the router at {base} did not answer ({exc})")
         return 0
-    model = a.model or pick(models, busy_text())
+    headers = gateway_key.headers()
+    model = a.model or pick(models, busy_text(), served_by(a.gateway, headers))
     if not model:
-        print("SKIP  slot probe: no loaded router model that no running job uses")
+        print("SKIP  slot probe: no loaded router model that no running job uses and the gateway serves")
         return 0
-    ok, line = probe(a.gateway, base, model, headers=gateway_key.headers())
+    ok, line = probe(a.gateway, base, model, headers=headers)
     print(f"{'PASS' if ok else 'FAIL'}  {line}")
     return 0 if ok else 1
 

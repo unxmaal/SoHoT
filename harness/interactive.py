@@ -564,8 +564,10 @@ def health(plan: dict | None = None, get=None) -> dict:
         return {"planned": False}
     base = serving.bare(str(plan.get("url") or url()))
     got = router.statuses(_ask(base, get), base=base)
+    out = [s for s in stems if (got or {}).get(s) not in router.RESIDENT]
+    gone = [s for s in out if released(s)]
     return {"planned": True, "url": base, "up": got is not None, "pinned": stems,
-            "missing": [s for s in stems if (got or {}).get(s) not in router.RESIDENT]}
+            "missing": [s for s in out if s not in gone], "released": gone}
 
 
 
