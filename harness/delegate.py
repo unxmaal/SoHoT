@@ -342,7 +342,8 @@ def _holder(held: str) -> str:
 def _turn(where: serving.Route, lane: str = "", clock=time.monotonic, sleep=time.sleep) -> dict:
     """{resident, waited, holder, beside, cut}: go now when nothing is held or the model is resident, beside any case in
     flight (both timings record it); else wait for a running eval to yield between cases. Its case is cut, a harness
-    cut it runs again, once the wait reaches CUT_AFTER_S or the case is CUT_FACTOR past its plan; CUT_WAIT_S on, refuse.
+    cut it runs again, once the wait reaches CUT_AFTER_S or the case is CUT_FACTOR past its plan; CUT_WAIT_S on, refuse,
+    unless the case ignored the cut and its planned end falls inside WAIT_S, when the wait runs to the boundary. #2407.
     The serving probe's call cuts as a client's does, so it sees what a client gets. #1556, #2352, #2396."""
     from harness import serve_lease
     started = clock()
@@ -360,6 +361,7 @@ def _turn(where: serving.Route, lane: str = "", clock=time.monotonic, sleep=time
         beside = serve_lease.in_flight(found) if serve_lease.mark_beside(found, lane) else ""
         return {"resident": resident, "waited": 0.0, "holder": holder, "beside": beside, "cut": False}
     cut_at = None
+    holds = False
     while True:
         found = serve_lease.yielders()
         waited = clock() - started
@@ -376,12 +378,21 @@ def _turn(where: serving.Route, lane: str = "", clock=time.monotonic, sleep=time
                                 + (", the case past its plan" if past else ""))
             cut_at = waited
         limit = serve_lease.WAIT_S if cut_at is None else cut_at + serve_lease.CUT_WAIT_S
+        if cut_at is not None and not holds and waited >= limit:
+            left = serve_lease.plan_left(found)
+            fits = left is not None and 0 < left and waited + left <= serve_lease.WAIT_S
+            holds = fits and waited + left + serve_lease.PLAN_SLACK_S <= serve_lease.WAIT_S
+            if fits and not holds:
+                cuts.cut("serve_lease_plan_slack", f"a delegation refused behind {held}", kept=0, dropped=1)
+        if holds:
+            limit = serve_lease.WAIT_S
         if waited >= limit:
             cuts.cut("serve_lease_cut_wait" if cut_at is not None else "serve_lease_wait",
                      f"a delegation refused behind {held}", kept=0, dropped=1)
             serve_lease.record_wait(lane, holder, waited, serve_lease.REFUSED, case, cut=cut_at is not None)
             why = (f"{case}; it was asked to cut that case and did not within {serve_lease.CUT_WAIT_S:g}s"
-                   if cut_at is not None else
+                   if cut_at is not None and not holds else
+                   f"{case}; it ignored a cut and did not end in {serve_lease.WAIT_S:g}s" if holds else
                    f"it does not yield to serving and did not finish in {serve_lease.WAIT_S:g}s" if not found else
                    f"it did not reach a case boundary in {serve_lease.WAIT_S:g}s")
             raise Refused(f"this machine is busy with {holder}; {why}, and answering would load the model "
