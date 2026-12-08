@@ -27,6 +27,8 @@ STDERR_TAIL = 40
 
 
 class ProcessRunner(BaseRunner):
+    cuttable = False
+
     def __init__(self, engine: Engine, outdir: str | Path,
                  timeout: float | None = None, adherence: str | None = None):
         self.engine = engine

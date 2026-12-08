@@ -193,8 +193,9 @@ class Yielder:
         self.record.update(at=self.clock(), **fields)
         _write(self.path, self.record)
 
-    def case(self, candidate: str, case: str, planned_s) -> None:
-        self._set(state=CASE, candidate=candidate, case=case, case_started=self.clock(), planned_s=planned_s)
+    def case(self, candidate: str, case: str, planned_s, cuttable: bool = True) -> None:
+        self._set(state=CASE, candidate=candidate, case=case, case_started=self.clock(), planned_s=planned_s,
+                  cuttable=cuttable)
 
     def between(self) -> None:
         self._set(state=BETWEEN)
@@ -251,6 +252,11 @@ def ask_cut(found: list[dict], why: str) -> list[int]:
                                          "candidate": r.get("candidate", "")})
             asked.append(int(r["pid"]))
     return asked
+
+
+def cuttable(found: list[dict]) -> bool:
+    """Whether a case in flight can be cut: a process engine's child (a video render) cannot, so its caller waits."""
+    return any(r.get("state") == CASE and r.get("cuttable", True) for r in found)
 
 
 def past_plan(found: list[dict], now: float | None = None) -> bool:
