@@ -36,6 +36,7 @@ from typing import Any
 
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import CallToolResult, TextContent
 from pydantic import BaseModel
 
 from harness import ask, completion, cuts, delegate, delegations, env, exclusive, local_tools, paths, purpose, workqueue
@@ -239,11 +240,12 @@ def _ocr_engine(spec: str):
     "Read the text out of an image with this machine's adopted ocr model. `image` is the "
     "picture's bytes in base64 (PNG or JPEG), or an absolute path on this machine for a "
     "caller running on it. Returns the text read; the model loads on demand."))
-def ocr(image: str, model: str = "", ctx: Context | None = None) -> str:
+def ocr(image: str, model: str = "", ctx: Context | None = None) -> CallToolResult:
     from harness import delegate
     src = _ocr_image(image, ctx)
     try:
-        engine = _ocr_engine(delegate.lane_model("ocr", model or None))
+        spec = delegate.lane_model("ocr", model or None)
+        engine = _ocr_engine(spec)
         out = _out("ocr", engine.output_suffix)
         argv = engine.argv("Read all the text in this image.", out, {"input": str(src)})
     except ValueError as exc:
@@ -262,7 +264,9 @@ def ocr(image: str, model: str = "", ctx: Context | None = None) -> str:
         raise ToolError((r.stderr or r.stdout).strip()[-600:] or f"{engine.name} exited {r.returncode}")
     if not out.exists():
         raise ToolError(f"{engine.name} exited 0 but wrote nothing to {out}")
-    return out.read_text(encoding="utf-8").strip()
+    text = out.read_text(encoding="utf-8").strip()
+    return CallToolResult(content=[TextContent(type="text", text=text)],
+                          structured_content={"result": text, "spec": spec, "engine": engine.name})
 
 
 # ---------------------------------------------------------------------------
@@ -592,11 +596,12 @@ def lane_feed(lane: str, since: int | None = None) -> dict[str, Any]:
 
 
 @SERVER.tool(description=("Record the serving probe's rows (lane, at, seconds, ok, reason), sent from the machine that probes this one. "
-                          "They go to a file `soh serving` reads, never the store."))
+                          "A content failure also carries answer, served and planted. They go to a file `soh serving` reads, never the store."))
 def serving_rows(rows: list[dict]) -> int:
     from harness import serving_probe
     keep = [{"lane": r["lane"], "at": float(r["at"]), "seconds": float(r["seconds"]), "ok": bool(r["ok"]),
-             "reason": str(r.get("reason", ""))[:serving_probe.REASON_CHARS]}
+             "reason": str(r.get("reason", ""))[:serving_probe.REASON_CHARS],
+             **{k: str(r[k])[:n] for k, n in serving_probe.EVIDENCE_CHARS.items() if r.get(k)}}
             for r in rows if isinstance(r, dict) and r.get("lane") in serving_probe.LANES and {"at", "seconds", "ok"} <= set(r)]
     serving_probe.append(serving_probe.shipped_path(), keep)
     return len(keep)

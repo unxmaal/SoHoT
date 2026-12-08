@@ -39,6 +39,8 @@ OUTAGE_S = 3600.0
 SHIP_BATCH = 500
 SHIP_TOOL = "serving_rows"
 REASON_CHARS = 300
+#: What a content failure's row keeps beside its reason, each capped: the answer, who served it, the word planted. #2404.
+EVIDENCE_CHARS = {"answer": 500, "served": 200, "planted": 100}
 PING_S = 5.0
 BLOCKED = ("blocked by macOS Local Network privacy (errno %d, host answers ping): run the probe as a LaunchDaemon (sudo scripts/serving-probe-install.sh), "
            "or as admin set AllowedEthernetLocalNetworkAddresses and AllowedWiFiLocalNetworkAddresses defaults and restart (Apple TN3179)")
@@ -62,7 +64,9 @@ REPO_STEP_S = 30.0
 
 
 class Failed(Exception):
-    pass
+    def __init__(self, *args, evidence: dict | None = None):
+        super().__init__(*args)
+        self.evidence = evidence or {}
 
 
 class Client:
@@ -217,6 +221,18 @@ def check_png(data: bytes) -> None:
         raise Failed("wrong type: PNG of no size")
 
 
+def served_by(got: dict) -> str:
+    """Who answered, as the tool's structured result names it ("" when it names none). #2404."""
+    shown = got.get("structuredContent") or {}
+    return " ".join("%s=%s" % (k, shown[k]) for k in ("spec", "model", "engine", "route") if shown.get(k))
+
+
+def evidence(answer: str, served: str = "", planted: str = "") -> dict:
+    """The capped fields a content failure's row carries; a field with nothing to say is left out. #2404."""
+    got = {"answer": answer, "served": served, "planted": planted}
+    return {k: got[k][:n] for k, n in EVIDENCE_CHARS.items() if got[k]}
+
+
 def check_ocr(text: str) -> None:
     if OCR_WORD not in "".join(ch for ch in text.upper() if ch.isalnum()):
         raise Failed("wrong type: the answer lacks the planted word %s" % OCR_WORD)
@@ -264,34 +280,47 @@ def _image(c: Client, deadline: float) -> None:
 
 
 def _text_lane(lane: str, c: Client, deadline: float) -> None:
+    served, planted = "", ""
     if lane == "pii":
-        return check_pii(c.call("pii", {"text": PII_TEXT}, deadline - time.monotonic()))
+        got = c.call("pii", {"text": PII_TEXT}, deadline - time.monotonic())
+        try:
+            return check_pii(got)
+        except Failed as exc:
+            exc.evidence = evidence(json.dumps((got.get("structuredContent") or {}).get("spans")), served_by(got), " | ".join(PII_PLANTED))
+            raise
     if lane == "extract":
         got = c.call("local_complete", {"prompt": EXTRACT_PROMPT, "lane": "extract", "max_tokens": 100}, deadline - time.monotonic())
         text = (got.get("structuredContent") or {}).get("text") or _text(got)
     elif lane == "agent":
         got = c.call("agent_run", {"task": AGENT_PROMPT, "files": AGENT_FILES}, deadline - time.monotonic())
         run = got.get("structuredContent") or json.loads(_text(got))
+        text, planted = str(run.get("answer") or ""), AGENT_ANSWER
         if not any(t.get("tool") == "read_file" for t in run.get("transcript") or [] if isinstance(t, dict)):
-            raise Failed("wrong type: the answer came without a read_file call")
-        text = str(run.get("answer") or "")
+            raise Failed("wrong type: the answer came without a read_file call", evidence=evidence(text, served_by(got), planted))
     elif lane == "ocr":
-        text = _text(c.call("ocr", {"image": base64.b64encode(ocr_png()).decode()}, deadline - time.monotonic()))
+        got = c.call("ocr", {"image": base64.b64encode(ocr_png()).decode()}, deadline - time.monotonic())
+        text, planted = _text(got), OCR_WORD
     elif lane == "repo":
         got = c.call("local_complete", {"prompt": REPO_TASK, "lane": "repo", "max_tokens": 6000}, deadline - time.monotonic())
         text = (got.get("structuredContent") or {}).get("text") or _text(got)
     else:
         prompt = {"svg": "A red circle on a white square.", "web": "A page with the heading Hello.",
                   "code": "A Python function add(a, b) that returns their sum."}[lane]
-        text = _text(c.call(lane, {"prompt": prompt}, deadline - time.monotonic()))
-    if not text.strip():
-        raise Failed("empty answer")
-    {"svg": check_svg, "web": check_web, "code": check_code, "agent": check_agent, "extract": check_extract, "ocr": check_ocr, "repo": check_repo}[lane](text)
+        got = c.call(lane, {"prompt": prompt}, deadline - time.monotonic())
+        text = _text(got)
+    served = served_by(got)
+    try:
+        if not text.strip():
+            raise Failed("empty answer")
+        {"svg": check_svg, "web": check_web, "code": check_code, "agent": check_agent, "extract": check_extract, "ocr": check_ocr, "repo": check_repo}[lane](text)
+    except Failed as exc:
+        exc.evidence = exc.evidence or evidence(text, served, planted)
+        raise
 
 
 def probe_lane(lane: str, c: Client, tools: list) -> dict:
     start, t0 = time.time(), time.monotonic()
-    reason = ""
+    reason, shown = "", {}
     try:
         if lane not in TOOL or TOOL[lane] not in tools or (lane == "image" and "job_result" not in tools):
             raise Failed("no route")
@@ -300,8 +329,8 @@ def probe_lane(lane: str, c: Client, tools: list) -> dict:
     except (TimeoutError, OSError) as exc:
         reason = why(exc, c.url)
     except (Failed, ValueError, SyntaxError, ET.ParseError, KeyError, TypeError) as exc:
-        reason = str(exc) or type(exc).__name__
-    return {"lane": lane, "at": start, "seconds": round(time.monotonic() - t0, 2), "ok": not reason, "reason": reason[:REASON_CHARS]}
+        reason, shown = str(exc) or type(exc).__name__, getattr(exc, "evidence", {})
+    return {"lane": lane, "at": start, "seconds": round(time.monotonic() - t0, 2), "ok": not reason, "reason": reason[:REASON_CHARS], **shown}
 
 
 def image_due(state: Path | None, now: float) -> bool:
@@ -409,9 +438,15 @@ def lines(rep: dict, now: float) -> list:
     for lane, v in rep.items():
         share = "  ".join("%s %s" % (n, "-" if not t else "%.0f%% of %d" % (100.0 * p / t, t)) for n, (p, t) in v["windows"].items())
         last = v["last_failure"]
-        why = "" if not last else "  last failure %s ago: %s%s" % (_ago(now - last["at"]), last["reason"], _during(last))
+        why = "" if not last else "  last failure %s ago: %s%s%s" % (_ago(now - last["at"]), last["reason"], _quoted(last), _during(last))
         out.append("%-8s %s%s%s" % (lane, share, why, "  FAILING OVER AN HOUR" if v["outage"] else ""))
     return out
+
+
+def _quoted(last: dict) -> str:
+    """What a content failure recorded: the answer in quotes, who served it, the word planted. #2404."""
+    bits = ([" answer %r" % last["answer"]] if "answer" in last else []) + [" %s %s" % (k, last[k]) for k in ("served", "planted") if k in last]
+    return ";".join([""] + bits) if bits else ""
 
 
 def _during(last: dict) -> str:
