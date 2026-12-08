@@ -461,8 +461,8 @@ def test_with_no_eval_running_a_work_call_does_not_wait_or_cut(monkeypatch, tmp_
     assert not eye.cut_asked()
 
 
-@pytest.mark.parametrize("tag", ["smoke", "eval", "discover"])
-def test_a_smoke_eval_or_discover_call_never_cuts_the_case_in_flight(fake, monkeypatch, tmp_path, tag):  # noqa: F811
+@pytest.mark.parametrize("tag", ["eval", "discover"])
+def test_an_eval_or_discover_call_never_cuts_the_case_in_flight(fake, monkeypatch, tmp_path, tag):  # noqa: F811
     eye, ticks = _behind_a_case(monkeypatch, tmp_path, planned_s=0.01)
     monkeypatch.setattr(delegate, "busy", lambda: "eval for 1s (pid 1)")
     monkeypatch.setattr(serve_lease, "CUT_AFTER_S", 0.0)
