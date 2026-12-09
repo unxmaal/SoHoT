@@ -36,7 +36,7 @@ NEEDS_YOU_OUTAGE = {"deploy-failing": "deploys", "deploy-blocked": "deploys", "d
                     "gate-stranded": "deploys", "gateway-degraded": "gateway", "lane-cannot-generate": "gateway",
                     "service-service_gateway": "gateway", "service-service_mlx": "gateway", "store-down": "store",
                     "monit-down": "monitoring", "discovery-stalled": "discovery",
-                    "discovery-failed": "discovery", "serving-failing": "serving", "discovery-off": "discovery",
+                    "discovery-failed": "discovery", "serving-failing": "serving", "capacity-starved": "discovery", "discovery-off": "discovery",
                     "discovery-screens-nothing": "discovery", "egress-stopped": "fetching",
                     "canary-failing": "verdicts unchecked"}
 #: Alert kinds that only warn: the page and the digest carry them. `service`, `needs-you` and `recovered` go by name.

@@ -71,6 +71,22 @@ def read_serving(now: float) -> dict:
                      for k, v in rep.items() if v["outage"]]}
 
 
+def read_capacity(now: float) -> dict:
+    """Whether evals have had no leftover from serving's capacity.json for STARVE_ALERT_S; only with capacity_source file. #2415."""
+    from harness import capacity
+    since = capacity.starved_since() if capacity.from_file() else None
+    if since is None or now - since < capacity.STARVE_ALERT_S:
+        return {"rows": []}
+    return {"rows": [{"since": since, "why": capacity.gate(now) or "no leftover"}]}
+
+
+def _capacity(r: dict) -> list[dict]:
+    rows = ((r.get("stops") or {}).get("capacity") or {}).get("rows") or []
+    return [cond("capacity-starved", "Evals have no memory left over by serving", x["why"], since=x["since"], source="capacity",
+                 none="evals read capacity.json from serving; it clears when serving writes it again with leftover")
+            for x in rows]
+
+
 def _serving(r: dict) -> list[dict]:
     rows = ((r.get("stops") or {}).get("serving") or {}).get("rows") or []
     if not rows:
@@ -592,7 +608,7 @@ def _machine(r: dict) -> list[dict]:
 def conditions(r: dict) -> list[dict]:
     """Every condition that stops work in the gathered status `r`, oldest first; each from the source its CLI reads."""
     held = bool(_holds_of(r, "benchmarks"))
-    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _reverify_stalled(r) + _router(r) + _incumbent(r) + _runtimes(r) + _serving(r) + _gateway(r) + _gate(r) + _egress(r) + _canary(r) + _proposals(r) + _monit(r) + _picks(r))
+    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _reverify_stalled(r) + _router(r) + _incumbent(r) + _runtimes(r) + _serving(r) + _capacity(r) + _gateway(r) + _gate(r) + _egress(r) + _canary(r) + _proposals(r) + _monit(r) + _picks(r))
     out += [cond(f"unread-{k}", f"{k.capitalize()} was not read", r[k]["error"], source=k, alert=False,
                  line=f"{k} not read: {r[k]['error']}") for k in ("store", "queue", "deploy", "discovery", "services", "ratio",
                                                                   "timeline") if (r.get(k) or {}).get("error")]

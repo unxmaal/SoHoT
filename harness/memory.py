@@ -643,8 +643,8 @@ def need_gb(repo: str, quantize: int | None = None, spec: str = "",
 
 def pinned_gb() -> float:
     """The working set the interactive server's pinned models hold for good. #1561."""
-    from harness import interactive
-    return interactive.reserved_bytes() / 1024 ** 3
+    from harness import capacity
+    return capacity.pinned_gb()
 
 
 def held_gb() -> float:

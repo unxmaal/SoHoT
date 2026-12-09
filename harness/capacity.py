@@ -1,0 +1,149 @@
+"""Serving writes capacity.json, the leftover memory evals admit against; evals read it behind the capacity_source knob (#2322) (#2415)."""
+from __future__ import annotations
+
+import json
+import os
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+from harness import atomic_file, interactive, memory, paths
+
+NAME = "capacity.json"
+STARVED_NAME = "capacity-starved.json"
+SCHEMA = 1
+IN_PROCESS, FILE = "in_process", "file"
+#: Where evals read the memory serving leaves them: "in_process" (interactive.reserved_bytes) or "file" (capacity.json). #2415.
+CAPACITY_SOURCE = IN_PROCESS
+#: Seconds past which capacity.json counts as missing and leftover is 0. #2415.
+STALE_S = 600.0
+#: Seconds the eval side may have no usable leftover before Needs-you names it. #2415.
+STARVE_ALERT_S = 10800.0
+
+
+@dataclass(frozen=True)
+class Reading:
+    """What the eval side learns from capacity.json: `leftover_bytes` is 0 whenever `usable` is False."""
+    leftover_bytes: int
+    usable: bool
+    why: str
+    age_s: float | None = None
+    release: str = ""
+
+
+def _gib() -> int:
+    return 1024 ** 3
+
+
+def path() -> Path:
+    return interactive.plan_path().with_name(NAME)
+
+
+def _release() -> str:
+    return Path(__file__).resolve().parents[1].name
+
+
+def snapshot(now: float | None = None) -> dict:
+    """What serving holds and leaves over now, from the same facts interactive.reserved_bytes and memory.ceiling_gb read."""
+    from harness import serving_hold
+    now = time.time() if now is None else now
+    lanes = interactive.read().get("lanes") or {}
+    stems = sorted({e["stem"] for e in lanes.values() if e.get("stem")})
+    off = serving_hold.released_at()
+    released = sorted(x for x in stems if x in off or interactive.released(x))
+    held_bytes = interactive.reserved_bytes()
+    ceiling = int(round(memory.ceiling_gb() * _gib()))
+    return {"schema": SCHEMA, "written_at": now, "release": _release(), "pinned": stems,
+            "released": released, "hour_held": sorted(serving_hold.hour_held(now) & set(stems)),
+            "held_bytes": held_bytes, "ceiling_bytes": ceiling, "leftover_bytes": max(ceiling - held_bytes, 0)}
+
+
+def write(now: float | None = None) -> dict:
+    """Write capacity.json beside the interactive plan in one rename; returns the record."""
+    record = snapshot(now)
+    target = path()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_name(f".{NAME}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(record, sort_keys=True), encoding="utf-8")
+    atomic_file.replace(tmp, target)
+    return record
+
+
+def read(now: float | None = None) -> Reading:
+    """The leftover the file says; missing, unreadable, malformed or older than STALE_S is 0 and says why."""
+    now = time.time() if now is None else now
+    try:
+        got = json.loads(path().read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return Reading(0, False, f"{path()} is missing: serving has not written it")
+    except (OSError, ValueError) as exc:
+        return Reading(0, False, f"{path()} could not be read ({exc})")
+    try:
+        at, left = float(got["written_at"]), int(got["leftover_bytes"])
+    except (KeyError, TypeError, ValueError):
+        return Reading(0, False, f"{path()} is malformed")
+    age = now - at
+    release = str(got.get("release") or "")
+    if age > STALE_S:
+        return Reading(0, False, f"{path()} was written {age:.0f} s ago, past {STALE_S:.0f} s: serving has stopped writing it",
+                       age, release)
+    return Reading(max(left, 0), True, f"{left / _gib():.1f} GiB left over by serving, written {max(age, 0):.0f} s ago", age, release)
+
+
+def from_file() -> bool:
+    return CAPACITY_SOURCE == FILE
+
+
+def pinned_gb(now: float | None = None) -> float:
+    """GiB serving holds, as evals count it: the interactive plan's in process, else the ceiling less capacity.json's leftover."""
+    if not from_file():
+        return interactive.reserved_bytes() / _gib()
+    ceiling = memory.ceiling_gb()
+    return max(ceiling - read(now).leftover_bytes / _gib(), 0.0) if ceiling > 0 else 0.0
+
+
+def gate(now: float | None = None) -> str:
+    """Why the contention gate holds a GPU job on capacity: '' unless the file is the source and has no usable leftover."""
+    if not from_file():
+        return ""
+    got = read(now)
+    return "" if got.usable and got.leftover_bytes > 0 else f"serving capacity unavailable: {got.why}"
+
+
+def _starved_path() -> Path:
+    return paths.home() / STARVED_NAME
+
+
+def starved_since() -> float | None:
+    try:
+        return float(json.loads(_starved_path().read_text(encoding="utf-8"))["since"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def note_starvation(now: float) -> float | None:
+    """Start or clear the eval side's starvation clock: set while the file is the source and gives no leftover."""
+    blocked, since = bool(gate(now)), starved_since()
+    if blocked and since is None:
+        _starved_path().parent.mkdir(parents=True, exist_ok=True)
+        _starved_path().write_text(json.dumps({"since": now}), encoding="utf-8")
+        return now
+    if not blocked and since is not None:
+        _starved_path().unlink(missing_ok=True)
+        return None
+    return since if blocked else None
+
+
+def tick(now: float | None = None, *, act: bool = True) -> list[str]:
+    """One watchdog wake: serving rewrites capacity.json, and the eval side times its starvation. The lines to say."""
+    now = time.time() if now is None else now
+    out = []
+    try:
+        if act:
+            write(now)
+        since = note_starvation(now) if act else starved_since()
+    except Exception as exc:  # noqa: BLE001 - a capacity file that fails to write leaves evals on what they read before, and says so
+        return [f"capacity: failed ({exc})"]
+    if since is not None:
+        out.append(f"capacity: evals have had no leftover from serving for {now - since:.0f} s ({gate(now)})")
+    return out
