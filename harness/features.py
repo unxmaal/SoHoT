@@ -272,7 +272,7 @@ def gather(conn, now: float, queue: dict | None = None, *, root: Path | None = N
     root = root or paths.REPO
     agents = agents or Path.home() / "Library" / "LaunchAgents"
     logs = logs or paths.logs()
-    prefix = install_env.PREFIX
+    prefix = install_env.prefix()
     names = install_env.services(root / "scripts" / "launchd.sh")
     rows = []
     try:

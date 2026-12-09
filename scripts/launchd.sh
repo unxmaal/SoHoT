@@ -746,6 +746,11 @@ install_units() {
     echo "a serving node has no machine fingerprint or a contradicted sha256 in nodes.yaml, see above" >&2
     blocked=1
   fi
+  # A serving home keeps no store of its own, so its audit is that launchd holds exactly its units. #2418, #1707.
+  if [ "$LH_ROLE" = serving ] && ! _audit_units; then
+    echo "the serving home's loaded units are not the serving set; see above" >&2
+    return 1
+  fi
   # The deploy is not done until the store it now serves passes the audit; an interactive node serves none. #492, #1562.
   if [ "$LH_ROLE" != interactive ] && [ "$LH_ROLE" != serving ] && ! /bin/bash "$DEPLOY/scripts/serve-audit.sh"; then
     echo "the deployed units are loaded but the live store FAILS its audit; see above" >&2
@@ -754,6 +759,22 @@ install_units() {
   [ "$blocked" -eq 0 ] || return 1
   echo
   echo "Give them a moment, then: ./scripts/smoke.sh"
+}
+
+# Fails naming each unit launchd holds beyond this role's set, or lacks from it; a disabled one counts as present, as install does. #2418.
+_audit_units() {
+  local service want extra="" missing=""
+  want=" $(units | tr '\n' ' ') "
+  for service in $SERVICES; do
+    if launchctl print "gui/$UID/$PREFIX.$service" >/dev/null 2>&1; then
+      case "$want" in *" $service "*) ;; *) extra="$extra $service" ;; esac
+    elif ! _disabled "$PREFIX.$service"; then
+      case "$want" in *" $service "*) missing="$missing $service" ;; esac
+    fi
+  done
+  [ -z "$extra$missing" ] && return 0
+  echo "loaded units are not the $LH_ROLE set:${extra:+ extra$extra;}${missing:+ missing$missing}" >&2
+  return 1
 }
 
 # "service=cksum" per periodic unit file, so install can tell whether a deferred unit's definition changed.
@@ -828,6 +849,7 @@ case "${1:-}" in
       if launchctl print "gui/$UID/$PREFIX.$service" >/dev/null 2>&1; then echo "loaded $service"
       elif _disabled "$PREFIX.$service"; then echo "disabled $service"; fi
     done ;;
+  audit-units) _audit_units ;;
   generate)
     shift
     if [ -n "${1:-}" ] && [ -d "$1" ] && [ -d "$AGENTS" ] && [ "$(cd "$1" && pwd -P)" = "$(cd "$AGENTS" && pwd -P)" ]; then

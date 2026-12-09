@@ -57,7 +57,7 @@ POST_CHARS = 2000
 
 ENV_FILE = "monitor.env"
 WEBHOOK = "SOH_ALERT_WEBHOOK"
-LABEL = "com.unxmaal.localharness.monit"
+UNIT = "monit"
 #: monit 6.0.0 sends kill(-1, SIGKILL) when a fork or pipe fails; this dylib, loaded into monit, refuses it. #2072.
 GUARD_SOURCE = Path(__file__).resolve().parents[1] / "scripts" / "monit-guard.c"
 GUARD_PROBE = "MONIT_GUARD_PROBE"
@@ -94,7 +94,7 @@ def env_path(home: Path | None = None) -> Path:
 
 def plist_path() -> Path:
     from harness import volume
-    return volume.agents_dir() / f"{LABEL}.plist"
+    return volume.agents_dir() / f"{label()}.plist"
 
 
 def cycles(seconds: float) -> int:
@@ -166,7 +166,7 @@ def watched_services(agents: Path | None = None) -> list[tuple[str, int]]:
     from harness import audio, volume
     where = agents or volume.agents_dir()
     return [(name, int(os.environ.get(var) or port)) for name, unit, var, port in SERVICES
-            if (where / f"{volume.PREFIX}.{unit}.plist").is_file() and (name not in SPEECH or audio.speech_enabled())]
+            if (where / f"{volume.prefix()}.{unit}.plist").is_file() and (name not in SPEECH or audio.speech_enabled())]
 
 
 def spec_here(run=subprocess.run) -> dict:
@@ -274,10 +274,16 @@ def guard(monit: str, home: Path | None = None, run=subprocess.run) -> Path:
     return lib
 
 
+def label() -> str:
+    """monit's launchd label in this home: the serving home's names the serving prefix. #2418."""
+    from harness import volume
+    return f"{volume.prefix()}.{UNIT}"
+
+
 def plist(monit: str, home: Path) -> bytes:
     log = str(Path(home) / "logs" / "monit.log")
     argv = guarded([monit, "-I", "-c", str(rc_path(home))], guard_path(home))
-    return plistlib.dumps({"Label": LABEL, "ProgramArguments": argv,
+    return plistlib.dumps({"Label": label(), "ProgramArguments": argv,
                            "RunAtLoad": True, "KeepAlive": True, "StandardOutPath": log, "StandardErrorPath": log,
                            "ProcessType": "Background"})
 
@@ -309,7 +315,7 @@ def install(run=subprocess.run, which=shutil.which, platform: str | None = None,
     if (platform or sys.platform) != "darwin":
         raise InstallError("soh monitor install is macOS-only: it loads a launchd agent")
     if not live_home():
-        raise InstallError(off_live(f"soh monitor install (launchctl bootout and bootstrap of {LABEL})"))
+        raise InstallError(off_live(f"soh monitor install (launchctl bootout and bootstrap of {label()})"))
     monit = which("monit")
     if not monit:
         raise InstallError("monit is not installed: brew install monit")
@@ -331,7 +337,7 @@ def install(run=subprocess.run, which=shutil.which, platform: str | None = None,
     def quiet(argv, **kw):
         return run(argv, capture_output=True, text=True, timeout=CLI_TIMEOUT_S)
 
-    target = f"{volume._domain()}/{LABEL}"
+    target = f"{volume._domain()}/{label()}"
     out = {"rc": str(rc), "plist": str(unit), "spec": s, "webhook": webhook_set(), "unchanged": False}
     # A deploy runs this every install; a monit already on this config and plist is left running. #1521.
     if same and unit.is_file() and unit.read_bytes() == body and running_pid(quiet, target):
@@ -341,7 +347,7 @@ def install(run=subprocess.run, which=shutil.which, platform: str | None = None,
     for attempt in range(1, BOOTSTRAP_TRIES + 1):
         quiet(["launchctl", "bootout", target])
         # Bootstrapping into a teardown launchd has not finished loses the new job with the old one. #1518, #1521.
-        if not volume._await_unload(LABEL, ops, tries=math.ceil(UNLOAD_WAIT_S / POLL_S)):
+        if not volume._await_unload(label(), ops, tries=math.ceil(UNLOAD_WAIT_S / POLL_S)):
             raise InstallError(f"monit is NOT loaded: {target} was still listed {UNLOAD_WAIT_S:.0f} s after bootout, "
                                "so nothing was bootstrapped; see launchctl print " + target)
         got = quiet(["launchctl", "bootstrap", volume._domain(), str(unit)])
@@ -449,7 +455,7 @@ def desktop(title: str, message: str, run=subprocess.run, which=shutil.which, pl
     if not tn:
         return watchdog_hands.desktop(title, message, run=run, platform=platform)
     try:
-        got = run([tn, "-title", title, "-message", message[:200], "-group", LABEL], capture_output=True, text=True,
+        got = run([tn, "-title", title, "-message", message[:200], "-group", label()], capture_output=True, text=True,
                   timeout=CLI_TIMEOUT_S)
         if got.returncode == 0:
             return "notified"

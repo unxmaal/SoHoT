@@ -13,6 +13,11 @@ REPO = Path(__file__).resolve().parent.parent
 PREFIX = "com.unxmaal.localharness"
 
 
+def prefix() -> str:
+    """The launchd label prefix of this home's units. #2418."""
+    return paths.labelled(PREFIX)
+
+
 def path(home=None) -> Path:
     return Path(home or paths.home()) / deploy_switch.INSTALL_ENV
 
@@ -48,7 +53,7 @@ def units(record: dict, agents: Path, names=None) -> list[tuple[bool, str]]:
     want = record.get("HF_HOME", "")
     out = []
     for name in names if names is not None else services():
-        plist = Path(agents) / f"{PREFIX}.{name}.plist"
+        plist = Path(agents) / f"{prefix()}.{name}.plist"
         if not plist.is_file():
             continue
         try:
