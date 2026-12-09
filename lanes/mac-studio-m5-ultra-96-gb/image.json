@@ -547,8 +547,8 @@
   },
   {
    "candidate": "mflux:Qwen/Qwen-Image-2.1",
-   "decided_at": "2026-12-08T13:32:15Z",
-   "detail": "not screened: needs 30.8 GiB but at most 24.2 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them",
+   "decided_at": "2026-12-09T01:17:38Z",
+   "detail": "not screened: needs 30.8 GiB but at most 24.2 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them; no screen window: the pinned set is not all loaded now ({'Ornith-1.5-35B-Q4_K_M': 'loaded', 'Qwen2.5-7B-Instruct-Q4_K_M': 'loaded', 'imajev-4b-Q8_0': 'unloaded', 'mindchain/imajev-4b-GGUF:Q8_0': 'unloaded'}), so its restore could not be confirmed",
    "exam": null,
    "outcome": "queued",
    "proposal": "Qwen/Qwen-Image-2.1",
@@ -576,7 +576,7 @@
    "until": ""
   }
  ],
- "cursor": 1796736747062124,
+ "cursor": 1796779058929898,
  "events": [
   {
    "at": "2026-09-18T22:18:09Z",
@@ -4402,6 +4402,21 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-09T01:17:38Z",
+   "candidate": "Qwen/Qwen-Image-2.1",
+   "chosen": null,
+   "detail": "not screened: needs 30.8 GiB but at most 24.2 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them; no screen window: the pinned set is not all loaded now ({'Ornith-1.5-35B-Q4_K_M': 'loaded', 'Qwen2.5-7B-Instruct-Q4_K_M': 'loaded', 'imajev-4b-Q8_0': 'unloaded', 'mindchain/imajev-4b-GGUF:Q8_0': 'unloaded'}), so its restore could not be confirmed",
+   "how": "",
+   "id": 1796779058929898,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -4758,7 +4773,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-12-08T13:35:31Z",
+ "generated_at": "2026-12-09T02:38:33Z",
  "knobs": [],
  "lane": {
   "cases": 584,
