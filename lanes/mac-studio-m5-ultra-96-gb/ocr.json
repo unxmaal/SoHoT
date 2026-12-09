@@ -69,17 +69,17 @@
   },
   {
    "candidate": "hf-ocr:datalab-to/indra-ocr",
-   "decided_at": "2026-12-08T13:54:43Z",
-   "detail": "rillotalk/S1-mini-mlx: egress over the last 30 days. To protect our platform health, once you reach your account's max quota (stopped 02:07, fetching resumes tomorrow)",
+   "decided_at": "2026-12-09T05:08:59Z",
+   "detail": "it ran and passed nothing: ocr-synth-0654: exit 1: You can update Transformers with the command `pip install --upgrade transformers`. If this does not work, and the checkpoint is very new, then there may not be a release version that supports this model yet. In this case, you can get the most up-to-date code by installing Tra",
    "exam": null,
-   "outcome": "queued",
+   "outcome": "broken",
    "proposal": "datalab-to/indra-ocr",
-   "reason": "limit",
+   "reason": "candidate",
    "receipt_key": "hf-ocr/indra-ocr",
-   "run_id": null,
+   "run_id": 2377,
    "serves": false,
-   "status": "pending",
-   "tier": "fetch",
+   "status": "rejected",
+   "tier": "screen",
    "until": ""
   },
   {
@@ -120,7 +120,7 @@
    "until": ""
   }
  ],
- "cursor": 1796736730237729,
+ "cursor": 1796792939140255,
  "events": [
   {
    "at": "2026-10-06T02:09:51Z",
@@ -391,6 +391,21 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-09T05:08:59Z",
+   "candidate": "hf-ocr:datalab-to/indra-ocr",
+   "chosen": null,
+   "detail": "it ran and passed nothing: ocr-synth-0654: exit 1: You can update Transformers with the command `pip install --upgrade transformers`. If this does not work, and the checkpoint is very new, then there may not be a release version that supports this model yet. In this case, you can get the most up-to-date code by installing Tra",
+   "how": "",
+   "id": 1796792939140255,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "broken",
+   "reason": "candidate",
+   "run_id": 2377,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -644,7 +659,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-08T14:35:58Z",
+ "generated_at": "2026-12-09T05:20:35Z",
  "knobs": [],
  "lane": {
   "cases": 1508,
