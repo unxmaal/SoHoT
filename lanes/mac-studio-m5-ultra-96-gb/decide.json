@@ -451,8 +451,8 @@
   },
   {
    "candidate": "decider:StrandsAgents/strands-decider-2B-hobson-v21",
-   "decided_at": "2026-12-09T05:51:05Z",
-   "detail": "not screened: needs 5.8 GB but only 3.6 GB is safely available (21.5 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: the pinned set is not all loaded now ({'Ornith-1.5-35B-Q4_K_M': 'unloaded', 'Qwen2.5-7B-Instruct-Q4_K_M': 'loaded', 'imajev-4b-Q8_0': 'unloaded', 'mindchain/imajev-4b-GGUF:Q8_0': 'unloaded'}), so its restore could not be confirmed",
+   "decided_at": "2026-12-09T08:17:58Z",
+   "detail": "not screened: needs 5.8 GB but only 1.1 GB is safely available (19.1 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: the pinned set is not all loaded now ({'Ornith-1.5-35B-Q4_K_M': 'unloaded', 'Qwen2.5-7B-Instruct-Q4_K_M': 'loaded', 'imajev-4b-Q8_0': 'unloaded', 'mindchain/imajev-4b-GGUF:Q8_0': 'unloaded'}), so its restore could not be confirmed",
    "exam": {
     "about": "2B params",
     "candidate": "decider/strands-decider-2B-hobson-v21",
@@ -848,7 +848,7 @@
    "until": ""
   }
  ],
- "cursor": 1796795465222279,
+ "cursor": 1796804278615407,
  "events": [
   {
    "at": "2026-09-22T13:14:31Z",
@@ -2289,6 +2289,21 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-09T08:17:58Z",
+   "candidate": "StrandsAgents/strands-decider-2B-hobson-v21",
+   "chosen": null,
+   "detail": "not screened: needs 5.8 GB but only 1.1 GB is safely available (19.1 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: the pinned set is not all loaded now ({'Ornith-1.5-35B-Q4_K_M': 'unloaded', 'Qwen2.5-7B-Instruct-Q4_K_M': 'loaded', 'imajev-4b-Q8_0': 'unloaded', 'mindchain/imajev-4b-GGUF:Q8_0': 'unloaded'}), so its restore could not be confirmed",
+   "how": "",
+   "id": 1796804278615407,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -3091,7 +3106,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-12-09T07:35:35Z",
+ "generated_at": "2026-12-09T08:31:22Z",
  "knobs": [],
  "lane": {
   "cases": 721,
