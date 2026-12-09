@@ -12,7 +12,7 @@ from harness import cli, engines, exclusive
 from harness import serving_probe as sp
 from tests.test_serving_probe_2320 import by_lane, fake  # noqa: F401  (the fixture)
 
-SERVED = {"result": "OPFN", "spec": "hf-ocr:Some/Reader", "engine": "hf-ocr/Reader"}
+SERVED = {"result": "OPFN", "spec": "hf-ocr:Some/Reader", "engine": "hf-ocr/Reader", "runtime": ""}
 
 
 @pytest.fixture
@@ -103,4 +103,4 @@ def test_the_ocr_tool_names_the_spec_and_engine_that_read_the_image(monkeypatch,
     monkeypatch.setattr(mcp_server, "OUTDIR", tmp_path)
     got = mcp_server.ocr(base64.b64encode(sp.ocr_png()).decode())
     assert got.content[0].text == "OPEN"
-    assert got.structured_content == {"result": "OPEN", "spec": "hf-ocr:Some/Reader", "engine": "hf-ocr/Reader"}
+    assert got.structured_content == {"result": "OPEN", "spec": "hf-ocr:Some/Reader", "engine": "hf-ocr/Reader", "runtime": ""}

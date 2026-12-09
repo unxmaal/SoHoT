@@ -228,7 +228,7 @@ def check_png(data: bytes) -> None:
 def served_by(got: dict) -> str:
     """Who answered, as the tool's structured result names it ("" when it names none). #2404."""
     shown = got.get("structuredContent") or {}
-    return " ".join("%s=%s" % (k, shown[k]) for k in ("spec", "model", "engine", "route") if shown.get(k))
+    return " ".join("%s=%s" % (k, shown[k]) for k in ("spec", "model", "engine", "route", "runtime") if shown.get(k))
 
 
 def evidence(answer: str, served: str = "", planted: str = "") -> dict:
