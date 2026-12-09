@@ -231,6 +231,21 @@ def _ocr_image(image: str, ctx) -> Path:
     return got
 
 
+def _ocr_runtime(out: Path) -> str:
+    """device:attn:dtype that answered, from the receipt hf-task wrote beside the output ("" when there is none, "unreadable" when it cannot be read). #2421."""
+    import json
+
+    from harness import hf_task
+    path = Path(hf_task.runtime_path(out))
+    if not path.exists():
+        return ""
+    try:
+        got = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "unreadable"
+    return ":".join(str(got.get(k) or "?") for k in ("device", "attn", "dtype")) if isinstance(got, dict) and got else ""
+
+
 def _ocr_engine(spec: str):
     from harness import engines
     return engines.resolve(spec)
@@ -266,7 +281,8 @@ def ocr(image: str, model: str = "", ctx: Context | None = None) -> CallToolResu
         raise ToolError(f"{engine.name} exited 0 but wrote nothing to {out}")
     text = out.read_text(encoding="utf-8").strip()
     return CallToolResult(content=[TextContent(type="text", text=text)],
-                          structured_content={"result": text, "spec": spec, "engine": engine.name})
+                          structured_content={"result": text, "spec": spec, "engine": engine.name,
+                                              "runtime": _ocr_runtime(out)})
 
 
 # ---------------------------------------------------------------------------

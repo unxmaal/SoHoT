@@ -114,3 +114,28 @@ def test_a_model_reader_holds_the_gpu_and_the_os_reader_does_not(lane):
     lane["spec"] = "hf-ocr:Some/Model"
     mcp_server.ocr(base64.b64encode(sp.ocr_png()).decode())
     assert lane["held"] == ["ocr"]
+
+
+WRITES_RECEIPT = ("import sys, pathlib, json; pathlib.Path(sys.argv[2]).write_text('OPEN'); "
+                  "pathlib.Path(sys.argv[2] + '.runtime.json').write_text(json.dumps(%s))")
+
+
+def test_the_device_attention_and_dtype_that_answered_come_back_with_the_text(lane):
+    lane["script"] = WRITES_RECEIPT % "{'device': 'mps', 'attn': 'eager', 'dtype': 'bfloat16'}"
+    got = mcp_server.ocr(base64.b64encode(sp.ocr_png()).decode())
+    assert got.structured_content["runtime"] == "mps:eager:bfloat16"
+
+
+def test_a_reader_with_no_receipt_names_no_runtime(lane):
+    assert mcp_server.ocr(base64.b64encode(sp.ocr_png()).decode()).structured_content["runtime"] == ""
+
+
+def test_a_wrong_answer_row_carries_the_runtime_that_gave_it(lane):
+    lane["script"] = WRITES_RECEIPT.replace("'OPEN'", "'WL'") % "{'device': 'cpu', 'attn': 'default', 'dtype': 'float32'}"
+    got = mcp_server.ocr(base64.b64encode(sp.ocr_png()).decode())
+    assert "runtime=cpu:default:float32" in sp.served_by({"structuredContent": got.structured_content})
+
+
+def test_a_receipt_that_cannot_be_read_is_not_the_same_as_no_receipt(lane):
+    lane["script"] = "import sys, pathlib; pathlib.Path(sys.argv[2]).write_text('OPEN'); pathlib.Path(sys.argv[2] + '.runtime.json').write_text('{torn')"
+    assert mcp_server.ocr(base64.b64encode(sp.ocr_png()).decode()).structured_content["runtime"] == "unreadable"
