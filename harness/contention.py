@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import time
 
-from harness import purpose
+from harness import capacity, purpose
 
 #: Seconds the served lanes must go with no client request before a GPU job or a deploy starts. #1509.
 IDLE_S = 600.0
@@ -76,6 +76,9 @@ def verdict(conn, now: float | None = None, sample=None, since: float | None = N
            "last_served": use["last"], "hold": hold_now, "idle_s": IDLE_S}
     if hold_now is not None:
         return {**got, "why": f"held by the owner: {hold_now['said']} ({hold.RELEASE} {hold.GPU})"}
+    if since is None and (starved := capacity.gate(now)):
+        cuts.cut("capacity_stale", "GPU job holds because serving's capacity file gives no leftover", dropped=1, conn=conn)
+        return {**got, "why": starved}
     # A deploy stops the batch work itself, so pressure that work may be causing is no reason to wait. #2322.
     late = since is not None and now - since >= DEPLOY_PRESSURE_S
     waived = p.alarming and since is not None and (late or (conn is not None and bool(batch_work(conn))))
