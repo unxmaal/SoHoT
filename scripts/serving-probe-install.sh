@@ -3,8 +3,25 @@
 # A launchd daemon is exempt from macOS Local Network privacy (Apple TN3179, "macOS considerations"); a LaunchAgent is not.
 # usage: sudo scripts/serving-probe-install.sh http://<serving-host>.local:8899/mcp
 #        sudo scripts/serving-probe-install.sh --uninstall
+#        scripts/serving-probe-install.sh --refresh   (no sudo: replaces only the probe file the daemon runs, #2409)
 set -euo pipefail
-ARG="${1:?usage: sudo serving-probe-install.sh <mcp url> | --uninstall}"
+ARG="${1:?usage: sudo serving-probe-install.sh <mcp url> | --uninstall | (no sudo) --refresh}"
+if [ "$ARG" = "--refresh" ]; then
+  if [ "$(id -u)" = 0 ]; then echo "run --refresh as your own account, not root: the daemon runs the file as that account" >&2; exit 2; fi
+  RDIR="${SERVING_PROBE_DIR:-$HOME/.serving-probe}"
+  RPY="${SERVING_PROBE_PYTHON:-/usr/bin/python3}"
+  SRC="$(dirname "$0")/../harness/serving_probe.py"
+  [ -d "$RDIR" ] || { echo "no $RDIR: install the probe first with sudo $0 <mcp url>" >&2; exit 1; }
+  NEW="$RDIR/serving_probe.py.new"
+  cp "$SRC" "$NEW"
+  if ! "$RPY" -I -S "$NEW" report --rows "$RDIR/rows.jsonl" >/dev/null 2>"$RDIR/refresh.err"; then
+    rm -f "$NEW"; echo "not refreshed: the new probe did not run alone: $(tail -n 3 "$RDIR/refresh.err")" >&2; exit 1
+  fi
+  rm -f "$RDIR/refresh.err"
+  mv -f "$NEW" "$RDIR/serving_probe.py"
+  echo "refreshed $RDIR/serving_probe.py (digest $(shasum -a 256 "$RDIR/serving_probe.py" | cut -c1-16)); the next pass runs it"
+  exit 0
+fi
 LABEL="com.unxmaal.serving-probe"
 CHECK_LABEL="$LABEL.check"
 DAEMONS="${SERVING_PROBE_DAEMON_DIR:-/Library/LaunchDaemons}"

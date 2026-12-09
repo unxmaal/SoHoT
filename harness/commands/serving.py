@@ -50,8 +50,11 @@ def cmd_serving(a) -> int:
     rep = _report(rows, now)
     for ln in serving_probe.lines(rep, now):
         note(ln)
+    behind = serving_probe.stale(rows, serving_probe.digest())
+    if behind:
+        note(behind)
     held = serving_hold.reloads(now - 7 * 86400)
     for ln in serving_hold.lines(held):
         note(ln)
-    emit(lanes=rep, reloads=held)
+    emit(lanes=rep, reloads=held, stale_probe=behind)
     return 0

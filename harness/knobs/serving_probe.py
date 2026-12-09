@@ -17,6 +17,7 @@ NOT_GATING = {
     "harness/serving_probe.py:LIMIT_S": "the probe only measures whether a lane serves; this sets how long or how much it asks, not what any lane does (#2320)",
     "harness/serving_probe.py:OUTAGE_S": "the probe only measures whether a lane serves; this sets how long or how much it asks, not what any lane does (#2320)",
     "harness/serving_probe.py:PING_S": "only decides which words the probe writes for errno 65 (blocked or unreachable); every lane still fails the same way (#2338)",
+    "harness/serving_probe.py:DIGEST_CHARS": "how many characters of the probe file digest a row names, for the stale-copy line; no lane behaves differently (#2409)",
     "harness/serving_probe.py:EVIDENCE_CHARS[answer]": "a cap on the text a failed row records for diagnosis, not on what any lane does (#2404)",
     "harness/serving_probe.py:EVIDENCE_CHARS[planted]": "a cap on the text a failed row records for diagnosis, not on what any lane does (#2404)",
     "harness/serving_probe.py:EVIDENCE_CHARS[served]": "a cap on the text a failed row records for diagnosis, not on what any lane does (#2404)",
