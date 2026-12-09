@@ -83,7 +83,7 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-09T04:10:56Z",
+    "run_at": "2026-12-09T04:45:14Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 121,
@@ -123,7 +123,7 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-09T04:10:56Z",
+    "run_at": "2026-12-09T04:45:14Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 121,
@@ -163,7 +163,7 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-09T04:10:56Z",
+    "run_at": "2026-12-09T04:45:14Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 121,
@@ -203,7 +203,7 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-09T04:10:56Z",
+    "run_at": "2026-12-09T04:45:14Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 121,
@@ -7548,7 +7548,7 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-09T04:10:56Z",
+    "run_at": "2026-12-09T04:45:14Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 121,
@@ -7589,7 +7589,7 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-09T04:10:56Z",
+    "run_at": "2026-12-09T04:45:14Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 121,
@@ -25307,7 +25307,7 @@
      "21504"
     ]
    ],
-   "first_run_at": "2026-12-09T04:10:56Z",
+   "first_run_at": "2026-12-09T04:45:14Z",
    "repeat": 1,
    "rows": [
     {
@@ -25328,7 +25328,7 @@
      "passed": 90,
      "peak_gb": 0.0,
      "reference": false,
-     "run_at": "2026-12-09T04:10:56Z",
+     "run_at": "2026-12-09T04:45:14Z",
      "served_as": "",
      "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
      "total": 121,
@@ -25352,7 +25352,7 @@
      "passed": 79,
      "peak_gb": 0.0,
      "reference": false,
-     "run_at": "2026-12-09T04:10:56Z",
+     "run_at": "2026-12-09T04:45:14Z",
      "served_as": "",
      "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
      "total": 121,
@@ -25360,40 +25360,40 @@
      "ttft_p95_s": 73.231
     }
    ],
-   "run_at": "2026-12-09T04:10:56Z",
+   "run_at": "2026-12-09T04:45:14Z",
    "runs": 1
   },
   {
    "cases": 94,
    "differs": [],
-   "first_run_at": "2026-12-08T22:55:12Z",
+   "first_run_at": "2026-12-09T04:35:57Z",
    "repeat": 1,
    "rows": [
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
      "candidate": "llamacpp:Ornith-1.5-35B-Q4_K_M",
      "first_s": 94.052,
-     "median_s": 57.848,
+     "median_s": 64.714,
      "metrics": {
-      "code_pass": 0.9545,
-      "completion_tokens": 8014.0909,
-      "tokens_per_s": 142.5182
+      "code_pass": 0.9667,
+      "completion_tokens": 9279.6,
+      "tokens_per_s": 142.28
      },
      "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
      "not_run": "",
-     "pass_rate": 0.692,
-     "passed": 9,
+     "pass_rate": 0.684,
+     "passed": 13,
      "peak_gb": 0.0,
      "reference": false,
-     "run_at": "2026-12-08T22:55:12Z",
+     "run_at": "2026-12-09T04:35:57Z",
      "served_as": "",
      "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-     "total": 13,
-     "ttft_median_s": 49.939,
-     "ttft_p95_s": 89.323
+     "total": 19,
+     "ttft_median_s": 53.938,
+     "ttft_p95_s": 142.92
     }
    ],
-   "run_at": "2026-12-08T22:55:12Z",
+   "run_at": "2026-12-09T04:35:57Z",
    "runs": 1
   },
   {
@@ -28321,7 +28321,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-09T04:11:12Z",
+ "generated_at": "2026-12-09T04:45:28Z",
  "knobs": [],
  "lane": {
   "cases": 2851,
@@ -28340,7 +28340,7 @@
   "adopted_at": "2026-10-06T01:35:47Z",
   "adopted_how": "measured",
   "incumbent": "",
-  "measured_at": "2026-12-09T04:10:56Z",
+  "measured_at": "2026-12-09T04:45:14Z",
   "median_s": 24.67,
   "metrics": {
    "co_tenant": 1.0,
