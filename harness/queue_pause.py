@@ -112,7 +112,7 @@ def _repend_stopped(c, job: dict, why: str = "a deploy") -> bool:
     argv = (said.get("argv") if isinstance(said, dict) else None) or job_settle._resumed(c, job) or list(job["argv"])
     moved = js.move(c, job["id"], js.RUNNING, js.PENDING, js.DEPLOY_STOP,
                     f"stopped for {why} at {time.strftime(wq._STAMP)}; resumes after it",
-                    started_at=None, finished_at=None, argv=json.dumps(argv))
+                    finished_at=wq._epoch(job.get("finished")) or time.time(), argv=json.dumps(argv))
     c.commit()
     return moved
 

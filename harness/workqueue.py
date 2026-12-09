@@ -564,7 +564,7 @@ def _claim(job: dict, log: Path) -> bool:
     with _store() as c:
         mid = _machine(c)
         here, args = machine_scope.where("jobs.claimable", mid)
-        took = js.move(c, job["id"], PENDING, RUNNING, js.CLAIMED, started_at=_epoch(started), log=str(log),
+        took = js.move(c, job["id"], PENDING, RUNNING, js.CLAIMED, started_at=_epoch(started), finished_at=None, log=str(log),
                        machine_id=mid, where=here, args=args)
         c.commit()
     if took:

@@ -103,7 +103,7 @@ def _next_item(c, job: dict, argv: list) -> bool:
     took = (wq._epoch(job.get("finished")) or time.time()) - (wq._epoch(job.get("started")) or time.time())
     moved = js.move(c, job["id"], js.RUNNING, js.PENDING, js.NEXT_ITEM,
                     f"item ended after {took:.0f}s of a planned {wq.ITEM_S:.0f}s; the next item waits its turn",
-                    finished_at=None, rc=job.get("rc"), argv=json.dumps(argv))
+                    finished_at=wq._epoch(job.get("finished")) or time.time(), rc=job.get("rc"), argv=json.dumps(argv))
     c.commit()
     if moved:
         from harness import cuts
@@ -129,8 +129,8 @@ def _repend(c, job: dict, why: str) -> bool:
     note = {js.DEPLOY_PAUSE: "paused for a deploy at {}; resumes after it",
             js.SERVING_PAUSE: "paused for a client's waiting job at {}; resumes after it"}.get(
         why, "paused for contention at {}; resumes when the contention gate opens").format(job.get("finished"))
-    moved = js.move(c, job["id"], js.RUNNING, js.PENDING, why, note, finished_at=None, rc=job.get("rc"),
-                    argv=json.dumps(argv))
+    moved = js.move(c, job["id"], js.RUNNING, js.PENDING, why, note, finished_at=wq._epoch(job.get("finished")) or time.time(),
+                    rc=job.get("rc"), argv=json.dumps(argv))
     c.commit()
     return moved
 
