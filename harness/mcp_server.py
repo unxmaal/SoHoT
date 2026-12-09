@@ -596,12 +596,12 @@ def lane_feed(lane: str, since: int | None = None) -> dict[str, Any]:
 
 
 @SERVER.tool(description=("Record the serving probe's rows (lane, at, seconds, ok, reason), sent from the machine that probes this one. "
-                          "A content failure also carries answer, served and planted. They go to a file `soh serving` reads, never the store."))
+                          "A content failure also carries answer, served and planted, and a row names the digest of the probe file that made it. They go to a file `soh serving` reads, never the store."))
 def serving_rows(rows: list[dict]) -> int:
     from harness import serving_probe
     keep = [{"lane": r["lane"], "at": float(r["at"]), "seconds": float(r["seconds"]), "ok": bool(r["ok"]),
              "reason": str(r.get("reason", ""))[:serving_probe.REASON_CHARS],
-             **{k: str(r[k])[:n] for k, n in serving_probe.EVIDENCE_CHARS.items() if r.get(k)}}
+             **{k: str(r[k])[:n] for k, n in {**serving_probe.EVIDENCE_CHARS, "probe": serving_probe.DIGEST_CHARS}.items() if r.get(k)}}
             for r in rows if isinstance(r, dict) and r.get("lane") in serving_probe.LANES and {"at", "seconds", "ok"} <= set(r)]
     serving_probe.append(serving_probe.shipped_path(), keep)
     return len(keep)

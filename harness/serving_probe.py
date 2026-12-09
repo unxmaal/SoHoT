@@ -5,6 +5,7 @@ import argparse
 import ast
 import base64
 import errno
+import hashlib
 import json
 import re
 import shutil
@@ -41,6 +42,9 @@ SHIP_TOOL = "serving_rows"
 REASON_CHARS = 300
 #: What a content failure's row keeps beside its reason, each capped: the answer, who served it, the word planted. #2404.
 EVIDENCE_CHARS = {"answer": 500, "served": 200, "planted": 100}
+#: Hex characters of this file's digest a row carries, so the serving machine can tell a probe copy that has fallen behind. #2409.
+DIGEST_CHARS = 16
+REFRESH_STEP = "scripts/serving-probe-install.sh --refresh"
 PING_S = 5.0
 BLOCKED = ("blocked by macOS Local Network privacy (errno %d, host answers ping): run the probe as a LaunchDaemon (sudo scripts/serving-probe-install.sh), "
            "or as admin set AllowedEthernetLocalNetworkAddresses and AllowedWiFiLocalNetworkAddresses defaults and restart (Apple TN3179)")
@@ -366,6 +370,22 @@ def run_once(url: str, state: Path | None = None) -> list:
     return [probe_lane(ln, c, tools) for ln in sorted(lanes, key=lambda ln: ln == "image")]
 
 
+def digest(path: Path | None = None) -> str:
+    """A short digest of the probe file's bytes: the copy that runs and the one deployed agree exactly when it matches. #2409."""
+    return hashlib.sha256(Path(path or __file__).read_bytes()).hexdigest()[:DIGEST_CHARS]
+
+
+def stale(rows: list, current: str) -> str:
+    """One line when the newest row that names its probe digest names another than `current`; a row without one is not flagged. #2409."""
+    named = [r for r in rows if isinstance(r, dict) and r.get("probe")]
+    if not named:
+        return ""
+    got = str(max(named, key=lambda r: r.get("at", 0))["probe"])
+    if got == current:
+        return ""
+    return "probe copy is stale: its rows carry digest %s, the deployed harness/serving_probe.py is %s; on the probe machine run %s (no sudo)" % (got, current, REFRESH_STEP)
+
+
 def shipped_path() -> Path:
     """Where the serving machine keeps the rows shipped to it."""
     from harness import paths
@@ -491,6 +511,8 @@ def main(argv=None) -> int:
     if a.verb == "check":
         return check(a.url)
     rows = run_once(a.url, path.with_name(STATE_FILE))
+    for r in rows:
+        r["probe"] = digest()
     append(path, rows)
     print("\n".join("%-8s %s %6.1fs %s" % (r["lane"], "pass" if r["ok"] else "FAIL", r["seconds"], r["reason"]) for r in rows))
     try:
