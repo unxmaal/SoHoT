@@ -20,6 +20,11 @@ from harness import env, paths
 PREFIX = "com.unxmaal.localharness"
 
 
+def prefix() -> str:
+    """The launchd label prefix of this home: the serving home's units carry the serving suffix. #2418."""
+    return paths.labelled(PREFIX)
+
+
 def agents_dir() -> Path:
     """Where scripts/launchd.sh installs its units (AGENTS there)."""
     return Path.home() / "Library" / "LaunchAgents"
@@ -153,7 +158,7 @@ def loaded(ops: Ops) -> dict[str, int | None]:
     got = {}
     for line in ops.run(["launchctl", "list"]).stdout.splitlines():
         parts = line.split("\t")
-        if len(parts) == 3 and parts[2].startswith(PREFIX + "."):
+        if len(parts) == 3 and parts[2].startswith(prefix() + "."):
             got[parts[2]] = int(parts[0]) if parts[0].isdigit() else None
     return got
 
@@ -205,7 +210,7 @@ def stop(vol: str, ops: Ops) -> dict:
         raise VolumeError(f"nothing stopped: {exc}") from exc
     units = loaded(ops)
     held, _ = holding_services(vol, ops, units)
-    wanted = held | {f"{PREFIX}.{s}" for s in READERS}
+    wanted = held | {f"{prefix()}.{s}" for s in READERS}
     targets = sorted(label for label in units if label in wanted)
     stopped = []
     for label in targets:

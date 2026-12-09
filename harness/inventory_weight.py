@@ -380,7 +380,7 @@ def gather_units(conn, home: Path, root: Path, since: float, run=subprocess.run,
     agents = agents or agents_dir()
     out = []
     for unit in services((root / "scripts" / "launchd.sh").read_text(encoding="utf-8")):
-        plist_path = agents / f"{volume.PREFIX}.{unit}.plist"
+        plist_path = agents / f"{volume.prefix()}.{unit}.plist"
         try:
             plist = plistlib.loads(plist_path.read_bytes())
         except (OSError, plistlib.InvalidFileException):

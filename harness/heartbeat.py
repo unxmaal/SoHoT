@@ -403,7 +403,7 @@ def sweep_every_s(hours) -> int:
 def discover_unit() -> Path:
     """Where scripts/launchd.sh installs the discover agent."""
     from harness import volume
-    return volume.agent_unit(f"{volume.PREFIX}.discover")
+    return volume.agent_unit(f"{volume.prefix()}.discover")
 
 
 def _hours(text: str) -> list[int]:

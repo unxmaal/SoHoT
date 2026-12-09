@@ -196,7 +196,7 @@ class Hands:
         if self.platform != "darwin":
             return wd.Said(f"refused: restarting {service} needs launchd (macOS); this is {self.platform}", wd.REFUSED)
         try:
-            got = self.run(["launchctl", "kickstart", "-k", f"gui/{os.getuid()}/{wd.LABEL}.{service}"],
+            got = self.run(["launchctl", "kickstart", "-k", f"gui/{os.getuid()}/{wd.label()}.{service}"],
                            capture_output=True, text=True, timeout=wd.RESTART_TIMEOUT_S)
         except (AttributeError, OSError, subprocess.SubprocessError) as exc:
             return wd.Said(f"restart of {service} failed: {exc}", wd.FAILED)

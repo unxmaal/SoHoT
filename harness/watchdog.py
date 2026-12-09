@@ -15,7 +15,7 @@ import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from harness import audio_models, interactive, machine_scope, serve_lease, watchdog_hands, watchdog_observe
+from harness import audio_models, interactive, machine_scope, paths, serve_lease, watchdog_hands, watchdog_observe
 from harness.overrun import cells as _cells, paired as _paired, unmeasured as _unmeasured
 
 NOTE, NOTIFY, FILE, PAUSE, STOP, REAP, UNLOAD, RESTART = (
@@ -108,6 +108,11 @@ ACT_ENV = "LH_WATCHDOG_ACT"
 FILE_ENV = "LH_WATCHDOG_FILE"
 FINGERPRINT = "watchdog-fingerprint:"
 LABEL = "com.unxmaal.localharness"
+
+
+def label() -> str:
+    """The launchd label prefix of this home's units. #2418."""
+    return paths.labelled(LABEL)
 
 _EVAL = re.compile(r"(?:-m\s+evals\.run\b|evals/run\.py\b|(?:\bsoh|harness\.cli)\s+drill\s+hostile\b)")
 _DISCOVER = re.compile(r"(?:serve-discover\.sh|\bdiscover\b.*--loop)")
