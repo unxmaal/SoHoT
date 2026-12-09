@@ -21,7 +21,7 @@ LH_LOGS="$LH_HOME/logs"
 PREFIX="com.unxmaal.localharness"
 # What a manual install read from the owner's shell, so a launchd reinstall renders the same units. #1518.
 INSTALL_ENV="$LH_HOME/install.env"
-RECORDED="HF_HOME HF_MIN_FREE_GB PATH LH_WATCHDOG_ACT LH_WATCHDOG_FILE LH_REVIEW_FILE DISCOVER_HOURS AUDIT_HOURS WATCHDOG_EVERY_MIN ENERGY_EVERY_MIN DELEGATIONS_EVERY_MIN DEPLOY_EVERY_MIN LEDGER_HOURS MORNING_HOURS MORNING_MINUTE CLAUDE_NEWS_WEEKDAY CLAUDE_NEWS_HOUR CANARY_WEEKDAY CANARY_HOUR REVIEW_WEEKDAY REVIEW_HOUR SWEEP_CHECK_HOURS"
+RECORDED="LH_EVAL_SPLIT LH_EVAL_HOME HF_HOME HF_MIN_FREE_GB PATH LH_WATCHDOG_ACT LH_WATCHDOG_FILE LH_REVIEW_FILE DISCOVER_HOURS AUDIT_HOURS WATCHDOG_EVERY_MIN ENERGY_EVERY_MIN DELEGATIONS_EVERY_MIN DEPLOY_EVERY_MIN LEDGER_HOURS MORNING_HOURS MORNING_MINUTE CLAUDE_NEWS_WEEKDAY CLAUDE_NEWS_HOUR CANARY_WEEKDAY CANARY_HOUR REVIEW_WEEKDAY REVIEW_HOUR SWEEP_CHECK_HOURS"
 
 # One variable's recorded value; rc 1 when the record does not hold it.
 _recorded() {
@@ -148,9 +148,35 @@ if [ -z "$ROLE_GIVEN" ] && [ -f "$ROLE_FILE" ]; then
 fi
 LH_ROLE="${LH_ROLE:-scheduler}"
 case "$LH_ROLE" in
-  scheduler|node|interactive) ;;
-  *) echo "LH_ROLE must be scheduler, node or interactive, not '$LH_ROLE' (from ${ROLE_GIVEN:+the environment}${ROLE_GIVEN:-$ROLE_FILE})" >&2; exit 2 ;;
+  scheduler|node|interactive|serving) ;;
+  *) echo "LH_ROLE must be scheduler, node, interactive or serving, not '$LH_ROLE' (from ${ROLE_GIVEN:+the environment}${ROLE_GIVEN:-$ROLE_FILE})" >&2; exit 2 ;;
 esac
+# The serving role: its own home, labels and release link, beside the eval home. #2322, #2416.
+SERVING_UNITS="gateway interactive mcp tts watchdog"
+# Eval units run at background priority once the serving role is split off; LH_EVAL_SPLIT=1 says it is. #2416.
+EVAL_UNITS="worker eval mlx discover"
+EVAL_HOME="${LH_EVAL_HOME:-}"
+#: Machine-level, shared by both homes on purpose: the gpu lease, generation.lock, the gateway key (one Keychain item, so no client changes).
+SHARED_MACHINE="gpu-lease generation.lock gateway-key"
+if [ "$LH_ROLE" = serving ]; then
+  if [ -z "$EVAL_HOME" ]; then
+    echo "LH_ROLE=serving needs LH_EVAL_HOME, the eval home beside it; it names no home by default" >&2
+    exit 2
+  fi
+  if [ "$LH_HOME" = "$EVAL_HOME" ]; then
+    echo "LH_ROLE=serving needs its own LOCALHARNESS_HOME, not the eval home $EVAL_HOME: it would replace that home's role file" >&2
+    exit 2
+  fi
+  # Labels name the home, so both homes' units live side by side; the dash keeps them clear of volume.PREFIX's dotted match.
+  PREFIX="$PREFIX-serving"
+  ROLE_ENV="    <key>LOCALHARNESS_HOME</key><string>$LH_HOME</string>"$'\n'"    <key>LH_EVAL_HOME</key><string>$EVAL_HOME</string>"$'\n'"    <key>LH_SHARED_MACHINE</key><string>$SHARED_MACHINE</string>"$'\n'
+  # Its own soh and lh, so the units run this home's release and the owner's PATH shims stay on the eval home's.
+  export LH_SHIM_BIN="$LH_HOME/bin"
+  JOB_PATH_HEAD="$LH_HOME/bin"
+else
+  ROLE_ENV=""
+  JOB_PATH_HEAD="$HOME/.local/bin"
+fi
 if [ -n "$ROLE_GIVEN" ]; then
   mkdir -p "$LH_HOME"
   printf '%s\n' "$LH_ROLE" > "$ROLE_FILE"
@@ -165,6 +191,9 @@ units() {
       for p in "${SCHEDULER_ONLY[@]}"; do [ "$p" = "$service" ] && skip=1; done
     fi
     [ "$LH_ROLE" = interactive ] && [ "$service" != interactive ] && skip=1
+    if [ "$LH_ROLE" = serving ]; then
+      case " $SERVING_UNITS " in *" $service "*) ;; *) skip=1 ;; esac
+    fi
     [ -z "$skip" ] && printf '%s\n' "$service"
   done
   return 0
@@ -177,7 +206,7 @@ units() {
 # $HOME/.local/bin is where scripts/path-shim.sh puts `soh`, and serve-mcp.sh shells out to it for
 # every tool call. Without it that unit loads, listens, and fails each call with
 # "soh: command not found".
-JOB_PATH="$HOME/.local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+JOB_PATH="$JOB_PATH_HEAD:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 
 # AND PATH IS NOT THE ONLY THING launchd DROPS. env.sh resolves the weights
 # cache from HF_ROOT, then an inherited HF_HOME, then ./hf_root in the checkout
@@ -319,6 +348,15 @@ _schedule() {
   printf '  <key>RunAtLoad</key><true/>\n  <key>KeepAlive</key><true/>\n'
 }
 
+# Serving units and a lone install keep Interactive; split-off eval units yield to serving. #2416.
+_process_type() {
+  if [ "${LH_EVAL_SPLIT:-}" = 1 ] && [[ " $EVAL_UNITS " == *" $1 "* ]]; then
+    printf '  <key>ProcessType</key><string>Background</string>\n  <key>LowPriorityIO</key><true/>'
+  else
+    printf '  <key>ProcessType</key><string>Interactive</string>'
+  fi
+}
+
 write_plist() {
   local service="$1" dest="$2"
   cat > "$dest/$PREFIX.$service.plist" <<PLIST
@@ -345,8 +383,8 @@ $(_schedule "$service")
     <key>PYTHONUNBUFFERED</key><string>1</string>
     <!-- launchd reruns this unit on the linked release, so a store a deploy moved ahead is skipped quietly. #1959 -->
     <key>LH_UNIT</key><string>$service</string>
-${UNIT_HF_ENV-$(_hf_env)}$(_watchdog_env "$service")  </dict>
-  <key>ProcessType</key><string>Interactive</string>
+${ROLE_ENV}${UNIT_HF_ENV-$(_hf_env)}$(_watchdog_env "$service")  </dict>
+$(_process_type "$service")
 </dict>
 </plist>
 PLIST
@@ -359,7 +397,10 @@ sweep_guard() {
 
 # An act on the machine's own units, refused from a home monitor.live_home() says is not the live one. #2008.
 live_gate() {
-  python3 -I "$REPO/harness/live_gate.py" "$LH_HOME" "$@" || exit 1
+  local home="$LH_HOME"
+  # The serving home named for its eval home acts for that home's machine; the eval home itself must be the live one. #2416.
+  [ "$LH_ROLE" = serving ] && [ "$LH_HOME" = "$EVAL_HOME-serving" ] && home="$EVAL_HOME"
+  python3 -I "$REPO/harness/live_gate.py" "$home" "$@" || exit 1
 }
 
 # The queue's side of LH_DEPLOY_DURING_SWEEP=1: hold-for-deploy or release-for-deploy. #1675.
@@ -567,6 +608,7 @@ drop_retired() {
 drop_periodic() {
   local p dropped="${SCHEDULER_ONLY[*]}"
   [ "$LH_ROLE" = interactive ] && dropped="$(for p in $SERVICES; do [ "$p" = interactive ] || echo "$p"; done)"
+  [ "$LH_ROLE" = serving ] && dropped="$(for p in $SERVICES; do case " $SERVING_UNITS " in *" $p "*) ;; *) echo "$p" ;; esac; done)"
   for p in $dropped; do
     if launchctl print "gui/$UID/$PREFIX.$p" >/dev/null 2>&1; then
       launchctl bootout "gui/$UID/$PREFIX.$p"
@@ -705,7 +747,7 @@ install_units() {
     blocked=1
   fi
   # The deploy is not done until the store it now serves passes the audit; an interactive node serves none. #492, #1562.
-  if [ "$LH_ROLE" != interactive ] && ! /bin/bash "$DEPLOY/scripts/serve-audit.sh"; then
+  if [ "$LH_ROLE" != interactive ] && [ "$LH_ROLE" != serving ] && ! /bin/bash "$DEPLOY/scripts/serve-audit.sh"; then
     echo "the deployed units are loaded but the live store FAILS its audit; see above" >&2
     return 1
   fi
