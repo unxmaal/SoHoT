@@ -351,8 +351,8 @@
   },
   {
    "candidate": "akhilaaa3/Jev-Omni",
-   "decided_at": "2026-12-08T14:57:42Z",
-   "detail": "not screened: needs 23.1 GB but only -13.2 GB is safely available (4.8 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "decided_at": "2026-12-08T23:08:10Z",
+   "detail": "not screened: needs 23.1 GB but only -7.6 GB is safely available (10.4 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: the pinned set is not all loaded now ({'Ornith-1.5-35B-Q4_K_M': 'unloaded', 'Qwen2.5-7B-Instruct-Q4_K_M': 'loaded', 'imajev-4b-Q8_0': 'unloaded', 'mindchain/imajev-4b-GGUF:Q8_0': 'unloaded'}), so its restore could not be confirmed",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
@@ -366,8 +366,8 @@
   },
   {
    "candidate": "akhilaaa3/Jev-Omni,temperature=0",
-   "decided_at": "2026-12-08T14:57:42Z",
-   "detail": "not screened: needs 23.1 GB but only -13.2 GB is safely available (4.8 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "decided_at": "2026-12-08T23:08:10Z",
+   "detail": "not screened: needs 23.1 GB but only -7.6 GB is safely available (10.4 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: the pinned set is not all loaded now ({'Ornith-1.5-35B-Q4_K_M': 'unloaded', 'Qwen2.5-7B-Instruct-Q4_K_M': 'loaded', 'imajev-4b-Q8_0': 'unloaded', 'mindchain/imajev-4b-GGUF:Q8_0': 'unloaded'}), so its restore could not be confirmed",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
@@ -848,7 +848,7 @@
    "until": ""
   }
  ],
- "cursor": 1796765250930345,
+ "cursor": 1796771290780230,
  "events": [
   {
    "at": "2026-09-22T13:14:31Z",
@@ -2199,6 +2199,21 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-08T23:08:10Z",
+   "candidate": "akhilaaa3/Jev-Omni",
+   "chosen": null,
+   "detail": "not screened: needs 23.1 GB but only -7.6 GB is safely available (10.4 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: the pinned set is not all loaded now ({'Ornith-1.5-35B-Q4_K_M': 'unloaded', 'Qwen2.5-7B-Instruct-Q4_K_M': 'loaded', 'imajev-4b-Q8_0': 'unloaded', 'mindchain/imajev-4b-GGUF:Q8_0': 'unloaded'}), so its restore could not be confirmed",
+   "how": "",
+   "id": 1796771290780230,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -3001,7 +3016,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-12-08T22:00:58Z",
+ "generated_at": "2026-12-09T00:20:34Z",
  "knobs": [],
  "lane": {
   "cases": 721,
