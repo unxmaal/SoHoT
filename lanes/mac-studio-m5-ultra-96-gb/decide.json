@@ -451,8 +451,8 @@
   },
   {
    "candidate": "decider:StrandsAgents/strands-decider-2B-hobson-v21",
-   "decided_at": "2026-12-08T21:27:30Z",
-   "detail": "not screened: needs 5.8 GB but only 2.7 GB is safely available (20.6 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "decided_at": "2026-12-09T04:37:39Z",
+   "detail": "not screened: needs 5.8 GB but only -7.2 GB is safely available (10.8 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: the pinned set is not all loaded now ({'Ornith-1.5-35B-Q4_K_M': 'loaded', 'Qwen2.5-7B-Instruct-Q4_K_M': 'loaded', 'imajev-4b-Q8_0': 'unloaded', 'mindchain/imajev-4b-GGUF:Q8_0': 'unloaded'}), so its restore could not be confirmed",
    "exam": {
     "about": "2B params",
     "candidate": "decider/strands-decider-2B-hobson-v21",
@@ -848,7 +848,7 @@
    "until": ""
   }
  ],
- "cursor": 1796785280253833,
+ "cursor": 1796791059581174,
  "events": [
   {
    "at": "2026-09-22T13:14:31Z",
@@ -2244,6 +2244,21 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-09T04:37:39Z",
+   "candidate": "StrandsAgents/strands-decider-2B-hobson-v21",
+   "chosen": null,
+   "detail": "not screened: needs 5.8 GB but only -7.2 GB is safely available (10.8 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: the pinned set is not all loaded now ({'Ornith-1.5-35B-Q4_K_M': 'loaded', 'Qwen2.5-7B-Instruct-Q4_K_M': 'loaded', 'imajev-4b-Q8_0': 'unloaded', 'mindchain/imajev-4b-GGUF:Q8_0': 'unloaded'}), so its restore could not be confirmed",
+   "how": "",
+   "id": 1796791059581174,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -3046,7 +3061,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-12-09T04:11:14Z",
+ "generated_at": "2026-12-09T04:45:30Z",
  "knobs": [],
  "lane": {
   "cases": 721,
