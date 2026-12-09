@@ -73,7 +73,7 @@ class RepairRunner(BaseRunner):
                     prompt, model=self.model, gateway=self.gateway,
                     modality=case.modality,
                     context=case.context if attempt == 1 else "",
-                    timeout=self.timeout)
+                    timeout=self.timeout, stream=True)
             except completion.CompletionError as exc:
                 if exc.failure_class == reasons.TIMEOUT:
                     from harness import cuts

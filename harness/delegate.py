@@ -343,7 +343,7 @@ def _turn(where: serving.Route, lane: str = "", clock=time.monotonic, sleep=time
     """{resident, waited, holder, beside, cut}: go now when nothing is held or the model is resident, beside any case in
     flight (both timings record it); else wait for a running eval to yield between cases. Its case is cut, a harness
     cut it runs again, once the wait reaches CUT_AFTER_S or the case is CUT_FACTOR past its plan; CUT_WAIT_S on, refuse,
-    unless the case ignored the cut and its planned end falls inside WAIT_S, when the wait runs to the boundary. #2407.
+    unless the case ignored the cut and its planned end is inside WAIT_S or past, when the wait runs to the boundary. #2407, #2413.
     The serving probe's call cuts as a client's does, so it sees what a client gets. #1556, #2352, #2396."""
     from harness import serve_lease
     started = clock()
@@ -380,8 +380,9 @@ def _turn(where: serving.Route, lane: str = "", clock=time.monotonic, sleep=time
         limit = serve_lease.WAIT_S if cut_at is None else cut_at + serve_lease.CUT_WAIT_S
         if cut_at is not None and not holds and waited >= limit:
             left = serve_lease.plan_left(found)
-            fits = left is not None and 0 < left and waited + left <= serve_lease.WAIT_S
-            holds = fits and waited + left + serve_lease.PLAN_SLACK_S <= serve_lease.WAIT_S
+            owed = None if left is None else max(left, 0.0)
+            fits = owed is not None and waited + owed <= serve_lease.WAIT_S
+            holds = fits and waited + owed + serve_lease.PLAN_SLACK_S <= serve_lease.WAIT_S
             if fits and not holds:
                 cuts.cut("serve_lease_plan_slack", f"a delegation refused behind {held}", kept=0, dropped=1)
         if holds:

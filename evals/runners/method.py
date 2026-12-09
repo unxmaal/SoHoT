@@ -92,7 +92,7 @@ class PlanRunner(BaseRunner):
                 PLAN_PROMPT.format(task=case.prompt), model=self.base.model,
                 gateway=self.base.gateway, modality="", context=case.context,
                 timeout=max(self.timeout, completion.timeout_for(self.base.budget(case))),
-                max_tokens=self.base.budget(case), sampling=sampling or None)
+                max_tokens=self.base.budget(case), sampling=sampling or None, stream=True)
         except completion.CompletionError as exc:
             raise _runner_error(exc, "plan: ") from exc
         artifact, peak = self.base.generate(
@@ -134,7 +134,7 @@ class TemplateRunner(PlanRunner):
                         gateway=self.base.gateway, modality=case.modality if step.answers else "",
                         context=material,
                         timeout=max(self.timeout, completion.timeout_for(self.base.budget(case))),
-                        max_tokens=self.base.budget(case), sampling={**sampling, **step.knobs()} or None)
+                        max_tokens=self.base.budget(case), sampling={**sampling, **step.knobs()} or None, stream=True)
                 except completion.CompletionError as exc:
                     raise _runner_error(exc, f"{self.method.name} step {i} ({step.name}): ") from exc
                 spent += int(usage.get("completion_tokens") or 0)

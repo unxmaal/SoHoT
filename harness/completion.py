@@ -253,7 +253,7 @@ def complete_with_usage(prompt: str, model: str, gateway: str = "",
              modality: str = "", context: str = "", timeout: float = TIMEOUT_S,
              temperature: float | None = None, max_tokens: int = MAX_TOKENS,
              sampling: dict | None = None,
-             template: dict | None = None) -> tuple[str, dict]:
+             template: dict | None = None, stream: bool = False) -> tuple[str, dict]:
     """As `complete()`, but also returns the server's token `usage`.
 
     The gateway reports usage on every completion and this was thrown away, so
@@ -264,7 +264,7 @@ def complete_with_usage(prompt: str, model: str, gateway: str = "",
     text, usage, _ = complete_with_logprobs(
         prompt, model, gateway, modality=modality, context=context,
         timeout=timeout, temperature=temperature, max_tokens=max_tokens,
-        sampling=sampling, template=template)
+        sampling=sampling, template=template, stream=stream)
     return text, usage
 
 
@@ -275,14 +275,14 @@ def complete_with_logprobs(prompt: str, model: str,
                            max_tokens: int = MAX_TOKENS,
                            sampling: dict | None = None,
                            template: dict | None = None,
-                           top_logprobs: int = 0) -> tuple[str, dict, list]:
+                           top_logprobs: int = 0, stream: bool = False) -> tuple[str, dict, list]:
     """As complete_with_usage, plus the per-token logprobs when asked for and
     the server returns them (OpenAI shape: content[i].top_logprobs); else []."""
     got = complete_full(prompt, model, gateway, modality=modality,
                         context=context, timeout=timeout,
                         temperature=temperature, max_tokens=max_tokens,
                         sampling=sampling, template=template,
-                        top_logprobs=top_logprobs)
+                        top_logprobs=top_logprobs, stream=stream)
     return got.text, got.usage, got.tokens
 
 
