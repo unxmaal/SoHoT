@@ -199,6 +199,8 @@ def _serve_waits():
 def test_a_case_that_cannot_be_cut_refuses_the_delegation_naming_the_holder_and_the_case_and_the_eval_keeps_it(
         fake, monkeypatch, tmp_path, quiet, clock, held, polls):  # noqa: F811
     monkeypatch.setattr(serve_lease, "CUT_WAIT_S", 0.3)
+    monkeypatch.setattr(serve_lease, "WAIT_S", 0.6)
+    monkeypatch.setattr(serve_lease, "PLAN_SLACK_S", 0.0)
     # Planned far under what the held case takes, it is past its plan: the delegation asks for a cut at once.
     with _Eval(monkeypatch, tmp_path, clock, plan_s=0.01) as ev:
         _delegating(monkeypatch, ev)
@@ -206,7 +208,7 @@ def test_a_case_that_cannot_be_cut_refuses_the_delegation_naming_the_holder_and_
             delegate.complete("code", "write add", delegated=True)
         why = str(got.value)
         assert "busy with eval for 1s (pid 1)" in why
-        assert f"of {INC}" in why and "past its plan" in why and "asked to cut that case" in why
+        assert f"of {INC}" in why and "past its plan" in why and "ignored a cut and did not end in 0.6s" in why
         assert fake.seen == [] and serve_lease.holders() == []
     # This runner never streams, so nothing was cut: the case finished and kept its row.
     assert ev.rc == watch.PAUSED and polls["n"] == 0
