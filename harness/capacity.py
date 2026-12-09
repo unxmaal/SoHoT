@@ -115,23 +115,36 @@ def _starved_path() -> Path:
 
 
 def starved_since() -> float | None:
+    """When the starvation clock started; None when none runs, an error when the mark cannot be read."""
     try:
-        return float(json.loads(_starved_path().read_text(encoding="utf-8"))["since"])
-    except (OSError, ValueError, KeyError, TypeError):
+        text = _starved_path().read_text(encoding="utf-8")
+    except FileNotFoundError:
         return None
+    return float(json.loads(text)["since"])
+
+
+def _set_mark(now: float) -> None:
+    _starved_path().parent.mkdir(parents=True, exist_ok=True)
+    tmp = _starved_path().with_name(f".{STARVED_NAME}.{os.getpid()}.tmp")
+    tmp.write_text(json.dumps({"since": now}), encoding="utf-8")
+    atomic_file.replace(tmp, _starved_path())
 
 
 def note_starvation(now: float) -> float | None:
-    """Start or clear the eval side's starvation clock: set while the file is the source and gives no leftover."""
-    blocked, since = bool(gate(now)), starved_since()
-    if blocked and since is None:
-        _starved_path().parent.mkdir(parents=True, exist_ok=True)
-        _starved_path().write_text(json.dumps({"since": now}), encoding="utf-8")
-        return now
-    if not blocked and since is not None:
+    """Start or clear the eval side's starvation clock: set while the file is the source and gives no leftover. A mark that cannot be read is removed and raised, so the next wake starts it afresh."""
+    blocked = bool(gate(now))
+    try:
+        since = starved_since()
+    except (OSError, ValueError, KeyError, TypeError):
+        _starved_path().unlink(missing_ok=True)
+        raise
+    if not blocked:
         _starved_path().unlink(missing_ok=True)
         return None
-    return since if blocked else None
+    if since is None:
+        _set_mark(now)
+        return now
+    return since
 
 
 def tick(now: float | None = None, *, act: bool = True) -> list[str]:

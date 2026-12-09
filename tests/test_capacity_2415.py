@@ -16,7 +16,7 @@ NORMAL = lambda: pressure.Pressure(level=pressure.NORMAL)  # noqa: E731
 
 @pytest.fixture
 def machine(monkeypatch):
-    """A 80 GiB ceiling with a 10 GiB reserve, a 12 GiB pinned set, a 2 GiB Docker VM and the memory the test sets free."""
+    """A machine with a reserve, a pinned set, a Docker VM and the memory the test sets free."""
     state = {"available": 200.0}
     monkeypatch.setattr(admission, "admit", admission.admit.real)
     monkeypatch.setattr(memory, "available_gb", lambda: state["available"])
@@ -36,6 +36,16 @@ def _fresh(monkeypatch, written=NOW):
     got = capacity.write(written)
     monkeypatch.setattr(capacity.time, "time", lambda: NOW)
     return got
+
+
+@pytest.mark.gauntlet("a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates", site="harness/capacity.py:write")
+def test_the_next_write_follows_a_changed_pinned_set_and_ceiling(machine, monkeypatch):
+    capacity.write(NOW)
+    monkeypatch.setattr(interactive, "reserved_bytes", lambda: 30 * GIB)
+    monkeypatch.setattr(memory, "ceiling_gb", lambda: 64.0)
+    got = capacity.write(NOW + 30)
+    assert json.loads(capacity.path().read_text(encoding="utf-8")) == got
+    assert got["held_bytes"] == 30 * GIB and got["leftover_bytes"] == 34 * GIB and got["written_at"] == NOW + 30
 
 
 def test_the_writer_records_what_serving_holds_and_leaves_over(machine):
@@ -168,3 +178,15 @@ def test_at_the_default_source_the_tick_writes_the_file_and_times_no_starvation(
     assert capacity.tick(NOW) == []
     assert capacity.read(NOW).usable and capacity.starved_since() is None
     assert needs_you.read_capacity(NOW + 10 ** 7) == {"rows": []}
+
+
+@pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/capacity.py:starved_since:except")
+def test_a_starvation_mark_that_cannot_be_read_is_not_taken_for_none(machine, monkeypatch):
+    assert capacity.starved_since() is None
+    capacity._starved_path().write_text("{broken", encoding="utf-8")
+    with pytest.raises(ValueError):
+        capacity.starved_since()
+    monkeypatch.setattr(capacity, "CAPACITY_SOURCE", capacity.FILE)
+    with pytest.raises(ValueError):
+        capacity.note_starvation(NOW)
+    assert capacity.note_starvation(NOW + 60) == NOW + 60 and capacity.starved_since() == NOW + 60
