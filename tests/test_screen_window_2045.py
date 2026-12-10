@@ -105,7 +105,7 @@ def test_a_screen_that_raises_still_gets_the_pinned_set_back(planted):
 
 def test_the_window_is_refused_when_the_pinned_set_is_not_all_loaded_before_it(planted):
     server, clock = Server(), Clock()
-    server.status[DECIDE] = "unloaded"
+    server.status[DECIDE] = "loading"
     with pytest.raises(screen_window.Refused, match="restore could not be confirmed"):
         with _open(server, clock):
             pytest.fail("the window opened")

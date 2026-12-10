@@ -9,6 +9,7 @@ from harness import cuts, demand, gateway_switch, interactive, memory, node_stat
 
 DRAIN_S = 120.0
 IDLE_S = 1800.0
+OUT_OR_LOADED = frozenset({"loaded", "unloaded", "sleeping"})
 IDLE_ONLY = frozenset({"image"})
 
 
@@ -147,9 +148,19 @@ def _grantable(hold_s: float | None, keep=(), get=None) -> tuple[str, dict, list
     base, got = status(plan, get)
     if not [s for s in stems if s not in set(keep)] or not base:
         return "nothing is pinned here to release", plan, stems, base, got
-    if got is None or any(got.get(s) != "loaded" for s in stems):
-        return f"the pinned set is not all loaded now ({got}), so its restore could not be confirmed", plan, stems, base, got
+    if got is None:
+        return "the interactive server's status is unreadable, so the pinned set's restore could not be confirmed", plan, stems, base, got
+    stuck = next((s for s in stems if got.get(s) not in OUT_OR_LOADED), None)
+    if stuck:
+        return f"the pinned set is not all loaded now ({stuck} is {got.get(stuck)}; {got}), so its restore could not be confirmed", plan, stems, base, got
     return "", plan, stems, base, got
+
+
+def all_loaded(get=None) -> bool:
+    """True when every pinned stem is loaded on the interactive server now: whether a window's restore landed. #2426."""
+    plan = interactive.read()
+    _, got = status(plan, get)
+    return got is not None and all(got.get(e["stem"]) == "loaded" for e in (plan.get("lanes") or {}).values())
 
 
 def refusal(hold_s: float | None, keep=(), get=None) -> str:

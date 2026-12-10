@@ -207,7 +207,7 @@ def live_steps(out_dir: Path | None = None) -> Steps:
         return str(path)
 
     def pins_back() -> bool:
-        return not screen_window.refusal(1.0).startswith("the pinned set is not all loaded")
+        return screen_window.all_loaded()
 
     return Steps(sample=lambda label: snapshot(label, started), plan=plan, quiet_s=screen_window.quiet_s,
                  window=lambda hold, why: screen_window.opened(hold, why),

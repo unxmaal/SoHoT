@@ -706,6 +706,7 @@ jobs:
           - module: harness/serving.py
           - module: harness/router.py
           - module: harness/alert_policy.py
+          - module: harness/screen_window.py
     timeout-minutes: 120
 
     steps:
