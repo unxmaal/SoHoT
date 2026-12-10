@@ -80,8 +80,11 @@ def test_a_long_request_still_running_holds_its_lane(conn):
 
 
 @pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/demand.py:hold_split:except")
-def test_unreadable_history_is_none(conn):
-    conn.execute("DROP TABLE gateway_requests")
+def test_unreadable_history_is_none(conn, monkeypatch):
+    def unreadable(sql, *a, **k):
+        raise RuntimeError("no such table: gateway_requests")
+
+    monkeypatch.setattr(conn, "execute", unreadable)
     assert _split(conn) is None
     assert _split(conn) != {"held": [], "released": [], "hour": 10}, "no history is not the same as nothing held"
 

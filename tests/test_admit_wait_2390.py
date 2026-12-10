@@ -22,11 +22,24 @@ def pressed(monkeypatch, tmp_path):
     eye.close()
 
 
+def yield_after_first_poll(monkeypatch, eye, to):
+    """The eval yields once the waiting call has polled and seen it in its case, so the yield cannot come before the wait."""
+    seen = []
+    real = serve_lease.yielders
+
+    def yielders(*a, **k):
+        if seen:
+            eye.yielding(to)
+        seen.append(1)
+        return real(*a, **k)
+    monkeypatch.setattr(serve_lease, "yielders", yielders)
+
+
 @pytest.mark.parametrize("tag", [purpose.WORK, purpose.SMOKE])
-def test_a_resident_model_at_raised_pressure_waits_for_the_eval_to_yield_and_answers(fake, pressed, tag):  # noqa: F811
-    threading.Timer(0.1, pressed.yielding, ["a repo delegation"]).start()
+def test_a_resident_model_at_raised_pressure_waits_for_the_eval_to_yield_and_answers(fake, pressed, monkeypatch, tag):  # noqa: F811
+    yield_after_first_poll(monkeypatch, pressed, "a repo delegation")
     got = delegate.complete("code", "write add", delegated=True, tag=tag)
-    assert got["text"] and got["serve_wait_s"] > 0 and len(fake.seen) == 1
+    assert got["text"] and got["serve_wait_s"] >= serve_lease.POLL_S and len(fake.seen) == 1
 
 
 @pytest.mark.parametrize("tag", [purpose.WORK, purpose.SMOKE])

@@ -1,6 +1,5 @@
 """A method case's inner calls stream, so a delegation's cut ask ends the call in flight; a case past its plan is waited out. #2413."""
 import json
-import threading
 import time
 
 import pytest
@@ -11,7 +10,7 @@ from evals.runners.method import PlanRunner, TemplateRunner
 from evals.runners.repair import RepairRunner
 from evals.runners.text import CompletionRunner
 from harness import completion, delegate, methods, serve_lease
-from tests.test_admit_wait_2390 import pressed  # noqa: F401
+from tests.test_admit_wait_2390 import pressed, yield_after_first_poll  # noqa: F401
 from tests.test_mcp_delegate import fake  # noqa: F401
 
 GW = "http://gw"
@@ -92,9 +91,9 @@ def _tight(monkeypatch, wait_s):
 def test_a_case_past_its_planned_end_that_has_not_cut_is_waited_out_and_served(fake, pressed, monkeypatch):  # noqa: F811
     _tight(monkeypatch, 2.0)
     _past_plan(pressed, 151.0, 135.0)
-    threading.Timer(0.4, pressed.yielding, ["a web delegation"]).start()
+    yield_after_first_poll(monkeypatch, pressed, "a web delegation")
     got = delegate.complete("code", "write add", delegated=True)
-    assert got["text"] and got["serve_wait_s"] >= 0.3 and len(fake.seen) == 1
+    assert got["text"] and got["serve_wait_s"] >= serve_lease.POLL_S and len(fake.seen) == 1
 
 
 def test_a_case_past_its_plan_that_never_ends_refuses_at_the_wait_limit_not_the_cut_wait(fake, pressed, monkeypatch):  # noqa: F811

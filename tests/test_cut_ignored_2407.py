@@ -1,10 +1,9 @@
 """A delegation behind a case that ignores its cut keeps waiting when the case's planned end is inside WAIT_S. #2407."""
-import threading
 
 import pytest
 
 from harness import delegate, serve_lease
-from tests.test_admit_wait_2390 import pressed  # noqa: F401
+from tests.test_admit_wait_2390 import pressed, yield_after_first_poll  # noqa: F401
 from tests.test_mcp_delegate import fake  # noqa: F401
 
 
@@ -25,9 +24,9 @@ def _tight(monkeypatch, wait_s):
 def test_an_old_record_with_its_planned_end_inside_the_wait_is_waited_for_and_served(fake, pressed, monkeypatch):  # noqa: F811
     _tight(monkeypatch, 2.0)
     _old_record(pressed, 0.5)
-    threading.Timer(0.4, pressed.yielding, ["a code delegation"]).start()
+    yield_after_first_poll(monkeypatch, pressed, "a code delegation")
     got = delegate.complete("code", "write add", delegated=True)
-    assert got["text"] and got["serve_wait_s"] >= 0.3 and len(fake.seen) == 1
+    assert got["text"] and got["serve_wait_s"] >= serve_lease.POLL_S and len(fake.seen) == 1
     assert pressed.cut_asked() is True
 
 

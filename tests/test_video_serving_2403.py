@@ -1,5 +1,4 @@
 """A delegation behind a case it cannot cut (a video render) waits for the case boundary and is served. #2403."""
-import threading
 
 import pytest
 
@@ -8,7 +7,7 @@ from evals import watch
 from evals.runners.base import BaseRunner
 from evals.runners.process import ProcessRunner
 from harness import delegate, serve_lease
-from tests.test_admit_wait_2390 import pressed  # noqa: F401
+from tests.test_admit_wait_2390 import pressed, yield_after_first_poll  # noqa: F401
 from tests.test_mcp_delegate import fake  # noqa: F401
 from tests.test_serving_lease_1556 import held  # noqa: F401
 from tests.test_interleave_816 import CH, INC, _pair
@@ -19,9 +18,9 @@ def test_a_delegation_waits_out_a_case_that_cannot_be_cut_and_is_served_after_th
     monkeypatch.setattr(serve_lease, "CUT_AFTER_S", 0.0)
     monkeypatch.setattr(delegate, "loaded", lambda where, **k: False)
     pressed.case("h3", "video-grid-0034", 182.0, cuttable=False)
-    threading.Timer(0.3, pressed.yielding, ["a code delegation"]).start()
+    yield_after_first_poll(monkeypatch, pressed, "a code delegation")
     got = delegate.complete("code", "write add", delegated=True)
-    assert got["text"] and got["serve_wait_s"] >= 0.2 and len(fake.seen) == 1
+    assert got["text"] and got["serve_wait_s"] >= serve_lease.POLL_S and len(fake.seen) == 1
     assert pressed.cut_asked() is False
 
 
@@ -29,7 +28,7 @@ def test_a_case_that_can_be_cut_is_still_asked_to_cut(fake, pressed, monkeypatch
     monkeypatch.setattr(serve_lease, "CUT_AFTER_S", 0.0)
     monkeypatch.setattr(delegate, "loaded", lambda where, **k: False)
     pressed.case("q3", "c1", 182.0)
-    threading.Timer(0.3, pressed.yielding, ["a code delegation"]).start()
+    yield_after_first_poll(monkeypatch, pressed, "a code delegation")
     delegate.complete("code", "write add", delegated=True)
     assert pressed.cut_asked() is True
 
