@@ -91,21 +91,21 @@
     "candidate": "h3/minimax-h3",
     "cases": 37,
     "first_s": 301.816,
-    "median_s": 216.079,
+    "median_s": 204.326,
     "metrics": {
-     "motion": 0.0266
+     "motion": 0.0245
     },
     "model": "h3/minimax-h3",
     "not_run": "",
     "pass_rate": 1.0,
-    "passed": 13,
+    "passed": 19,
     "peak_gb": 4.3,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-10T15:07:29Z",
+    "run_at": "2026-12-10T18:00:14Z",
     "served_as": "",
     "source": "",
-    "total": 13,
+    "total": 19,
     "ttft_median_s": null,
     "ttft_p95_s": null
    },
@@ -622,32 +622,32 @@
   {
    "cases": 37,
    "differs": [],
-   "first_run_at": "2026-12-10T15:07:29Z",
+   "first_run_at": "2026-12-10T18:00:14Z",
    "repeat": 1,
    "rows": [
     {
      "about": "",
      "candidate": "h3/minimax-h3",
      "first_s": 301.816,
-     "median_s": 216.079,
+     "median_s": 204.326,
      "metrics": {
-      "motion": 0.0266
+      "motion": 0.0245
      },
      "model": "h3/minimax-h3",
      "not_run": "",
      "pass_rate": 1.0,
-     "passed": 13,
+     "passed": 19,
      "peak_gb": 4.3,
      "reference": false,
-     "run_at": "2026-12-10T15:07:29Z",
+     "run_at": "2026-12-10T18:00:14Z",
      "served_as": "",
      "source": "",
-     "total": 13,
+     "total": 19,
      "ttft_median_s": null,
      "ttft_p95_s": null
     }
    ],
-   "run_at": "2026-12-10T15:07:29Z",
+   "run_at": "2026-12-10T18:00:14Z",
    "runs": 1
   },
   {
@@ -1066,7 +1066,7 @@
    "runs": 7
   }
  ],
- "generated_at": "2026-12-10T17:23:15Z",
+ "generated_at": "2026-12-10T18:43:06Z",
  "knobs": [],
  "lane": {
   "cases": 151,
@@ -1260,10 +1260,10 @@
   "adopted_at": "",
   "adopted_how": "",
   "incumbent": "",
-  "measured_at": "2026-12-10T15:07:29Z",
-  "median_s": 216.079,
+  "measured_at": "2026-12-10T18:00:14Z",
+  "median_s": 204.326,
   "metrics": {
-   "motion": 0.0266
+   "motion": 0.0245
   },
   "not_run": "",
   "parked": "",
