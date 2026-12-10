@@ -68,13 +68,13 @@
     "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
     "candidate": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "cases": 870,
-    "first_s": 42.716,
-    "median_s": 42.716,
+    "first_s": 64.293,
+    "median_s": 64.293,
     "metrics": {
      "co_tenant": 1.0,
      "code_pass": 1.0,
-     "completion_tokens": 6288.0,
-     "tokens_per_s": 147.2
+     "completion_tokens": 9377.0,
+     "tokens_per_s": 145.8
     },
     "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "not_run": "",
@@ -83,12 +83,12 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-10T09:57:01Z",
+    "run_at": "2026-12-10T11:35:08Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 1,
-    "ttft_median_s": 37.272,
-    "ttft_p95_s": 37.272
+    "ttft_median_s": 58.636,
+    "ttft_p95_s": 58.636
    },
    "outcome": "measured",
    "proposal": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
@@ -108,13 +108,13 @@
     "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
     "candidate": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "cases": 870,
-    "first_s": 42.716,
-    "median_s": 42.716,
+    "first_s": 64.293,
+    "median_s": 64.293,
     "metrics": {
      "co_tenant": 1.0,
      "code_pass": 1.0,
-     "completion_tokens": 6288.0,
-     "tokens_per_s": 147.2
+     "completion_tokens": 9377.0,
+     "tokens_per_s": 145.8
     },
     "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "not_run": "",
@@ -123,12 +123,12 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-10T09:57:01Z",
+    "run_at": "2026-12-10T11:35:08Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 1,
-    "ttft_median_s": 37.272,
-    "ttft_p95_s": 37.272
+    "ttft_median_s": 58.636,
+    "ttft_p95_s": 58.636
    },
    "outcome": "measured",
    "proposal": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
@@ -148,13 +148,13 @@
     "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
     "candidate": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "cases": 870,
-    "first_s": 42.716,
-    "median_s": 42.716,
+    "first_s": 64.293,
+    "median_s": 64.293,
     "metrics": {
      "co_tenant": 1.0,
      "code_pass": 1.0,
-     "completion_tokens": 6288.0,
-     "tokens_per_s": 147.2
+     "completion_tokens": 9377.0,
+     "tokens_per_s": 145.8
     },
     "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "not_run": "",
@@ -163,12 +163,12 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-10T09:57:01Z",
+    "run_at": "2026-12-10T11:35:08Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 1,
-    "ttft_median_s": 37.272,
-    "ttft_p95_s": 37.272
+    "ttft_median_s": 58.636,
+    "ttft_p95_s": 58.636
    },
    "outcome": "measured",
    "proposal": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
@@ -188,13 +188,13 @@
     "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
     "candidate": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "cases": 870,
-    "first_s": 42.716,
-    "median_s": 42.716,
+    "first_s": 64.293,
+    "median_s": 64.293,
     "metrics": {
      "co_tenant": 1.0,
      "code_pass": 1.0,
-     "completion_tokens": 6288.0,
-     "tokens_per_s": 147.2
+     "completion_tokens": 9377.0,
+     "tokens_per_s": 145.8
     },
     "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "not_run": "",
@@ -203,12 +203,12 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-10T09:57:01Z",
+    "run_at": "2026-12-10T11:35:08Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 1,
-    "ttft_median_s": 37.272,
-    "ttft_p95_s": 37.272
+    "ttft_median_s": 58.636,
+    "ttft_p95_s": 58.636
    },
    "outcome": "measured",
    "proposal": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
@@ -7356,25 +7356,26 @@
    "exam": {
     "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
     "candidate": "plan/llamacpp:Ornith-1.5-35B-Q4_K_M",
-    "cases": 135,
-    "first_s": 1.885,
-    "median_s": 17.916,
+    "cases": 870,
+    "first_s": 15.31,
+    "median_s": 11.959,
     "metrics": {
-     "code_pass": 0.9015,
-     "completion_tokens": 4621.0354,
+     "co_tenant": 1.0,
+     "code_pass": 0.8706,
+     "completion_tokens": 2837.7619,
      "method_calls": 2.0
     },
     "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "not_run": "",
-    "pass_rate": 0.711,
-    "passed": 96,
+    "pass_rate": 0.795,
+    "passed": 35,
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-10-26T03:23:57Z",
+    "run_at": "2026-12-10T11:35:08Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-    "total": 135,
+    "total": 44,
     "ttft_median_s": null,
     "ttft_p95_s": null
    },
@@ -7395,25 +7396,26 @@
    "exam": {
     "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
     "candidate": "plan/llamacpp:Ornith-1.5-35B-Q4_K_M",
-    "cases": 135,
-    "first_s": 1.885,
-    "median_s": 17.916,
+    "cases": 870,
+    "first_s": 15.31,
+    "median_s": 11.959,
     "metrics": {
-     "code_pass": 0.9015,
-     "completion_tokens": 4621.0354,
+     "co_tenant": 1.0,
+     "code_pass": 0.8706,
+     "completion_tokens": 2837.7619,
      "method_calls": 2.0
     },
     "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "not_run": "",
-    "pass_rate": 0.711,
-    "passed": 96,
+    "pass_rate": 0.795,
+    "passed": 35,
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-10-26T03:23:57Z",
+    "run_at": "2026-12-10T11:35:08Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-    "total": 135,
+    "total": 44,
     "ttft_median_s": null,
     "ttft_p95_s": null
    },
@@ -25328,13 +25330,13 @@
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
      "candidate": "llamacpp:Ornith-1.5-35B-Q4_K_M",
-     "first_s": 42.716,
-     "median_s": 42.716,
+     "first_s": 64.293,
+     "median_s": 64.293,
      "metrics": {
       "co_tenant": 1.0,
       "code_pass": 1.0,
-      "completion_tokens": 6288.0,
-      "tokens_per_s": 147.2
+      "completion_tokens": 9377.0,
+      "tokens_per_s": 145.8
      },
      "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
      "not_run": "",
@@ -25342,12 +25344,12 @@
      "passed": 1,
      "peak_gb": 0.0,
      "reference": false,
-     "run_at": "2026-12-10T09:57:01Z",
+     "run_at": "2026-12-10T11:35:08Z",
      "served_as": "",
      "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
      "total": 1,
-     "ttft_median_s": 37.272,
-     "ttft_p95_s": 37.272
+     "ttft_median_s": 58.636,
+     "ttft_p95_s": 58.636
     },
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -25397,6 +25399,30 @@
      "total": 19,
      "ttft_median_s": 61.49,
      "ttft_p95_s": 164.239
+    },
+    {
+     "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
+     "candidate": "plan/llamacpp:Ornith-1.5-35B-Q4_K_M",
+     "first_s": 15.31,
+     "median_s": 11.959,
+     "metrics": {
+      "co_tenant": 1.0,
+      "code_pass": 0.8706,
+      "completion_tokens": 2837.7619,
+      "method_calls": 2.0
+     },
+     "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
+     "not_run": "",
+     "pass_rate": 0.795,
+     "passed": 35,
+     "peak_gb": 0.0,
+     "reference": false,
+     "run_at": "2026-12-10T11:35:08Z",
+     "served_as": "",
+     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+     "total": 44,
+     "ttft_median_s": null,
+     "ttft_p95_s": null
     },
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -25497,8 +25523,8 @@
      "ttft_p95_s": null
     }
    ],
-   "run_at": "2026-12-10T09:57:01Z",
-   "runs": 6
+   "run_at": "2026-12-10T11:35:08Z",
+   "runs": 7
   },
   {
    "cases": 94,
@@ -28459,7 +28485,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-10T09:59:47Z",
+ "generated_at": "2026-12-10T11:35:30Z",
  "knobs": [],
  "lane": {
   "cases": 2851,
@@ -28478,13 +28504,13 @@
   "adopted_at": "2026-10-06T01:35:47Z",
   "adopted_how": "measured",
   "incumbent": "",
-  "measured_at": "2026-12-10T09:57:01Z",
-  "median_s": 42.716,
+  "measured_at": "2026-12-10T11:35:08Z",
+  "median_s": 64.293,
   "metrics": {
    "co_tenant": 1.0,
    "code_pass": 1.0,
-   "completion_tokens": 6288.0,
-   "tokens_per_s": 147.2
+   "completion_tokens": 9377.0,
+   "tokens_per_s": 145.8
   },
   "not_run": "",
   "parked": "",
