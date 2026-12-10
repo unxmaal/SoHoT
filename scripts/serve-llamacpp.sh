@@ -128,6 +128,10 @@ fi
 
 # The router's own idle sleep outlasts a paired turn (router-sleep-idle.sh), so no eval case pays a reload (#694, #1157).
 # --timeout outlasts the slowest load plus the longest reply the knobs allow, so the server never cuts a request first (#694).
+# llama-server's own --log-timestamps is time since start; a stall has to be matched to a clock, so the launcher stamps each line (#2392).
+if [ -n "${LLAMACPP_LOG_STAMP:-}" ]; then
+  exec > >(perl -MPOSIX -e '$|=1; print strftime("%Y-%m-%dT%H:%M:%S%z ", localtime), $_ while <STDIN>') 2>&1
+fi
 exec "$BIN" \
   --jinja \
   --models-dir "$MODELS" \

@@ -53,16 +53,14 @@ def deploy_held() -> str:
 
 
 def paused_for_deploy(environ=None) -> bool:
-    """Whether a due deploy asked this queued job to pause, so the worker re-pends it rather than it queueing a continuation. #1675."""
+    """Whether a due deploy or a client's waiting job asked this queued job to pause, so the worker re-pends it rather than it queueing a continuation. #1675, #2322."""
     from harness import workqueue as wq
     key = wq._key((environ if environ is not None else os.environ).get(wq.JOB_ENV, ""))
-    return key is not None and job_procs._deploy_flag(key).exists()
+    return key is not None and (job_procs._deploy_flag(key).exists() or job_procs._serving_flag(key).exists())
 
 
 def hold_for_deploy(grace: float | None = None, stop=None, tree=None, stop_rest=None, holder=None) -> list[str]:
     """LH_DEPLOY_DURING_SWEEP: pause the queue for the install, then stop each job running here, every process under it, to resume after. #1675."""
-    from harness import executors, sweep_guard, workqueue as wq
-    grace = wq.CANCEL_GRACE_S if grace is None else grace
     said = queue_hold.lift([_held_flag(), _pause_flag()])
     if not paused():
         # The marker goes down before the pause it marks, so no death between them leaves an owner-looking pause. #1754.
@@ -74,8 +72,16 @@ def hold_for_deploy(grace: float | None = None, stop=None, tree=None, stop_rest=
         said.append("queue already held for a deploy; it is released when the install ends")
     else:
         said.append("queue was already paused by its owner and stays paused after the deploy (soh jobs resume)")
+    return said + stop_running(grace, stop, tree, stop_rest)
+
+
+def stop_running(grace: float | None = None, stop=None, tree=None, stop_rest=None, only=None, why: str = "a deploy") -> list[str]:
+    """Stop each job running here but a deploy (or just those of `only`), every process under it, and re-pend it to resume after `why`. #1675, #2322, #2339."""
+    from harness import contention, executors, sweep_guard, workqueue as wq
+    grace = wq.CANCEL_GRACE_S if grace is None else grace
+    said = []
     for job in wq.running_here():
-        if job["kind"] == resources.DEPLOY:
+        if job["kind"] == resources.DEPLOY or not contention.batch(job) or (only is not None and job["id"] not in only):
             continue
         # A job its worker claimed just before the pause starts in a moment; it is stopped with the rest. #1895.
         pid = job_claim.await_pid(job["id"], grace)
@@ -90,13 +96,13 @@ def hold_for_deploy(grace: float | None = None, stop=None, tree=None, stop_rest=
         rest = [r for r in under if job_procs.alive(r["pid"])]
         left = (stop_rest or sweep_guard.stop)(rest, grace=grace, alive=job_procs.alive) if rest else []
         with wq._store() as c:
-            _repend_stopped(c, job)
+            _repend_stopped(c, job, why)
         tail = f"; pid(s) {', '.join(map(str, left))} outlived SIGKILL" if left else ""
-        said.append(f"job {job['id']} stopped for the deploy ({how}); it resumes after it{tail}")
+        said.append(f"job {job['id']} stopped for {'the deploy' if why == 'a deploy' else why} ({how}); it resumes after it{tail}")
     return said
 
 
-def _repend_stopped(c, job: dict) -> bool:
+def _repend_stopped(c, job: dict, why: str = "a deploy") -> bool:
     """A running job a deploy stopped waits again, resumed where it stopped when it can be; False when its exit was recorded first. #1675."""
     from harness import workqueue as wq
     try:
@@ -105,8 +111,8 @@ def _repend_stopped(c, job: dict) -> bool:
         said = {}
     argv = (said.get("argv") if isinstance(said, dict) else None) or job_settle._resumed(c, job) or list(job["argv"])
     moved = js.move(c, job["id"], js.RUNNING, js.PENDING, js.DEPLOY_STOP,
-                    f"stopped for a deploy at {time.strftime(wq._STAMP)}; resumes after it",
-                    started_at=None, finished_at=None, argv=json.dumps(argv))
+                    f"stopped for {why} at {time.strftime(wq._STAMP)}; resumes after it",
+                    finished_at=wq._epoch(job.get("finished")) or time.time(), argv=json.dumps(argv))
     c.commit()
     return moved
 
@@ -129,20 +135,13 @@ def _stopped_argv(job: dict, pids: set) -> list[str] | None:
     return job_settle.resume_argv(job["argv"], outs.pop()) if len(outs) == 1 else None
 
 
-def preempt_for_deploy(now: float | None = None, evals=None, signal_=None) -> list[str]:
-    """A due deploy asks each running measurement job's evals here to pause at their next case; the job then waits to resume. #1672."""
-    from harness import hold, workqueue as wq
-    sig = signal_ if signal_ is not None else getattr(signal, "SIGUSR1", None)
-    if sig is None or deploy_held():
-        return []
-    with wq._store() as c:
-        if not any(j["kind"] == resources.DEPLOY and wq.due(j, now) for j in wq.pending(c)):
-            return []
-        busy = [j for j in wq.running_here(c) if hold.measurement(j)]
+def _ask_pause(busy: list, sig, evals, why: str, flag_of=job_procs._deploy_flag) -> list[str]:
+    """Ask each eval under each job of `busy`, once, to pause at its next case; the job then waits to resume, for the reason `flag_of` names. #1672, #2339, #2322."""
     said = []
     for job in busy:
-        pid, flag = job_procs._pid_of(job["id"]), job_procs._deploy_flag(job["id"])
-        asked = set(flag.read_text(encoding="utf-8").split()) if flag.exists() else set()
+        pid, flag = job_procs._pid_of(job["id"]), flag_of(job["id"])
+        asked = {p for f in (job_procs._deploy_flag(job["id"]), job_procs._serving_flag(job["id"]))
+                 if f.exists() for p in f.read_text(encoding="utf-8").split()}
         fresh = [p for p in (evals or job_procs._evals_in)(pid) if str(p) not in asked] if pid is not None else []
         for p in fresh:
             try:
@@ -151,32 +150,101 @@ def preempt_for_deploy(now: float | None = None, evals=None, signal_=None) -> li
                 said.append(f"job {job['id']}: eval {p} not asked to pause: {exc}")
                 continue
             asked.add(str(p))
-            said.append(f"job {job['id']}: eval {p} asked to pause at its next case for the pending deploy")
-        if asked:
+            said.append(f"job {job['id']}: eval {p} asked to pause at its next case for {why}")
+        if asked and (fresh or not flag.exists()):
             flag.write_text(" ".join(sorted(asked)), encoding="utf-8")
-    return said + _ask_loop(sig, evals or job_procs._evals_in)
+    return said
 
 
-def _ask_loop(sig, evals) -> list[str]:
-    """The scheduled sweep yields at its next checkpoint, its evals pause after their case, and it goes on on the new release. #1675."""
-    from harness import heartbeat, sweep_guard, workqueue as wq
-    beat = heartbeat.read() or {}
-    if beat.get("state") != heartbeat.RUNNING or not beat.get(heartbeat.YIELDS):
+def preempt_for_deploy(now: float | None = None, evals=None, signal_=None) -> list[str]:
+    """A due deploy asks each running measurement job's evals here to pause at their next case; the job then waits to resume. #1672."""
+    from harness import hold, workqueue as wq
+    sig = signal_ if signal_ is not None else getattr(signal, "SIGUSR1", None)
+    if sig is None or deploy_held():
         return []
-    said = []
-    for r in sweep_guard.running(paths.home()):
-        if r["what"] != "discover loop" or r["pid"] != beat.get("pid"):
-            continue
-        # Asked each turn: an eval the loop starts before its checkpoint is asked too.
-        for p in [r["pid"], *evals(r["pid"])]:
-            try:
-                os.kill(p, sig)
-            except OSError as exc:
-                said.append(f"discover loop {r['pid']}: {p} not asked to yield: {exc}")
-        flag = wq.root() / "loop-yield"
-        if not flag.exists() or flag.read_text(encoding="utf-8") != str(r["pid"]):
-            flag.write_text(str(r["pid"]), encoding="utf-8")
-            said.append(f"discover loop {r['pid']} asked to yield at its next checkpoint for the pending deploy")
+    with wq._store() as c:
+        if not any(j["kind"] == resources.DEPLOY and wq.due(j, now) for j in wq.pending(c)):
+            (wq.root() / "loop-yield").unlink(missing_ok=True)
+            return []
+        busy = [j for j in wq.running_here(c) if hold.measurement(j)]
+    return _ask_pause(busy, sig, evals, "the pending deploy") + _ask_loop(sig, evals or job_procs._evals_in, now)
+
+
+def preempt_for_serving(now: float | None = None, evals=None, signal_=None, stop=None, tree=None, stop_rest=None) -> list[str]:
+    """A job a client waits on, queued behind a running batch measurement, asks it to pause at its next case; past SERVING_YIELD_S it stops it to resume after. #2339."""
+    from harness import contention, cuts, hold, workqueue as wq
+    now = time.time() if now is None else now
+    sig = signal_ if signal_ is not None else getattr(signal, "SIGUSR1", None)
+    with wq._store() as c:
+        waiting = [j for j in wq.pending(c) if wq.due(j, now) and not contention.batch(j) and wq.needs(j) == wq.GPU]
+        running = wq.running_here(c)
+    busy = [j for j in running if contention.batch(j) and wq.needs(j) == wq.GPU and hold.measurement(j)]
+    if not waiting or not busy or not wq.gate()[0]:
+        return []
+    said = _ask_pause(busy, sig, evals, "a client's waiting job", job_procs._serving_flag) if sig is not None else []
+    since = min(wq._epoch(j["added"]) or now for j in waiting)
+    if now - since >= contention.SERVING_YIELD_S:
+        cuts.cut("serving_yield", "a batch measurement stopped for a client's waiting job", dropped=len(busy))
+        said += stop_running(stop=stop, tree=tree, stop_rest=stop_rest, only={j["id"] for j in busy}, why="a client's waiting job")
+    return said
+
+
+def _loop_pid() -> int | None:
+    """The pid of the live discover loop that offers to yield at its next checkpoint on SIGUSR1, or None. #1675, #2322."""
+    from harness import heartbeat, sweep_guard
+    beat = heartbeat.read() or {}
+    if beat.get("state") != heartbeat.RUNNING or not beat.get(heartbeat.YIELDS) or not hasattr(signal, "SIGUSR1"):
+        return None
+    return next((r["pid"] for r in sweep_guard.running(paths.home())
+                 if r["what"] == "discover loop" and r["pid"] == beat.get("pid")), None)
+
+
+def _loop_asked(pid: int) -> tuple[float, bool] | None:
+    """(when the deploy asked this loop to yield, whether the bound's cut is recorded), None when it has not asked. #2322."""
+    from harness import workqueue as wq
+    try:
+        who, at, *cut = (wq.root() / "loop-yield").read_text(encoding="utf-8").split()
+        got = (float(at), bool(cut))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return 0.0, True  # a flag nothing can read is asked long ago, so the deploy stops the loop rather than wait on it
+    return got if who == str(pid) else None
+
+
+def loop_wait(now: float | None = None) -> str:
+    """Why a due deploy waits for the discover loop to reach its checkpoint, '' once it has yielded or LOOP_YIELD_S has passed since it was asked. #2322."""
+    from harness import contention
+    now = time.time() if now is None else now
+    pid = _loop_pid()
+    if pid is None:
+        return ""
+    asked = _loop_asked(pid)
+    left = contention.LOOP_YIELD_S - (0.0 if asked is None else now - asked[0])
+    return f"waiting up to {max(left, 0) / 60:.0f} min for the discover loop (pid {pid}) to yield at its next checkpoint" if left > 0 else ""
+
+
+def _ask_loop(sig, evals, now: float | None = None) -> list[str]:
+    """The scheduled sweep yields at its next checkpoint, its evals pause after their case, and it goes on on the new release; past LOOP_YIELD_S the deploy stops it as before. #1675, #2322."""
+    from harness import contention, cuts, workqueue as wq
+    now = time.time() if now is None else now
+    pid = _loop_pid()
+    if pid is None:
+        return []
+    said, flag, asked = [], wq.root() / "loop-yield", _loop_asked(pid)
+    if asked is None:
+        flag.write_text(f"{pid} {now}", encoding="utf-8")
+        said.append(f"discover loop {pid} asked to yield at its next checkpoint for the pending deploy")
+    elif now - asked[0] >= contention.LOOP_YIELD_S and not asked[1]:
+        flag.write_text(f"{pid} {asked[0]} cut", encoding="utf-8")
+        cuts.cut("loop_yield_wait", "the deploy stopped waiting for the discover loop to yield at a checkpoint and stops it", dropped=1)
+        said.append(f"discover loop {pid} did not yield in {contention.LOOP_YIELD_S:.0f} s; the deploy stops it")
+    # Asked each turn: an eval the loop starts before its checkpoint is asked too.
+    for p in [pid, *evals(pid)]:
+        try:
+            os.kill(p, sig)
+        except OSError as exc:
+            said.append(f"discover loop {pid}: {p} not asked to yield: {exc}")
     return said
 
 
@@ -229,6 +297,10 @@ def deploy_turn(now: float) -> None:
         said = preempt_for_deploy(now)
     except Exception as exc:  # noqa: BLE001 - preempting must not stop the worker, on any store
         said = [f"preempting for the deploy failed: {exc}"]
+    try:
+        said += preempt_for_serving(now)
+    except Exception as exc:  # noqa: BLE001 - yielding to a client must not stop the worker, on any store
+        said += [f"yielding to a client's waiting job failed: {exc}"]
     for line in said:
         print(f"{time.strftime('%H:%M:%S')} {line}", flush=True)
     watch_deploys(now)

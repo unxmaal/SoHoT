@@ -28,15 +28,34 @@ def picks(data: dict) -> dict[str, str]:
     return out
 
 
-def smoke(gateway_url: str, key: str, data: dict, timeout: float, ask=None) -> list[tuple[bool, str]]:
+def measured_holder(conn=None) -> str:
+    """`job N (title)` when a running measurement holds this machine's GPU lock, else "". #2399."""
+    from harness import exclusive, hold, workqueue as wq
+    try:
+        owner = str(exclusive.machine_holder().get("job") or "").strip()
+        job = wq.get(owner, conn) if owner else None
+    except Exception:  # noqa: BLE001 - a store that cannot say names no holder, so the timeout fails as before
+        return ""
+    if job and job.get("state") == wq.RUNNING and hold.measurement(job):
+        return f"job {job['id']} ({job['title']})"
+    return ""
+
+
+def smoke(gateway_url: str, key: str, data: dict, timeout: float, ask=None, holder=None) -> list[tuple[bool | None, str]]:
+    """(ok, line) per engine; ok None is a warning: the engine timed out while a measured job held the GPU lock. #2399."""
     from harness import cuts, nodes
     ask = ask or nodes._ask
+    holder = holder or measured_holder
     out = []
     for engine, model in picks(data).items():
         try:
             with cuts.timeout("harness/engine_smoke.py:ASK_TIMEOUT_S", f"smoke completion from {engine}"):
                 r = ask(gateway_url, key, model, timeout)
         except Exception as exc:  # noqa: BLE001 - any failure to answer fails the engine
+            held = holder() if cuts.timed_out(exc) else ""
+            if held:
+                out.append((None, f"engine {engine}: {model} got no answer ({exc}) while {held} holds the GPU lock; not judged"))
+                continue
             out.append((False, f"engine {engine}: {model} got no answer ({exc})"))
             continue
         body = getattr(r, "text", "") or ""
@@ -62,10 +81,10 @@ def main(argv=None) -> int:
     from harness import gateway_key
     rows = smoke(args.gateway, gateway_key.key(), load(), ASK_TIMEOUT_S)
     for ok, line in rows:
-        print(f"{'PASS' if ok else 'FAIL'}  {line}")
+        print(f"{'WARN' if ok is None else 'PASS' if ok else 'FAIL'}  {line}")
     if not rows:
         print("SKIP  the gateway routes to no engine on this machine")
-    return 0 if all(ok for ok, _ in rows) else 1
+    return 0 if all(ok is not False for ok, _ in rows) else 1
 
 
 if __name__ == "__main__":

@@ -145,8 +145,16 @@ def _dir() -> Path:
     return d
 
 
+def _lock_file() -> Path:
+    """generation.lock path with no directory made: the shared eval home's when this home shares the machine, else this home's. #2418."""
+    return (paths.shared_machine_home() or paths.home()) / "queue" / LOCK
+
+
 def lock_path() -> Path:
-    return _dir() / LOCK
+    if paths.shared_machine_home() is None:
+        return _dir() / LOCK
+    _lock_file().parent.mkdir(parents=True, exist_ok=True)
+    return _lock_file()
 
 
 def holder_path() -> Path:
@@ -508,7 +516,7 @@ def gpu_leases() -> int:
 
 def _outside(leases: list[dict]) -> bool:
     """Whether another project's lockf holds generation.lock: taken while no lease here is a model-loading one. #1619."""
-    return not any(h.get("state") for h in leases) and _taken(paths.home() / "queue" / LOCK)
+    return not any(h.get("state") for h in leases) and _taken(_lock_file())
 
 
 def gpu_holder(as_is: bool = False) -> dict:

@@ -55,6 +55,7 @@ READ_ONLY = {
     "adopt --power": ([["adopt", "--power"], ["adopt", "--power", "--lane", "code"]], 0),
     "adopt --table": ([["adopt", "--power", "--table"]], 0),
     "adopt --serving": ([["adopt", "--serving"]], 0),
+    "serving --adopted": ([["serving", "--adopted"]], 0),
     "discover --winners": ([["discover", "--winners"]], 0),
     "discover --coverage": ([["discover", "--coverage"]], 0),
     "discover --queue": ([["discover", "--queue"]], 0),

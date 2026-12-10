@@ -25,10 +25,14 @@ GRACE_S = 120.0
 WAIT_S = 300.0
 #: Seconds between looks at the lease, or at an eval that has not yielded yet.
 POLL_S = 0.5
+#: Seconds a delegation waits behind a case in flight before it asks that case to be cut. #2352.
+CUT_AFTER_S = 10.0
 #: A case this many times past its planned seconds is cut at once for a waiting delegation. #1556.
 CUT_FACTOR = 2.0
 #: Seconds a delegation waits for a case it asked to cut to end, past which it refuses. #1556.
 CUT_WAIT_S = 30.0
+#: Seconds past a case's planned end that a delegation allows for, waiting for a case that ignored a cut. #2407.
+PLAN_SLACK_S = 15.0
 #: The warm p95 a decide or extract delegation should answer in, wait included; the report flags a lane past it. #1556.
 P95_TARGET_S = 10.0
 #: Lanes held to P95_TARGET_S.
@@ -191,8 +195,9 @@ class Yielder:
         self.record.update(at=self.clock(), **fields)
         _write(self.path, self.record)
 
-    def case(self, candidate: str, case: str, planned_s) -> None:
-        self._set(state=CASE, candidate=candidate, case=case, case_started=self.clock(), planned_s=planned_s)
+    def case(self, candidate: str, case: str, planned_s, cuttable: bool = True) -> None:
+        self._set(state=CASE, candidate=candidate, case=case, case_started=self.clock(), planned_s=planned_s,
+                  cuttable=cuttable)
 
     def between(self) -> None:
         self._set(state=BETWEEN)
@@ -251,6 +256,11 @@ def ask_cut(found: list[dict], why: str) -> list[int]:
     return asked
 
 
+def cuttable(found: list[dict]) -> bool:
+    """Whether a case in flight can be cut: a process engine's child (a video render) cannot, so its caller waits."""
+    return any(r.get("state") == CASE and r.get("cuttable", True) for r in found)
+
+
 def past_plan(found: list[dict], now: float | None = None) -> bool:
     """Whether a case in flight has run CUT_FACTOR times its planned seconds."""
     now = time.time() if now is None else now
@@ -259,6 +269,20 @@ def past_plan(found: list[dict], now: float | None = None) -> bool:
         if r.get("state") == CASE and plan and now - float(r.get("case_started") or now) > CUT_FACTOR * float(plan):
             return True
     return False
+
+
+def plan_left(found: list[dict], now: float | None = None) -> float | None:
+    """Seconds until the last case in flight reaches its planned end, negative past it; None when a case has no plan."""
+    now = time.time() if now is None else now
+    ends = []
+    for r in found:
+        if r.get("state") != CASE:
+            continue
+        try:
+            ends.append(float(r["case_started"]) + float(r["planned_s"]) - now)
+        except (KeyError, TypeError, ValueError):
+            return None
+    return max(ends) if ends else None
 
 
 def mark_beside(found: list[dict], lane: str) -> int:

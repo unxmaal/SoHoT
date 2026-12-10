@@ -6,7 +6,7 @@ import json
 import subprocess
 import sys
 
-from harness import audio, completion, exclusive, proc, vector
+from harness import audio, completion, exclusive, proc, purpose, vector
 from harness.checks import (code as code_check, html as html_check,
     image as image_check, svg as svg_check)
 from harness.engines import resolve
@@ -43,7 +43,9 @@ def _complete(a, lane: str, prompt: str, context: str = "") -> tuple[str, str, d
     def call(text, modality="", **kw):
         return completion.Completion(completion.complete(text, modality=modality,
                                                          context=context, **kw))
-    with delegate.as_work(lane, spec, where, stream=False):
+    kind = purpose.current()
+    with (delegate._serving(where, lane, 0, None, kind == purpose.WORK, kind == purpose.SMOKE),
+          delegate.as_work(lane, spec, where, stream=False)):
         raw, cost, _ = delegate.generate(spec, where, lane, prompt, call)
     return spec, raw, cost
 

@@ -52,7 +52,7 @@ def launchd(service: str = SERVICE, run=subprocess.run, platform: str | None = N
         return {"loaded": None, "why": f"no user id to name the launchd domain with on {sys.platform}"}
     from harness import volume
     try:
-        got = run(["launchctl", "print", f"gui/{getuid() if uid is None else uid}/{volume.PREFIX}.{service}"],
+        got = run(["launchctl", "print", f"gui/{getuid() if uid is None else uid}/{volume.prefix()}.{service}"],
                   capture_output=True, text=True, timeout=PROBE_TIMEOUT_S)
     except (OSError, subprocess.SubprocessError) as exc:
         return {"loaded": None, "why": f"launchctl could not be asked: {exc}"}

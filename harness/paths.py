@@ -62,10 +62,29 @@ def machine_home() -> Path:
     raw, scratch, here = os.environ.get(MACHINE_ENV), os.environ.get(MACHINE_FOR_ENV), home()
     if raw and scratch and Path(scratch).expanduser().resolve() == here:
         return Path(raw).expanduser().resolve()
-    return here
+    return shared_machine_home() or here
 
 
 SCHEDULER = "scheduler"
+SERVING = "serving"
+#: Set (by scripts/launchd.sh, to the SHARED_MACHINE list) in a serving home: its gpu lease and generation.lock are the eval home's. #2418.
+SHARED_ENV = "LH_SHARED_MACHINE"
+EVAL_HOME_ENV = "LH_EVAL_HOME"
+SHARED_NAMES = ("gpu-lease", "generation.lock")
+
+
+def shared_machine_home() -> Path | None:
+    """The eval home whose gpu lease and generation.lock this home shares, when LH_SHARED_MACHINE names them; else None. #2418."""
+    named = (os.environ.get(SHARED_ENV) or "").split()
+    raw = os.environ.get(EVAL_HOME_ENV)
+    if raw and any(n in named for n in SHARED_NAMES):
+        return Path(raw).expanduser().resolve()
+    return None
+
+
+def labelled(base: str) -> str:
+    """`base` with the serving suffix when this home's role is serving: its launchd labels name the home. #2418."""
+    return f"{base}-{SERVING}" if role() == SERVING else base
 
 
 def role() -> str:
@@ -192,14 +211,18 @@ def scratch_home(where: Path) -> Path:
         raise NoMachineHome(f"{where} is the machine home ({ENV_VAR} or {MACHINE_ENV}), not a scratch one; "
                             f"name a scratch home other than the home whose services it should reach")
     where.mkdir(parents=True, exist_ok=True)
-    from harness import store
-    os.environ[MACHINE_ENV] = str(machine)
-    os.environ[MACHINE_FOR_ENV] = str(where)
-    os.environ[MACHINE_STORE_ENV] = os.environ.get(store.BACKEND_ENV, "")
-    os.environ[ENV_VAR] = str(where)
-    # A scratch home's store is its own SQLite file, even where LOCALHARNESS_STORE names a shared Postgres. #1579.
-    os.environ[store.BACKEND_ENV] = store.SQLITE
+    os.environ.update(scratch_env(where))
     return where
+
+
+def scratch_env(where: Path) -> dict[str, str]:
+    """The variables that make `where` a scratch home reading this machine's gpu lease from the home it replaces. #2317"""
+    from harness import store
+    where = Path(where).expanduser().resolve()
+    machine = Path(os.environ.get(MACHINE_ENV) or home()).expanduser().resolve()
+    # A scratch home's store is its own SQLite file, even where LOCALHARNESS_STORE names a shared Postgres. #1579.
+    return {MACHINE_ENV: str(machine), MACHINE_FOR_ENV: str(where), MACHINE_STORE_ENV: os.environ.get(store.BACKEND_ENV, ""),
+            ENV_VAR: str(where), store.BACKEND_ENV: store.SQLITE}
 
 
 def unbound_scratch() -> bool:

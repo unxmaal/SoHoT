@@ -94,7 +94,7 @@ def _record_prefilter(want: str) -> None:
     store = ms.connect()
     try:
         passed = {}
-        held = prefilter.split(store, loop_cmd._queueable(store, want)[0], overridden=passed)[1]
+        held = prefilter.split(store, loop_cmd._queueable(store, want, scored=True)[0], overridden=passed)[1]
         if held or passed:
             prefilter.record(store, held, passed)
     finally:
@@ -110,7 +110,7 @@ def _screen_plan(want: str) -> list[dict]:
         # model. `--top 2` sampled 8 rows of 114 and filtered those, so the
         # loop fetched two image models and then said "nothing queued to
         # screen". Issue #209.
-        rows, _ = loop_cmd._queueable(store, want)
+        rows, _ = loop_cmd._queueable(store, want, scored=True)
         rows = prefilter.split(store, rows)[0]
         # The same store as the fetch's ranking, so both tiers order by one key. #275, #881.
         ranked = rank.rank(rows, serving=rank.serving(),

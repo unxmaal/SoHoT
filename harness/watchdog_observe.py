@@ -60,7 +60,7 @@ class Probes:
         if sys.platform != "darwin":
             return None
         try:
-            return subprocess.run(["launchctl", "print", f"gui/{os.getuid()}/{wd.LABEL}.{service}"],
+            return subprocess.run(["launchctl", "print", f"gui/{os.getuid()}/{wd.label()}.{service}"],
                                   capture_output=True, text=True, timeout=wd.PROBE_TIMEOUT_S)
         except (OSError, subprocess.SubprocessError):
             return None

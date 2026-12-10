@@ -124,18 +124,14 @@ def resume() -> None:
     _pause_flag().unlink(missing_ok=True)
 
 
-def blocked(running=None) -> str:
-    """Why a deploy may not start now, or ''; the queue also holds it behind the contention gate (#1509)."""
+def blocked() -> str:
+    """Why a deploy may not start now, or ''; the queue also holds it behind the contention gate (#1509). Never a sweep or an eval: the deploy stops those. #2322."""
     if paused():
         return "deploys are paused (soh deploy resume)"
     from harness import deploy_repair
     waiting = deploy_repair.lines(deploy_repair.pending())
     if waiting:
         return "; ".join(waiting)
-    from harness import sweep_guard
-    found = (running or sweep_guard.running)(paths.home())
-    if found:
-        return "waiting for " + "; ".join(sweep_guard.describe(r) for r in found)
     return ""
 
 
@@ -144,6 +140,80 @@ def _env(extra=None) -> dict:
 
 
 SUPERSEDED = "superseded by "
+
+
+def _tip_red() -> Path:
+    return wq.root() / "deploy-tip-red"
+
+
+def _tip_cleared() -> Path:
+    return wq.root() / "deploy-tip-cleared"
+
+
+def tip_mark() -> dict | None:
+    """{sha, why, since}: main's newest commit has had no passing result since `since`, as deploy.poll last judged it; None when poll left no mark, DeployError when the mark is unreadable. #2310."""
+    import json
+    if not _tip_red().exists():
+        return None
+    try:
+        got = json.loads(_tip_red().read_text(encoding="utf-8"))
+        return {"sha": str(got["sha"]), "why": str(got["why"]), "since": float(got["since"])}
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise DeployError(f"the tip mark {_tip_red()} is unreadable: {exc}") from exc
+
+
+def _tip_mark_set(sha: str, why: str, now: float) -> None:
+    """Record the refusal; `since` stays the first refusal of this unbroken run, whichever commit is newest."""
+    import json
+    with atomic_file.lock(_tip_red().with_suffix(".lock")):
+        try:
+            since = tip_mark()["since"]
+        except (TypeError, DeployError):
+            since = now
+        _tip_red().write_text(json.dumps({"sha": sha, "why": why[:400], "since": since}), encoding="utf-8")
+
+
+def _tip_clear(now: float) -> None:
+    """A tip that passed: drop a refusal and note when, so the not-serving clock starts no earlier; a pass with none to drop leaves the clock alone. #2313."""
+    with atomic_file.lock(_tip_red().with_suffix(".lock")):
+        had = _tip_red().exists()
+        _tip_red().unlink(missing_ok=True)
+        if had:
+            _tip_cleared().write_text(str(now), encoding="utf-8")
+
+
+def served_records(home=None) -> list[dict]:
+    """{id, sha, at} of each deploy record that ended deployed, oldest first; reads the record files only. #2313."""
+    import json
+    out = []
+    for path in (Path(home or paths.home()) / "deploys").glob("*.json"):
+        try:
+            rec = json.loads(path.read_text(encoding="utf-8"))
+            if rec.get("outcome") == DEPLOYED and rec.get("sha"):
+                out.append({"id": int(rec.get("id") or path.stem), "sha": str(rec["sha"]), "at": float(rec["finished_at"])})
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return sorted(out, key=lambda d: d["at"])
+
+
+def main_history(src, since: float) -> list[dict]:
+    """{sha, at} of main's first-parent commits merged since `since`, oldest first, from the checkout's origin/main. #2313."""
+    got = _git(src, "log", "--first-parent", "--reverse", f"--since={int(since)}", "--format=%H %ct", "origin/main")
+    return [{"sha": ln.split()[0], "at": float(ln.split()[1])} for ln in got.splitlines() if ln.strip()]
+
+
+def unserved_mark(conn, src=None) -> dict | None:
+    """{sha, since}: main's tip passed the gate (no tip_mark), yet no release serves it. `since` is when the oldest main commit
+    no release holds merged, or when the tip last passed if later, so a stream of merges that never deploys keeps one clock. #2313."""
+    src = Path(src) if src is not None else paths.deploy_checkout()
+    if src is None or not (src / ".git").exists() or paused() or tip_mark() is not None:
+        return None
+    tip = _git(src, "rev-parse", "origin/main")
+    if serves(conn, tip):
+        return None
+    oldest = newer(src, tip, head_of(src))[-1]
+    passed = float(_tip_cleared().read_text(encoding="utf-8")) if _tip_cleared().exists() else 0.0
+    return {"sha": tip, "since": max(float(_git(src, "show", "-s", "--format=%ct", oldest)), passed)}
 
 
 def _wait_alerted() -> Path:
@@ -169,14 +239,14 @@ def wait(conn, now: float | None = None, sample=None) -> dict | None:
     if job is None:
         return None
     since, first = waiting_since(conn, job["id"])
-    why = held = blocked()
+    why = held = blocked() or queue_pause.loop_wait(now)
     if not why:
         ok, said = wq.gate(sample, now=now)
         why = "" if ok else said
     if not why:
         v = contention.verdict(conn, now, sample, since)
         why = "" if v["open"] else f"the contention gate is closed: {v['why']}"
-    busy = [] if why else wq.running_here(conn)
+    busy = [] if why else [j for j in wq.running_here(conn) if not contention.batch(j)]
     if busy:
         why = "waiting for the running job(s) " + ", ".join(j["id"] for j in busy)
     return {"job": job["id"], "sha": job["output"], "since": since, "first": first, "waited": now - since,
@@ -411,6 +481,7 @@ def _queue(conn, now, *, src, sha: str, force: bool, green, environ) -> dict:
         return {"queued": None, "why": str(exc), "superseded": []}
     deployed = head_of(src)
     if want == deployed and not force:
+        _tip_red().unlink(missing_ok=True)
         return {"queued": None, "why": f"{want[:12]} is already deployed", "superseded": []}
     wants = [want] if sha or want == deployed else newer(src, want, deployed)
     with wq._store(conn) as c:
@@ -432,7 +503,9 @@ def _queue(conn, now, *, src, sha: str, force: bool, green, environ) -> dict:
             refused.append(why)
         else:
             more = f"; nor did the {len(wants) - 1} older main commit(s) since live {deployed[:12]}" if len(wants) > 1 else ""
+            _tip_mark_set(wants[0], refused[0], time.time() if now is None else now)
             return {"queued": None, "why": refused[0] + more, "superseded": []}
+        _tip_clear(time.time() if now is None else now)
         superseded = [wq.label(r["id"]) for r in c.execute(
             "SELECT id FROM jobs WHERE kind = ? AND state = ? AND output != ?", (KIND, wq.PENDING, want)).fetchall()
             if js.move(c, r["id"], wq.PENDING, wq.CANCELLED, js.SUPERSEDED, f"{SUPERSEDED}{want[:12]}",
@@ -820,6 +893,9 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
             schema = {"schema_from": have, "schema_to": max(have, want)}
             saved, migrated = "", want > have
             if migrated:
+                # Old-release jobs cannot read a newer store: they are stopped and resume after, not waited for. #2322.
+                for line in queue_pause.stop_running():
+                    log.write(f"--- {line}\n")
                 why = _quiesce(c, job_id, log, sleep)
                 if why:
                     return stop(f"{NOT_QUIESCED}: {why}; the store stays at schema {have}")

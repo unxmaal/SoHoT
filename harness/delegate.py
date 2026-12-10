@@ -20,7 +20,7 @@ import httpx
 from harness import completion, context, cuts, exclusive, gateway, interactive, purpose, reasons, serving
 
 #: Lanes a delegated completion may name: the ones the gateway aliases as sohot-<lane>.
-LANES = gateway.TEXT_LANES
+LANES = (*gateway.TEXT_LANES, "repo")
 MAX_PROMPT_CHARS = 100_000
 #: The max_tokens cap when the served context is unknown.
 MAX_TOKENS = 8192
@@ -38,7 +38,7 @@ class Refused(ValueError):
 def lane_model(lane: str, chosen: str | None = None) -> str:
     """-m when given, else the lane's adopted model here, else its typed constant. #297."""
     from harness import adopt, models, winners
-    spec = chosen or adopt.serving_default(lane, winners.typed().get(lane, ""))
+    spec = chosen or models.current(adopt.serving_default(lane, winners.typed().get(lane, "")))
     models.warn(spec)
     return spec
 
@@ -342,7 +342,9 @@ def _holder(held: str) -> str:
 def _turn(where: serving.Route, lane: str = "", clock=time.monotonic, sleep=time.sleep) -> dict:
     """{resident, waited, holder, beside, cut}: go now when nothing is held or the model is resident, beside any case in
     flight (both timings record it); else wait for a running eval to yield between cases. Its case is cut, a harness
-    cut it runs again, once the wait reaches WAIT_S or the case is CUT_FACTOR past its plan; CUT_WAIT_S on, refuse. #1556."""
+    cut it runs again, once the wait reaches CUT_AFTER_S or the case is CUT_FACTOR past its plan; CUT_WAIT_S on, refuse,
+    unless the case ignored the cut and its planned end is inside WAIT_S or past, when the wait runs to the boundary. #2407, #2413.
+    The serving probe's call cuts as a client's does, so it sees what a client gets. #1556, #2352, #2396."""
     from harness import serve_lease
     started = clock()
     held = held_now()
@@ -359,6 +361,7 @@ def _turn(where: serving.Route, lane: str = "", clock=time.monotonic, sleep=time
         beside = serve_lease.in_flight(found) if serve_lease.mark_beside(found, lane) else ""
         return {"resident": resident, "waited": 0.0, "holder": holder, "beside": beside, "cut": False}
     cut_at = None
+    holds = False
     while True:
         found = serve_lease.yielders()
         waited = clock() - started
@@ -367,20 +370,30 @@ def _turn(where: serving.Route, lane: str = "", clock=time.monotonic, sleep=time
             return {"resident": False if found else resident, "waited": waited, "holder": holder,
                     "beside": "", "cut": cut_at is not None}
         case = serve_lease.in_flight(found)
-        if cut_at is None and case and (waited >= serve_lease.WAIT_S or serve_lease.past_plan(found)):
-            past = waited < serve_lease.WAIT_S
-            cuts.cut("serve_lease_cut_factor" if past else "serve_lease_wait",
+        past = serve_lease.past_plan(found)
+        if cut_at is None and case and serve_lease.cuttable(found) and (waited >= serve_lease.CUT_AFTER_S or past):
+            cuts.cut("serve_lease_cut_factor" if past else "serve_lease_cut_after",
                      f"a case cut to serve a delegation behind {held}", kept=0, dropped=1)
             serve_lease.ask_cut(found, f"a {lane} delegation waited {waited:.0f}s"
                                 + (", the case past its plan" if past else ""))
             cut_at = waited
         limit = serve_lease.WAIT_S if cut_at is None else cut_at + serve_lease.CUT_WAIT_S
+        if cut_at is not None and not holds and waited >= limit:
+            left = serve_lease.plan_left(found)
+            owed = None if left is None else max(left, 0.0)
+            fits = owed is not None and waited + owed <= serve_lease.WAIT_S
+            holds = fits and waited + owed + serve_lease.PLAN_SLACK_S <= serve_lease.WAIT_S
+            if fits and not holds:
+                cuts.cut("serve_lease_plan_slack", f"a delegation refused behind {held}", kept=0, dropped=1)
+        if holds:
+            limit = serve_lease.WAIT_S
         if waited >= limit:
             cuts.cut("serve_lease_cut_wait" if cut_at is not None else "serve_lease_wait",
                      f"a delegation refused behind {held}", kept=0, dropped=1)
             serve_lease.record_wait(lane, holder, waited, serve_lease.REFUSED, case, cut=cut_at is not None)
             why = (f"{case}; it was asked to cut that case and did not within {serve_lease.CUT_WAIT_S:g}s"
-                   if cut_at is not None else
+                   if cut_at is not None and not holds else
+                   f"{case}; it ignored a cut and did not end in {serve_lease.WAIT_S:g}s" if holds else
                    f"it does not yield to serving and did not finish in {serve_lease.WAIT_S:g}s" if not found else
                    f"it did not reach a case boundary in {serve_lease.WAIT_S:g}s")
             raise Refused(f"this machine is busy with {holder}; {why}, and answering would load the model "
@@ -389,9 +402,11 @@ def _turn(where: serving.Route, lane: str = "", clock=time.monotonic, sleep=time
 
 
 @contextlib.contextmanager
-def _serving(where: serving.Route, lane: str, max_tokens: int, timeout: float | None, serves: bool):
+def _serving(where: serving.Route, lane: str, max_tokens: int, timeout: float | None, serves: bool,
+             probes: bool = False):
     """{timeout, waited, beside, ...}: work for a caller holds the serving lease from its wait through its grace;
-    a program's call gates as before. Its call_id, set by the caller, joins the serve_waits row to the delegation. #1556."""
+    a program's call gates as before, but the serving probe's, with a batch holding the machine, waits and cuts the
+    case as a client's does, so it reports what a client gets. #2396. Its call_id, set by the caller, joins the serve_waits row to the delegation. #1556."""
     from harness import serve_lease
     try:
         base, _ = upstream(where)
@@ -408,7 +423,8 @@ def _serving(where: serving.Route, lane: str, max_tokens: int, timeout: float | 
             lease.idle()
         return
     # A server on another host is not this machine's to preempt; the interactive server's models are never evicted.
-    if not serves or (base and not serving.loopback(base)) or interactive.upstream(where) or interactive.hosted(where):
+    elsewhere = (base and not serving.loopback(base)) or interactive.upstream(where) or interactive.hosted(where)
+    if elsewhere or not (serves or (probes and held_now())):
         yield {"timeout": _allowance(where, max_tokens, timeout), "waited": 0.0, "beside": ""}
         return
     lease = serve_lease.Lease(lane, f"a {lane} delegation")
@@ -459,12 +475,13 @@ def _timing(got: completion.Completion, started: float, replies=()) -> dict:
 
 @contextlib.contextmanager
 def as_work(lane: str, spec: str, where: serving.Route, stream: bool, delegation: bool = False,
-            tag: str = purpose.WORK):
-    """Send the block's requests tagged `tag`; one that skips the gateway is logged as the gateway would. #825.
+            tag: str = ""):
+    """Send the block's requests tagged `tag` (work, or smoke inside a serving probe's call); one that skips the gateway is logged as the gateway would. #825.
 
     `delegation` also records the result as a delegations row sharing the request row's call_id. #829.
     """
     direct = not completion.is_gateway(where.base)
+    tag = tag or marked()
     from harness import delegations, usage
     # A delegation's request row goes where its delegations row goes, the live store included. #1717.
     write = delegations.request if delegation or delegations.behalf() else usage.record
@@ -486,10 +503,15 @@ def as_work(lane: str, spec: str, where: serving.Route, stream: bool, delegation
         got.update(delegations.note(got, call_id, gateway=bool(got.get("call_id"))))
 
 
+def marked() -> str:
+    """work, or smoke when the serving probe marked this call, whose requests are not a client being served. #2322"""
+    return purpose.SMOKE if purpose.current() == purpose.SMOKE else purpose.WORK
+
+
 def tag_of(delegated: bool) -> str:
-    """work for a delegation; eval or smoke inside a process measuring the lane; else internal. #1701"""
+    """work for a delegation, smoke when the probe marked it; eval or smoke inside a process measuring the lane; else internal. #1701"""
     if delegated:
-        return purpose.WORK
+        return marked()
     return purpose.current() if purpose.current() in purpose.MEASURING else purpose.INTERNAL
 
 
@@ -523,7 +545,9 @@ def complete(lane: str, prompt: str, system: str | None = None,
     base = methods.base_of(spec) or spec
     _budget(base, max_tokens, prompt, system or completion.SYSTEM.get(lane, ""), where=where)
     floored = timeout is None and TIMEOUT_S >= completion.timeout_for(int(max_tokens or 0))
-    with _serving(where, lane, max_tokens, timeout, (tag or _tag(delegated)) == purpose.WORK) as turn:
+    kind = tag or _tag(delegated)
+    with _serving(where, lane, max_tokens, timeout, kind == purpose.WORK,
+                  bool(delegated) and kind == purpose.SMOKE) as turn:
         timeout = turn["timeout"]
         started = time.perf_counter()
         made = []
@@ -564,9 +588,17 @@ def complete(lane: str, prompt: str, system: str | None = None,
             got = replies[-1]
             out.update({"text": text, "lane": lane, "spec": spec,
                         "model": _answered_by(got.model or where.model), "method": cost or None,
-                        "call_id": got.call_id, **_timing(got, started, replies), **_waited(turn)})
+                        "call_id": got.call_id, **_timing(got, started, replies), **_waited(turn),
+                        **_fell_back(lane, spec, model)})
         turn["call_id"] = out.get("call_id", "")
     return out
+
+
+def _fell_back(lane: str, spec: str, chosen: str | None) -> dict:
+    """{"fallback": why} when the lane answered with other than its adopted model for a reason on record. #2334."""
+    from harness import lane_served
+    why = "" if chosen else lane_served.fallback(lane, spec)
+    return {"fallback": why} if why else {}
 
 
 def _waited(turn: dict) -> dict:
@@ -625,7 +657,8 @@ def decide(question: str, schema: dict, context: str = "",
     check_schema(schema)
     _preflight(question, context, str(schema))
     spec, where = route("decide")
-    with _serving(where, "decide", 0, timeout, _tag(delegated) == purpose.WORK) as turn:
+    kind = _tag(delegated)
+    with _serving(where, "decide", 0, timeout, kind == purpose.WORK, bool(delegated) and kind == purpose.SMOKE) as turn:
         timeout = turn["timeout"]
         started = time.perf_counter()
         # Whole, not streamed: the gateway drops logprobs from a stream, and they are the answer.

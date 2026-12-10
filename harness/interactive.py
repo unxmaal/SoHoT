@@ -32,6 +32,8 @@ DEMAND_DAYS = 30
 COMPUTE_BYTES = 512 * 1024 ** 2
 #: Gateway entry key: the MLX model a GGUF entry stands in for on this server.
 STANDS_IN_KEY = "interactive_for"
+#: A pinned entry that stands in for the lane's adopted model names it here.
+FELL_BACK_KEY = "fell_back_from"
 PLAN_NAME = "interactive.json"
 MODELS_NAME = "interactive-models"
 WARM_WAIT_S = 600.0
@@ -223,7 +225,7 @@ def choose(defaults: dict, typed: dict, config=None, models_dir=None, budget_gb:
                     cuts.cut("interactive_budget_gb", f"{lane}: {tried[-1]}", kept=0, dropped=1)
                 continue
             _, _, opts = spec.partition(",")
-            lanes[lane] = {**got, "spec": spec,
+            lanes[lane] = {**got, "spec": spec, **({FELL_BACK_KEY: defaults[lane]} if defaults.get(lane) not in (None, spec) else {}),
                            "served": serving.LLAMACPP_PREFIX + stem + (f",{opts}" if opts else ""),
                            "why": "the lane's model" if spec == defaults.get(lane) else
                                   f"its typed default ({'; '.join(tried)})"}
@@ -562,8 +564,10 @@ def health(plan: dict | None = None, get=None) -> dict:
         return {"planned": False}
     base = serving.bare(str(plan.get("url") or url()))
     got = router.statuses(_ask(base, get), base=base)
+    out = [s for s in stems if (got or {}).get(s) not in router.RESIDENT]
+    gone = [s for s in out if released(s)]
     return {"planned": True, "url": base, "up": got is not None, "pinned": stems,
-            "missing": [s for s in stems if (got or {}).get(s) not in router.RESIDENT]}
+            "missing": [s for s in out if s not in gone], "released": gone}
 
 
 

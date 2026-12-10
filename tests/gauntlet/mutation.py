@@ -18,13 +18,14 @@ REPO = HERE.parent.parent
 PIN_FILE = HERE / "mutation_survivors.json"
 
 MODULES = {
+    "harness/alert_policy.py": ["tests/test_alert_policy_2310.py", "tests/test_alert_policy_2313.py", "tests/test_alert_policy_units_2312.py"],
     "harness/memory_store/transitions.py": [
         "tests/test_store_state.py", "tests/test_store_retest.py", "tests/test_harness_store_retraction.py",
         "tests/test_store_retract_screens.py", "tests/test_harness_memory_store.py",
         "tests/test_verdict_reasons.py", "tests/test_harness_store.py", "tests/test_rank_881.py",
         "tests/test_coherence_991.py", "tests/test_adopt_retest_1001.py", "tests/test_missing_package_1008.py",
         "tests/test_live_screen_blame_1021.py", "tests/test_whisper_group_1024.py", "tests/test_audio_env_1030.py", "tests/test_drafters_1039.py", "tests/test_plan_refusal_1047.py",
-        "tests/test_cut_sites_1202.py"],
+        "tests/test_cut_sites_1202.py", "tests/test_screen_stt_2228.py"],
     "harness/reasons.py": [
         "tests/test_weedout_1439.py", "tests/test_gguf_first_911.py", "tests/test_verdict_reasons.py", "tests/test_refusal_shapes.py", "tests/test_screen_server_death.py",
         "tests/test_screen_evidence.py", "tests/test_harness_engines_repo_id.py",
@@ -39,7 +40,7 @@ MODULES = {
         "tests/test_runner_packages_1027.py", "tests/test_requires_backends_1031.py", "tests/test_audio_env_1030.py",
         "tests/test_tts_drop_1036.py", "tests/test_drafters_1039.py", "tests/test_plan_refusal_1047.py", "tests/test_screen_lockout_2275.py"],
     "harness/screen.py": [
-        "tests/test_screen_race_2166.py", "tests/test_screen_deadline_2146.py", "tests/test_runner_gap_until_950.py", "tests/test_gguf_first_911.py", "tests/test_harness_screen.py", "tests/test_harness_screen_spec.py", "tests/test_screen_evidence.py",
+        "tests/test_screen_cases_held_2280.py", "tests/test_screen_race_2166.py", "tests/test_screen_deadline_2146.py", "tests/test_runner_gap_until_950.py", "tests/test_gguf_first_911.py", "tests/test_harness_screen.py", "tests/test_harness_screen_spec.py", "tests/test_screen_evidence.py",
         "tests/test_screen_server_death.py", "tests/test_screen_server_killer_1544.py", "tests/test_decide_lane.py", "tests/test_refusal_shapes.py",
         "tests/test_verdict_reasons.py", "tests/test_screen_case_fit.py", "tests/test_methods.py",
         "tests/test_ds4.py", "tests/test_screen_fair.py", "tests/test_gguf_route.py",
@@ -86,6 +87,7 @@ MODULES = {
 # a constant or a type only, too slow, or crashes the forkserver (#596; test_mlx_backlog imports mlx, whose Metal
 # thread segfaults a forked worker). A new importer goes in one or the other (#840).
 LEFT_OUT = {
+    "harness/alert_policy.py": ("test_serving_probe_2320.py",),
     "harness/memory_store/transitions.py": ("test_blame_audit.py", "test_live_audit.py", "test_lane_too_small_1049.py",
                                             "test_lane_until_1053.py", "test_loop_revisit_1055.py",
                                             "test_revisit_tier_1060.py", "test_revisitable_after_deploy_1361.py",
@@ -113,7 +115,7 @@ LEFT_OUT = {
         "test_engine_trials_1475.py", "test_screen_server_killer_1544.py", "test_mflux_second_repo_1546.py", "test_interactive_1561.py",
         "test_slot_plan_refusal_1651.py", "test_incumbent_silent_1656.py", "test_machine_scope_1769.py",
         "test_download_event_1878.py", "test_verdict_event_1942.py", "test_detail_prefix_1998.py"),
-    "harness/screen.py": ("test_text_routing_2233.py", "test_idle_window_2087.py", "test_screen_window_2045.py", "test_screen_fetch_window_2127.py", "test_image_window_2237.py", "test_test_weights_2015.py", "test_harness_error_streak_2012.py", "test_screen_lockout_2275.py", "test_screen_passed_over_2020.py", 
+    "harness/screen.py": ("test_text_routing_2233.py", "test_code_anchor_2288.py", "test_gather_cold_2305.py", "test_status_bottleneck_2280.py", "test_status_gate_2284.py", "test_idle_window_2087.py", "test_screen_window_2045.py", "test_screen_fetch_window_2127.py", "test_image_window_2237.py", "test_test_weights_2015.py", "test_harness_error_streak_2012.py", "test_screen_lockout_2275.py", "test_screen_passed_over_2020.py", 
         "test_measure_gateway_1660.py", "test_attachment_tags_949.py", "test_lane_too_small_1049.py", "test_vision_engines_1282.py",
         "test_variants_947.py", "test_chaos.py", "test_claims_balanced_metric.py", "test_harness_engines_repo_id.py",
         "test_harness_report.py", "test_incumbent_lookup.py", "test_lane_metric_validity.py", "test_loop_backpressure.py",
@@ -125,7 +127,7 @@ LEFT_OUT = {
         "test_confirm_resume_1357.py", "test_store_errors_1432.py", "test_canary_stt_1531.py",
         "test_mflux_second_repo_1546.py", "test_incumbent_silent_1656.py", "test_adoption_state_1735.py",
         "test_ca_inventory_1776.py", "test_download_event_1878.py", "test_detail_prefix_1998.py"),
-    "harness/adopt.py": ("test_incumbent_fill_2229.py", "test_lane_gate_power_2199.py", "test_lane_gate_2164.py", "test_lane_holdouts_2182.py", "test_code_extract_cases_603.py", "test_retrieval_agent_cases_2182.py", "test_incumbent_down_2157.py", "test_gateway_degraded_2132.py", "test_adapter_measure_2086.py", "test_idle_window_2087.py", "test_test_weights_2015.py", 
+    "harness/adopt.py": ("test_svg_serving_2401.py", "test_incumbent_fill_2229.py", "test_lane_gate_power_2199.py", "test_lane_gate_2164.py", "test_lane_holdouts_2182.py", "test_code_extract_cases_603.py", "test_retrieval_agent_cases_2182.py", "test_incumbent_down_2157.py", "test_gateway_degraded_2132.py", "test_adapter_measure_2086.py", "test_idle_window_2087.py", "test_test_weights_2015.py", 
         "test_detail_prefix_1998.py", "test_measure_gateway_1660.py","test_canary_stt_1531.py", "test_technique_triage_993.py", "test_harness_paired.py", "test_reverify_case_sets_1496.py", "test_reverify_power_1504.py", "test_harness_report.py", "test_loop_circuit.py", "test_measure_budget.py",
         "test_over_budget_796.py", "test_planted_919.py", "test_projection_696.py", "test_rank_893.py", "test_router_unload.py",
         "test_store_state.py", "test_stt_screen_power_1007.py", "test_sweep_ceiling_806.py", "test_loop_revisit_1055.py",
@@ -136,7 +138,7 @@ LEFT_OUT = {
         "test_power_table_603.py", "test_store_errors_1432.py", "test_futility_lane_too_small_1452.py",
         "test_weedout_1439.py", "test_adopt_dry_run_1548.py", "test_residency_sim_1559.py", "test_incumbent_silent_1656.py",
         "test_lifecycle_stateful_1766.py", "test_machine_scope_1769.py", "test_crash_between_writes_1758.py",
-        "test_verdict_event_1942.py"),
+        "test_verdict_event_1942.py", "test_lane_served_2334.py"),
     "harness/serving.py": ("test_refetch_2161.py",
         "test_kv_layers_2033.py", "test_store_down_refuse_1648.py", "test_styx_batch_1689.py", "test_engine_build_1607.py", "test_install_env_1518.py", "test_runtime_trials_1474.py", "test_mlx_backlog.py", "test_runner_gap_until_950.py", "test_agent_limits.py", "test_claims_lane.py", "test_decide_lane.py",
         "test_delegate_resident.py", "test_delegations.py", "test_lane_probe_924.py", "test_machine_host.py",
@@ -145,14 +147,14 @@ LEFT_OUT = {
         "test_limit_cuts_1087_harness_ps.py", "test_sustained_warn_1482.py", "test_interactive_1561.py",
         "test_interactive_node_1562.py", "test_lane_probe_node_1653.py", "test_pinned_incumbent_1578.py",
         "test_node_digest_1683.py", "test_scratch_home_serving_1711.py", "test_scratch_home_flag_1867.py",
-        "test_vs_readers_1960.py", "test_ca_inventory_1776.py"),
+        "test_vs_readers_1960.py", "test_ca_inventory_1776.py", "test_lane_served_2334.py"),
     "harness/router.py": (
         "test_screen_window_2045.py", "test_delegate_resident.py", "test_machine_host.py", "test_router_ready_1012.py", "test_sweep_ceiling_806.py",
         "test_watchdog.py", "test_memory_warn_1082.py", "test_idle_unload_1157.py", "test_router_down_1181.py",
         "test_limit_cuts_1087_harness_ac.py", "test_sustained_warn_1482.py", "test_interactive_1561.py",
         "test_interactive_node_1562.py", "test_pinned_incumbent_1578.py", "test_tts_footprint_1671.py",
         "test_scratch_home_serving_1711.py", "test_scratch_home_flag_1867.py", "test_router_relist_2018.py",
-        "test_owner_buttons_2138.py"),
+        "test_owner_buttons_2138.py", "test_lane_served_2334.py", "test_drill_verdict_2322.py", "test_hostile_drill_2322.py"),
 }
 
 # Tests that parse harness source, list the repo with git or run a serve script; under mutmut they fail unmutated.

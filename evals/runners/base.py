@@ -58,6 +58,8 @@ class BaseRunner:
     candidate: str = ""
     #: The spec it was built from, which the error adapter reads. #408.
     spec: str = ""
+    #: False for a runner whose case is a child process: a cut request cannot stop it, so a delegation waits it out.
+    cuttable: bool = True
     #: A screen asks whether it runs at all, so a runner may warm and retry. #406.
     screening: bool = False
 

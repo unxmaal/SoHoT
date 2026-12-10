@@ -547,15 +547,15 @@ Test: tests/test_watchdog.py::test_memory_trips_on_alarming_pressure_while_a_job
 - **THEN** memory trips, and the first wake (no earlier counter) and a slow growth do not
 Test: tests/test_watchdog.py::test_memory_trips_on_swap_growth_between_wakes
 
-#### Scenario: Critical with no swapping pauses
+#### Scenario: Critical with no swapping pauses at once, then stops
 - **WHEN** pressure is critical with no swapping on three wakes
-- **THEN** memory notifies twice then pauses
-Test: tests/test_memory_warn_1082.py::test_critical_pressure_pauses_with_no_swapping
+- **THEN** memory pauses the job twice then stops it, and gives back no served model
+Test: tests/test_memory_warn_1082.py::test_critical_pressure_pauses_at_once_then_stops_with_no_swapping
 
-#### Scenario: Swapping still pauses
+#### Scenario: Swapping pauses at once, then stops
 - **WHEN** swapouts exceed the limit on successive wakes
-- **THEN** memory notifies then pauses
-Test: tests/test_memory_warn_1082.py::test_swapouts_over_the_limit_still_pause
+- **THEN** memory pauses the job at once and stops it on the third trip
+Test: tests/test_memory_warn_1082.py::test_swapouts_over_the_limit_pause_at_once_then_stop
 
 ### Requirement: memory_warn
 While a job runs, the watchdog SHALL find memory_warn when pressure is at warn with neither swapping nor critical pressure (an unknown swap rate counts as not swapping), and its escalation SHALL give back idle models (router residents and an unprotected mlx model that no running eval names) and SHALL never pause.

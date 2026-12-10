@@ -12,6 +12,10 @@ STATES = (PAUSED, STALE, DONE, DEFECT)
 #: Each legal move of a paused_runs row, (leaves, enters); None is no row yet. Nothing leaves stale, done or defect. #1730.
 MOVES = frozenset({(None, PAUSED), (PAUSED, PAUSED), (PAUSED, STALE), (PAUSED, DONE), (PAUSED, DEFECT)})
 #: Columns a move may set beside state; `sweeps` is added to, the rest replaced.
+#: The display sentence of a pause whose job finished no case the last one had not. #2394.
+NO_PROGRESS = "no progress since its last job"
+#: The key of that fact on the pause's last look, which the next sweep reads, never the sentence. #2394.
+STALLED = "no_progress"
 _COLS = ("done", "total", "looks", "run_id", "why", "paused_at", "sweeps")
 
 #: What a runs/*-adopt-<lane> directory is to a pairing's pause: these, or the run_state name of one not RESUMABLE. #1730.
@@ -93,6 +97,12 @@ def waiting(conn) -> list[dict]:
     here, args = _here(conn)
     return [_row(r) for r in conn.execute(f"SELECT * FROM paused_runs WHERE state = ? AND {here} ORDER BY id",
                                           (PAUSED, *args))]
+
+
+def stalled(pause: dict) -> bool:
+    """Whether the pause's last job finished no case beyond the one before it; the next sweep takes others first. #2394."""
+    last = (pause.get("looks") or [{}])[-1]
+    return isinstance(last, dict) and bool(last.get(STALLED))
 
 
 def _row(r) -> dict:

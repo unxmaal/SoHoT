@@ -6,7 +6,7 @@ import re
 import time
 from pathlib import Path
 
-from harness import atomic_file, cuts, monitor
+from harness import alert_policy, atomic_file, cuts, monitor
 
 #: Seconds a failed job stays in the band, unless a later job of its title has run since.
 FAILED_WINDOW_S = 86400.0
@@ -61,6 +61,39 @@ def read_runtimes(conn) -> dict:
     if conn is None:
         return {"rows": [], "why": "store down: runtime trials not read"}
     return {"rows": runtime_trials.held_for_move(conn)}
+
+
+def read_serving(now: float) -> dict:
+    """Lanes the probe has seen fail for over an hour, from the rows it shipped here. #2320."""
+    from harness import serving_probe
+    rep = serving_probe.report(serving_probe.load(serving_probe.shipped_path()), now)
+    return {"rows": [{"lane": k, "since": v["failing_since"], "why": (v["last_failure"] or {}).get("reason", "")}
+                     for k, v in rep.items() if v["outage"]]}
+
+
+def read_capacity(now: float) -> dict:
+    """Whether evals have had no leftover from serving's capacity.json for STARVE_ALERT_S; only with capacity_source file. #2415."""
+    from harness import capacity
+    since = capacity.starved_since() if capacity.from_file() else None
+    if since is None or now - since < capacity.STARVE_ALERT_S:
+        return {"rows": []}
+    return {"rows": [{"since": since, "why": capacity.gate(now) or "no leftover"}]}
+
+
+def _capacity(r: dict) -> list[dict]:
+    rows = ((r.get("stops") or {}).get("capacity") or {}).get("rows") or []
+    return [cond("capacity-starved", "Evals have no memory left over by serving", x["why"], since=x["since"], source="capacity",
+                 none="evals read capacity.json from serving; it clears when serving writes it again with leftover")
+            for x in rows]
+
+
+def _serving(r: dict) -> list[dict]:
+    rows = ((r.get("stops") or {}).get("serving") or {}).get("rows") or []
+    if not rows:
+        return []
+    why = "; ".join(f"{x['lane']}: {x['why']}" for x in rows)
+    return [cond("serving-failing", "Lanes the serving probe cannot use: " + ", ".join(x["lane"] for x in rows), why,
+                 since=min(x["since"] for x in rows), source="serving", none="the probe calls each lane through MCP; it clears when a call passes")]
 
 
 def _runtimes(r: dict) -> list[dict]:
@@ -118,6 +151,20 @@ def read_gateway() -> dict:
     return {"mark": gateway_degraded.read()}
 
 
+def read_tip() -> dict:
+    """The mark deploy.poll leaves while main's newest commit has no passing local-gate or CI result. #2310."""
+    from harness import deploy
+    return {"mark": deploy.tip_mark()}
+
+
+def read_unserved(conn) -> dict:
+    """Main's tip when it has passed the gate and no release serves it, from when main moved. #2313."""
+    from harness import deploy
+    if conn is None:
+        return {"mark": None, "why": "store down: deploys not read"}
+    return {"mark": deploy.unserved_mark(conn)}
+
+
 def read_deploying(now: float, queue: dict | None = None) -> dict:
     """The newest deploy's record, and the record of the deploy holding the queue pause: each running or when it ended."""
     from harness import deploy
@@ -154,12 +201,26 @@ def read_confirms(conn, now: float) -> dict:
     return {"rows": [{"verdict": v, "paused": n} for v, n in sorted(wq.confirm_counts(conn, (wq.PAUSED,)).items()) if n > 1]}
 
 
+def read_reverify(conn) -> dict:
+    """Served lanes whose cases gap the last few re-runs did not close: reverify stops queueing them. #2242."""
+    from harness import reverify
+    if conn is None:
+        return {"rows": [], "why": "store down: reverify not read"}
+    return {"rows": reverify.stalled(conn)}
+
+
 def read_egress(conn, now: float) -> dict:
     """Used and cap of the 24 h download window, and the day's stop. #2245."""
     from harness import egress
     if conn is None:
         return {"windows": [], "stopped": "", "why": "store down: downloads not read"}
     return egress.status(conn, now)
+
+
+def read_canary() -> dict:
+    """What the weekly canary's newest receipt says is wrong, "" when nothing is or it has never run. #2317."""
+    from harness import canary
+    return {"line": canary.morning_line() if canary.latest() is not None else ""}
 
 
 def read_proposals() -> dict:
@@ -332,6 +393,11 @@ def _discovery(r: dict, held: bool) -> list[dict]:
                         since=sp_.get("last_run_at"), source="discovery", fix=on,
                         line=f"discovery screens nothing: no screen or measure since {sp._t(sp_.get('last_run_at'))} "
                              f"while {sp_['waiting']} candidate(s) wait"))
+    if (d.get("feeds") or {}).get("reddit_missing"):
+        why = d["feeds"]["reddit_missing"]
+        out.append(cond("reddit-credentials", "Reddit sources are off", why, source="discovery", alert=False,
+                        none="a one-time owner step; the sources switch themselves on once the credentials work",
+                        line=f"reddit sources are off: {why}"))
     if sp.decision_stalled(sp_) and not held:
         last = sp_.get("last_decision_at")
         why = (f"{sp_['cycles_since']} discovery cycle(s) finished since the last verdict that was not queued (last "
@@ -379,6 +445,17 @@ def _deploy(r: dict) -> list[dict]:
         out.append(cond("deploy-failing", "Deploys are failing", f"{d['failing']} in a row, last {last.get('line') or last.get('outcome')}",
                         since=last.get("at"), source="deploy", fix=now_btn,
                         line=f"deploy failing: {d['failing']} in a row, last {last.get('line') or last.get('outcome')}"))
+    tip = ((r.get("stops") or {}).get("tip") or {}).get("mark")
+    if tip:
+        out.append(cond("deploy-main-red", "Main's newest commit has no passing local-gate result",
+                        f"{tip['sha'][:12]}: {tip['why']}", since=tip["since"], source="tip", fix=now_btn,
+                        none="" if now_btn else "it clears when a main commit passes the gate and deploys"))
+    unserved = ((r.get("stops") or {}).get("unserved") or {}).get("mark")
+    if unserved and now - float(unserved["since"]) >= alert_policy.HOLD_S:
+        out.append(cond("deploy-not-serving", "Main's newest commit passed the gate but no release serves it",
+                        f"{unserved['sha'][:12]} merged {_age(unserved['since'], now)} ago", since=unserved["since"],
+                        source="unserved", fix=now_btn,
+                        none="" if now_btn else "it clears when a deploy of that commit finishes"))
     w = d.get("wait")
     if w and w.get("why") and w["waited"] >= contention.DEPLOY_ALERT_S:
         pause = [("queue_resume", "")] if w.get("pause") else []
@@ -425,6 +502,14 @@ def _confirm_pile(r: dict) -> list[dict]:
                  fix=[("confirm_cleanup", "")])]
 
 
+def _reverify_stalled(r: dict) -> list[dict]:
+    rows = ((r.get("stops") or {}).get("reverify") or {}).get("rows") or []
+    return [cond(f"reverify-stalled-{x['lane']}", f"Reverify of {x['lane']} stopped: its cases gap did not close",
+                 f"{x['times']} re-runs in a row were queued for \"{x['why']}\" and the gap is unchanged; no more are queued until it changes",
+                 source="reverify", alert=False, none="soh reverify --lane " + x["lane"] + " --dry-run, soh incumbent-fill")
+            for x in rows]
+
+
 def _proposals(r: dict) -> list[dict]:
     rows = ((r.get("stops") or {}).get("proposals") or {}).get("rows") or []
     return [cond(f"holdout-source-{re.sub(r'[^a-z0-9]+', '-', x['source'].lower()).strip('-')}",
@@ -454,6 +539,13 @@ def _egress(r: dict) -> list[dict]:
                             f"{w['used']:g} of {w['cap']:g} GiB; fetching waits at the cap", source="egress",
                             none="the window rolls; raise the cap with the knob only if Hugging Face allows"))
     return out
+
+
+def _canary(r: dict) -> list[dict]:
+    """A Needs-you line while the canary's last run missed, did not run or is stale: the loop's verdicts are not vouched for. #2317."""
+    line = ((r.get("stops") or {}).get("canary") or {}).get("line") or ""
+    return [cond("canary-failing", "The canary is failing", line, source="canary",
+                 none="fix what its receipt names; the weekly unit runs it again")] if line else []
 
 
 def _gate(r: dict) -> list[dict]:
@@ -516,7 +608,7 @@ def _machine(r: dict) -> list[dict]:
 def conditions(r: dict) -> list[dict]:
     """Every condition that stops work in the gathered status `r`, oldest first; each from the source its CLI reads."""
     held = bool(_holds_of(r, "benchmarks"))
-    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _router(r) + _incumbent(r) + _runtimes(r) + _gateway(r) + _gate(r) + _egress(r) + _proposals(r) + _monit(r) + _picks(r))
+    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _reverify_stalled(r) + _router(r) + _incumbent(r) + _runtimes(r) + _serving(r) + _capacity(r) + _gateway(r) + _gate(r) + _egress(r) + _canary(r) + _proposals(r) + _monit(r) + _picks(r))
     out += [cond(f"unread-{k}", f"{k.capitalize()} was not read", r[k]["error"], source=k, alert=False,
                  line=f"{k} not read: {r[k]['error']}") for k in ("store", "queue", "deploy", "discovery", "services", "ratio",
                                                                   "timeline") if (r.get(k) or {}).get("error")]
@@ -569,7 +661,9 @@ def sync(r: dict, home: Path | None = None, *, send=None) -> dict:
     for key, c in have.items():
         state[key] = {"source": c["source"], "missed": 0}
         if key not in opened:
-            send(KIND, {"MONIT_SERVICE": SERVICE + key, "MONIT_EVENT": "began", "MONIT_DESCRIPTION": _text(c, now)}, home=home)
+            since = {"MONIT_SINCE": str(c["since"])} if c["since"] else {}
+            send(KIND, {"MONIT_SERVICE": SERVICE + key, "MONIT_EVENT": "began", "MONIT_DESCRIPTION": _text(c, now), **since},
+                 home=home)
             began.append(key)
     for key, a in opened.items():
         if key in have:
@@ -590,7 +684,16 @@ def sync(r: dict, home: Path | None = None, *, send=None) -> dict:
     tmp = path.with_name(path.name + ".new")
     tmp.write_text(json.dumps(state, sort_keys=True), encoding="utf-8")
     atomic_file.replace(tmp, path)
+    govern(r, home)
     return {"began": began, "cleared": cleared, "open": sorted(have), "at": now}
+
+
+def govern(r: dict, home: Path | None = None, send=None) -> list[dict]:
+    """The Discord posts this pass owes: an outage held past the hold, its reminders and recovery, the day's digest. #2310."""
+    mon = (r.get("stops") or {}).get("monit") or {}
+    found = [a for a in mon.get("open") or [] if a.get("kind") != KIND] + [
+        a for a in monitor.still_open(monitor.alerts(0, home)) if a.get("kind") == KIND]
+    return monitor.govern(found, r["generated"], complete="open" in mon and not mon.get("error"), home=home, send=send)
 
 
 def _text(c: dict, now: float) -> str:

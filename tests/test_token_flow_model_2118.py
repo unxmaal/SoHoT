@@ -129,6 +129,7 @@ def test_with_every_request_on_one_model_the_other_keys_are_unchanged_and_models
     write(tmp_path, "proj/s1/subagents/agent-a1.jsonl", [rec(T0 + 5, "a1", cw=2000, inp=7, out=70, agent="sohot-fix")])
     A = flow(tmp_path)
     assert len(A["models"]) == 2 and {m["model"] for m in A["models"]} == {"claude-test"}
-    old = {k: v for k, v in A.items() if k != "models"}
+    old = {k: v for k, v in A.items() if k not in ("models", "lifetimes")}
+    old["expiry"] = {k: v for k, v in old["expiry"].items() if k != "by_kind"}
     old["prs"] = [{k: v for k, v in p.items() if k != "models"} for p in old["prs"]]
     assert old == EXPECTED

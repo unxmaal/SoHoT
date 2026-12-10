@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import time
 
-from harness import purpose
+from harness import capacity, purpose
 
 #: Seconds the served lanes must go with no client request before a GPU job or a deploy starts. #1509.
 IDLE_S = 600.0
@@ -13,8 +13,12 @@ SERVED = (purpose.WORK, purpose.UNKNOWN)
 CRITERION = "contention"
 #: Who queues a job a client waits on (an MCP image or video): it is serving, never held or paused as batch work.
 SERVING = ("mcp",)
-#: Seconds a deploy waits on memory pressure past normal before it starts anyway; it loads no model, it restarts them. #1672.
-DEPLOY_PRESSURE_S = 1800.0
+#: Seconds a job a client waits on may wait behind a running batch measurement before that is stopped to resume after it. #2339.
+SERVING_YIELD_S = 120.0
+#: Seconds a due deploy waits for the discover loop to yield at its next checkpoint before it stops the loop. #2322.
+LOOP_YIELD_S = 900.0
+#: Seconds a deploy waits on memory pressure past normal before it starts anyway; it loads no model, it restarts them. 0: none. #1672, #2322.
+DEPLOY_PRESSURE_S = 0.0
 #: Seconds a deploy may wait, for any reason, before one alert names why. #1672.
 DEPLOY_ALERT_S = 10800.0
 #: Seconds between alerts while a queue pause keeps a pending deploy waiting. #2064.
@@ -54,6 +58,13 @@ def pressure_until(since: float) -> str:
     return time.strftime("%H:%M", time.localtime(since + DEPLOY_PRESSURE_S))
 
 
+def batch_work(conn) -> list[str]:
+    """What runs here that no client waits on, which a deploy stops rather than waits for: queue jobs, the discover loop, evals. #2322."""
+    from harness import paths, resources, sweep_guard, workqueue as wq
+    jobs = [f"job {wq.label(j['id'])}" for j in wq.running_here(conn) if j["kind"] != resources.DEPLOY and batch(j)]
+    return jobs + [sweep_guard.describe(r) for r in sweep_guard.running(paths.home())]
+
+
 def verdict(conn, now: float | None = None, sample=None, since: float | None = None) -> dict:
     """Whether a GPU job, or with `since` a deploy waiting since then, may start now, why, and each signal read."""
     from harness import cuts, hold, pressure
@@ -65,7 +76,12 @@ def verdict(conn, now: float | None = None, sample=None, since: float | None = N
            "last_served": use["last"], "hold": hold_now, "idle_s": IDLE_S}
     if hold_now is not None:
         return {**got, "why": f"held by the owner: {hold_now['said']} ({hold.RELEASE} {hold.GPU})"}
-    waived = p.alarming and since is not None and now - since >= DEPLOY_PRESSURE_S
+    if since is None and (starved := capacity.gate(now)):
+        cuts.cut("capacity_stale", "GPU job holds because serving's capacity file gives no leftover", dropped=1, conn=conn)
+        return {**got, "why": starved}
+    # A deploy stops the batch work itself, so pressure that work may be causing is no reason to wait. #2322.
+    late = since is not None and now - since >= DEPLOY_PRESSURE_S
+    waived = p.alarming and since is not None and (late or (conn is not None and bool(batch_work(conn))))
     if p.alarming and not waived:
         bound = f"; a deploy waits on it until {pressure_until(since)}" if since is not None else ""
         return {**got, "why": f"memory pressure level {p.level}, not normal{bound}"}
@@ -79,8 +95,13 @@ def verdict(conn, now: float | None = None, sample=None, since: float | None = N
     level = "normal" if p.level is not None else "unknown"
     if waived:
         cuts.cut("deploy_pressure_wait", "deploy starts at memory pressure past normal", dropped=1, conn=conn)
-        level = (f"level {p.level}, but the deploy has waited past its {DEPLOY_PRESSURE_S:.0f} s bound on it "
-                 f"(queued {time.strftime('%H:%M', time.localtime(since))})")
+        if DEPLOY_PRESSURE_S <= 0:
+            level = f"level {p.level}, which a deploy does not wait on"
+        elif late:
+            level = (f"level {p.level}, but the deploy has waited past its {DEPLOY_PRESSURE_S:.0f} s bound on it "
+                     f"(queued {time.strftime('%H:%M', time.localtime(since))})")
+        else:
+            level = f"level {p.level}, with batch work running that the deploy stops"
     return {**got, "open": True, "why": f"memory pressure {level}, served lanes idle {IDLE_S:.0f} s, no hold"}
 
 

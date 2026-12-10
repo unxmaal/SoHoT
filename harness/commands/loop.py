@@ -8,7 +8,7 @@ from harness.commands import measure as measure_cmd
 from harness.commands import screen as screen_cmd
 
 
-def _queueable(store, want: str = "") -> tuple[list[dict], int]:
+def _queueable(store, want: str = "", scored: bool = False) -> tuple[list[dict], int]:
     """The waiting candidates in scope, and how many there are.
 
     SCOPE FIRST, THEN LIMIT. cmd_queue used to fetch `top * 4` rows and filter
@@ -26,7 +26,8 @@ def _queueable(store, want: str = "") -> tuple[list[dict], int]:
     from harness import rank
     from harness import memory_store as ms
 
-    rows = ms.judgeable(store, limit=1_000_000, limit_knob="harness/commands/loop.py:_queueable->ms.judgeable(limit)")
+    rows = ms.judgeable(store, limit=1_000_000, limit_knob="harness/commands/loop.py:_queueable->ms.judgeable(limit)",
+                        **({"scored": True} if scored else {}))
     if want:
         rows = [r for r in rows if methods.serves(r["name"], rank.lane_of(r), want)]
     return rows, len(rows)
@@ -829,6 +830,11 @@ def _measure_all(a, fresh: list[dict], sweep, failed: list, rc: int = 0, room=No
         # A paused pair resumes next sweep; it is not a failed step. #1374.
         tag = incumbent_down.LABEL if got == watch.SILENT else ""
         rc = _step(f"measure {row.get('name', '')}{tag}".strip(), 0 if got == watch.PAUSED else (1 if tag else got), failed) or rc
+        if sweep is not None and sweep.stalled:
+            # A pause that finished no case is counted like a failed try, so a pair stuck there is not queued for ever. #2394.
+            from harness import ceiling
+            failed.append(f"measure {sweep.stalled}{ceiling.STALLED}")
+            sweep.stalled = ""
         squeezed = sweep is not None and bool(sweep.squeezed)
         if squeezed:
             # Its model is released by now: re-sample memory before each start from here on.

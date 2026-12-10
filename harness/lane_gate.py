@@ -353,7 +353,7 @@ def record(conn, rows: list[dict], gates: dict[str, Gate], lane_of=None) -> None
     lane_of = lane_of or (lambda r: r.get("measure_lane") or r.get("lane") or "")
     for r in rows:
         g = gates.get(lanes.canonical(lane_of(r)))
-        if g is not None:
+        if g is not None and not ms.restated(conn, r["name"], "queued", ms.FETCH, g.why[:600]):
             ms.decide_or_skip(conn, r["name"], "queued", tier=ms.FETCH, detail=g.why[:600],
                               reason=reasons.HARNESS if g.kind == DOWN else reasons.LIMIT, commit=False)
     conn.commit()

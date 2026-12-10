@@ -3,11 +3,23 @@ from harness.knobs.base import _k
 from harness.knobs.base import MACHINE, TEXT_LANES, _k
 
 KNOBS = [
+    _k("agent_run_reply_tokens", ["harness/mcp_server.py:AGENT_REPLY_TOKENS"], [1000, 4000, 8000],
+       note="tokens one step of the agent_run tool may reply, reasoning included (#2327)"),
+    _k("agent_run_result_chars", ["harness/mcp_server.py:AGENT_RESULT_CHARS"], [2000, 8000, 32000],
+       note="characters of one tool result agent_run shows its model; the rest is cut (#2327)"),
+    _k("agent_run_seconds", ["harness/mcp_server.py:AGENT_SECONDS"], [60.0, 150.0, 300.0], unit="s",
+       note="seconds agent_run goes on starting steps before it stops without an answer (#2327)"),
+    _k("agent_run_steps", ["harness/mcp_server.py:AGENT_STEPS"], [4, 8, 16],
+       note="model steps agent_run makes before it stops without an answer (#2327)"),
+    _k("case_margin", ["harness/context.py:CASE_MARGIN"], [1.0, 1.25, 1.5], unit="x",
+       note="margin over a lane's longest case prompt plus reply budget that a router GGUF's context is sized to; the agent lane's 32k pad case sets the largest need (#2243)"),
     _k("cloud_evals", ["harness/exclusive.py:CLOUD_SLOTS"], [1, 2, 3, 4],
        note="cloud-only evals at once, outside the GPU lock; job 0137 (repo, claude-code Opus) peaked at 0.19 "
             "cpu_active_ratio on the 30-core Studio, mean 0.08, GPU 0.05 (power.jsonl, 2026-10-22) (#1135)"),
     _k("context_step", ["harness/context.py:STEP"], [256, 1024, 4096],
        note="tokens a served context and its KV pool are rounded down to (#498)"),
+    _k("cpu_reserve_gib", ["harness/context.py:CPU_RESERVE_GIB"], [0, 2.5, 5.0, 8.0], unit="GiB",
+       note="GiB the router's KV budget leaves for CPU-class queue jobs beside it: a merge-gate pass (make check, 9 python workers) held about 5 GiB when the 745472-token preset filled the rest (#2243)"),
     _k("eval7b_slot_ctx", ["harness/context.py:EVAL_7B_SLOT_CTX"], [3072, 4096, 8192],
        note="context each Qwen2.5-7B-Instruct-Q4_K_M slot is sized for; never under context.MIN_SLOT_CTX (#665)"),
     _k("eval7b_slots", ["harness/context.py:EVAL_7B_SLOTS"], [1, 4, 8, 16, 32],

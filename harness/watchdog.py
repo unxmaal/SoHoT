@@ -15,7 +15,7 @@ import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from harness import audio_models, interactive, machine_scope, serve_lease, watchdog_hands, watchdog_observe
+from harness import audio_models, interactive, machine_scope, paths, serve_lease, watchdog_hands, watchdog_observe
 from harness.overrun import cells as _cells, paired as _paired, unmeasured as _unmeasured
 
 NOTE, NOTIFY, FILE, PAUSE, STOP, REAP, UNLOAD, RESTART = (
@@ -109,7 +109,12 @@ FILE_ENV = "LH_WATCHDOG_FILE"
 FINGERPRINT = "watchdog-fingerprint:"
 LABEL = "com.unxmaal.localharness"
 
-_EVAL = re.compile(r"(?:-m\s+evals\.run\b|evals/run\.py\b)")
+
+def label() -> str:
+    """The launchd label prefix of this home's units. #2418."""
+    return paths.labelled(LABEL)
+
+_EVAL = re.compile(r"(?:-m\s+evals\.run\b|evals/run\.py\b|(?:\bsoh|harness\.cli)\s+drill\s+hostile\b)")
 _DISCOVER = re.compile(r"(?:serve-discover\.sh|\bdiscover\b.*--loop)")
 
 
@@ -691,13 +696,13 @@ CRITERIA = (
     Criterion("idle_unload", ("serve_idle_unload_s", "serve_idle_unload_day_s", "watchdog_day_start_hour",
                               "watchdog_day_end_hour"), UNLOAD, NOTIFY, ("processes", "served"),
               _idle_unload, "a loaded model with no request for longer than the day or night limit"),
-    Criterion("memory", ("watchdog_swapout_max",), NOTIFY, PAUSE, ("processes", "pressure"), _memory,
-              "swapping or critical memory pressure while a job runs"),
+    Criterion("memory", ("watchdog_swapout_max",), PAUSE, STOP, ("processes", "pressure"), _memory,
+              "swapping or critical memory pressure while a job runs: pause it at once, stop it if that is not enough"),
     Criterion("memory_warn", ("watchdog_swapout_max",), NOTIFY, UNLOAD, ("processes", "pressure"), _memory_warn,
               "memory pressure at warn with no swapping while a job runs: give back idle models, never pause"),
-    Criterion("memory_sustained", ("watchdog_warn_sustained", "watchdog_every"), UNLOAD, NOTIFY,
+    Criterion("memory_sustained", ("watchdog_warn_sustained", "watchdog_every"), PAUSE, UNLOAD,
               ("processes", "pressure", "warn_samples"), lambda w: _warn_findings(w, "memory_sustained", True),
-              "memory at warn for several wakes with nothing idle: give back served models no running eval uses"),
+              "memory at warn for several wakes with nothing idle: pause the job first, give back served models no running eval uses only if that is not enough"),
     Criterion("memory_stuck", ("watchdog_warn_sustained", "watchdog_every"), PAUSE, NOTIFY,
               ("processes", "pressure", "warn_samples"), lambda w: _warn_findings(w, "memory_stuck", False),
               "memory at warn for several wakes with nothing to give back: pause the sweep, told once"),
@@ -852,7 +857,7 @@ def _alone(probes: watchdog_observe.Probes):
 
 
 def wake(conn, probes: watchdog_observe.Probes | None = None, hands: watchdog_hands.Hands | None = None, act: bool = False,
-         now: float | None = None, say=print) -> dict:
+         now: float | None = None, say=print, hold=None) -> dict:
     """Observe, judge, act (or say what it would), record each act. Returns what happened."""
     probes = probes or watchdog_observe.Probes()
     hands = hands or watchdog_hands.Hands(say=say)
@@ -891,6 +896,12 @@ def wake(conn, probes: watchdog_observe.Probes | None = None, hands: watchdog_ha
             say(f"skipped {cid}: {why}")
         from harness import lane_probe, owned
         for line in owned.reap(act=act):
+            say(f"{'' if act else '[dry-run] '}{line}")
+        from harness import serving_hold
+        for line in (hold or serving_hold.tick)(conn, now, act=act):
+            say(f"{'' if act else '[dry-run] '}{line}")
+        from harness import capacity
+        for line in capacity.tick(now, act=act):
             say(f"{'' if act else '[dry-run] '}{line}")
         for r in world.lanes or []:
             say(lane_probe.line(r))

@@ -12,6 +12,7 @@ CLAIMED = "claimed"
 UNCLAIMED = "unclaimed"
 NEXT_ITEM = "next_item"
 DEPLOY_PAUSE = "deploy_pause"
+SERVING_PAUSE = "serving_pause"
 CONTENTION_PAUSE = "contention_pause"
 DEPLOY_STOP = "deploy_stop"
 WORKER_GONE = "worker_gone"
@@ -34,13 +35,19 @@ NEEDS_OWNER = "needs_owner"
 RELEASE_REFUSED = "release_refused"
 #: Its models need more than this machine ever admits beside its reserve and held set; refused, never started. #1926.
 NEVER_FITS = "never_fits"
+#: What a pending job's note starts with while it waits on memory or on its node; waiting() writes it, demand reads it.
+WAITS_MEMORY, WAITS_NODE = "waits for memory", "waits for its node"
+
+
+def waiting(kind: str, why: str) -> str:
+    return f"{kind}: {why}"
 
 #: (state it leaves, state it enters) -> the reasons that move may carry. Nothing leaves done, failed or cancelled; paused leaves only by paused_jobs.settle or a cancel (#1764).
 MOVES: dict[tuple[str, str], frozenset[str]] = {
     (PENDING, RUNNING): frozenset({CLAIMED}),
     (PENDING, CANCELLED): frozenset({CANCEL, SUPERSEDED, EXPIRED}),
     (PENDING, FAILED): frozenset({NEVER_FITS}),
-    (RUNNING, PENDING): frozenset({UNCLAIMED, NEXT_ITEM, DEPLOY_PAUSE, CONTENTION_PAUSE, DEPLOY_STOP, WORKER_GONE}),
+    (RUNNING, PENDING): frozenset({UNCLAIMED, NEXT_ITEM, DEPLOY_PAUSE, SERVING_PAUSE, CONTENTION_PAUSE, DEPLOY_STOP, WORKER_GONE}),
     (RUNNING, DONE): frozenset({EXITED, DEPLOYED}),
     (RUNNING, FAILED): frozenset({EXITED, NOT_STARTED, INTERRUPTED, DEPLOY_FAILED, RELEASE_REFUSED}),
     (RUNNING, PAUSED): frozenset({CHECKPOINTED, CONTINUED, MEMORY_PAUSE, QUEUE_PAUSE}),
@@ -51,8 +58,8 @@ MOVES: dict[tuple[str, str], frozenset[str]] = {
 }
 
 #: The flag files beside a running job's pid file (job_procs._pids), read only to choose its exit move.
-CANCEL_FLAG, STOP_FLAG, ITEM_FLAG, DEPLOY_FLAG = "cancel", "stopped", "item", "deploy"
-FLAGS = (CANCEL_FLAG, STOP_FLAG, ITEM_FLAG, DEPLOY_FLAG)
+CANCEL_FLAG, STOP_FLAG, ITEM_FLAG, DEPLOY_FLAG, SERVING_FLAG = "cancel", "stopped", "item", "deploy", "serving"
+FLAGS = (CANCEL_FLAG, STOP_FLAG, ITEM_FLAG, DEPLOY_FLAG, SERVING_FLAG)
 
 #: The columns a move may set beside state, reason and note.
 _COLUMNS = frozenset({"started_at", "finished_at", "rc", "log", "argv", "machine_id"})
@@ -109,12 +116,14 @@ def exit_move(rc, flags, handed_off: bool = False, contended: bool = False) -> t
         return RUNNING, HANDED_OFF
     if rc == 0:
         return DONE, EXITED
-    if rc != watch.PAUSED and not (signalled(rc) and flags & {ITEM_FLAG, DEPLOY_FLAG}):
+    if rc != watch.PAUSED and not (signalled(rc) and flags & {ITEM_FLAG, DEPLOY_FLAG, SERVING_FLAG}):
         return FAILED, EXITED
     if ITEM_FLAG in flags:
         return PENDING, NEXT_ITEM
     if DEPLOY_FLAG in flags:
         return PENDING, DEPLOY_PAUSE
+    if SERVING_FLAG in flags:
+        return PENDING, SERVING_PAUSE
     if contended:
         return PENDING, CONTENTION_PAUSE
     return PAUSED, CHECKPOINTED

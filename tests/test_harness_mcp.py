@@ -280,3 +280,39 @@ def test_an_agents_image_goes_ahead_of_batch_work(spy):
     job = mcp_server.image("a fox")
     assert wq.pending()[0]["id"] == job.job
     assert mcp_server.job_status(job.job).ahead == 0
+
+
+def _set(sql, args):
+    from harness import memory_store as ms
+    conn = ms.connect()
+    try:
+        conn.execute(sql, args)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def test_a_job_claimed_between_the_two_reads_is_described_as_running(spy):
+    """#2388: job_status raised ValueError when the worker claimed the job after it was read as pending."""
+    from harness import workqueue as wq
+    job = wq.add(["true"], title="image: fox", kind="image")
+    stale = wq.get(job["id"])
+    _set("UPDATE jobs SET state = ? WHERE id = ?", (wq.RUNNING, int(job["id"])))
+    got = mcp_server._describe(stale)
+    assert got.job == job["id"] and got.state == wq.RUNNING and got.ahead is None
+
+
+def test_a_pending_job_outside_this_machines_line_still_reports_its_state(spy):
+    """#2388: a pending job stamped for another machine is not in pending(); the state is still known."""
+    from harness import memory_store as ms
+    from harness import workqueue as wq
+    job = wq.add(["true"], title="image: fox", kind="image")
+    conn = ms.connect()
+    try:
+        other = ms.remember_machine(conn, {"hw_model": "Other1,1", "os": "Linux", "arch": "x86_64"})
+        conn.commit()
+    finally:
+        conn.close()
+    _set("UPDATE jobs SET machine_id = ? WHERE id = ?", (other, int(job["id"])))
+    got = mcp_server.job_status(job["id"])
+    assert got.state == "queued" and got.ahead is None

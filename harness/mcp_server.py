@@ -30,14 +30,16 @@ import subprocess
 import sys
 import threading
 import time
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Any
 
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import CallToolResult, TextContent
 from pydantic import BaseModel
 
-from harness import ask, completion, cuts, delegations, env, exclusive, local_tools, paths, workqueue
+from harness import ask, completion, cuts, delegate, delegations, env, exclusive, local_tools, paths, purpose, workqueue
 
 
 class JobInfo(BaseModel):
@@ -74,7 +76,19 @@ DEFAULT_TIMEOUT = 300.0
 #: Under launchd's 20 s exit timeout; without a bound uvicorn waits on a client's GET stream forever. #1155.
 SHUTDOWN_GRACE_S = 10.0
 
-SERVER = MCPServer(
+class _Server(MCPServer):
+    """An MCPServer whose tool calls carry the purpose their caller's header names, so the serving probe's are not work. #2322."""
+
+    async def call_tool(self, name, arguments, context=None):
+        try:
+            claim = purpose.of_caller(context.request_context.request.headers.get(purpose.CALLER_HEADER))
+        except (AttributeError, ValueError):
+            claim = ""
+        with purpose.using(claim) if claim else nullcontext():
+            return await super().call_tool(name, arguments, context)
+
+
+SERVER = _Server(
     name="SoHoT",
     instructions=(
         "Local media generation on Apple Silicon. svg, web and code answer "
@@ -104,14 +118,20 @@ def run_lh(argv: list[str], timeout: float = DEFAULT_TIMEOUT) -> str:
                         f"or a long reasoning reply can take longer") from exc
     if r.returncode != 0:
         # ToolError, or the SDK hides the message from the caller. #477.
-        raise ToolError(
-            (r.stderr or r.stdout).strip()[:600] or f"{_verb(argv)} exited {r.returncode}")
+        raise ToolError(_failure(r, _verb(argv)))
     return r.stdout.strip()
+
+
+def _failure(r, verb: str) -> str:
+    """What a failed `lh` said: the tail of stderr past its warning lines, else stdout, else its exit code. #2401."""
+    said = [ln for ln in (r.stderr or "").strip().splitlines() if ln.strip() and not ln.startswith("warning:")]
+    return "\n".join(said).strip()[-600:] or (r.stdout or "").strip()[:600] or f"{verb} exited {r.returncode}"
 
 
 def _child_env() -> dict:
     import os
     child = dict(os.environ)
+    child[purpose.ENV] = purpose.current() or child.get(purpose.ENV, "")
     # The server may itself be started by launchd with nothing sourced, and an
     # unset HF_HOME sends huggingface_hub to ~/.cache to re-download weights
     # that are already on the volume.
@@ -183,6 +203,101 @@ def code(prompt: str, model: str = "") -> str:
 
 
 # ---------------------------------------------------------------------------
+# The ocr lane: the text read out of an image, by the lane's adopted reader. #2325.
+# ---------------------------------------------------------------------------
+
+_IMAGE_SUFFIX = ((b"\x89PNG\r\n\x1a\n", ".png"), (b"\xff\xd8\xff", ".jpg"))
+
+
+def _ocr_image(image: str, ctx) -> Path:
+    """The image as a file here: a path on this machine (local callers only), else base64."""
+    import base64
+    import binascii
+    if image.startswith(("/", "~")):
+        _from_here(ctx)
+        got = Path(image).expanduser()
+        if not got.is_file():
+            raise ToolError(f"no image at {image}")
+        return got
+    try:
+        data = base64.b64decode(image.split(",", 1)[-1], validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise ToolError("`image` is an absolute path on this machine or the image's bytes in base64") from exc
+    suffix = next((s for magic, s in _IMAGE_SUFFIX if data.startswith(magic)), None)
+    if suffix is None:
+        raise ToolError("`image` is not a PNG or JPEG")
+    got = _out("ocr", suffix)
+    got.write_bytes(data)
+    return got
+
+
+def _ocr_runtime(out: Path) -> str:
+    """device:attn:dtype that answered, from the receipt hf-task wrote beside the output ("" when there is none, "unreadable" when it cannot be read). #2421."""
+    import json
+
+    from harness import hf_task
+    path = Path(hf_task.runtime_path(out))
+    if not path.exists():
+        return ""
+    try:
+        got = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return "unreadable"
+    return ":".join(str(got.get(k) or "?") for k in ("device", "attn", "dtype")) if isinstance(got, dict) and got else ""
+
+
+#: Where the served hf-ocr route reads: MPS misreads PaddleOCR-VL on about 0.7% of calls, CPU on none. #2421.
+OCR_SERVED_DEVICE = "cpu"
+
+
+def _served_spec(spec: str) -> str:
+    """The spec with the served device when it is an hf-ocr spec that names none."""
+    head, _, options = spec.partition(",")
+    if not head.startswith("hf-ocr:") or any(o.strip().startswith("device=") for o in options.split(",")):
+        return spec
+    return f"{spec},device={OCR_SERVED_DEVICE}"
+
+
+def _ocr_engine(spec: str):
+    from harness import engines
+    return engines.resolve(spec)
+
+
+@SERVER.tool(description=(
+    "Read the text out of an image with this machine's adopted ocr model. `image` is the "
+    "picture's bytes in base64 (PNG or JPEG), or an absolute path on this machine for a "
+    "caller running on it. Returns the text read; the model loads on demand."))
+def ocr(image: str, model: str = "", ctx: Context | None = None) -> CallToolResult:
+    from harness import delegate
+    src = _ocr_image(image, ctx)
+    try:
+        spec = delegate.lane_model("ocr", model or None)
+        engine = _ocr_engine(_served_spec(spec))
+        out = _out("ocr", engine.output_suffix)
+        argv = engine.argv("Read all the text in this image.", out, {"input": str(src)})
+    except ValueError as exc:
+        raise ToolError(str(exc)) from exc
+    try:
+        with (exclusive.held("ocr", wait_s=DEFAULT_TIMEOUT) if engine.spec.startswith("hf-ocr") else nullcontext()):
+            r = subprocess.run(argv, capture_output=True, text=True, timeout=engine.timeout,
+                               env=_child_env(), cwd=engine.cwd)
+    except exclusive.WaitExpired as exc:
+        raise ToolError(f"the machine is busy: {exc}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ToolError(f"{engine.name} timed out after {engine.timeout:g}s") from exc
+    except OSError as exc:
+        raise ToolError(f"could not launch {engine.name}: {exc}") from exc
+    if r.returncode != 0:
+        raise ToolError((r.stderr or r.stdout).strip()[-600:] or f"{engine.name} exited {r.returncode}")
+    if not out.exists():
+        raise ToolError(f"{engine.name} exited 0 but wrote nothing to {out}")
+    text = out.read_text(encoding="utf-8").strip()
+    return CallToolResult(content=[TextContent(type="text", text=text)],
+                          structured_content={"result": text, "spec": spec, "engine": engine.name,
+                                              "runtime": _ocr_runtime(out)})
+
+
+# ---------------------------------------------------------------------------
 # Delegation: a text subtask on the lane's adopted model, answered directly. #475.
 # ---------------------------------------------------------------------------
 
@@ -198,6 +313,8 @@ class LocalCompletion(BaseModel):
     completion_tokens: int | None = None
     #: An adopted method's cost: method, base, calls, and for best-of samples and chosen. #581.
     method: dict | None = None
+    #: Why `spec` is not the lane's adopted model, when it is not and the reason is on record. #2334.
+    fallback: str = ""
     #: Pass to `delegated` with used, edited or discarded. #829.
     call_id: str
     #: How to report what became of the answer, and what happens if you do not. #1158.
@@ -244,7 +361,7 @@ def _delegated(call, *args, **kw) -> dict:
 
 @SERVER.tool(description=(
     "Hand a text subtask to this machine's adopted local model for a lane "
-    "(code, web, svg, extract, decide) and get the text back with the model "
+    "(code, web, svg, extract, decide, repo) and get the text back with the model "
     "that answered, time to first token and total seconds. Good for "
     "boilerplate, test scaffolding, summaries and bulk rewriting; it sees only "
     "the prompt you pass. To ask about a long log or tool-output file, do not "
@@ -261,7 +378,8 @@ def _delegated(call, *args, **kw) -> dict:
     "For a test or CI log, pass `paths` and mode \"digest\" (question optional): you get the "
     "failing tests, error lines, counts and exits, any the model left out added by a check, "
     "and a pointer to the raw file; read that instead of the log. "
-    "`lane` defaults to code for a prompt and for spans, and extract for paths. "
+    "`lane` defaults to code for a prompt and for spans, and extract for paths; "
+    "lane repo answers a task with the files shown as one unified diff. "
     "`system` replaces the lane's own system prompt. "
     "While a batch run holds the machine it answers at once if the model is "
     "already loaded; otherwise a running eval yields at its next case boundary, "
@@ -305,6 +423,163 @@ def local_decide(question: str, schema: dict, context: str = "") -> LocalDecisio
     return LocalDecision(**{k: got[k] for k in LocalDecision.model_fields})
 
 
+class AgentRun(BaseModel):
+    answer: str
+    #: One entry per tool call: step, tool, arguments, and the result or the refusal.
+    transcript: list[dict]
+    model: str
+    steps: int
+    seconds: float
+    #: The scratch directory the files were written to; it stays on the serving machine.
+    path: str
+
+
+AGENT_STEPS = 8
+AGENT_SECONDS = 150.0
+AGENT_REPLY_TOKENS = 4000
+AGENT_RESULT_CHARS = 8000
+AGENT_SYSTEM = ("You answer a task about files in a scratch directory. Use list_files and read_file to look at them; "
+                "do not guess their contents. When you know the answer, reply with it and no tool call.")
+
+
+def _agent_route() -> tuple[str, Any]:
+    return delegate.route("agent")
+
+
+def _agent_serving(where, max_tokens: int):
+    """The agent call's turn: a client's cuts an eval case, the serving probe's (smoke) waits for it to yield. #2394."""
+    kind = delegate.marked()
+    return delegate._serving(where, "agent", max_tokens, None, kind == purpose.WORK, kind == purpose.SMOKE)
+
+
+def _agent_chat(messages: list, where, tools: list, timeout: float):
+    return completion.chat(messages, model=where.model, gateway=where.base, tools=tools, timeout=timeout,
+                           max_tokens=AGENT_REPLY_TOKENS, sampling=where.sampling or None)
+
+
+def _agent_tools(box) -> tuple[list, dict]:
+    from evals import sandbox
+    schemas = {"list_files": sandbox.TOOLS["list_dir"], "read_file": sandbox.TOOLS["read_file"]}
+    run = {"list_files": lambda a: box.list_dir(a.get("path") or "."), "read_file": lambda a: box.read_file(a.get("path"))}
+    return sandbox.openai_tools(list(schemas), schemas), {n: (schemas[n]["parameters"], run[n]) for n in schemas}
+
+
+def _agent_call(call: dict, tools: dict) -> tuple[str, dict, str]:
+    """(name, arguments, result): a refusal comes back as the result so the model can correct itself."""
+    import json
+
+    from evals import sandbox
+    fn = call.get("function") or {}
+    name = fn.get("name") or ""
+    args: dict = {}
+    try:
+        args = json.loads(fn.get("arguments") or "{}")
+        if not isinstance(args, dict):
+            raise ValueError("arguments must be a JSON object")
+        if name not in tools:
+            raise sandbox.Refused(f"no such tool: {name}")
+        problem = sandbox.schema_problem(tools[name][0], args)
+        if problem:
+            raise sandbox.Refused(problem)
+        result = tools[name][1](args)
+        if len(result) > AGENT_RESULT_CHARS:
+            cuts.cut("harness/mcp_server.py:AGENT_RESULT_CHARS", "an agent_run tool result cut short",
+                     kept=AGENT_RESULT_CHARS, dropped=len(result) - AGENT_RESULT_CHARS)
+        return name, args, result[:AGENT_RESULT_CHARS]
+    except (sandbox.Refused, ValueError) as exc:
+        return name, args, f"refused: {exc}"
+
+
+@SERVER.tool(description=(
+    "Give this machine's adopted agent model a task over a scratch directory and get its answer with "
+    "the transcript of the tool calls it made. `files` maps file names to their text; they are written "
+    "to a fresh directory on the serving machine, and the model may only list and read them "
+    "(list_files, read_file), never leave the directory. Bounded in steps and seconds; "
+    "the model is loaded on demand."))
+def agent_run(task: str, files: dict[str, str]) -> AgentRun:
+    import json
+    import shutil
+
+    from evals import sandbox
+    if not (task or "").strip():
+        raise ToolError("empty task")
+    started = time.monotonic()
+    root = _out("agent", "")
+    root.mkdir()
+    box = sandbox.Sandbox(root)
+    try:
+        for name, text in (files or {}).items():
+            box.write_file(name, text)
+    except (sandbox.Refused, OSError) as exc:
+        shutil.rmtree(root, ignore_errors=True)
+        raise ToolError(f"files: {exc}") from exc
+    tools, table = _agent_tools(box)
+    messages: list = [{"role": "system", "content": AGENT_SYSTEM}, {"role": "user", "content": task}]
+    transcript: list = []
+    try:
+        spec, where = _agent_route()
+        with _agent_serving(where, AGENT_REPLY_TOKENS) as turn:
+            granted = time.monotonic()  # the wait for the turn is the lease's (serve_lease.WAIT_S), not the run's seconds
+            for step in range(1, AGENT_STEPS + 1):
+                if step > 1 and time.monotonic() - granted > AGENT_SECONDS:
+                    cuts.cut("harness/mcp_server.py:AGENT_SECONDS", "an agent_run stopped without an answer", kept=0, dropped=1)
+                    raise ToolError(f"agent run used its {AGENT_SECONDS:g}s; transcript so far: {json.dumps(transcript)}")
+                got = _agent_chat(messages, where, tools, turn["timeout"])
+                message = got.message or {"content": got.text}
+                calls = message.get("tool_calls") or []
+                if got.finish == "length":
+                    cuts.cut("harness/mcp_server.py:AGENT_REPLY_TOKENS", "an agent_run step cut at its reply budget", kept=0, dropped=1)
+                if not calls:
+                    return AgentRun(answer=(message.get("content") or "").strip(), transcript=transcript,
+                                    model=got.model or where.model, steps=step,
+                                    seconds=round(time.monotonic() - started, 3), path=str(root))
+                messages.append({"role": "assistant", "content": message.get("content") or "", "tool_calls": calls})
+                for i, call in enumerate(calls):
+                    name, args, result = _agent_call(call, table)
+                    transcript.append({"step": step, "tool": name, "arguments": args, "result": result})
+                    messages.append({"role": "tool", "tool_call_id": call.get("id") or f"call_{step}_{i}", "content": result})
+        cuts.cut("harness/mcp_server.py:AGENT_STEPS", "an agent_run stopped without an answer", kept=0, dropped=1)
+        raise ToolError(f"agent run made {AGENT_STEPS} steps without an answer; transcript: {json.dumps(transcript)}")
+    except (delegate.Refused, completion.CompletionError) as exc:
+        raise ToolError(str(exc)) from exc
+
+
+class PiiResult(BaseModel):
+    #: The input with each span replaced by [LABEL].
+    text: str
+    spans: list[dict]
+    #: The adopted spec that found them.
+    spec: str
+
+
+@SERVER.tool(description=(
+    "Find personal data (names, emails, numbers, addresses) in `text` with this machine's adopted pii model. "
+    "Returns the text with each span replaced by [LABEL], and the spans as {start, end, label, text}."))
+def pii(text: str, model: str = "") -> PiiResult:
+    from harness import adopt, engines, proc, winners
+    import json
+    spec = model or adopt.serving_default("pii", winners.typed().get("pii", ""))
+    try:
+        engine = engines.resolve(spec)
+        out = _out("pii", ".json")
+        argv = engine.argv(text, out, {})
+        with exclusive.held(engine.modality):
+            r = proc.run(argv, timeout=engine.timeout, stream=engine.stream, cwd=engine.cwd)
+    except (ValueError, OSError, subprocess.TimeoutExpired, exclusive.WaitExpired) as exc:
+        raise ToolError(f"pii: {exc}") from exc
+    if not r.ok or not out.exists():
+        raise ToolError(f"pii: {engine.name} exited {r.returncode}: {(r.stderr or '').strip()[-400:]}")
+    found = sorted(json.loads(out.read_text(encoding="utf-8")).get("spans", []), key=lambda s: s[0])
+    spans = [{"start": int(a), "end": int(b), "label": str(k), "text": text[int(a):int(b)]} for a, b, k in found]
+    done, at = [], 0
+    for sp in spans:
+        if sp["start"] < at:
+            continue
+        done.append(text[at:sp["start"]] + "[" + sp["label"].upper() + "]")
+        at = sp["end"]
+    return PiiResult(text="".join(done) + text[at:], spans=spans, spec=spec)
+
+
 @SERVER.tool(description=(
     "Record what became of a local_complete or local_decide answer: used as-is, "
     "edited, or discarded, with an optional why. `call_id` is the one that "
@@ -346,6 +621,18 @@ def lane_resource(lane: str) -> str:
     "Read-only; the same document as the resource soh://lanes/{lane}."))
 def lane_feed(lane: str, since: int | None = None) -> dict[str, Any]:
     return _lane_feed(lane, since)
+
+
+@SERVER.tool(description=("Record the serving probe's rows (lane, at, seconds, ok, reason), sent from the machine that probes this one. "
+                          "A content failure also carries answer, served and planted, and a row names the digest of the probe file that made it. They go to a file `soh serving` reads, never the store."))
+def serving_rows(rows: list[dict]) -> int:
+    from harness import serving_probe
+    keep = [{"lane": r["lane"], "at": float(r["at"]), "seconds": float(r["seconds"]), "ok": bool(r["ok"]),
+             "reason": str(r.get("reason", ""))[:serving_probe.REASON_CHARS],
+             **{k: str(r[k])[:n] for k, n in {**serving_probe.EVIDENCE_CHARS, "probe": serving_probe.DIGEST_CHARS}.items() if r.get(k)}}
+            for r in rows if isinstance(r, dict) and r.get("lane") in serving_probe.LANES and {"at", "seconds", "ok"} <= set(r)]
+    serving_probe.append(serving_probe.shipped_path(), keep)
+    return len(keep)
 
 
 # ---------------------------------------------------------------------------
@@ -449,8 +736,12 @@ def _describe(job: dict) -> JobInfo:
     if job["state"] == workqueue.PENDING:
         everyone = workqueue.jobs()
         line = [j["id"] for j in workqueue.pending()]
+        if job["id"] not in line:
+            now = workqueue.get(job["id"])
+            if now is None or now["state"] != workqueue.PENDING:
+                return _describe(now) if now else JobInfo(job=job["id"], kind=info.kind, state="unknown", error="no such job")
         info.ahead = (sum(1 for j in everyone if j["state"] == workqueue.RUNNING)
-                      + line.index(job["id"]))
+                      + line.index(job["id"])) if job["id"] in line else None
         running = next((j for j in everyone if j["state"] == workqueue.RUNNING), None)
         if not workqueue.due(job):
             info.waiting_for = f"its start time {job['not_before']}"

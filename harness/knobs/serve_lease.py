@@ -2,12 +2,16 @@
 from harness.knobs.base import _k
 
 KNOBS = [
+    _k("serve_lease_cut_after", ["harness/serve_lease.py:CUT_AFTER_S"], [5.0, 10.0, 30.0], unit="s",
+       note="seconds a work call waits behind an eval case before it asks the case to be cut (#2352)"),
     _k("serve_lease_cut_factor", ["harness/serve_lease.py:CUT_FACTOR"], [1.5, 2.0, 4.0],
        note="times its planned seconds a case in flight may run before a waiting delegation has it cut (#1556)"),
     _k("serve_lease_cut_wait", ["harness/serve_lease.py:CUT_WAIT_S"], [10.0, 30.0, 120.0],
        note="seconds a delegation waits for a case it had cut to end before it refuses (#1556)"),
     _k("serve_lease_grace", ["harness/serve_lease.py:GRACE_S"], [30.0, 120.0, 600.0],
        note="seconds the serving lease outlives a delegation's answer, so a follow-up skips the swap back (#1556)"),
+    _k("serve_lease_plan_slack", ["harness/serve_lease.py:PLAN_SLACK_S"], [5.0, 15.0, 60.0], unit="s",
+       note="seconds short of WAIT_S a case's planned end may fall for a delegation to wait on a case that ignored a cut (#2407)"),
     _k("serve_lease_wait", ["harness/serve_lease.py:WAIT_S"], [60.0, 300.0, 900.0],
        note="seconds a delegation waits for a running eval to reach a case boundary before its case is cut (#1556)"),
     _k("serve_p95_target", ["harness/serve_lease.py:P95_TARGET_S"], [5.0, 10.0, 30.0],

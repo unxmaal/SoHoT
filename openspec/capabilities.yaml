@@ -32,6 +32,11 @@ capabilities:
       - harness/memory_wait.py
       - harness/store_home.py
       - harness/queue_stale.py
+      - harness/drill.py
+      - harness/commands/drill.py
+      - harness/drill_memory.py
+      - harness/drill_verdict.py
+      - harness/drill_live.py
 
   - name: watchdog
     summary: The periodic judge of running jobs and served models, acting from a fixed set and recording each act.
@@ -101,7 +106,13 @@ capabilities:
       - harness/remote_code.py
       - harness/inspect.py
       - harness/screen_race.py
+      - harness/memtest.py
+      - harness/commands/memtest.py
       - harness/unlaned.py
+      - evals/code_anchor.py
+      - harness/commands/code_anchor.py
+      - harness/serving_hold.py
+      - harness/capacity.py
 
   - name: fetch-weights
     summary: Fetching the weights a test is about to run, removing what no test is about to run, and what may be obtained or fit.
@@ -151,6 +162,8 @@ capabilities:
       - harness/coverage.py
       - harness/technique_triage.py
       - harness/candidates.py
+      - harness/reddit.py
+      - harness/owner_request.py
       - harness/labs.py
 
   - name: discovery-loop
@@ -283,6 +296,9 @@ capabilities:
       - harness/availability.py
       - harness/commands/availability.py
       - harness/lane_probe.py
+      - harness/serving_probe.py
+      - harness/commands/serving.py
+      - harness/lane_served.py
 
   - name: lane-commands
     summary: The lane verbs and the engines behind them, resolving each lane's adopted model at call time.
@@ -482,6 +498,8 @@ capabilities:
       - evals/workload_baseline.py
       - harness/token_flow.py
       - harness/file_index.py
+      - harness/demand.py
+      - harness/commands/demand.py
 
   - name: reports-publish
     summary: The morning report, the harness report, lane feeds and the public site built from each machine's export.
@@ -541,6 +559,8 @@ capabilities:
       - harness/commands/volume.py
       - harness/monitor.py
       - harness/commands/monitor.py
+      - harness/alert_policy.py
+      - harness/status_probe.py
 
   - name: machine-identity
     summary: What this machine can run, where its weights live and which accelerator it has.

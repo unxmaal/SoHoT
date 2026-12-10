@@ -60,7 +60,8 @@ def _starts(now: float):
 
 # --- the gate ---------------------------------------------------------------------------------------------------
 
-def test_a_deploy_starts_past_its_bound_on_stuck_pressure_and_a_gpu_job_does_not(warn):
+def test_a_deploy_starts_past_its_bound_on_stuck_pressure_and_a_gpu_job_does_not(warn, monkeypatch):
+    monkeypatch.setattr(contention, "DEPLOY_PRESSURE_S", 1800.0)
     now = time.time()
     gpu = _gpu()
     assert wq.needs(gpu) == wq.GPU
@@ -74,7 +75,8 @@ def test_a_deploy_starts_past_its_bound_on_stuck_pressure_and_a_gpu_job_does_not
     assert _starts(now + 61) == (None, "memory pressure level 2"), "a GPU job never rides the deploy's bound"
 
 
-def test_the_gate_s_log_says_the_deploy_went_past_pressure(warn):
+def test_the_gate_s_log_says_the_deploy_went_past_pressure(warn, monkeypatch):
+    monkeypatch.setattr(contention, "DEPLOY_PRESSURE_S", 1800.0)
     now = time.time()
     said = []
     conn = ms.connect()
@@ -86,6 +88,70 @@ def test_the_gate_s_log_says_the_deploy_went_past_pressure(warn):
     assert "contention gate open: memory pressure level 2, but the deploy has waited past its" in said[0]
     assert said[1].endswith("contention gate closed: memory pressure level 2, not normal")
     assert _cuts("deploy_pressure_wait") == [(contention.DEPLOY_PRESSURE_S, 1)]
+
+
+def test_with_no_batch_work_the_gate_opens_a_deploy_at_once_and_still_closes_a_gpu_job(warn):
+    now = time.time()
+    conn = ms.connect()
+    try:
+        deploy, gpu = contention.verdict(conn, now, since=now), contention.verdict(conn, now)
+    finally:
+        conn.close()
+    assert deploy["open"] and "which a deploy does not wait on" in deploy["why"]
+    assert not gpu["open"] and gpu["why"] == "memory pressure level 2, not normal"
+
+
+def _asked(now: float, tag: str, n: int = 6) -> None:
+    """`n` delegated code requests a second apart, made as the serving probe (marked) or as a client, written as `as_work` writes them."""
+    from harness import delegate, purpose
+    where = delegate.serving.Route(base="http://127.0.0.1:1", model="m", sampling={})
+    for i in range(n):
+        with purpose.using(tag), delegate.as_work("code", "spec", where, stream=False) as got:
+            got["seconds"] = 1.0
+        conn = ms.connect()
+        conn.execute("UPDATE gateway_requests SET at = ? WHERE id = (SELECT MAX(id) FROM gateway_requests)", (now - 30 - i,))
+        conn.commit()
+        conn.close()
+
+
+def test_a_stream_of_probe_requests_leaves_the_gate_open_and_the_deploy_starts(warn):
+    from harness import purpose
+    now = time.time()
+    job = _deploy(now - 60)
+    _asked(now, purpose.SMOKE)
+    conn = ms.connect()
+    try:
+        rows = [r[0] for r in conn.execute("SELECT purpose FROM gateway_requests")]
+        v = contention.verdict(conn, now, since=now - 60)
+    finally:
+        conn.close()
+    assert rows == [purpose.SMOKE] * 6
+    assert v["open"] and v["served"] == 0
+    assert _starts(now)[0] == job["title"]
+
+
+def test_the_same_requests_made_as_a_client_keep_the_gate_closed_and_hold_the_deploy(warn):
+    from harness import purpose
+    now = time.time()
+    _deploy(now - 60)
+    _asked(now, purpose.WORK)
+    conn = ms.connect()
+    try:
+        v = contention.verdict(conn, now, since=now - 60)
+    finally:
+        conn.close()
+    assert not v["open"] and "served lanes in use: 6 client request(s)" in v["why"]
+    assert _starts(now)[0] is None
+
+
+def test_a_probe_marked_delegation_does_not_take_the_serving_lease():
+    from harness import delegate, purpose
+    assert delegate.tag_of(True) == purpose.WORK
+    with purpose.using(purpose.SMOKE):
+        assert delegate.tag_of(True) == purpose.SMOKE != purpose.WORK
+        assert delegate.marked() == purpose.SMOKE
+    with purpose.using(purpose.EVAL):
+        assert delegate.tag_of(True) == purpose.WORK
 
 
 def _cuts(knob: str) -> list:
@@ -323,17 +389,14 @@ def test_a_job_that_pauses_on_its_own_is_not_repended_as_the_deploy_s():
     assert wq.get(job["id"])["state"] == wq.PAUSED, "an ask left from an earlier start is not this one's"
 
 
-def test_measurement_waits_while_a_deploy_waits_for_a_running_eval(monkeypatch):
+def test_a_deploy_runs_before_measurement_and_does_not_wait_for_a_running_eval(monkeypatch):
     measure, fetch = _measuring(), wq.add(["true"], title="fetch", cwd=str(paths.home()))
     job = _deploy(time.time())
     monkeypatch.setattr("harness.sweep_guard.running", lambda root, **kw: [
         {"what": "eval x", "pid": 4242, "started": None, "commit": "", "command": "evals.run"}])
-    assert [j["title"] for j in wq.ready()] == ["fetch"]
+    assert [j["id"] for j in wq.ready()] == [job["id"], measure["id"], fetch["id"]]
     deploy.pause()
     assert [j["title"] for j in wq.ready()] == ["measure", "fetch"], "a paused deploy holds nothing back"
-    deploy.resume()
-    monkeypatch.setattr("harness.sweep_guard.running", lambda root, **kw: [])
-    assert [j["id"] for j in wq.ready()] == [job["id"], measure["id"], fetch["id"]]
 
 
 def test_evals_under_a_job_are_read_from_ps_in_any_session(monkeypatch):

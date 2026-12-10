@@ -73,6 +73,8 @@ def cached(repo_id: str, filename: str) -> Path | None:
 
 
 class OmniSVGRunner(BaseRunner):
+    cuttable = False
+
     def __init__(self, size: str = "4B", *, candidates: int = DEFAULT_CANDIDATES,
                  root: Path | str | None = None, timeout: float = TIMEOUT):
         if size not in MODELS:

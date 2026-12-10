@@ -33,6 +33,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+from harness import store as _store
+
 #: Fraction of physical RAM Metal will hand out as a working set. Apple does
 #: not document the formula and it is version-dependent; 0.75 matches what
 #: h3probe reported here (25.0 of 32 GiB) and is conservative on larger
@@ -88,6 +90,7 @@ def reserve_for(acc: Accelerator) -> float:
     return DISCRETE_RESERVE_GB if acc.kind == "discrete" else DEFAULT_RESERVE_GB
 
 
+@_store.scoped("memory.unified_total")
 def _unified_total_gb() -> float:
     """Physical RAM, on a machine where that is what the GPU draws from."""
     from harness import cuts
@@ -100,6 +103,7 @@ def _unified_total_gb() -> float:
         return 0.0
 
 
+@_store.scoped("memory.wired_limit")
 def _wired_limit_gb() -> float:
     """The GPU working set a serving Mac raised with sysctl iogpu.wired_limit_mb, 0 when unset. #699."""
     try:
@@ -319,6 +323,7 @@ def ceiling_gb() -> float:
     return system_memory_gb() * GPU_FRACTION
 
 
+@_store.scoped("memory.available")
 def available_gb() -> float:
     """Free plus inactive, which is what the system can actually hand over."""
     from harness import cuts
@@ -638,8 +643,8 @@ def need_gb(repo: str, quantize: int | None = None, spec: str = "",
 
 def pinned_gb() -> float:
     """The working set the interactive server's pinned models hold for good. #1561."""
-    from harness import interactive
-    return interactive.reserved_bytes() / 1024 ** 3
+    from harness import capacity
+    return capacity.pinned_gb()
 
 
 def held_gb() -> float:

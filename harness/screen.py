@@ -20,9 +20,10 @@ waiting, and the screen run fetches it when its turn comes.
 """
 from __future__ import annotations
 
-import functools
+import contextlib
 import re
 import sys
+from threading import local as _Local
 from pathlib import Path
 from typing import NamedTuple
 
@@ -355,23 +356,49 @@ def no_runner(spec: str) -> str:
 CASES = Path(__file__).resolve().parent.parent / "evals" / "cases"
 
 
+_held = _Local()
+
+
+@contextlib.contextmanager
+def cases_held():
+    """The case set is read once, and each lane's cases filtered once, inside this block: one prefilter pass asks per candidate. #2280."""
+    if getattr(_held, "seen", None) is not None:
+        yield
+        return
+    _held.seen = {}
+    try:
+        yield
+    finally:
+        _held.seen = None
+
+
 def _cases(root: str) -> tuple:
-    from evals.core import files
-    return _loaded(root, tuple(files(root)))
+    seen = getattr(_held, "seen", None)
+    if seen is not None and root in seen:
+        return seen[root]
+    from harness import holdout
+    got = holdout.shared_cases(root)
+    if seen is not None:
+        seen[root] = got
+    return got
 
 
-@functools.lru_cache(maxsize=4)
-def _loaded(root: str, stamp: tuple) -> tuple:
-    # Keyed on every file's mtime and size, so a case added while the process runs is seen. #1776.
-    from evals.core import load_cases
-    return tuple(load_cases(root))
+def _lane_cases(root: str, lane: str) -> list:
+    seen = getattr(_held, "seen", None)
+    key = (root, lane)
+    if seen is not None and key in seen:
+        return seen[key]
+    got = [c for c in _cases(root) if c.modality == lane]
+    if seen is not None:
+        seen[key] = got
+    return got
 
 
 def case_gap(lane: str, spec: str) -> str:
     """Why no case in `lane` fits this candidate's method, or "". #555, RULE #219."""
     from evals.run import method_of
     lane = lanes.canonical(lane)
-    mine = [c for c in _cases(str(CASES)) if c.modality == lane]
+    mine = _lane_cases(str(CASES), lane)
     method = method_of(spec)
     if not mine or any(not c.methods or method in c.methods for c in mine):
         return ""
@@ -590,16 +617,16 @@ def argv(row: dict, outdir=None) -> list[str]:
 def deadline_s(candidate: str, modality: str | None = None) -> float | None:
     """The longest a screen of this candidate may run: its cases at the engine's derived clock and their reruns (#708, #1256); for a served LLM, one cold load plus its cases at the lane's reply allowance (#2146); None when nothing bounds it. #705."""
     from harness import engine_timeout, engines
-    from evals.run import DS4_KIND, LLAMACPP_KIND, SCREEN_CASES, VLLM_KIND, kind_of
+    from evals.run import DS4_KIND, LLAMACPP_KIND, VLLM_KIND, kind_of, screen_cap
     if candidate.partition(":")[0] not in engines.names():
         if kind_of(candidate) not in ("gateway", LLAMACPP_KIND, VLLM_KIND, DS4_KIND):
             return None
-        return llm_deadline_s(modality, SCREEN_CASES)
+        return llm_deadline_s(modality, screen_cap(modality))
     try:
         engine = engines.resolve(candidate)
     except ValueError:
         return None
-    return engine_timeout.for_cases(engine, SCREEN_CASES)
+    return engine_timeout.for_cases(engine, screen_cap(modality))
 
 
 def llm_deadline_s(modality: str | None, cases: int) -> float:

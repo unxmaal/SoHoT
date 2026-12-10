@@ -208,12 +208,11 @@ def test_a_deploy_job_is_ready_at_any_hour_since_the_day_window_went(monkeypatch
     assert job["id"] in ids and other["id"] in ids and not hasattr(deploy, "in_window")
 
 
-def test_a_deploy_job_waits_while_a_sweep_runs(monkeypatch):
+def test_a_deploy_job_does_not_wait_for_a_running_sweep(monkeypatch):
     monkeypatch.setattr("harness.sweep_guard.running", lambda root, **kw: [
         {"what": "discover loop", "pid": 4242, "started": None, "commit": "", "command": "discover --loop"}])
     job = _pending_deploy()
-    assert job["id"] not in [j["id"] for j in wq.ready(now=_local(10))]
-    assert "discover loop (pid 4242" in deploy.blocked()
+    assert job["id"] in [j["id"] for j in wq.ready(now=_local(10))] and deploy.blocked() == ""
 
 
 def test_a_ready_deploy_never_interrupts_a_running_job_and_runs_before_the_rest(monkeypatch):
@@ -223,9 +222,11 @@ def test_a_ready_deploy_never_interrupts_a_running_job_and_runs_before_the_rest(
     job = _pending_deploy()
     assert wq.needs(job) == wq.DEPLOY
     assert wq.needs(measure) == wq.GPU
-    # A cloud job running leaves the GPU free, yet nothing starts while a ready deploy waits for it.
-    assert wq._startable({object(): (wq.CLOUD, "0099")}, _local(10)) is None
-    assert wq._startable({object(): (wq.GPU, "0099")}, _local(10)) is None
+    # Batch work running does not hold a ready deploy: it stops that work. A client's own job does hold it.
+    assert wq._startable({object(): (wq.CLOUD, "0099")}, _local(10))[1] == wq.DEPLOY
+    assert wq._startable({object(): (wq.GPU, measure["id"])}, _local(10))[1] == wq.DEPLOY
+    client = wq.add(["true"], title="image", cwd=str(paths.home()), requested_by="mcp")
+    assert wq._startable({object(): (wq.GPU, client["id"])}, _local(10)) is None
     first, cls = wq._startable({}, _local(10))
     assert (first["id"], cls) == (job["id"], wq.DEPLOY)
     assert not wq._free(wq.CLOUD, {object(): (wq.DEPLOY, job["id"])})

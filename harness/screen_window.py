@@ -5,7 +5,7 @@ import contextlib
 import sys
 import time
 
-from harness import cuts, gateway_switch, interactive, memory, node_state, router
+from harness import cuts, demand, gateway_switch, interactive, memory, node_state, router
 
 DRAIN_S = 120.0
 IDLE_S = 1800.0
@@ -22,6 +22,9 @@ def quiet_s(now: float | None = None, conn=None) -> float:
     now = time.time() if now is None else now
     try:
         with runs.store(conn) as c:
+            split = demand.hold_split(c, interactive.read(), now)
+            if split is not None and split["released"] and not split["held"]:
+                return float("inf")
             last = interactive.last_request(c, now=now)
     except Exception as exc:  # noqa: BLE001 - an unread history never releases the pinned set
         print(f"window: the interactive requests could not be read ({exc}); the pinned set stays", file=sys.stderr)
@@ -29,7 +32,19 @@ def quiet_s(now: float | None = None, conn=None) -> float:
     return float("inf") if last is None else max(now - last, 0.0)
 
 
-def _idle(need_gb: float, now: float | None) -> bool:
+def hour_keep(keep=(), now: float | None = None, conn=None) -> set[str]:
+    """`keep` plus the pinned stems held through this hour of the day by the lanes' work requests or reloaded for one this hour; unread history adds none. #2322."""
+    from harness import runs, serving_hold
+    try:
+        with runs.store(conn) as c:
+            split = demand.hold_split(c, interactive.read(), now)
+    except Exception as exc:  # noqa: BLE001 - an unread history holds nothing extra, and says so
+        print(f"window: the hourly request history could not be read ({exc}); no lane is held by the hour", file=sys.stderr)
+        return set(keep)
+    return set(keep) | set((split or {}).get("held") or []) | serving_hold.hour_held(now)
+
+
+def idle(need_gb: float, now: float | None) -> bool:
     quiet = quiet_s(now)
     if quiet < IDLE_S:
         cuts.cut("sweep_window_idle", f"a {need_gb:.1f} GiB load: the last interactive request ended {quiet:.0f} s ago",
@@ -43,11 +58,11 @@ def wanted(need_gb: float | None, now: float | None = None, landing: float = 0.0
     if not isinstance(need_gb, (int, float)) or need_gb <= 0:
         return False
     if memory.held_back(need_gb):
-        return memory.can_load(need_gb, landing)[0] == "window" and (modality not in IDLE_ONLY or _idle(need_gb, now))
+        return memory.can_load(need_gb, landing)[0] == "window" and (modality not in IDLE_ONLY or idle(need_gb, now))
     room = memory.room_gb() - landing
     if need_gb <= room + 1e-9 or need_gb > room + memory.pinned_gb() + 1e-9:
         return False
-    return _idle(need_gb, now)
+    return idle(need_gb, now)
 
 
 def still_short(need_gb: float | None) -> str:
@@ -56,14 +71,14 @@ def still_short(need_gb: float | None) -> str:
     return "" if ok else f"still short with the pinned set released: {why}"
 
 
-def _status(plan: dict, get=None) -> tuple[str, dict | None]:
+def status(plan: dict, get=None) -> tuple[str, dict | None]:
     """(server base, stem -> status), statuses None when the interactive server does not answer."""
     from harness import serving
     base = serving.bare(str(plan.get("url") or interactive.url()))
     return base, router.statuses(interactive._ask(base, get), base=base)
 
 
-def _poster(base: str, post=None):
+def poster(base: str, post=None):
     secret = interactive.key()
     return post or (lambda p, b: router._post(p, b, base, **({"key": secret} if secret else {})))
 
@@ -75,13 +90,13 @@ def restore(plan: dict, get=None, post=None, sleep=time.sleep, clock=time.monoto
     end, asked, released = clock() + interactive.WARM_WAIT_S, set(), set(released)
     errors = {} if errors is None else errors
     while True:
-        base, got = _status(plan, get)
+        base, got = status(plan, get)
         missing = [s for s in stems if (got or {}).get(s) != "loaded" or (s in released and s not in asked)]
         if not missing:
             return []
         want = [s for s in missing if got is not None and got.get(s) not in router.RESIDENT and s not in asked]
         if want:
-            asked.update(interactive.load(want, base, _poster(base, post), errors))
+            asked.update(interactive.load(want, base, poster(base, post), errors))
         if clock() >= end:
             for stem in missing:
                 errors.setdefault(stem, "router status " + (str((got or {}).get(stem)) if got is not None else "unreadable"))
@@ -93,7 +108,7 @@ def _resident(plan: dict, stems, get=None, sleep=time.sleep, clock=time.monotoni
     """Wait up to DRAIN_S for the router to show each of `stems` gone, since an unload answers before it lands. #2093."""
     end = clock() + DRAIN_S
     while True:
-        _, got = _status(plan, get)
+        _, got = status(plan, get)
         held = [s for s in stems if got is None or got.get(s) in router.RESIDENT]
         if not held or clock() >= end:
             return held
@@ -129,7 +144,7 @@ def _grantable(hold_s: float | None, keep=(), get=None) -> tuple[str, dict, list
         return "no engine bounds the screen, so the window could not be given an end", {}, [], "", None
     plan = interactive.read()
     stems = sorted({e["stem"] for e in (plan.get("lanes") or {}).values()})
-    base, got = _status(plan, get)
+    base, got = status(plan, get)
     if not [s for s in stems if s not in set(keep)] or not base:
         return "nothing is pinned here to release", plan, stems, base, got
     if got is None or any(got.get(s) != "loaded" for s in stems):
@@ -139,13 +154,27 @@ def _grantable(hold_s: float | None, keep=(), get=None) -> tuple[str, dict, list
 
 def refusal(hold_s: float | None, keep=(), get=None) -> str:
     """Why a window of `hold_s` would be refused now, "" when it would open: asked before a candidate is fetched for it. #2127."""
-    return _grantable(hold_s, keep, get)[0]
+    return _grantable(hold_s, hour_keep(keep), get)[0]
+
+
+def release_now(plan: dict, stems, why: str, get=None, post=None, say=print) -> list[str]:
+    """Unload `stems` from the interactive server at once, none when a request is in flight on them; the ones it took. #2322."""
+    from harness import serving
+    base = serving.bare(str(plan.get("url") or interactive.url()))
+    ask = interactive._ask(base, get) or (lambda path: router._get(path, base))
+    if not stems or node_state._busy(ask, stems) != 0:
+        return []
+    return router.release(stems, why, get=interactive._ask(base, get), post=poster(base, post), keep=set(), say=say,
+                          base=base, proven_idle=True)
 
 
 @contextlib.contextmanager
 def opened(hold_s: float | None, why: str, *, keep=(), get=None, post=None, sleep=time.sleep, clock=time.monotonic,
-           say=print):
+           say=print, now: float | None = None, wall=None):
     """Send interactive work to a node or the cloud, release the pinned set but `keep` for at most `hold_s`, then put it back."""
+    wall = wall or (time.time if now is None else (lambda: now))
+    now = wall() if now is None else now
+    keep = hour_keep(keep, now)
     refused, plan, stems, base, _ = _grantable(hold_s, keep, get)
     if refused:
         raise Refused(refused)
@@ -155,6 +184,9 @@ def opened(hold_s: float | None, why: str, *, keep=(), get=None, post=None, slee
     missing: list[str] = []
     released: list[str] = []
     errors: dict = {}
+    from harness import serving_hold
+    watch = serving_hold.Watcher(plan, gone, [s for s in stems if s not in gone], get=get, post=post, sleep=sleep, clock=clock,
+                                 wall=wall, say=say)
     try:
         ask = interactive._ask(base, get) or (lambda path: router._get(path, base))
         start, busy = clock(), node_state._busy(ask, gone)
@@ -165,7 +197,7 @@ def opened(hold_s: float | None, why: str, *, keep=(), get=None, post=None, slee
             cuts.cut("screen_window_drain", f"{why}: interactive requests still in flight", kept=0, dropped=1)
             raise Refused(f"the interactive server still had {'unknown' if busy is None else busy} request(s) "
                           f"in flight after {DRAIN_S:g} s")
-        unloaded = router.release(gone, why, get=interactive._ask(base, get), post=_poster(base, post), keep=set(),
+        unloaded = router.release(gone, why, get=interactive._ask(base, get), post=poster(base, post), keep=set(),
                                   say=say, base=base, proven_idle=True)
         released = unloaded
         kept = _resident(plan, gone, get, sleep, clock)
@@ -174,9 +206,11 @@ def opened(hold_s: float | None, why: str, *, keep=(), get=None, post=None, slee
             raise Refused(f"{', '.join(kept)} stayed resident on the interactive server")
         say(f"   window: released {', '.join(gone)} for at most {float(hold_s):.0f} s; interactive work goes to "
             f"a node or the cloud")
+        watch.start()
         yield gone
     finally:
-        missing = restore(plan, get, post, sleep, clock, released=released, errors=errors)
+        watch.stop()
+        missing = restore(plan, get, post, sleep, clock, released=[s for s in released if s not in watch.reloaded], errors=errors)
         gateway_switch.stop_drain(node=interactive.WINDOW)
         interactive.keep_in_window(None)
         if missing:
@@ -191,7 +225,7 @@ def opened(hold_s: float | None, why: str, *, keep=(), get=None, post=None, slee
 @contextlib.contextmanager
 def idle_release(hold_s: float | None, why: str, keep=(), *, now: float | None = None, say=print, **kw):
     """A sweep step's window: the pinned set but `keep` released when no interactive request ran in IDLE_S, else nothing released. #2087."""
-    plan = interactive.read()
+    plan, keep = interactive.read(), hour_keep(keep, now)
     gone = {e["stem"] for e in (plan.get("lanes") or {}).values()} - set(keep)
     if not hold_s or hold_s <= 0 or not gone or not interactive.reserved_bytes():
         yield []
@@ -205,7 +239,7 @@ def idle_release(hold_s: float | None, why: str, keep=(), *, now: float | None =
         return
     with contextlib.ExitStack() as stack:
         try:
-            got = stack.enter_context(opened(hold_s, why, keep=keep, say=say, **kw))
+            got = stack.enter_context(opened(hold_s, why, keep=keep, say=say, now=now, **kw))
         except Refused as exc:
             say(f"   window: not opened: {exc}")
             got = []

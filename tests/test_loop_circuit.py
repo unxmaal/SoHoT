@@ -184,7 +184,7 @@ def world(monkeypatch, tmp_path, _home, machine_is):
     # The fake answers in no time, so the run takes its looks at the end, as a launch with no look did. #2167.
     monkeypatch.setattr(looks, "LOOK_CELLS", 10**6)
     real_load = core.load_cases
-    monkeypatch.setattr(core, "load_cases", lambda d: _hand_written(real_load(d)))
+    monkeypatch.setattr(core, "load_cases", lambda d, **kw: _hand_written(real_load(d, **kw)))
     holdout._splits.cache_clear()
     holdout._cases.cache_clear()
     w = World()

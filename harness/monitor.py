@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from harness import atomic_file
+from harness import alert_policy, atomic_file
 from harness import paths
 
 #: Free GiB on the system Data volume below which monit alerts.
@@ -57,7 +57,7 @@ POST_CHARS = 2000
 
 ENV_FILE = "monitor.env"
 WEBHOOK = "SOH_ALERT_WEBHOOK"
-LABEL = "com.unxmaal.localharness.monit"
+UNIT = "monit"
 #: monit 6.0.0 sends kill(-1, SIGKILL) when a fork or pipe fails; this dylib, loaded into monit, refuses it. #2072.
 GUARD_SOURCE = Path(__file__).resolve().parents[1] / "scripts" / "monit-guard.c"
 GUARD_PROBE = "MONIT_GUARD_PROBE"
@@ -94,7 +94,7 @@ def env_path(home: Path | None = None) -> Path:
 
 def plist_path() -> Path:
     from harness import volume
-    return volume.agents_dir() / f"{LABEL}.plist"
+    return volume.agents_dir() / f"{label()}.plist"
 
 
 def cycles(seconds: float) -> int:
@@ -166,7 +166,7 @@ def watched_services(agents: Path | None = None) -> list[tuple[str, int]]:
     from harness import audio, volume
     where = agents or volume.agents_dir()
     return [(name, int(os.environ.get(var) or port)) for name, unit, var, port in SERVICES
-            if (where / f"{volume.PREFIX}.{unit}.plist").is_file() and (name not in SPEECH or audio.speech_enabled())]
+            if (where / f"{volume.prefix()}.{unit}.plist").is_file() and (name not in SPEECH or audio.speech_enabled())]
 
 
 def spec_here(run=subprocess.run) -> dict:
@@ -219,6 +219,12 @@ def render(s: dict) -> str:
     out += [f'check program needs_you_pass with path "{prefix} {s["scripts"]}/monit-needs-you.sh" '
             f"with timeout {NEEDS_YOU_TIMEOUT_S} seconds",
             f"    if status != 0 for {NEEDS_YOU_FAILS} cycles {then('needs-you')}", ""]
+    out += [f'check program status_page with path "{prefix} {s["scripts"]}/monit-status.sh" '
+            f"with timeout {CLI_TIMEOUT_S} seconds",
+            f"    if status != 0 for {cycles(SERVICE_DOWN_S)} cycles {then('service')}", ""]
+    out += [f'check program mcp_server with path "{prefix} {s["scripts"]}/monit-mcp.sh" '
+            f"with timeout {CLI_TIMEOUT_S} seconds",
+            f"    if status != 0 for {cycles(SERVICE_DOWN_S)} cycles {then('service')}", ""]
     for name, port in s.get("services") or []:
         out += [f"check host service_{_word(name)} with address 127.0.0.1",
                 f"    if failed port {int(port)} type tcp for {cycles(SERVICE_DOWN_S)} cycles {then('service')}", ""]
@@ -268,10 +274,16 @@ def guard(monit: str, home: Path | None = None, run=subprocess.run) -> Path:
     return lib
 
 
+def label() -> str:
+    """monit's launchd label in this home: the serving home's names the serving prefix. #2418."""
+    from harness import volume
+    return f"{volume.prefix()}.{UNIT}"
+
+
 def plist(monit: str, home: Path) -> bytes:
     log = str(Path(home) / "logs" / "monit.log")
     argv = guarded([monit, "-I", "-c", str(rc_path(home))], guard_path(home))
-    return plistlib.dumps({"Label": LABEL, "ProgramArguments": argv,
+    return plistlib.dumps({"Label": label(), "ProgramArguments": argv,
                            "RunAtLoad": True, "KeepAlive": True, "StandardOutPath": log, "StandardErrorPath": log,
                            "ProcessType": "Background"})
 
@@ -303,7 +315,7 @@ def install(run=subprocess.run, which=shutil.which, platform: str | None = None,
     if (platform or sys.platform) != "darwin":
         raise InstallError("soh monitor install is macOS-only: it loads a launchd agent")
     if not live_home():
-        raise InstallError(off_live(f"soh monitor install (launchctl bootout and bootstrap of {LABEL})"))
+        raise InstallError(off_live(f"soh monitor install (launchctl bootout and bootstrap of {label()})"))
     monit = which("monit")
     if not monit:
         raise InstallError("monit is not installed: brew install monit")
@@ -325,7 +337,7 @@ def install(run=subprocess.run, which=shutil.which, platform: str | None = None,
     def quiet(argv, **kw):
         return run(argv, capture_output=True, text=True, timeout=CLI_TIMEOUT_S)
 
-    target = f"{volume._domain()}/{LABEL}"
+    target = f"{volume._domain()}/{label()}"
     out = {"rc": str(rc), "plist": str(unit), "spec": s, "webhook": webhook_set(), "unchanged": False}
     # A deploy runs this every install; a monit already on this config and plist is left running. #1521.
     if same and unit.is_file() and unit.read_bytes() == body and running_pid(quiet, target):
@@ -335,7 +347,7 @@ def install(run=subprocess.run, which=shutil.which, platform: str | None = None,
     for attempt in range(1, BOOTSTRAP_TRIES + 1):
         quiet(["launchctl", "bootout", target])
         # Bootstrapping into a teardown launchd has not finished loses the new job with the old one. #1518, #1521.
-        if not volume._await_unload(LABEL, ops, tries=math.ceil(UNLOAD_WAIT_S / POLL_S)):
+        if not volume._await_unload(label(), ops, tries=math.ceil(UNLOAD_WAIT_S / POLL_S)):
             raise InstallError(f"monit is NOT loaded: {target} was still listed {UNLOAD_WAIT_S:.0f} s after bootout, "
                                "so nothing was bootstrapped; see launchctl print " + target)
         got = quiet(["launchctl", "bootstrap", volume._domain(), str(unit)])
@@ -443,7 +455,7 @@ def desktop(title: str, message: str, run=subprocess.run, which=shutil.which, pl
     if not tn:
         return watchdog_hands.desktop(title, message, run=run, platform=platform)
     try:
-        got = run([tn, "-title", title, "-message", message[:200], "-group", LABEL], capture_output=True, text=True,
+        got = run([tn, "-title", title, "-message", message[:200], "-group", label()], capture_output=True, text=True,
                   timeout=CLI_TIMEOUT_S)
         if got.returncode == 0:
             return "notified"
@@ -585,17 +597,69 @@ def alert(kind: str, environ=None, *, notify=None, send=None, pause=None, measur
                     f"{DISK_PAUSE_GIB + DISK_RESUME_GIB} GiB free, and a deploy still runs")
     entry["message"] = message
     entry["desktop"] = notify(TITLE, entry["message"])
-    entry["webhook"] = _scrub(send(f"{TITLE}: {entry['message']}", url), url) if url else "no webhook set"
+    with alert_policy.locked(home):
+        state, text = alert_policy.load(home), ""
+        if kind == RECOVERED:
+            text = alert_policy.end(state, service, entry["at"]) if "held" not in entry else ""
+            entry["policy"] = "recovery posted" if text else entry.get("held") or "its start never reached Discord"
+        else:
+            entry["policy"] = alert_policy.begin(state, entry, _since(kind, environ, entry["at"]))
+        alert_policy.save(state, home)
+    entry["webhook"] = publish(text, home, send=send, clock=clock)["webhook"] if text else entry["policy"]
     record(entry, home)
     _bound(kind, f"monit {service}: {desc}")
     if kind in DISK_KINDS:
         rows = (measure or (lambda: du(growers(home), DU_TIMEOUT_S)))()
         line = du_line(rows)
-        after = {"at": clock(), "kind": "du", "service": service, "event": "", "description": line, "rows": rows}
-        after["webhook"] = _scrub(send(f"{TITLE}: {service}: {line}", url), url) if url else "no webhook set"
+        after = {"at": clock(), "kind": "du", "service": service, "event": "", "description": line, "rows": rows,
+                 "webhook": "held: the line joins the disk outage's post"}
         record(after, home)
         entry["du"] = line
+        with alert_policy.locked(home):
+            later = alert_policy.load(home)
+            if service in later[alert_policy.OPEN]:
+                o = later[alert_policy.OPEN][service]
+                o["text"] = f"{o['text']}; {line}"[:alert_policy.TEXT_CHARS * 2]
+                alert_policy.save(later, home)
     return entry
+
+
+def _since(kind: str, environ, at: float) -> float:
+    """When the fault began: MONIT_SINCE when the caller knows, else `at` less the cycles monit waited before alerting."""
+    try:
+        known = float(environ.get("MONIT_SINCE") or 0)
+    except ValueError:
+        known = 0.0
+    return known or at - (cycles(SERVICE_DOWN_S) - 1) * CYCLE_S * (kind in ("service", "store"))
+
+
+def publish(text: str, home: Path | None = None, send=None, clock=time.time) -> dict:
+    """One post the alert policy decided on: to the webhook of the live home, and a line in the policy's own log."""
+    url = read_env(env_path(home)).get(WEBHOOK, "")
+    if not live_home(home):
+        result = f"not sent: {Path(home or paths.home())} is not the live home {paths.DEFAULT_HOME}"
+    else:
+        result = _scrub((send or post)(f"{TITLE}: {text}", url), url) if url else "no webhook set"
+    row = {"at": clock(), "text": _scrub(text, url), "webhook": result}
+    log = state_dir(home) / alert_policy.POSTS
+    log.parent.mkdir(parents=True, exist_ok=True)
+    with log.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row, sort_keys=True) + "\n")
+    return row
+
+
+def govern(open_alerts: list[dict], now: float, *, complete: bool = True, home: Path | None = None, send=None) -> list[dict]:
+    """The Discord posts due at `now` for the alerts open in the log: starts held long enough, reminders, recoveries, the digest."""
+    with alert_policy.locked(home):
+        state = alert_policy.load(home)
+        held = [o for o in state[alert_policy.OPEN].values() if not o.get("posted")]
+        texts = alert_policy.tick(state, open_alerts, now, complete=complete)
+        if held:
+            from harness import cuts
+            cuts.cut("harness/alert_policy.py:HOLD_S", f"{len(held)} outage(s) held back from Discord until they last "
+                     f"{alert_policy.HOLD_S:g} s", kept=len(texts), dropped=len(held))
+        alert_policy.save(state, home)
+    return [publish(t, home, send=send, clock=lambda: now) for t in texts]
 
 
 def _held_alerted() -> Path:

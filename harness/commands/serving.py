@@ -1,0 +1,60 @@
+"""`soh serving`: per-lane uptime over 1 h, 24 h and 7 d from the probe's rows, with the last failure and its reason (#2320)."""
+from __future__ import annotations
+
+import time
+from pathlib import Path
+
+from harness import lane_served, serving_hold, serving_probe, workqueue
+from harness.commands.common import emit, err, lent_store, note
+
+
+def add_parser(sub) -> None:
+    p = sub.add_parser("serving", help="per-lane uptime of what the second machine's probe calls through MCP, over 1 h, 24 h and 7 d")
+    p.add_argument("--rows", default="", help="the probe's rows file (default: the one the probe ships to this machine)")
+    p.add_argument("--adopted", action="store_true",
+                   help="print each active lane's adopted model against the one its MCP tool serves; exit 1 when one differs with no reason recorded (#2334)")
+    p.set_defaults(func=cmd_serving)
+
+
+def _adopted() -> int:
+    try:
+        with lent_store() as conn:
+            report = lane_served.rows(conn)
+    except Exception as exc:  # noqa: BLE001 - an unreadable store is the answer, not a crash
+        return err(f"cannot compare adopted with served: {exc}")
+    for ln in lane_served.lines(report):
+        note(ln)
+    emit(lanes=report)
+    return 1 if lane_served.failed(report) else 0
+
+
+def _report(rows: list, now: float) -> dict:
+    """The report, each lane's last failure naming the queue jobs that ran on this machine through it. #2392."""
+    try:
+        with lent_store() as conn:
+            return serving_probe.report(rows, now, lambda r: workqueue.running_between(r["at"], r["at"] + float(r.get("seconds") or 0), conn))
+    except Exception as exc:  # noqa: BLE001 - an unreadable store is reported on each failure, not a crash
+        def gone(r):
+            raise exc
+        return serving_probe.report(rows, now, gone)
+
+
+def cmd_serving(a) -> int:
+    if a.adopted:
+        return _adopted()
+    path = Path(a.rows) if a.rows else serving_probe.shipped_path()
+    now = time.time()
+    rows = serving_probe.load(path)
+    if not rows:
+        note(f"no probe rows in {path}: the probe has not run, or has not shipped here")
+    rep = _report(rows, now)
+    for ln in serving_probe.lines(rep, now):
+        note(ln)
+    behind = serving_probe.stale(rows, serving_probe.digest())
+    if behind:
+        note(behind)
+    held = serving_hold.reloads(now - 7 * 86400)
+    for ln in serving_hold.lines(held):
+        note(ln)
+    emit(lanes=rep, reloads=held, stale_probe=behind)
+    return 0

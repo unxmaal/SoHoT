@@ -12,6 +12,8 @@ SCREEN_S = 600.0
 SCREEN_FRACTION = 0.5
 #: Days of screens the per-screen estimate reads.
 SCREEN_DAYS = 30
+#: Ends the label of a measure whose job paused with no case finished beyond the last job's. #2394.
+STALLED = " made no progress"
 
 
 @dataclass
@@ -31,6 +33,8 @@ class Sweep:
     #: Comparisons a queue job may still start, each looked at until it decides or pauses, None for no limit; `more` once work is left. #2111, #2167.
     pairs_left: int | None = None
     more: bool = False
+    #: The pair whose job just paused having finished no case beyond its last job's; the step counts it. #2394.
+    stalled: str = ""
 
     def __post_init__(self):
         self.started = self.started or self.clock()

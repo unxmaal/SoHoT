@@ -476,6 +476,8 @@ EVAL_HOMED = {
 }
 #: Same keys -> why the entry may write the store of the home it runs in. #1346
 EVAL_WAIVED = {
+    "harness/serving_probe.py __main__": "runs on the probe machine with no home; it writes only its own rows file (#2320)",
+    "harness/status_probe.py __main__": "monit's probe reads the live status page and writes no row (#2310)",
     "harness/cli.py pin action=probe": "times the live interactive server, which only the live home's plan names; its delegations are tagged internal, never work (#1561)",
     "harness/cli.py d --no-control": "skips the control: the judge's scores are the work",
     "harness/cli.py sub canary": "plants run in their own homes (canary.child_env); the parent writes a lease only",

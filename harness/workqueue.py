@@ -301,7 +301,7 @@ def ready(conn=None, now: float | None = None) -> list[dict]:
         from harness import deploy
         if deploy.paused():
             got = [j for j in got if j["kind"] != DEPLOY]
-        elif deploy.blocked():
+        elif deploy.blocked() or queue_pause.loop_wait(now):
             got = [j for j in got if j["kind"] != DEPLOY and not hold.measurement(j)]
     return hold.startable(got, conn, now)
 
@@ -324,6 +324,14 @@ def current(conn=None) -> dict | None:
     got = running_here(conn)
     gpu = [j for j in got if needs(j) == GPU]
     return (gpu or got or [None])[-1]
+
+
+def running_between(t0: float, t1: float, conn=None) -> list[dict]:
+    """Jobs this machine ran at any moment of [t0, t1], oldest first: started by t1, not finished before t0. #2392."""
+    with _store(conn) as c:
+        where, args = _claimed(c)
+        return _select(c, "WHERE started_at IS NOT NULL AND started_at <= ? AND "
+                          f"(finished_at >= ? OR (finished_at IS NULL AND state = ?)) AND {where}", (t1, t0, RUNNING, *args))
 
 
 def durations(title: str, conn=None, anywhere: bool = False) -> list[float]:
@@ -468,16 +476,22 @@ def itemized(job: dict) -> bool:
 def _pressed(level, now: float) -> tuple[bool, str]:
     """Memory pressure holds every job but a deploy at the head of the queue past its bound on it. #1672."""
     from harness import contention, deploy
+    shed = False
     try:
         with _store() as c:
             head = ready(c, now)[:1]
             since = deploy.waiting_since(c, head[0]["id"])[0] if head and head[0]["kind"] == DEPLOY else None
+            shed = since is not None and bool(contention.batch_work(c))
     except RuntimeError:
         since = None
     if since is None:
         return False, f"memory pressure level {level}"
-    if now - since < contention.DEPLOY_PRESSURE_S:
+    if shed:
+        return True, f"memory pressure level {level}; only the deploy starts, and it stops the batch work first"
+    if contention.DEPLOY_PRESSURE_S > 0 and now - since < contention.DEPLOY_PRESSURE_S:
         return False, f"memory pressure level {level}; the deploy waits on it until {contention.pressure_until(since)}"
+    if contention.DEPLOY_PRESSURE_S <= 0:
+        return True, f"memory pressure level {level}; only the deploy starts, which does not wait on it"
     return True, (f"memory pressure level {level}; only the deploy starts, past its "
                   f"{contention.DEPLOY_PRESSURE_S:.0f} s bound on memory pressure")
 
@@ -550,7 +564,7 @@ def _claim(job: dict, log: Path) -> bool:
     with _store() as c:
         mid = _machine(c)
         here, args = machine_scope.where("jobs.claimable", mid)
-        took = js.move(c, job["id"], PENDING, RUNNING, js.CLAIMED, started_at=_epoch(started), log=str(log),
+        took = js.move(c, job["id"], PENDING, RUNNING, js.CLAIMED, started_at=_epoch(started), finished_at=None, log=str(log),
                        machine_id=mid, where=here, args=args)
         c.commit()
     if took:
@@ -742,8 +756,12 @@ def needs(job: dict) -> str:
 
 def _free(cls: str, live: dict) -> bool:
     """Whether a job of this class may start beside the jobs in `live` (thread -> (class, id)). #1153, #1508."""
-    if cls == DEPLOY or any(c == DEPLOY for c, _ in live.values()):
-        return not live
+    if any(c == DEPLOY for c, _ in live.values()):
+        return False
+    if cls == DEPLOY:
+        from harness import contention
+        # Batch work is stopped by the deploy, not waited for; only a job a client waits on holds it. #2322.
+        return not any(not contention.batch(get(i) or {}) for _, i in live.values())
     mine = sum(1 for c, _ in live.values() if c == cls)
     if resources.node_of(cls):
         # A run started by hand holds the node's lease too. #1689.
@@ -785,9 +803,9 @@ def _admitted(job: dict) -> bool:
         if not ok and _windowed(job, n):
             job["window"] = ITEM_S
             return True
-        if not ok and job.get("note") != f"waits for memory: {why}":
+        if not ok and job.get("note") != js.waiting(js.WAITS_MEMORY, why):
             c.execute("UPDATE jobs SET note = ? WHERE id = ? AND state = ?",
-                      (f"waits for memory: {why}", int(job["id"]), PENDING))
+                      (js.waiting(js.WAITS_MEMORY, why), int(job["id"]), PENDING))
             c.commit()
     return ok
 
@@ -834,10 +852,10 @@ def _on_node(job: dict, cls: str) -> bool:
     args = run.queued_args(job.get("argv") or [])
     _, held = node_state.placed(run.split_candidates(getattr(args, "candidates", "") or "")) if args else ("", [])
     ok, why = node_state.admits(resources.node_of(cls), held)
-    if not ok and job.get("note") != f"waits for its node: {why}":
+    if not ok and job.get("note") != js.waiting(js.WAITS_NODE, why):
         with _store() as c:
             c.execute("UPDATE jobs SET note = ? WHERE id = ? AND state = ?",
-                      (f"waits for its node: {why}", int(job["id"]), PENDING))
+                      (js.waiting(js.WAITS_NODE, why), int(job["id"]), PENDING))
             c.commit()
     return ok
 
@@ -857,7 +875,7 @@ def _affine(job: dict, rest: list[dict], blocked) -> dict:
 def _startable(live: dict, now: float) -> tuple[dict, str] | None:
     """The first ready job, in run order, whose lock class is free; a GPU job or deploy only past the contention gate. #1153, #1509."""
     from harness import contention
-    started, held = {i for _, i in live.values()}, []
+    started, held, deploy_held = {i for _, i in live.values()}, [], False
     jobs = [j for j in ready(now=now) if j["id"] not in started]
 
     def blocked(job) -> bool:
@@ -870,14 +888,16 @@ def _startable(live: dict, now: float) -> tuple[dict, str] | None:
         return held[0]
     for at, job in enumerate(jobs):
         cls = needs(job)
+        if deploy_held and contention.batch(job):
+            continue
         if resources.node_of(cls):
             # A node's work loads nothing here, so this machine's contention and memory never hold it. #1689.
             if _free(cls, live) and _on_node(job, cls):
                 return job, cls
             continue
         if cls in (GPU, DEPLOY) and blocked(job):
-            if cls == DEPLOY:
-                return None
+            # A deploy held for idle lanes waits on client traffic; a job a client waits on is that traffic. #2339.
+            deploy_held = deploy_held or cls == DEPLOY
             continue
         if cls == GPU and _free(cls, live) and (pick := _affine(job, jobs[at + 1:], blocked)) is not job \
                 and _admitted(pick):
