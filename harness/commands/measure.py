@@ -210,22 +210,14 @@ def _same_verdict(was: dict | None, now: dict | None) -> bool:
 
 def measurable(store, top: int, want: str = "", top_knob: str = "discover_top") -> list[dict]:
     """Survivors in the scoped lane, filtered before the limit; a limit that drops one is a cut. #386, #1087."""
-    from harness import cuts
-    from harness import memory_store as ms
+    from harness import cuts, gguf, memory_store as ms
     every = ms.survivors(store, limit=1_000_000, limit_knob="harness/commands/measure.py:measurable->ms.survivors(limit)")
     if not want:
         # A text survivor is every lane's challenger it is testable in, claims only as a GGUF. #2033, #2233.
         every = every + [{**r, "measure_lane": w} for r in every for w in lanes.also_in(r.get("lane"))
-                         if w != "claims" or _schema_served(store, r["name"])]
+                         if w != "claims" or gguf.in_card(ms.card_of(store, r["name"]))]
     rows = lane_gate.keep(store, [r for r in every if takes(r, want)], lambda r: lane_for(r, want), say=print)[0]
     return cuts.take(rows, top, top_knob, "measurable survivors past --top", conn=store)
-
-
-def _schema_served(store, name: str) -> bool:
-    """Whether `name` is GGUF weights, so llama-server can enforce the claims schema on them. #2233."""
-    from harness import gguf
-    from harness import memory_store as ms
-    return gguf.in_card(ms.card_of(store, name))
 
 
 def takes(row: dict, want: str = "") -> bool:
