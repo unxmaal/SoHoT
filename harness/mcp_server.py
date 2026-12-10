@@ -271,8 +271,8 @@ def ocr(image: str, model: str = "", ctx: Context | None = None) -> CallToolResu
     from harness import delegate
     src = _ocr_image(image, ctx)
     try:
-        spec = _served_spec(delegate.lane_model("ocr", model or None))
-        engine = _ocr_engine(spec)
+        spec = delegate.lane_model("ocr", model or None)
+        engine = _ocr_engine(_served_spec(spec))
         out = _out("ocr", engine.output_suffix)
         argv = engine.argv("Read all the text in this image.", out, {"input": str(src)})
     except ValueError as exc:

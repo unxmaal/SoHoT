@@ -35,7 +35,7 @@ def _read(**kw):
 def test_the_adopted_hf_ocr_spec_is_read_on_the_cpu(specs):
     got = _read()
     assert specs == [HF + ",device=cpu"]
-    assert got.structured_content["spec"] == HF + ",device=cpu"
+    assert got.structured_content["spec"] == HF
 
 
 def test_a_spec_that_names_a_device_keeps_it(specs):
