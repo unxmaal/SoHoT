@@ -442,8 +442,8 @@
   },
   {
    "candidate": "tts:OpenMOSS-Team/MOSS-TTS-v1.5",
-   "decided_at": "2026-12-10T08:26:10Z",
-   "detail": "not screened: needs 15.8 GB but only -3.6 GB is safely available (14.3 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: no engine bounds the screen, so the window could not be given an end",
+   "decided_at": "2026-12-10T09:22:08Z",
+   "detail": "not screened: needs 15.8 GB but only -4.4 GB is safely available (13.6 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: no engine bounds the screen, so the window could not be given an end",
    "exam": {
     "about": "",
     "candidate": "MOSS-TTS-v1.5",
@@ -508,7 +508,7 @@
    "until": "room_gb:>0.0"
   }
  ],
- "cursor": 1796891170799929,
+ "cursor": 1796894528311623,
  "events": [
   {
    "at": "2026-09-19T21:17:40Z",
@@ -1784,6 +1784,21 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-10T09:22:08Z",
+   "candidate": "OpenMOSS-Team/MOSS-TTS-v1.5",
+   "chosen": null,
+   "detail": "not screened: needs 15.8 GB but only -4.4 GB is safely available (13.6 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: no engine bounds the screen, so the window could not be given an end",
+   "how": "",
+   "id": 1796894528311623,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -2058,7 +2073,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-10T08:56:41Z",
+ "generated_at": "2026-12-10T09:59:53Z",
  "knobs": [],
  "lane": {
   "cases": 1310,
