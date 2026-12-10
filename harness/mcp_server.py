@@ -246,6 +246,18 @@ def _ocr_runtime(out: Path) -> str:
     return ":".join(str(got.get(k) or "?") for k in ("device", "attn", "dtype")) if isinstance(got, dict) and got else ""
 
 
+#: Where the served hf-ocr route reads: MPS misreads PaddleOCR-VL on about 0.7% of calls, CPU on none. #2421.
+OCR_SERVED_DEVICE = "cpu"
+
+
+def _served_spec(spec: str) -> str:
+    """The spec with the served device when it is an hf-ocr spec that names none."""
+    head, _, options = spec.partition(",")
+    if not head.startswith("hf-ocr:") or any(o.strip().startswith("device=") for o in options.split(",")):
+        return spec
+    return f"{spec},device={OCR_SERVED_DEVICE}"
+
+
 def _ocr_engine(spec: str):
     from harness import engines
     return engines.resolve(spec)
@@ -259,7 +271,7 @@ def ocr(image: str, model: str = "", ctx: Context | None = None) -> CallToolResu
     from harness import delegate
     src = _ocr_image(image, ctx)
     try:
-        spec = delegate.lane_model("ocr", model or None)
+        spec = _served_spec(delegate.lane_model("ocr", model or None))
         engine = _ocr_engine(spec)
         out = _out("ocr", engine.output_suffix)
         argv = engine.argv("Read all the text in this image.", out, {"input": str(src)})
