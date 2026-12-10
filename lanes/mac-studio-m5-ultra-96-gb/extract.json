@@ -723,6 +723,82 @@
    "until": ""
   },
   {
+   "candidate": "neutral:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "decided_at": "2026-12-10T09:57:01Z",
+   "detail": "code: futility: look 4 at 77/870 holdout cells: 7 gained, 11 lost, conditional power 0.08, alpha 0.0000 of 0.0250 spendable here, no adopt until 793 more case(s) have a cell; under the plan's +0.10 th",
+   "exam": {
+    "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
+    "candidate": "neutral/llamacpp:Ornith-1.5-35B-Q4_K_M",
+    "cases": 152,
+    "first_s": 1.226,
+    "median_s": 0.567,
+    "metrics": {
+     "completion_tokens": 82.4145,
+     "method_calls": 1.0
+    },
+    "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
+    "not_run": "",
+    "pass_rate": 0.789,
+    "passed": 120,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-11-24T19:38:10Z",
+    "served_as": "",
+    "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+    "total": 152,
+    "ttft_median_s": null,
+    "ttft_p95_s": null
+   },
+   "outcome": "declined",
+   "proposal": "neutral:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "reason": "candidate",
+   "receipt_key": "neutral/llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "run_id": 2434,
+   "serves": false,
+   "status": "rejected",
+   "tier": "adopt",
+   "until": ""
+  },
+  {
+   "candidate": "neutral:llamacpp:Ornith-1.5-35B-Q4_K_M,temperature=0",
+   "decided_at": "2026-12-10T09:57:01Z",
+   "detail": "code: futility: look 4 at 77/870 holdout cells: 7 gained, 11 lost, conditional power 0.08, alpha 0.0000 of 0.0250 spendable here, no adopt until 793 more case(s) have a cell; under the plan's +0.10 th",
+   "exam": {
+    "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
+    "candidate": "neutral/llamacpp:Ornith-1.5-35B-Q4_K_M",
+    "cases": 152,
+    "first_s": 1.226,
+    "median_s": 0.567,
+    "metrics": {
+     "completion_tokens": 82.4145,
+     "method_calls": 1.0
+    },
+    "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
+    "not_run": "",
+    "pass_rate": 0.789,
+    "passed": 120,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-11-24T19:38:10Z",
+    "served_as": "",
+    "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+    "total": 152,
+    "ttft_median_s": null,
+    "ttft_p95_s": null
+   },
+   "outcome": "declined",
+   "proposal": "neutral:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "reason": "candidate",
+   "receipt_key": "neutral/llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "run_id": 2434,
+   "serves": false,
+   "status": "rejected",
+   "tier": "adopt",
+   "until": ""
+  },
+  {
    "candidate": "peasantsmith/Qwen3.6-35B-A3B-Escha-W2-GGUF-MTP",
    "decided_at": "2026-12-01T22:05:39Z",
    "detail": "code: futility: look 4 at 51/870 holdout cells: 5 gained, 8 lost, conditional power 0.07, alpha 0.0000 of 0.0250 spendable here, no adopt until 819 more case(s) have a cell; under the plan's +0.10 the",
@@ -3231,82 +3307,6 @@
    "until": ""
   },
   {
-   "candidate": "neutral:llamacpp:Ornith-1.5-35B-Q4_K_M",
-   "decided_at": "2026-11-28T17:56:49Z",
-   "detail": "retracted: cases:extract>2116 is met here",
-   "exam": {
-    "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
-    "candidate": "neutral/llamacpp:Ornith-1.5-35B-Q4_K_M",
-    "cases": 152,
-    "first_s": 1.226,
-    "median_s": 0.567,
-    "metrics": {
-     "completion_tokens": 82.4145,
-     "method_calls": 1.0
-    },
-    "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
-    "not_run": "",
-    "pass_rate": 0.789,
-    "passed": 120,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-24T19:38:10Z",
-    "served_as": "",
-    "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-    "total": 152,
-    "ttft_median_s": null,
-    "ttft_p95_s": null
-   },
-   "outcome": "screened",
-   "proposal": "neutral:llamacpp:Ornith-1.5-35B-Q4_K_M",
-   "reason": "reopened",
-   "receipt_key": "neutral/llamacpp:Ornith-1.5-35B-Q4_K_M",
-   "run_id": null,
-   "serves": false,
-   "status": "screened",
-   "tier": "screen",
-   "until": ""
-  },
-  {
-   "candidate": "neutral:llamacpp:Ornith-1.5-35B-Q4_K_M,temperature=0",
-   "decided_at": "2026-11-28T17:56:49Z",
-   "detail": "retracted: cases:extract>2116 is met here",
-   "exam": {
-    "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
-    "candidate": "neutral/llamacpp:Ornith-1.5-35B-Q4_K_M",
-    "cases": 152,
-    "first_s": 1.226,
-    "median_s": 0.567,
-    "metrics": {
-     "completion_tokens": 82.4145,
-     "method_calls": 1.0
-    },
-    "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
-    "not_run": "",
-    "pass_rate": 0.789,
-    "passed": 120,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-24T19:38:10Z",
-    "served_as": "",
-    "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-    "total": 152,
-    "ttft_median_s": null,
-    "ttft_p95_s": null
-   },
-   "outcome": "screened",
-   "proposal": "neutral:llamacpp:Ornith-1.5-35B-Q4_K_M",
-   "reason": "reopened",
-   "receipt_key": "neutral/llamacpp:Ornith-1.5-35B-Q4_K_M",
-   "run_id": null,
-   "serves": false,
-   "status": "screened",
-   "tier": "screen",
-   "until": ""
-  },
-  {
    "candidate": "neutral:mlx-community/Qwen2.5-7B-Instruct-4bit",
    "decided_at": "2026-11-28T17:56:49Z",
    "detail": "retracted: cases:extract>473 is met here",
@@ -4874,7 +4874,7 @@
    "until": ""
   }
  ],
- "cursor": 1796357300536232,
+ "cursor": 1796896621885479,
  "events": [
   {
    "at": "2026-09-18T20:46:27Z",
@@ -11835,6 +11835,21 @@
    "reason": "candidate",
    "run_id": 1942,
    "tier": "adopt"
+  },
+  {
+   "at": "2026-12-10T09:57:01Z",
+   "candidate": "neutral:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "chosen": null,
+   "detail": "code: futility: look 4 at 77/870 holdout cells: 7 gained, 11 lost, conditional power 0.08, alpha 0.0000 of 0.0250 spendable here, no adopt until 793 more case(s) have a cell; under the plan's +0.10 th",
+   "how": "",
+   "id": 1796896621885479,
+   "incumbent": "",
+   "kind": "verdict",
+   "knob": "",
+   "outcome": "declined",
+   "reason": "candidate",
+   "run_id": 2434,
+   "tier": "adopt"
   }
  ],
  "exams": [
@@ -14006,7 +14021,7 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-12-10T00:09:35Z",
+ "generated_at": "2026-12-10T09:59:52Z",
  "knobs": [],
  "lane": {
   "cases": 2800,
