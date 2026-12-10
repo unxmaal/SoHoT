@@ -142,11 +142,32 @@ def _before(t: Tree, pr: dict) -> bool:
     return datetime.fromisoformat(at) <= datetime.fromisoformat(pr["mergedAt"])
 
 
+def _queued() -> list[dict]:
+    """The jobs this machine has pending or running; the work queue is read, never changed (#2424)."""
+    from harness import workqueue as wq
+    return [*wq.pending(), *wq.running_here()]
+
+
+def _uses(job: dict, root: Path) -> bool:
+    """Does the job run from root, or name a path inside it in its argv."""
+    cwd = job.get("cwd") or ""
+    if cwd and _inside(Path(cwd), root):
+        return True
+    here = os.path.realpath(root)
+    for arg in map(str, job.get("argv") or []):
+        for part in {arg, arg.partition("=")[2]} - {""}:
+            if here in part:
+                return True
+            if not os.path.isabs(part) and cwd and _inside(Path(cwd) / part, root):
+                return True
+    return False
+
+
 def _deepest(trees: list[Tree]) -> list[Tree]:
     return sorted(trees, key=lambda t: -len(t.path.parts))
 
 
-def survey(repo: Path | None = None, roots: list[Path] | None = None, holding=None) -> list[Tree]:
+def survey(repo: Path | None = None, roots: list[Path] | None = None, holding=None, queued=None) -> list[Tree]:
     """Every worktree with what prune() would do to it and why. Removes nothing."""
     from harness import holders
     trees = listed(Path(repo or checkout()))
@@ -158,9 +179,19 @@ def survey(repo: Path | None = None, roots: list[Path] | None = None, holding=No
             t.why = f"not read: {exc}"
     free = [t for t in trees if not t.why]
     held = (holding or holders.holding)([t.path for t in free]) if free else {}
+    try:
+        jobs = (_queued if queued is None else queued)() if free else []
+    except Exception as exc:  # noqa: BLE001 - an unreadable queue keeps every tree
+        jobs = None
+        queue_why = f"the work queue was not read: {exc}"
     for t in _deepest(free):
+        using = [j for j in jobs or [] if _uses(j, t.path)]
         inner = [o for o in trees if o is not t and o.action == KEEP and _inside(o.path, t.path)]
-        if held is None:
+        if jobs is None:
+            t.why = queue_why
+        elif using:
+            t.why = f"queue job {using[0]['id']} ({using[0]['state']}) runs from it or names a path in it"
+        elif held is None:
             t.why = "no way to tell on this platform which live processes run from it"
         elif held.get(t.path):
             t.why = f"{len(held[t.path])} live process(es) run from it: {'; '.join(held[t.path][:3])}"
@@ -176,9 +207,9 @@ def survey(repo: Path | None = None, roots: list[Path] | None = None, holding=No
     return trees
 
 
-def prune(repo: Path | None = None, roots: list[Path] | None = None, holding=None) -> list[Tree]:
+def prune(repo: Path | None = None, roots: list[Path] | None = None, holding=None, queued=None) -> list[Tree]:
     """survey(), then each worktree it marks goes: the folder, its untracked scratch and the git entry. The branch stays."""
-    trees = survey(repo, roots, holding)
+    trees = survey(repo, roots, holding, queued)
     for t in _deepest([t for t in trees if t.action == REMOVE]):
         try:
             changed = _dirty(t.path)
