@@ -294,7 +294,7 @@ def candidate_for(lane: str, model: str, attaches_to: str = "",
         for size, (_, repo) in MODELS.items():
             if model == repo:
                 return f"omnisvg:{size}"
-    if lanes.canonical(lane) in lanes.TEXT_SERVED:
+    if lanes.canonical(lane) in (*lanes.TEXT_SERVED, "claims"):
         from harness import gguf
         stem = gguf.fetched(model, conn)
         if stem:

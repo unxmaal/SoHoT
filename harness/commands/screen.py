@@ -5,7 +5,7 @@ import contextlib
 import re
 import time
 
-from harness import cuts, memory, paths, reasons
+from harness import cuts, lanes, memory, paths, reasons
 from harness.commands.common import emit, err, note
 from harness.commands import loop as loop_cmd
 from harness.commands import measure as measure_cmd
@@ -120,6 +120,19 @@ def _screen_plan(want: str) -> list[dict]:
     return screen.plan(ranked)
 
 
+def _rerouted(store, plan: list[dict], of) -> list[dict]:
+    """`plan` with each candidate of a closed lane planned in an open lane it is testable in; the rest as they were. #2233."""
+    from harness import lane_gate, screen
+    asked = {w for r in plan for w in (lanes.canonical(of(r)), *lanes.testable_in(of(r)))}
+    closed = lane_gate.shut(store, sorted(asked))
+    out = []
+    for r in plan:
+        to = lane_gate.open_in(of(r), closed) if lanes.canonical(of(r)) in closed else ""
+        moved = screen.plan([{**r, "lane": to}])[0] if to else r
+        out.append(r if moved["state"] == screen.NO_RUNNER else moved)
+    return out
+
+
 def _open_lanes(plan: list[dict], record: bool) -> list[dict]:
     """The plan less candidates of a lane the gate closed; a screen run leaves each a queued verdict naming the gate. #2164."""
     from harness import lane_gate
@@ -129,6 +142,7 @@ def _open_lanes(plan: list[dict], record: bool) -> list[dict]:
     store = ms.connect()
     try:
         of = (lambda r: r.get("modality") or r.get("lane") or "")
+        plan = _rerouted(store, plan, of)
         kept, gates = lane_gate.keep(store, plan, lane_of=of, say=print)
         if gates and record:
             lane_gate.record(store, [r for r in plan if r not in kept], gates, lane_of=of)

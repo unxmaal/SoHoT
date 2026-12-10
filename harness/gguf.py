@@ -199,6 +199,12 @@ def only(siblings) -> bool:
     return (any(n.endswith(".gguf") for n in names)
             and not any(n.endswith(".safetensors") for n in names))
 
+def in_card(card) -> bool:
+    """Whether a card names GGUF weights, the ones llama-server enforces a reply schema on. #2233."""
+    card = card or {}
+    return str(card.get("library") or "").lower() in ("gguf", "llama.cpp") or "gguf" in str(card.get("card_tags") or "").lower()
+
+
 def gguf_first(siblings) -> bool:
     """GGUF-only, or top-level GGUF beside no config.json, so mlx-lm cannot load the repo. #911."""
     top = {str(f.get("rfilename", "")).lower() for f in siblings or []}
