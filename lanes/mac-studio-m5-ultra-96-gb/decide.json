@@ -351,33 +351,33 @@
   },
   {
    "candidate": "akhilaaa3/Jev-Omni",
-   "decided_at": "2026-12-10T21:48:30Z",
-   "detail": "huytd189/Qwen3.6-27B-pure-GGUF: egress over the last 30 days. To protect our platform health, once you reach your account's max quota (stopped 00:15, fetching resumes tomorrow)",
+   "decided_at": "2026-12-10T22:16:40Z",
+   "detail": "not screened: needs 23.1 GB but only -18.0 GB is safely available (0.0 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "limit",
+   "reason": "memory",
    "receipt_key": "akhilaaa3/Jev-Omni",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "fetch",
-   "until": ""
+   "tier": "screen",
+   "until": "room_gb:>23.1"
   },
   {
    "candidate": "akhilaaa3/Jev-Omni,temperature=0",
-   "decided_at": "2026-12-10T21:48:30Z",
-   "detail": "huytd189/Qwen3.6-27B-pure-GGUF: egress over the last 30 days. To protect our platform health, once you reach your account's max quota (stopped 00:15, fetching resumes tomorrow)",
+   "decided_at": "2026-12-10T22:16:40Z",
+   "detail": "not screened: needs 23.1 GB but only -18.0 GB is safely available (0.0 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "limit",
+   "reason": "memory",
    "receipt_key": "akhilaaa3/Jev-Omni",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "fetch",
-   "until": ""
+   "tier": "screen",
+   "until": "room_gb:>23.1"
   },
   {
    "candidate": "apus-ailab/APUS-OpenJev-v1-4B-GGUF",
@@ -451,8 +451,8 @@
   },
   {
    "candidate": "decider:StrandsAgents/strands-decider-2B-hobson-v21",
-   "decided_at": "2026-12-09T08:17:58Z",
-   "detail": "not screened: needs 5.8 GB but only 1.1 GB is safely available (19.1 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: the pinned set is not all loaded now ({'Ornith-1.5-35B-Q4_K_M': 'unloaded', 'Qwen2.5-7B-Instruct-Q4_K_M': 'loaded', 'imajev-4b-Q8_0': 'unloaded', 'mindchain/imajev-4b-GGUF:Q8_0': 'unloaded'}), so its restore could not be confirmed",
+   "decided_at": "2026-12-10T22:16:43Z",
+   "detail": "not screened: needs 5.8 GB but only -4.6 GB is safely available (13.3 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: nothing is pinned here to release",
    "exam": {
     "about": "2B params",
     "candidate": "decider/strands-decider-2B-hobson-v21",
@@ -848,7 +848,7 @@
    "until": ""
   }
  ],
- "cursor": 1796935344267718,
+ "cursor": 1796941003390479,
  "events": [
   {
    "at": "2026-09-22T13:14:31Z",
@@ -2394,6 +2394,36 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-10T22:16:40Z",
+   "candidate": "akhilaaa3/Jev-Omni",
+   "chosen": null,
+   "detail": "not screened: needs 23.1 GB but only -18.0 GB is safely available (0.0 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "how": "",
+   "id": 1796941000488159,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
+  },
+  {
+   "at": "2026-12-10T22:16:43Z",
+   "candidate": "StrandsAgents/strands-decider-2B-hobson-v21",
+   "chosen": null,
+   "detail": "not screened: needs 5.8 GB but only -4.6 GB is safely available (13.3 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: nothing is pinned here to release",
+   "how": "",
+   "id": 1796941003390479,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -3196,7 +3226,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-12-10T21:59:52Z",
+ "generated_at": "2026-12-10T22:28:33Z",
  "knobs": [],
  "lane": {
   "cases": 721,
