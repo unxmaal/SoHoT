@@ -427,23 +427,23 @@
   },
   {
    "candidate": "tts:OpenMOSS-Team/MOSS-TTS-Nano-100M",
-   "decided_at": "2026-12-08T13:32:07Z",
-   "detail": "not screened: needs 0.2 GB but only -1.1 GB is safely available (16.9 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "decided_at": "2026-12-09T13:41:50Z",
+   "detail": "unknown: runners wanted: its weights are .bin, and no tts runner here loads that format",
    "exam": null,
    "outcome": "queued",
    "proposal": "OpenMOSS-Team/MOSS-TTS-Nano-100M",
-   "reason": "memory",
+   "reason": "harness",
    "receipt_key": "MOSS-TTS-Nano-100M",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>0.2"
+   "tier": "inspect",
+   "until": "format:.bin"
   },
   {
    "candidate": "tts:OpenMOSS-Team/MOSS-TTS-v1.5",
-   "decided_at": "2026-12-09T12:01:56Z",
-   "detail": "not screened: needs 15.8 GB but only -6.2 GB is safely available (11.8 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: no engine bounds the screen, so the window could not be given an end",
+   "decided_at": "2026-12-09T14:37:00Z",
+   "detail": "not screened: needs 15.8 GB but only -13.3 GB is safely available (4.7 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
    "exam": {
     "about": "",
     "candidate": "MOSS-TTS-v1.5",
@@ -479,8 +479,8 @@
   },
   {
    "candidate": "tts:nvidia/magpie_tts_multilingual_357m",
-   "decided_at": "2026-12-09T05:09:04Z",
-   "detail": "not screened: needs 2.2 GB but only 0.1 GB is safely available (18.1 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: no engine bounds the screen, so the window could not be given an end",
+   "decided_at": "2026-12-09T14:36:54Z",
+   "detail": "not screened: needs 2.2 GB but only 0.5 GB is safely available (18.5 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
    "exam": null,
    "outcome": "queued",
    "proposal": "nvidia/magpie_tts_multilingual_357m",
@@ -508,7 +508,7 @@
    "until": "format:.pt"
   }
  ],
- "cursor": 1796817716059765,
+ "cursor": 1796827020843241,
  "events": [
   {
    "at": "2026-09-19T21:17:40Z",
@@ -1664,6 +1664,36 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-09T14:36:54Z",
+   "candidate": "nvidia/magpie_tts_multilingual_357m",
+   "chosen": null,
+   "detail": "not screened: needs 2.2 GB but only 0.5 GB is safely available (18.5 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "how": "",
+   "id": 1796827014995292,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
+  },
+  {
+   "at": "2026-12-09T14:37:00Z",
+   "candidate": "OpenMOSS-Team/MOSS-TTS-v1.5",
+   "chosen": null,
+   "detail": "not screened: needs 15.8 GB but only -13.3 GB is safely available (4.7 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "how": "",
+   "id": 1796827020843241,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -1938,7 +1968,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-09T12:36:59Z",
+ "generated_at": "2026-12-10T00:09:36Z",
  "knobs": [],
  "lane": {
   "cases": 1310,
