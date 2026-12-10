@@ -351,8 +351,8 @@
   },
   {
    "candidate": "akhilaaa3/Jev-Omni",
-   "decided_at": "2026-12-10T15:50:39Z",
-   "detail": "not screened: needs 23.1 GB but only -18.0 GB is safely available (0.0 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 26.9 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "decided_at": "2026-12-10T18:01:13Z",
+   "detail": "not screened: needs 23.1 GB but only -18.0 GB is safely available (0.0 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
@@ -366,8 +366,8 @@
   },
   {
    "candidate": "akhilaaa3/Jev-Omni,temperature=0",
-   "decided_at": "2026-12-10T15:50:39Z",
-   "detail": "not screened: needs 23.1 GB but only -18.0 GB is safely available (0.0 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 26.9 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "decided_at": "2026-12-10T18:01:13Z",
+   "detail": "not screened: needs 23.1 GB but only -18.0 GB is safely available (0.0 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
@@ -848,7 +848,7 @@
    "until": ""
   }
  ],
- "cursor": 1796917839426415,
+ "cursor": 1796925673445244,
  "events": [
   {
    "at": "2026-09-22T13:14:31Z",
@@ -2364,6 +2364,21 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-10T18:01:13Z",
+   "candidate": "akhilaaa3/Jev-Omni",
+   "chosen": null,
+   "detail": "not screened: needs 23.1 GB but only -18.0 GB is safely available (0.0 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "how": "",
+   "id": 1796925673445244,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -3166,7 +3181,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-12-10T17:23:15Z",
+ "generated_at": "2026-12-10T18:43:07Z",
  "knobs": [],
  "lane": {
   "cases": 721,
