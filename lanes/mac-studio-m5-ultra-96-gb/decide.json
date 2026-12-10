@@ -351,33 +351,33 @@
   },
   {
    "candidate": "akhilaaa3/Jev-Omni",
-   "decided_at": "2026-12-10T20:42:24Z",
-   "detail": "not screened: needs 23.1 GB but only 2.8 GB is safely available (20.8 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 26.9 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: the pinned set is not all loaded now ({'Ornith-1.5-35B-Q4_K_M': 'loaded', 'Qwen2.5-7B-Instruct-Q4_K_M': 'loaded', 'imajev-4b-Q8_0': 'unloaded', 'mindchain/imajev-4b-GGUF:Q8_0': 'unloaded'}), so its restore could not be confirmed",
+   "decided_at": "2026-12-10T21:48:30Z",
+   "detail": "huytd189/Qwen3.6-27B-pure-GGUF: egress over the last 30 days. To protect our platform health, once you reach your account's max quota (stopped 00:15, fetching resumes tomorrow)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "memory",
+   "reason": "limit",
    "receipt_key": "akhilaaa3/Jev-Omni",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>23.1"
+   "tier": "fetch",
+   "until": ""
   },
   {
    "candidate": "akhilaaa3/Jev-Omni,temperature=0",
-   "decided_at": "2026-12-10T20:42:24Z",
-   "detail": "not screened: needs 23.1 GB but only 2.8 GB is safely available (20.8 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 26.9 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: the pinned set is not all loaded now ({'Ornith-1.5-35B-Q4_K_M': 'loaded', 'Qwen2.5-7B-Instruct-Q4_K_M': 'loaded', 'imajev-4b-Q8_0': 'unloaded', 'mindchain/imajev-4b-GGUF:Q8_0': 'unloaded'}), so its restore could not be confirmed",
+   "decided_at": "2026-12-10T21:48:30Z",
+   "detail": "huytd189/Qwen3.6-27B-pure-GGUF: egress over the last 30 days. To protect our platform health, once you reach your account's max quota (stopped 00:15, fetching resumes tomorrow)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "memory",
+   "reason": "limit",
    "receipt_key": "akhilaaa3/Jev-Omni",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>23.1"
+   "tier": "fetch",
+   "until": ""
   },
   {
    "candidate": "apus-ailab/APUS-OpenJev-v1-4B-GGUF",
@@ -3196,7 +3196,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-12-10T20:55:50Z",
+ "generated_at": "2026-12-10T21:59:52Z",
  "knobs": [],
  "lane": {
   "cases": 721,
