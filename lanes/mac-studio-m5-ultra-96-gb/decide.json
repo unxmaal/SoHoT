@@ -351,8 +351,8 @@
   },
   {
    "candidate": "akhilaaa3/Jev-Omni",
-   "decided_at": "2026-12-11T00:11:27Z",
-   "detail": "not screened: needs 23.1 GB but only -12.3 GB is safely available (5.6 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "decided_at": "2026-12-11T00:45:37Z",
+   "detail": "not screened: needs 23.1 GB but only -8.7 GB is safely available (9.3 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: nothing is pinned here to release",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
@@ -366,8 +366,8 @@
   },
   {
    "candidate": "akhilaaa3/Jev-Omni,temperature=0",
-   "decided_at": "2026-12-11T00:11:27Z",
-   "detail": "not screened: needs 23.1 GB but only -12.3 GB is safely available (5.6 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "decided_at": "2026-12-11T00:45:37Z",
+   "detail": "not screened: needs 23.1 GB but only -8.7 GB is safely available (9.3 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: nothing is pinned here to release",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
@@ -848,7 +848,7 @@
    "until": ""
   }
  ],
- "cursor": 1796947891709825,
+ "cursor": 1796949937978280,
  "events": [
   {
    "at": "2026-09-22T13:14:31Z",
@@ -2469,6 +2469,21 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-11T00:45:37Z",
+   "candidate": "akhilaaa3/Jev-Omni",
+   "chosen": null,
+   "detail": "not screened: needs 23.1 GB but only -8.7 GB is safely available (9.3 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: nothing is pinned here to release",
+   "how": "",
+   "id": 1796949937978280,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -3271,7 +3286,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-12-11T00:22:56Z",
+ "generated_at": "2026-12-11T01:08:52Z",
  "knobs": [],
  "lane": {
   "cases": 721,
