@@ -690,7 +690,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-04T04:09:43Z",
+ "generated_at": "2026-12-11T04:08:55Z",
  "knobs": [],
  "lane": {
   "cases": 1696,
@@ -722,7 +722,7 @@
   "pass_rate": 0.325,
   "serves": "hf-pii:openai/privacy-filter",
   "serves_model": "hf-pii:openai/privacy-filter",
-  "stale": false
+  "stale": true
  },
  "since": 0
 }
