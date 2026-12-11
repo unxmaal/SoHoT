@@ -7859,7 +7859,7 @@
   },
   {
    "candidate": "Cloudflare/clef-flash",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:28Z",
    "detail": "prefilter: family: 2 of the qwen3.5-9b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -7874,7 +7874,7 @@
   },
   {
    "candidate": "Cloudflare/clef-flash,temperature=0",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:28Z",
    "detail": "prefilter: family: 2 of the qwen3.5-9b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -7889,7 +7889,7 @@
   },
   {
    "candidate": "CohereLabs/North-Micro-Vision-Instruct",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:CohereLabs/North-Micro-Vision-Instruct",
    "exam": null,
    "outcome": "queued",
@@ -7904,7 +7904,7 @@
   },
   {
    "candidate": "ConwayResearch/Underdog-Saluki-27B-1.0",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:28Z",
    "detail": "prefilter: family: 2 of the qwen3.8-27b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -7919,7 +7919,7 @@
   },
   {
    "candidate": "ConwayResearch/Underdog-Saluki-27B-1.0,temperature=0",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:28Z",
    "detail": "prefilter: family: 2 of the qwen3.8-27b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -7934,7 +7934,7 @@
   },
   {
    "candidate": "Hcompany/Holo-3.1-0.8B",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:Hcompany/Holo-3.1-0.8B",
    "exam": null,
    "outcome": "queued",
@@ -7949,7 +7949,7 @@
   },
   {
    "candidate": "Hcompany/Holo-3.1-0.8B,temperature=0",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:Hcompany/Holo-3.1-0.8B",
    "exam": null,
    "outcome": "queued",
@@ -7964,12 +7964,12 @@
   },
   {
    "candidate": "HuggingFaceBio/Carbon-X",
-   "decided_at": "2026-12-10T15:08:07Z",
-   "detail": "fits: smallest variant model-00001-of-00002.safetensors (+1): 27.6 GiB of 2 weight files",
+   "decided_at": "2026-12-11T14:53:05Z",
+   "detail": "fits the ceiling, not what stays held: needs 27.6 GiB but at most 24.2 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
    "exam": null,
    "outcome": "queued",
    "proposal": "HuggingFaceBio/Carbon-X",
-   "reason": "candidate",
+   "reason": "limit",
    "receipt_key": "HuggingFaceBio/Carbon-X",
    "run_id": null,
    "serves": false,
@@ -8054,12 +8054,12 @@
   },
   {
    "candidate": "LessThanThreeAI/Qwen3.8-27B-Humanlike-Chat-2.0-FP8",
-   "decided_at": "2026-12-10T15:07:58Z",
-   "detail": "fits: smallest variant model-00001-of-00018.safetensors (+17): 28.7 GiB of 18 weight files",
+   "decided_at": "2026-12-11T14:52:56Z",
+   "detail": "fits the ceiling, not what stays held: needs 28.7 GiB but at most 24.2 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
    "exam": null,
    "outcome": "queued",
    "proposal": "LessThanThreeAI/Qwen3.8-27B-Humanlike-Chat-2.0-FP8",
-   "reason": "candidate",
+   "reason": "limit",
    "receipt_key": "LessThanThreeAI/Qwen3.8-27B-Humanlike-Chat-2.0-FP8",
    "run_id": null,
    "serves": false,
@@ -8069,7 +8069,7 @@
   },
   {
    "candidate": "LiquidAI/LFM2.5-VL-3B",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:LiquidAI/LFM2.5-VL-3B",
    "exam": null,
    "outcome": "queued",
@@ -8084,7 +8084,7 @@
   },
   {
    "candidate": "LiquidAI/LFM2.5-VL-3B,temperature=0",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:LiquidAI/LFM2.5-VL-3B",
    "exam": null,
    "outcome": "queued",
@@ -8099,7 +8099,7 @@
   },
   {
    "candidate": "LiquidAI/LFM2.5-VL-450M",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:30Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:LiquidAI/LFM2.5-VL-450M",
    "exam": null,
    "outcome": "queued",
@@ -8114,7 +8114,7 @@
   },
   {
    "candidate": "LiquidAI/LFM2.5-VL-450M,temperature=0",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:30Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:LiquidAI/LFM2.5-VL-450M",
    "exam": null,
    "outcome": "queued",
@@ -8129,7 +8129,7 @@
   },
   {
    "candidate": "NemoStation/Marlin-2B",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8144,7 +8144,7 @@
   },
   {
    "candidate": "NemoStation/Marlin-2B,temperature=0",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8159,7 +8159,7 @@
   },
   {
    "candidate": "Qwen/Qwen-Drive-1.0-4B",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:Qwen/Qwen-Drive-1.0-4B",
    "exam": null,
    "outcome": "queued",
@@ -8174,7 +8174,7 @@
   },
   {
    "candidate": "Qwen/Qwen-Drive-1.0-4B,temperature=0",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:Qwen/Qwen-Drive-1.0-4B",
    "exam": null,
    "outcome": "queued",
@@ -8189,8 +8189,8 @@
   },
   {
    "candidate": "Qwen/Qwen-Image-Bench",
-   "decided_at": "2026-12-10T15:08:22Z",
-   "detail": "fits the ceiling, not what stays held: needs 51.0 GiB but at most 29.1 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
+   "decided_at": "2026-12-11T14:53:19Z",
+   "detail": "fits the ceiling, not what stays held: needs 51.0 GiB but at most 24.2 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
    "exam": null,
    "outcome": "queued",
    "proposal": "Qwen/Qwen-Image-Bench",
@@ -8204,8 +8204,8 @@
   },
   {
    "candidate": "Qwen/Qwen-Image-Bench,temperature=0",
-   "decided_at": "2026-12-10T15:08:22Z",
-   "detail": "fits the ceiling, not what stays held: needs 51.0 GiB but at most 29.1 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
+   "decided_at": "2026-12-11T14:53:19Z",
+   "detail": "fits the ceiling, not what stays held: needs 51.0 GiB but at most 24.2 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
    "exam": null,
    "outcome": "queued",
    "proposal": "Qwen/Qwen-Image-Bench",
@@ -8309,7 +8309,7 @@
   },
   {
    "candidate": "bartowski/FrogNano-4B-2609-GGUF",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:28Z",
    "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8324,7 +8324,7 @@
   },
   {
    "candidate": "bartowski/endless-frontier_BigBang-v1-GGUF",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: family: 2 of the qwen3.6-35b-a3b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -8339,7 +8339,7 @@
   },
   {
    "candidate": "bartowski/endless-frontier_BigBang-v1-GGUF,temperature=0",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: family: 2 of the qwen3.6-35b-a3b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -8354,7 +8354,7 @@
   },
   {
    "candidate": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:30Z",
    "detail": "prefilter: prior: size: 9B is 0.26x the incumbent's 35B, and none of 9 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8399,7 +8399,7 @@
   },
   {
    "candidate": "google/gemma-4-31B-it-qat-w4a16-ct",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:google/gemma-4-31B-it-qat-w4a16-ct",
    "exam": null,
    "outcome": "queued",
@@ -8414,7 +8414,7 @@
   },
   {
    "candidate": "google/gemma-4-31B-it-qat-w4a16-ct,temperature=0",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:google/gemma-4-31B-it-qat-w4a16-ct",
    "exam": null,
    "outcome": "queued",
@@ -8429,7 +8429,7 @@
   },
   {
    "candidate": "inclusionAI/VISTA-9B",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: prior: size: 9B is 0.26x the incumbent's 35B, and none of 9 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8444,7 +8444,7 @@
   },
   {
    "candidate": "inclusionAI/VISTA-9B,temperature=0",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: prior: size: 9B is 0.26x the incumbent's 35B, and none of 9 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8459,7 +8459,7 @@
   },
   {
    "candidate": "jackjusko/Qwen3.5-2B-RCOL",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:28Z",
    "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8474,7 +8474,7 @@
   },
   {
    "candidate": "jackjusko/Qwen3.5-2B-RCOL,temperature=0",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:28Z",
    "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8489,7 +8489,7 @@
   },
   {
    "candidate": "kishida/Q3-8B-KVA-Projector",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:30Z",
    "detail": "prefilter: prior: size: 8B is 0.23x the incumbent's 35B, and none of 11 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8504,7 +8504,7 @@
   },
   {
    "candidate": "kishida/Q3-8B-KVA-Projector,temperature=0",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:30Z",
    "detail": "prefilter: prior: size: 8B is 0.23x the incumbent's 35B, and none of 11 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8519,7 +8519,7 @@
   },
   {
    "candidate": "llamacpp:FrogNano-4B-2609-Q4_K_M",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:28Z",
    "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8534,7 +8534,7 @@
   },
   {
    "candidate": "llamacpp:FrogNano-4B-2609-Q4_K_M,temperature=0",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:28Z",
    "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8549,7 +8549,7 @@
   },
   {
    "candidate": "llamacpp:IQ3_M",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:28Z",
    "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8564,7 +8564,7 @@
   },
   {
    "candidate": "llamacpp:IQ3_M,temperature=0",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:28Z",
    "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8594,7 +8594,7 @@
   },
   {
    "candidate": "llamacpp:Qwen3.5-4B-Q4_K_M",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8679,7 +8679,7 @@
   },
   {
    "candidate": "llamacpp:acervo-extractor-qwen3.5-9b-Q4_K_M",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:30Z",
    "detail": "prefilter: prior: size: 9B is 0.26x the incumbent's 35B, and none of 9 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8694,7 +8694,7 @@
   },
   {
    "candidate": "llamacpp:acervo-extractor-qwen3.5-9b-Q4_K_M,temperature=0",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:30Z",
    "detail": "prefilter: prior: size: 9B is 0.26x the incumbent's 35B, and none of 9 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8709,8 +8709,8 @@
   },
   {
    "candidate": "llamacpp:command-a-plus-05-2026-IQ1_S",
-   "decided_at": "2026-12-10T15:08:24Z",
-   "detail": "fits the ceiling, not what stays held: needs 45.9 GiB but at most 29.1 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
+   "decided_at": "2026-12-11T14:53:21Z",
+   "detail": "fits the ceiling, not what stays held: needs 45.9 GiB but at most 24.2 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
    "exam": {
     "about": "family CohereLabs/command-a-plus-05-2026-bf16, IQ1_S, by bartowski",
     "candidate": "llamacpp:command-a-plus-05-2026-IQ1_S",
@@ -8748,8 +8748,8 @@
   },
   {
    "candidate": "llamacpp:command-a-plus-05-2026-IQ1_S,temperature=0",
-   "decided_at": "2026-12-10T15:08:24Z",
-   "detail": "fits the ceiling, not what stays held: needs 45.9 GiB but at most 29.1 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
+   "decided_at": "2026-12-11T14:53:21Z",
+   "detail": "fits the ceiling, not what stays held: needs 45.9 GiB but at most 24.2 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
    "exam": {
     "about": "family CohereLabs/command-a-plus-05-2026-bf16, IQ1_S, by bartowski",
     "candidate": "llamacpp:command-a-plus-05-2026-IQ1_S",
@@ -8955,7 +8955,7 @@
   },
   {
    "candidate": "microsoft/Fara-7B",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:microsoft/Fara-7B",
    "exam": null,
    "outcome": "queued",
@@ -8970,7 +8970,7 @@
   },
   {
    "candidate": "microsoft/Fara-7B,temperature=0",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:microsoft/Fara-7B",
    "exam": null,
    "outcome": "queued",
@@ -8985,7 +8985,7 @@
   },
   {
    "candidate": "microsoft/Mage-VL",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate mlx-vlm:microsoft/Mage-VL",
    "exam": null,
    "outcome": "queued",
@@ -9000,7 +9000,7 @@
   },
   {
    "candidate": "microsoft/Mage-VL,temperature=0",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate mlx-vlm:microsoft/Mage-VL",
    "exam": null,
    "outcome": "queued",
@@ -9090,7 +9090,7 @@
   },
   {
    "candidate": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: family: 2 of the qwen3.8-27b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -9105,7 +9105,7 @@
   },
   {
    "candidate": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit,temperature=0",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: family: 2 of the qwen3.8-27b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -9120,7 +9120,7 @@
   },
   {
    "candidate": "nvidia/LocateAnything-3B",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate mlx-vlm:nvidia/LocateAnything-3B",
    "exam": null,
    "outcome": "queued",
@@ -9135,7 +9135,7 @@
   },
   {
    "candidate": "nvidia/LocateAnything-3B,temperature=0",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate mlx-vlm:nvidia/LocateAnything-3B",
    "exam": null,
    "outcome": "queued",
@@ -9150,7 +9150,7 @@
   },
   {
    "candidate": "openbmb/MiniCPM-V-4.6",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:30Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:openbmb/MiniCPM-V-4.6",
    "exam": null,
    "outcome": "queued",
@@ -9165,7 +9165,7 @@
   },
   {
    "candidate": "openbmb/MiniCPM-V-4.6,temperature=0",
-   "decided_at": "2026-12-10T15:49:36Z",
+   "decided_at": "2026-12-11T15:32:30Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:openbmb/MiniCPM-V-4.6",
    "exam": null,
    "outcome": "queued",
@@ -9249,7 +9249,7 @@
   },
   {
    "candidate": "unsloth/Qwen3.5-4B-GGUF",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -9264,7 +9264,7 @@
   },
   {
    "candidate": "unsloth/Qwen3.5-4B-GGUF,temperature=0",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -9279,7 +9279,7 @@
   },
   {
    "candidate": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: family: 2 of the qwen3.6-35b-a3b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -9294,7 +9294,7 @@
   },
   {
    "candidate": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF,temperature=0",
-   "decided_at": "2026-12-10T15:49:35Z",
+   "decided_at": "2026-12-11T15:32:29Z",
    "detail": "prefilter: family: 2 of the qwen3.6-35b-a3b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -28563,7 +28563,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-10T20:24:42Z",
+ "generated_at": "2026-12-11T15:45:20Z",
  "knobs": [],
  "lane": {
   "cases": 2851,
