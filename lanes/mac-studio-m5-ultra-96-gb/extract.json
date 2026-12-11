@@ -14021,7 +14021,7 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-12-10T17:23:18Z",
+ "generated_at": "2026-12-11T04:08:56Z",
  "knobs": [],
  "lane": {
   "cases": 2800,
@@ -14052,7 +14052,7 @@
   "pass_rate": 0.91,
   "serves": "OBLITERATUS/Qwen3.8-27B-OBLITERATED",
   "serves_model": "OBLITERATUS/Qwen3.8-27B-OBLITERATED; family Qwen/Qwen3.8-27B, 27B params, by OBLITERATUS",
-  "stale": false
+  "stale": true
  },
  "since": 0
 }
