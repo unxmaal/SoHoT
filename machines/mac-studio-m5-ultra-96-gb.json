@@ -82,12 +82,12 @@
   }
  ],
  "export_version": 4,
- "generated_at": "2026-12-11T01:46:36Z",
+ "generated_at": "2026-12-11T02:16:23Z",
  "lanes": [
   {
    "adopted": true,
    "adopted_how": "by-hand",
-   "age_days": 6.8,
+   "age_days": 6.82,
    "comparison": [
     {
      "about": "",
@@ -509,7 +509,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 0.24,
+   "age_days": 0.26,
    "comparison": [
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -3815,15 +3815,15 @@
    "pass_rate": 0.0,
    "passed": 0,
    "real_use": {
-    "completion_tokens": 10101,
-    "error_rate": 0.006904487917146145,
+    "completion_tokens": 10103,
+    "error_rate": 0.006888633754305396,
     "errors": 6,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 141476,
-    "requests": 869,
+    "prompt_tokens": 141493,
+    "requests": 871,
     "tool_calls": 0,
     "ttft_p50": 1.6088,
     "ttft_p95": 7.3817
@@ -3840,7 +3840,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 6.94,
+   "age_days": 6.96,
    "comparison": [
     {
      "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
@@ -4588,7 +4588,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 13.61,
+   "age_days": 13.63,
    "comparison": [
     {
      "about": "30B (3B active) params, 4bit, by mlx-community",
@@ -5385,25 +5385,69 @@
     {
      "about": "",
      "candidate": "h3/minimax-h3",
-     "first_s": 340.203,
-     "median_s": 288.966,
+     "first_s": 294.782,
+     "median_s": 294.782,
      "metrics": {
-      "motion": 0.0316
+      "motion": 0.0119
      },
      "model": "h3/minimax-h3",
      "not_run": "",
      "pass_rate": 1.0,
-     "passed": 3,
-     "peak_gb": 3.67,
+     "passed": 1,
+     "peak_gb": 4.2,
      "reference": false,
      "served_as": "",
      "source": "",
-     "total": 3,
+     "total": 1,
      "ttft_median_s": null,
      "ttft_p95_s": null
     }
    ],
    "exams": [
+    {
+     "cases": 1,
+     "differs": [
+      [
+       "case set",
+       "a1ac1c9f"
+      ],
+      [
+       "case text",
+       "036fba5e"
+      ],
+      [
+       "split",
+       "holdout v1"
+      ]
+     ],
+     "first_run_at": "2026-12-11T01:55:10Z",
+     "repeat": 1,
+     "rows": [
+      {
+       "about": "",
+       "candidate": "h3/minimax-h3",
+       "first_s": 294.782,
+       "median_s": 294.782,
+       "metrics": {
+        "motion": 0.0119
+       },
+       "model": "h3/minimax-h3",
+       "not_run": "",
+       "pass_rate": 1.0,
+       "passed": 1,
+       "peak_gb": 4.2,
+       "reference": false,
+       "run_at": "2026-12-11T01:55:10Z",
+       "served_as": "",
+       "source": "",
+       "total": 1,
+       "ttft_median_s": null,
+       "ttft_p95_s": null
+      }
+     ],
+     "run_at": "2026-12-11T01:55:10Z",
+     "runs": 1
+    },
     {
      "cases": 19,
      "differs": [],
@@ -5837,8 +5881,16 @@
      "cases": 1,
      "differs": [
       [
+       "case set",
+       "1ccbaa8d"
+      ],
+      [
        "case text",
        "e110870e"
+      ],
+      [
+       "split",
+       "all v1"
       ]
      ],
      "first_run_at": "2026-10-30T10:23:12Z",
@@ -5873,8 +5925,16 @@
      "cases": 1,
      "differs": [
       [
+       "case set",
+       "1ccbaa8d"
+      ],
+      [
        "case text",
        "06d7862d"
+      ],
+      [
+       "split",
+       "all v1"
       ]
      ],
      "first_run_at": "2026-10-05T20:57:38Z",
@@ -5947,22 +6007,22 @@
     }
    ],
    "lane": "video",
-   "last_run_at": "2026-12-11T01:30:33Z",
-   "measured_at": "2026-12-11T01:30:33Z",
-   "median_s": 288.966,
+   "last_run_at": "2026-12-11T01:55:10Z",
+   "measured_at": "2026-12-11T01:55:10Z",
+   "median_s": 294.782,
    "metrics": {
-    "motion": 0.0316
+    "motion": 0.0119
    },
    "not_run": "",
    "parked": "",
    "parked_until": "",
    "pass_rate": 1.0,
-   "passed": 3,
+   "passed": 1,
    "real_use": null,
    "serves": "h3",
    "serves_model": "h3",
    "stale": false,
-   "total": 3,
+   "total": 1,
    "ttft_median_s": null,
    "ttft_p95_s": null,
    "unverified": false,
@@ -5971,7 +6031,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 8.95,
+   "age_days": 8.97,
    "comparison": [
     {
      "about": "",
@@ -6114,7 +6174,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 5.88,
+   "age_days": 5.9,
    "comparison": [
     {
      "about": "family Qwen/Qwen3.5-0.8B, 0.8B params, Q4_K_M, by unsloth",
@@ -6977,7 +7037,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 11.24,
+   "age_days": 11.26,
    "comparison": [
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -7523,15 +7583,15 @@
    "pass_rate": 0.669,
    "passed": 785,
    "real_use": {
-    "completion_tokens": 665,
+    "completion_tokens": 675,
     "error_rate": 0.0,
     "errors": 0,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 5578,
-    "requests": 326,
+    "prompt_tokens": 5663,
+    "requests": 331,
     "tool_calls": 0,
     "ttft_p50": 0.2614,
     "ttft_p95": 0.2614
@@ -7548,7 +7608,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 10.94,
+   "age_days": 10.96,
    "comparison": [
     {
      "about": "",
@@ -7867,7 +7927,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 5.87,
+   "age_days": 5.89,
    "comparison": [
     {
      "about": "",
@@ -8053,7 +8113,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 6.93,
+   "age_days": 6.95,
    "comparison": [
     {
      "about": "",
@@ -8509,7 +8569,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 5.88,
+   "age_days": 5.9,
    "comparison": [
     {
      "about": "family Qwen/Qwen3.5-0.8B, 0.8B params, Q4_K_M, by unsloth",
@@ -8901,7 +8961,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 2.05,
+   "age_days": 2.07,
    "comparison": [
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -10589,18 +10649,18 @@
    "pass_rate": 0.143,
    "passed": 2,
    "real_use": {
-    "completion_tokens": 64986,
-    "error_rate": 0.001183431952662722,
+    "completion_tokens": 65294,
+    "error_rate": 0.001177856301531213,
     "errors": 1,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 134196,
-    "requests": 845,
+    "prompt_tokens": 134832,
+    "requests": 849,
     "tool_calls": 0,
     "ttft_p50": 0.3944,
-    "ttft_p95": 0.51
+    "ttft_p95": 0.5148
    },
    "serves": "llamacpp:Ornith-1.5-35B-Q4_K_M",
    "serves_model": "llamacpp:Ornith-1.5-35B-Q4_K_M; 35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -10614,7 +10674,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 6.9,
+   "age_days": 6.92,
    "comparison": [
     {
      "about": "family Qwen/Qwen3.8-27B, 27B params, Q4_K_M, by OBLITERATUS",
@@ -12842,15 +12902,15 @@
    "pass_rate": 0.91,
    "passed": 1366,
    "real_use": {
-    "completion_tokens": 44912,
+    "completion_tokens": 44972,
     "error_rate": 0.0,
     "errors": 0,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 713876,
-    "requests": 3346,
+    "prompt_tokens": 714304,
+    "requests": 3350,
     "tool_calls": 0,
     "ttft_p50": 0.1313779354095459,
     "ttft_p95": 8.86617112159729
@@ -12867,7 +12927,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 12.11,
+   "age_days": 12.13,
    "comparison": [
     {
      "about": "0.6B params",
@@ -13354,7 +13414,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 9.36,
+   "age_days": 9.39,
    "comparison": [
     {
      "about": "82M params, bf16, by Kokoro-82M-bf16",
@@ -13699,7 +13759,7 @@
   "first_seen": "2026-10-05T19:28:52Z",
   "hw_model": "Mac17,15",
   "label": "Mac Studio M5 Ultra 96 GB",
-  "last_seen": "2026-12-11T01:31:52Z",
+  "last_seen": "2026-12-11T02:05:00Z",
   "memory_gb": 96.0,
   "os": "macOS 27.2",
   "runtimes": [
@@ -14579,7 +14639,7 @@
       "2026-12-06": "5 accepted, 2 rejected, 158 unknown, 0 pending",
       "2026-12-07": "0 accepted, 1 rejected, 220 unknown, 0 pending",
       "2026-12-08": "2 accepted, 1 rejected, 223 unknown, 0 pending",
-      "2026-12-09": "4 accepted, 1 rejected, 164 unknown, 34 pending"
+      "2026-12-09": "4 accepted, 1 rejected, 173 unknown, 25 pending"
      }
     },
     "note": "Share of closed outcomes, reported or inferred from the caller's transcript, that were accepted rather than rejected.",
