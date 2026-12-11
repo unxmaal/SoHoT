@@ -82,12 +82,12 @@
   }
  ],
  "export_version": 4,
- "generated_at": "2026-12-11T06:36:07Z",
+ "generated_at": "2026-12-11T07:10:33Z",
  "lanes": [
   {
    "adopted": true,
    "adopted_how": "by-hand",
-   "age_days": 7.0,
+   "age_days": 7.02,
    "comparison": [
     {
      "about": "",
@@ -499,7 +499,7 @@
    "real_use": null,
    "serves": "mflux:dev",
    "serves_model": "mflux:dev",
-   "stale": false,
+   "stale": true,
    "total": 120,
    "ttft_median_s": null,
    "ttft_p95_s": null,
@@ -509,7 +509,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 0.44,
+   "age_days": 0.47,
    "comparison": [
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -3816,14 +3816,14 @@
    "passed": 0,
    "real_use": {
     "completion_tokens": 10109,
-    "error_rate": 0.006749156355455568,
+    "error_rate": 0.006718924972004479,
     "errors": 6,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
     "prompt_tokens": 141544,
-    "requests": 889,
+    "requests": 893,
     "tool_calls": 0,
     "ttft_p50": 1.6088,
     "ttft_p95": 7.3817
@@ -3840,29 +3840,30 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 0.07,
+   "age_days": 0.01,
    "comparison": [
     {
      "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
      "candidate": "best-of-3/q3-4b",
      "first_s": 12.758,
-     "median_s": 4.029,
+     "median_s": 3.406,
      "metrics": {
-      "completion_tokens": 725.3846,
-      "ink": 0.096,
-      "method_calls": 1.8769,
-      "method_chosen": 1.1231,
+      "co_tenancy": 1.0,
+      "completion_tokens": 656.274,
+      "ink": 0.0776,
+      "method_calls": 1.8356,
+      "method_chosen": 1.1027,
       "method_samples": 3.0
      },
      "model": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
      "not_run": "",
-     "pass_rate": 0.646,
-     "passed": 42,
+     "pass_rate": 0.644,
+     "passed": 94,
      "peak_gb": 0.0,
      "reference": false,
      "served_as": "",
      "source": "https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit",
-     "total": 65,
+     "total": 146,
      "ttft_median_s": null,
      "ttft_p95_s": null
     },
@@ -3870,24 +3871,24 @@
      "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
      "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
      "first_s": 8.2,
-     "median_s": 1.832,
+     "median_s": 1.776,
      "metrics": {
       "co_tenancy": 1.0,
-      "completion_tokens": 384.0938,
-      "ink": 0.1029,
-      "tokens_per_s": 160.5469
+      "completion_tokens": 340.0069,
+      "ink": 0.0737,
+      "tokens_per_s": 157.8579
      },
      "model": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
      "not_run": "",
-     "pass_rate": 0.641,
-     "passed": 41,
+     "pass_rate": 0.621,
+     "passed": 90,
      "peak_gb": 0.0,
      "reference": false,
      "served_as": "",
      "source": "https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit",
-     "total": 64,
-     "ttft_median_s": 0.107,
-     "ttft_p95_s": 0.151
+     "total": 145,
+     "ttft_median_s": 0.11,
+     "ttft_p95_s": 0.149
     }
    ],
    "exams": [
@@ -3901,24 +3902,25 @@
        "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
        "candidate": "best-of-3/q3-4b",
        "first_s": 12.758,
-       "median_s": 4.029,
+       "median_s": 3.406,
        "metrics": {
-        "completion_tokens": 725.3846,
-        "ink": 0.096,
-        "method_calls": 1.8769,
-        "method_chosen": 1.1231,
+        "co_tenancy": 1.0,
+        "completion_tokens": 656.274,
+        "ink": 0.0776,
+        "method_calls": 1.8356,
+        "method_chosen": 1.1027,
         "method_samples": 3.0
        },
        "model": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
        "not_run": "",
-       "pass_rate": 0.646,
-       "passed": 42,
+       "pass_rate": 0.644,
+       "passed": 94,
        "peak_gb": 0.0,
        "reference": false,
-       "run_at": "2026-12-11T05:01:12Z",
+       "run_at": "2026-12-11T06:57:12Z",
        "served_as": "",
        "source": "https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit",
-       "total": 65,
+       "total": 146,
        "ttft_median_s": null,
        "ttft_p95_s": null
       },
@@ -3926,25 +3928,25 @@
        "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
        "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
        "first_s": 8.2,
-       "median_s": 1.832,
+       "median_s": 1.776,
        "metrics": {
         "co_tenancy": 1.0,
-        "completion_tokens": 384.0938,
-        "ink": 0.1029,
-        "tokens_per_s": 160.5469
+        "completion_tokens": 340.0069,
+        "ink": 0.0737,
+        "tokens_per_s": 157.8579
        },
        "model": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
        "not_run": "",
-       "pass_rate": 0.641,
-       "passed": 41,
+       "pass_rate": 0.621,
+       "passed": 90,
        "peak_gb": 0.0,
        "reference": false,
-       "run_at": "2026-12-11T05:01:12Z",
+       "run_at": "2026-12-11T06:57:12Z",
        "served_as": "",
        "source": "https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit",
-       "total": 64,
-       "ttft_median_s": 0.107,
-       "ttft_p95_s": 0.151
+       "total": 145,
+       "ttft_median_s": 0.11,
+       "ttft_p95_s": 0.149
       },
       {
        "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
@@ -3970,7 +3972,7 @@
        "ttft_p95_s": null
       }
      ],
-     "run_at": "2026-12-11T05:01:12Z",
+     "run_at": "2026-12-11T06:57:12Z",
      "runs": 13
     },
     {
@@ -4562,26 +4564,27 @@
     }
    ],
    "lane": "web",
-   "last_run_at": "2026-12-11T05:01:12Z",
-   "measured_at": "2026-12-11T05:01:12Z",
-   "median_s": 4.029,
+   "last_run_at": "2026-12-11T06:57:12Z",
+   "measured_at": "2026-12-11T06:57:12Z",
+   "median_s": 3.406,
    "metrics": {
-    "completion_tokens": 725.3846,
-    "ink": 0.096,
-    "method_calls": 1.8769,
-    "method_chosen": 1.1231,
+    "co_tenancy": 1.0,
+    "completion_tokens": 656.274,
+    "ink": 0.0776,
+    "method_calls": 1.8356,
+    "method_chosen": 1.1027,
     "method_samples": 3.0
    },
    "not_run": "",
    "parked": "",
    "parked_until": "",
-   "pass_rate": 0.646,
-   "passed": 42,
+   "pass_rate": 0.644,
+   "passed": 94,
    "real_use": null,
    "serves": "best-of:3:q3-4b",
    "serves_model": "mlx-community/Qwen3-4B-Instruct-2507-4bit (served as q3-4b); family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
    "stale": false,
-   "total": 65,
+   "total": 146,
    "ttft_median_s": null,
    "ttft_p95_s": null,
    "unverified": false,
@@ -4590,7 +4593,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 13.81,
+   "age_days": 13.84,
    "comparison": [
     {
      "about": "30B (3B active) params, 4bit, by mlx-community",
@@ -5382,7 +5385,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 0.01,
+   "age_days": 0.03,
    "comparison": [
     {
      "about": "",
@@ -6160,7 +6163,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 9.15,
+   "age_days": 9.18,
    "comparison": [
     {
      "about": "",
@@ -6303,7 +6306,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 6.08,
+   "age_days": 6.11,
    "comparison": [
     {
      "about": "family Qwen/Qwen3.5-0.8B, 0.8B params, Q4_K_M, by unsloth",
@@ -7166,7 +7169,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 11.44,
+   "age_days": 11.46,
    "comparison": [
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -7712,15 +7715,15 @@
    "pass_rate": 0.669,
    "passed": 785,
    "real_use": {
-    "completion_tokens": 731,
+    "completion_tokens": 737,
     "error_rate": 0.0,
     "errors": 0,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 6139,
-    "requests": 359,
+    "prompt_tokens": 6190,
+    "requests": 362,
     "tool_calls": 0,
     "ttft_p50": 0.2614,
     "ttft_p95": 0.2614
@@ -7737,7 +7740,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 11.14,
+   "age_days": 11.17,
    "comparison": [
     {
      "about": "",
@@ -8056,7 +8059,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 6.07,
+   "age_days": 6.1,
    "comparison": [
     {
      "about": "",
@@ -8242,7 +8245,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 7.13,
+   "age_days": 7.16,
    "comparison": [
     {
      "about": "",
@@ -8698,7 +8701,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 6.08,
+   "age_days": 6.11,
    "comparison": [
     {
      "about": "family Qwen/Qwen3.5-0.8B, 0.8B params, Q4_K_M, by unsloth",
@@ -9090,7 +9093,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 2.25,
+   "age_days": 2.27,
    "comparison": [
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -10778,17 +10781,17 @@
    "pass_rate": 0.143,
    "passed": 2,
    "real_use": {
-    "completion_tokens": 68064,
-    "error_rate": 0.0011299435028248588,
+    "completion_tokens": 68449,
+    "error_rate": 0.0011235955056179776,
     "errors": 1,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 140556,
-    "requests": 885,
+    "prompt_tokens": 141351,
+    "requests": 890,
     "tool_calls": 0,
-    "ttft_p50": 0.3944,
+    "ttft_p50": 0.3943,
     "ttft_p95": 0.5427
    },
    "serves": "llamacpp:Ornith-1.5-35B-Q4_K_M",
@@ -10803,7 +10806,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 7.1,
+   "age_days": 7.13,
    "comparison": [
     {
      "about": "family Qwen/Qwen3.8-27B, 27B params, Q4_K_M, by OBLITERATUS",
@@ -13031,15 +13034,15 @@
    "pass_rate": 0.91,
    "passed": 1366,
    "real_use": {
-    "completion_tokens": 45512,
+    "completion_tokens": 45587,
     "error_rate": 0.0,
     "errors": 0,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 718156,
-    "requests": 3386,
+    "prompt_tokens": 718691,
+    "requests": 3391,
     "tool_calls": 0,
     "ttft_p50": 0.12800383567810059,
     "ttft_p95": 8.83964490890503
@@ -13056,7 +13059,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 12.31,
+   "age_days": 12.33,
    "comparison": [
     {
      "about": "0.6B params",
@@ -13543,7 +13546,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 9.57,
+   "age_days": 9.59,
    "comparison": [
     {
      "about": "82M params, bf16, by Kokoro-82M-bf16",
@@ -13888,7 +13891,7 @@
   "first_seen": "2026-10-05T19:28:52Z",
   "hw_model": "Mac17,15",
   "label": "Mac Studio M5 Ultra 96 GB",
-  "last_seen": "2026-12-11T06:34:39Z",
+  "last_seen": "2026-12-11T07:04:28Z",
   "memory_gb": 96.0,
   "os": "macOS 27.2",
   "runtimes": [
@@ -14236,7 +14239,7 @@
       "2026-12-08": 386198.0,
       "2026-12-09": 218941.0,
       "2026-12-10": 152708.0,
-      "2026-12-11": 855.0
+      "2026-12-11": 1473.0
      },
      "Edit": {
       "2026-09-13": 318.0,
@@ -14643,7 +14646,7 @@
       "2026-12-08": 140086.0,
       "2026-12-09": 61810.0,
       "2026-12-10": 84931.0,
-      "2026-12-11": 967.0
+      "2026-12-11": 1619.0
      },
      "other": {
       "2026-09-13": 2527.0,
