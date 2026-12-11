@@ -351,8 +351,8 @@
   },
   {
    "candidate": "akhilaaa3/Jev-Omni",
-   "decided_at": "2026-12-11T00:45:37Z",
-   "detail": "not screened: needs 23.1 GB but only -8.7 GB is safely available (9.3 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: nothing is pinned here to release",
+   "decided_at": "2026-12-11T05:05:51Z",
+   "detail": "not screened: needs 23.1 GB but only 3.6 GB is safely available (21.6 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: still short with the pinned set released: needs 23.1 GB but only 6.2 GB is safely available with the pinned set released (18.4 GB free, 5.7 GB pinned, 77.8 GB GPU ceiling, 18.0 GB reserved, 3.8 GB Docker VM)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
@@ -366,8 +366,8 @@
   },
   {
    "candidate": "akhilaaa3/Jev-Omni,temperature=0",
-   "decided_at": "2026-12-11T00:45:37Z",
-   "detail": "not screened: needs 23.1 GB but only -8.7 GB is safely available (9.3 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: nothing is pinned here to release",
+   "decided_at": "2026-12-11T05:05:51Z",
+   "detail": "not screened: needs 23.1 GB but only 3.6 GB is safely available (21.6 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: still short with the pinned set released: needs 23.1 GB but only 6.2 GB is safely available with the pinned set released (18.4 GB free, 5.7 GB pinned, 77.8 GB GPU ceiling, 18.0 GB reserved, 3.8 GB Docker VM)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
@@ -848,7 +848,7 @@
    "until": ""
   }
  ],
- "cursor": 1796949937978280,
+ "cursor": 1796965551284750,
  "events": [
   {
    "at": "2026-09-22T13:14:31Z",
@@ -2484,6 +2484,21 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-11T05:05:51Z",
+   "candidate": "akhilaaa3/Jev-Omni",
+   "chosen": null,
+   "detail": "not screened: needs 23.1 GB but only 3.6 GB is safely available (21.6 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: still short with the pinned set released: needs 23.1 GB but only 6.2 GB is safely available with the pinned set released (18.4 GB free, 5.7 GB pinned, 77.8 GB GPU ceiling, 18.0 GB reserved, 3.8 GB Docker VM)",
+   "how": "",
+   "id": 1796965551284750,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -3286,7 +3301,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-12-11T01:08:52Z",
+ "generated_at": "2026-12-11T05:24:27Z",
  "knobs": [],
  "lane": {
   "cases": 721,
