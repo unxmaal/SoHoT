@@ -5494,26 +5494,26 @@
     "about": "family nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16, 74B (9B active) params, by nvidia",
     "candidate": "llamacpp:NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB",
     "cases": 870,
-    "first_s": 80.83,
-    "median_s": 451.458,
+    "first_s": 71.617,
+    "median_s": 49.219,
     "metrics": {
-     "code_pass": 0.9357,
-     "completion_tokens": 7321.9123,
-     "tokens_per_s": 18.8886
+     "code_pass": 0.8606,
+     "completion_tokens": 1092.8182,
+     "tokens_per_s": 18.4727
     },
     "model": "llamacpp:NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB",
     "not_run": "",
-    "pass_rate": 0.662,
-    "passed": 104,
+    "pass_rate": 0.727,
+    "passed": 8,
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-08T07:03:03Z",
+    "run_at": "2026-12-12T02:38:19Z",
     "served_as": "",
     "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF",
-    "total": 157,
-    "ttft_median_s": 279.124,
-    "ttft_p95_s": 1110.311
+    "total": 11,
+    "ttft_median_s": 46.026,
+    "ttft_p95_s": 145.933
    },
    "outcome": "screened",
    "proposal": "nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF",
@@ -25474,6 +25474,29 @@
      "ttft_p95_s": null
     },
     {
+     "about": "family nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16, 74B (9B active) params, by nvidia",
+     "candidate": "llamacpp:NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB",
+     "first_s": 71.617,
+     "median_s": 49.219,
+     "metrics": {
+      "code_pass": 0.8606,
+      "completion_tokens": 1092.8182,
+      "tokens_per_s": 18.4727
+     },
+     "model": "llamacpp:NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB",
+     "not_run": "",
+     "pass_rate": 0.727,
+     "passed": 8,
+     "peak_gb": 0.0,
+     "reference": false,
+     "run_at": "2026-12-12T02:38:19Z",
+     "served_as": "",
+     "source": "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-24GB-GGUF",
+     "total": 11,
+     "ttft_median_s": 46.026,
+     "ttft_p95_s": 145.933
+    },
+    {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
      "candidate": "neutral/llamacpp:Ornith-1.5-35B-Q4_K_M",
      "first_s": 5.667,
@@ -25568,8 +25591,8 @@
      "ttft_p95_s": null
     }
    ],
-   "run_at": "2026-12-10T19:58:36Z",
-   "runs": 9
+   "run_at": "2026-12-12T02:38:19Z",
+   "runs": 10
   },
   {
    "cases": 12,
@@ -28563,7 +28586,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-11T15:45:20Z",
+ "generated_at": "2026-12-12T02:50:33Z",
  "knobs": [],
  "lane": {
   "cases": 2851,
