@@ -25,8 +25,11 @@ def _ci():
     return doc, doc.get("on", doc.get(True))
 
 
-def test_macos_runs_on_every_pull_request():
-    assert "check-macos" in _running("pull_request") and "check-macos" in _running("push")
+def test_hosted_macos_is_a_nightly_drift_check_and_never_runs_on_a_push_or_pull_request():
+    """Merges and deploys wait on the local gate only; hosted check-macos runs nightly and by dispatch (#2442)."""
+    for event in ("push", "pull_request"):
+        assert "check-macos" not in _running(event, labels=[LABEL] if event == "pull_request" else []), event
+    assert "check-macos" in _running("schedule") and "check-macos" in _running("workflow_dispatch", jobs="check-macos", tests="")
 
 
 def test_linux_and_windows_skip_an_unlabelled_pull_request():
@@ -221,34 +224,6 @@ def test_a_push_to_main_runs_on_postgres_only_what_it_reaches_and_the_nightly_ru
     assert "github.event.before" in base and "format('origin/{0}', github.base_ref)" in base
     assert base == plan["steps"][1]["env"]["BASE"], "one base for what reaches the store and what runs"
     assert plan["permissions"]["actions"] == "read", "the coverage map is an artifact"
-
-
-RERUN = CI.parent / "rerun-cancelled.yml"
-
-
-def test_a_cancelled_main_run_reruns_once_from_a_workflow_that_runs_after_it():
-    """A run cannot rerun itself while in progress; workflow_run fires when the check run completes (#1520)."""
-    doc = yaml.safe_load(RERUN.read_text(encoding="utf-8"))
-    on = doc.get("on", doc.get(True))
-    assert on["workflow_run"]["workflows"] == [yaml.safe_load(CI.read_text(encoding="utf-8"))["name"]]
-    assert on["workflow_run"]["types"] == ["completed"]
-    (job,) = doc["jobs"].values()
-    cond = " ".join(job["if"].split())
-    for part in ("github.event.workflow_run.event == 'push'", "github.event.workflow_run.head_branch == 'main'",
-                 "github.event.workflow_run.conclusion == 'cancelled'", "github.event.workflow_run.run_attempt <= 1"):
-        assert part in cond, part
-    pr = cond[cond.index("'pull_request'"):]
-    assert "'cancelled'" not in pr, "a cancelled pull request run was superseded by a newer push; nothing to rerun"
-    assert job["permissions"] == {"contents": "read", "actions": "write", "pull-requests": "read"}
-    run = "\n".join(s.get("run", "") for s in job["steps"])
-    assert "harness/ci_rerun.py" in run and "github.event.workflow_run.id" in run
-
-
-def test_the_rerun_bound_in_the_workflow_is_the_registered_one():
-    from harness import ci_rerun
-    doc = yaml.safe_load(RERUN.read_text(encoding="utf-8"))
-    (job,) = doc["jobs"].values()
-    assert f"run_attempt <= {ci_rerun.RERUNS}" in " ".join(job["if"].split())
 
 
 def test_a_cancelled_runs_report_is_given_the_moment_it_ended():
@@ -475,10 +450,9 @@ def test_a_plain_dispatch_and_the_nightly_run_every_job_they_ran_before_inputs()
     every = set(SELECTABLE) | {"store-touched", VERDICT}
     assert _running("schedule") == every - {"check-windows"}
     assert _running("workflow_dispatch", **defaults) == every | {"dispatch-inputs"}
-    assert _running("push") == {"check-macos", "store-touched", VERDICT}
-    assert _running("pull_request") == {"check-macos", "store-touched", "mutation-plan", VERDICT}
-    assert _running("pull_request", labels=[LABEL]) == {"check-macos", "store-touched", "mutation-plan", VERDICT,
-                                                        *DEFERRED}
+    assert _running("push") == {"store-touched", VERDICT}
+    assert _running("pull_request") == {"store-touched", "mutation-plan", VERDICT}
+    assert _running("pull_request", labels=[LABEL]) == {"store-touched", "mutation-plan", VERDICT, *DEFERRED}
 
 
 def test_a_dispatch_runs_only_the_jobs_it_names():

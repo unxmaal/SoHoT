@@ -101,7 +101,7 @@ def world(tmp_path, monkeypatch):
 
 
 def _green(sha):
-    return True, f"check-macos passed for {sha[:12]}"
+    return True, f"local-gate passed for {sha[:12]}"
 
 
 def _inline(path, release):
@@ -176,8 +176,8 @@ def test_a_newer_green_sha_supersedes_the_pending_deploy_job(world):
 def test_a_red_or_unfinished_sha_and_the_deployed_head_queue_nothing(world):
     assert deploy.poll(src=world["link"], green=_green, environ={})["why"].endswith("already deployed")
     _commit(world["work"], {"f": "two\n"}, "two")
-    got = deploy.poll(src=world["link"], green=lambda sha: (False, "check-macos did not pass"), environ={})
-    assert got["queued"] is None and got["why"] == "check-macos did not pass"
+    got = deploy.poll(src=world["link"], green=lambda sha: (False, "local-gate did not pass"), environ={})
+    assert got["queued"] is None and got["why"] == "local-gate did not pass"
     assert not [j for j in wq.jobs() if j["kind"] == deploy.KIND]
 
 

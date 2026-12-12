@@ -51,7 +51,6 @@ a-decision-read-back-out-of-a-sentence-the-code-wrote evals/workload_baseline.py
 a-decision-read-back-out-of-a-sentence-the-code-wrote harness/adopt.py:record:evidence
 a-decision-read-back-out-of-a-sentence-the-code-wrote harness/clips.py:heard:detail
 a-decision-read-back-out-of-a-sentence-the-code-wrote harness/context_class.py:_look_ahead:said
-a-decision-read-back-out-of-a-sentence-the-code-wrote harness/deploy_guard.py:twin:subject
 a-decision-read-back-out-of-a-sentence-the-code-wrote harness/github.py:_gh:detail
 a-decision-read-back-out-of-a-sentence-the-code-wrote harness/inventory_weight.py:origin:subject
 a-decision-read-back-out-of-a-sentence-the-code-wrote harness/kb_filter.py:named:said
@@ -462,7 +461,6 @@ nothing-and-failed-return-the-same-value harness/cuts.py:_own_store:chooser
 nothing-and-failed-return-the-same-value harness/cuts.py:_spooled:except
 nothing-and-failed-return-the-same-value harness/deploy.py:_read:except
 nothing-and-failed-return-the-same-value harness/deploy.py:backup:chooser
-nothing-and-failed-return-the-same-value harness/deploy.py:confirm:except
 nothing-and-failed-return-the-same-value harness/deploy_switch.py:_size:except
 nothing-and-failed-return-the-same-value harness/deploy_switch.py:read_install_env:except
 nothing-and-failed-return-the-same-value harness/deploy_switch.py:restore:chooser

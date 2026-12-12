@@ -235,12 +235,9 @@ def stub_main(tmp_path):
     bin_ = tmp_path / "bin"
     bin_.mkdir()
     (bin_ / "launchctl").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
-    (bin_ / "gh").write_text('#!/bin/sh\nif [ "$1 $2" = "run list" ]; then\n'
-                             '  while [ $# -gt 0 ]; do [ "$1" = --commit ] && sha="$2"; shift; done\n'
-                             '  printf \'[{"databaseId":7,"status":"completed","conclusion":"success",'
-                             '"headSha":"%s","url":"u"}]\' "$sha"\nelse\n'
-                             '  printf \'{"jobs":[{"name":"check-macos","status":"completed",'
-                             '"conclusion":"success"}]}\'\nfi\n', encoding="utf-8")
+    (bin_ / "gh").write_text('#!/bin/sh\nsha="${2#*/commits/}"; sha="${sha%%/*}"\n'
+                             'printf \'[{"context":"local-gate","state":"success","description":"tree %s"}]\' '
+                             '"$(git rev-parse "$sha^{tree}")"\n', encoding="utf-8")
     for f in bin_.iterdir():
         f.chmod(0o755)
     return work, bin_

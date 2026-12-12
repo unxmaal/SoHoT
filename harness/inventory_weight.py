@@ -39,7 +39,7 @@ FUSES = {
     ("units", "watchdog"): "the only thing that stops a wedged or daytime GPU job; idle is its normal state (#814)",
     ("units", "audit"): "checks the store's invariants nightly; a silent break shows nowhere else (#492)",
     ("units", "sweep-check"): "says when tonight's sweep did not start or stalled, which no other unit notices (#1062)",
-    ("checks", "deploy_guard"): "refuses a deploy of a main commit whose own CI run did not pass (#870)",
+    ("checks", "deploy_guard"): "refuses a deploy of a main commit whose tree the local gate has not passed (#870, #2442)",
     ("checks", "sweep_guard"): "refuses a deploy while a sweep or eval runs on the code it imported (#1000)",
 }
 

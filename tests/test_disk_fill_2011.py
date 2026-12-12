@@ -161,7 +161,6 @@ def _environ(tmp_path, min_gb):
 @pytest.mark.gauntlet("a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates", site="harness/deploy.py:refused")
 def test_a_deploy_poll_refused_by_env_problem_alerts_once_while_nothing_changes(tmp_path, monkeypatch):
     monkeypatch.setattr(deploy, "_queue", lambda *a, **k: pytest.fail("a refused poll queued a deploy"))
-    monkeypatch.setattr(deploy, "confirm", lambda *a, **k: "")
     alerts, said = [], []
     low = _environ(tmp_path, 10 ** 9)
     for _ in range(3):

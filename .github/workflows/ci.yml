@@ -55,7 +55,8 @@ jobs:
           echo "jobs: $JOBS; tests: ${TESTS:-the whole suite}" | tee -a "$GITHUB_STEP_SUMMARY"
 
   check-macos:
-    if: github.event_name != 'workflow_dispatch' || (inputs.jobs == 'all' || contains(inputs.jobs, 'check-macos'))
+    # Nightly drift check against hosted runners; it gates no merge and no deploy (#2442).
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && (inputs.jobs == 'all' || contains(inputs.jobs, 'check-macos')))
     # Apple Silicon, and standard runners are free for public repos. Larger
     # runners are NOT free, so this label must stay standard.
     runs-on: macos-latest
@@ -164,7 +165,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          prev=$(gh run list --workflow ci.yml --branch main --event push --status success -L 1 --json databaseId -q '.[0].databaseId' || true)
+          prev=$(gh run list --workflow ci.yml --branch main --event schedule --status success -L 1 --json databaseId -q '.[0].databaseId' || true)
           [ -z "$prev" ] || gh run download "$prev" -n junit-macos -D /tmp/prev || true
           {
             echo "### Test time (fast path: $SOHOT_FAST_PATH)"
@@ -270,7 +271,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          prev=$(gh run list --workflow ci.yml --branch main --event push --status success -L 1 --json databaseId -q '.[0].databaseId' || true)
+          prev=$(gh run list --workflow ci.yml --branch main --event schedule --status success -L 1 --json databaseId -q '.[0].databaseId' || true)
           [ -z "$prev" ] || gh run download "$prev" -n junit-macos -D "$RUNNER_TEMP/prev" || true
 
       - id: plan

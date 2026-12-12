@@ -8,7 +8,7 @@ import pytest
 
 from gauntlet import scanners as gscanners
 
-from harness import ci_history, ci_rerun, claude_news, deploy_guard, inspect, monitor, morning, publish, sweep_guard
+from harness import ci_history, claude_news, deploy_guard, inspect, monitor, morning, publish, sweep_guard
 from tests.gauntlet import scanners
 from tests.test_gauntlet_scanners import REPO, _fail_with
 
@@ -30,13 +30,16 @@ def _deploy_checkout(tmp_path):
     return tmp_path
 
 
+def _fake_git(argv, repo=None):
+    return subprocess.CompletedProcess(argv, 0, "x\n", "")
+
+
 SITES = {
-    "deploy_guard.check gh": (deploy_guard, "_gh", lambda tmp: deploy_guard.check("a" * 40, environ={}, err=io.StringIO())),
-    "deploy_guard.twin git": (deploy_guard, "_git", lambda tmp: deploy_guard.twin("a" * 40, gh=lambda *a, **k: "[]")),
+    "deploy_guard.check gh": (deploy_guard, "_gh", lambda tmp: deploy_guard.check("a" * 40, environ={}, err=io.StringIO(), git=_fake_git)),
+    "deploy_guard.gated git": (deploy_guard, "_git", lambda tmp: deploy_guard.gated("a" * 40, gh=lambda *a, **k: "[]")),
     "morning.ci gh": (morning, "_gh", lambda tmp: morning.ci(0.0)),
     "morning.deploy git": (morning, "_git", lambda tmp: morning.deploy(_deploy_checkout(tmp))),
     "ci_history.collect gh": (ci_history, "_gh", lambda tmp: ci_history.collect(1, tmp / "cache")),
-    "ci_rerun.main gh": (ci_rerun, "_gh", lambda tmp: ci_rerun.main(["1"], environ={})),
     "inspect.clone run": (inspect, "_run", lambda tmp: inspect.clone("o/r", tmp / "src")),
     "publish.publish_here gh": (publish, "_gh", lambda tmp: publish.publish_here(repo="o/r")),
     "claude_news.fetch urlopen": (urllib.request, "urlopen", lambda tmp: claude_news.fetch(DEAD)),
