@@ -18,6 +18,8 @@ from harness import watchdog as wd, watchdog_hands
 from harness.commands import morning as morning_cmd
 from tests import shells
 
+WHOLE_REPO = True
+
 REPO = Path(__file__).resolve().parents[1]
 FIX = REPO / "tests" / "fixtures" / "launchctl"
 START = datetime(2026, 10, 19, 21, 0).timestamp()

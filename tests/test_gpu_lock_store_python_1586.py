@@ -11,6 +11,8 @@ import pytest
 
 from harness import exclusive, store
 
+WHOLE_REPO = True
+
 REPO = Path(__file__).resolve().parents[1]
 HELPER = REPO / "scripts" / "with-gpu-lock"
 POSIX = pytest.mark.skipif(sys.platform == "win32", reason="fake interpreters are sh scripts")

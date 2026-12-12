@@ -11,6 +11,8 @@ from gauntlet import scanners as gscanners
 
 from harness import sweep_guard, watchdog_observe
 
+WHOLE_REPO = True
+
 REPO = Path(__file__).resolve().parents[1]
 SOURCES = ("harness", "evals", "scripts", "gateway", "tools", "voice", "deploy")
 PY_PS = re.compile(r"\[\s*[\"']ps[\"']\s*,[^\]]*\]")

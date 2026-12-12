@@ -31,6 +31,7 @@ ALWAYS = (
     "tests/test_privacy_names_1308.py", "tests/test_prose_references.py", "tests/test_script_modes.py",
     "tests/test_specs_1363.py", "tests/test_timeouts_classed.py", "tests/test_verdict_reasons.py",
 )
+MARKER = "WHOLE_REPO"
 # Data trees, not code: never parsed, but a change there is traced by who names it.
 DATA = ("evals/cases/", "tests/fixtures/", "tests/golden/")
 # Imports every command only to register it: a test reaches one through its verb, not through the hub.
@@ -105,6 +106,22 @@ def walking(texts):
                                                       if _names(d) & top}))
             for fn in ast.walk(tree) if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef))]
         if any(isinstance(c, ast.Call) and _walks(c, roots) for node, roots in scopes for c in ast.walk(node)):
+            out.add(rel)
+    return out
+
+
+def marked(texts):
+    """Test files that say WHOLE_REPO = True at module level: they read every file, so any change can break them. #2445."""
+    out = set()
+    for rel, text in texts.items():
+        if not is_test(rel) or MARKER not in text:
+            continue
+        try:
+            body = ast.parse(text).body
+        except SyntaxError:
+            continue
+        if any(isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant) and n.value.value is True
+               and any(isinstance(t, ast.Name) and t.id == MARKER for t in n.targets) for n in body):
             out.add(rel)
     return out
 
@@ -310,7 +327,7 @@ def select(changed, texts, tests, files=(), edges=None, cmap=None, diff=None, st
     if cmap is not None:
         unseen = (tests - set(cmap["tests"])) | (tests & stale)
         seen |= traced & unseen
-    always = (set(ALWAYS) | set(tree_cache.scanning(texts)) | walking(texts)) & set(tests)
+    always = (set(ALWAYS) | set(tree_cache.scanning(texts)) | walking(texts) | marked(texts)) & set(tests)
     chosen = sorted(seen | always)
     return chosen, why + [f"  always: {len(always)} repo-wide ratchets"]
 

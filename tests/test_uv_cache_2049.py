@@ -15,6 +15,8 @@ from packaging.utils import canonicalize_name
 
 from harness import disk, uv_cache
 
+WHOLE_REPO = True
+
 REPO = Path(__file__).resolve().parents[1]
 UV = shutil.which("uv")
 needs_uv = pytest.mark.skipif(not UV, reason="no uv on PATH")

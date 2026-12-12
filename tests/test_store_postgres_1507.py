@@ -8,6 +8,8 @@ import pytest
 
 from harness import memory_store as ms, store, store_copy, store_service as svc
 
+WHOLE_REPO = True
+
 
 def _pg_ready():
     if store.backend() != store.POSTGRES:

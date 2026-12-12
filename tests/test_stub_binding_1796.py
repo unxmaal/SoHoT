@@ -12,6 +12,8 @@ from harness import ci_history, claude_news, deploy_guard, inspect, monitor, mor
 from tests.gauntlet import scanners
 from tests.test_gauntlet_scanners import REPO, _fail_with
 
+WHOLE_REPO = True
+
 DEAD = "http://127.0.0.1:9/"
 
 
