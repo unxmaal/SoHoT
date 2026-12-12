@@ -622,7 +622,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-12-05T04:46:20Z",
+ "generated_at": "2026-12-12T05:29:00Z",
  "knobs": [],
  "lane": {
   "cases": 1739,
@@ -661,7 +661,7 @@
   "pass_rate": 0.003,
   "serves": "Qwen2.5-7B-Instruct-Q4_K_M",
   "serves_model": "Qwen2.5-7B-Instruct-Q4_K_M; 7B params, Q4_K_M, by bartowski",
-  "stale": false
+  "stale": true
  },
  "since": 0
 }
