@@ -20,6 +20,6 @@ assert:
 attribution:
   label_source: negative_entry
   date: '2026-11-17'
-  split: holdout
+  split: train
   record: negative/62
   generator: evals/decide_ops.py

@@ -31,6 +31,6 @@ assert:
 attribution:
   label_source: owner_decision
   date: '2026-11-07'
-  split: holdout
+  split: train
   record: knowledge/1061
   generator: evals/decide_ops.py

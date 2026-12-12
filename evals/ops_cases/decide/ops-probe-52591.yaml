@@ -1,0 +1,29 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-probe-52591
+modality: decide
+prompt: Decide whether this log line needs action.
+context: 'probe of the claims lane
+
+  model: sohot-claims
+
+  http_status: None
+
+  seconds: 0.0
+
+  reason: none
+
+  error: URLError: [Errno 61] Connection refused'
+params:
+  schema:
+    needs_action:
+      type: boolean
+      description: Does this result need the owner or an agent to act, as opposed to routine?
+assert:
+  answers:
+    needs_action: true
+attribution:
+  label_source: routine_flag
+  date: '2026-11-14'
+  split: train
+  record: probe/52591
+  generator: evals/decide_ops.py
