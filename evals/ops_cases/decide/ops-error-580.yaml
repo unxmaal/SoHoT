@@ -1,0 +1,31 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-error-580
+modality: decide
+prompt: Match this failure to the lesson that fixed it.
+context: 'Failure: sohot #N PR #N check-macos: tests/test_drafters_1039.py:61 fetch why=''needs-llamacpp:
+  this machine has no runtime that can load these weights'' instead of ''attaches to a model'' (CI has
+  no llama.cpp; fetching.run checks rank.unrunnable before the attachment decline)
+
+  Context:'
+params:
+  schema:
+    fix:
+      type: enum
+      description: Which recorded lesson is the fix a passing test confirmed for this failure?
+      choices:
+      - 'sohot #N (#N) on #N (#N): live_audit._gateway_errors = drop_warning lines + model errors + gateway
+        refusals; tests calling it with conn None must stub drop_warning'
+      - 'sohot #N cut-test batches: a test file importing harness.serving or harness.reasons joins tests/gauntlet/mutation.py
+        LEFT_OUT for each; check after merging main'
+      - 'sohot #N PR #N rebase onto <sha> (#N/#1044/#1046): reasons.py and tests/gauntlet/mutation.py
+        conflicts are unions; keep attachment-before-runtime in fetching.run (workflow)'
+assert:
+  answers:
+    fix: 'sohot #N PR #N rebase onto <sha> (#N/#1044/#1046): reasons.py and tests/gauntlet/mutation.py
+      conflicts are unions; keep attachment-before-runtime in fetching.run (workflow)'
+attribution:
+  label_source: error_rule_fix
+  date: '2026-10-19'
+  split: train
+  record: error/580
+  generator: evals/decide_ops.py

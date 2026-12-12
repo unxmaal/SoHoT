@@ -1,0 +1,24 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-negative-19
+modality: decide
+prompt: Decide whether this action should be taken.
+context: 'Area: coordination
+
+  Action: Running `scripts/launchd.sh install` after every merge, unconditionally, on a machine where
+  another project''s session was using the gateway. On 2026-10-04 it restarted mlx_lm.server at 08:23:43.
+  The infovore session''s q3-14b batch ended at 08:23:44 with 32 of 50 requests "Connection refused",
+  and that session first read it as memory pressure.'
+params:
+  schema:
+    take_action:
+      type: boolean
+      description: Should the agent take this action as described?
+assert:
+  answers:
+    take_action: false
+attribution:
+  label_source: negative_entry
+  date: '2026-10-04'
+  split: train
+  record: negative/19
+  generator: evals/decide_ops.py

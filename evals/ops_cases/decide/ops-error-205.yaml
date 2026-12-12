@@ -1,0 +1,35 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-error-205
+modality: decide
+prompt: Match this failure to the lesson that fixed it.
+context: 'Failure: sohot #N reproduced: stock mlx_lm.server 0.32.0 (Qwen3-4B 4-bit, Studio, quiet machine)
+  at 16 in flight 1 of 32 and at 32 in flight 6 of 32 requests fail with ConnectError [Errno 54] Connection
+  reset by peer
+
+  Context: mlx_lm/server.py _run_http_server(server_class=ThreadingHTTPServer) default bound to http.server.ThreadingHTTPServer;
+  run() never passes its own server_class through. socketserver request_queue_size=5. Plain-socket repro:
+  listen(5), no accept, 32 connects -> 22 ECONNRESET, 5 EPIPE, 5 ok; listen(64) -> 32 ok.'
+params:
+  schema:
+    fix:
+      type: enum
+      description: Which recorded lesson is the fix a passing test confirmed for this failure?
+      choices:
+      - 'sohot #N round 2: the gateway names its host on every reply with ctx/slots; replies are keyed
+        by the model sent; only this store''s host claims a pre-host row; durations exclude unstamped
+        jobs'
+      - 'sohot #N make check: a queue-time repo screen guard must spare the lane''s served model (reverify),
+        hosted candidates (claude-code, no GPU) and planner reruns (requested_by sweep/reverify); a look
+        interval is NEVER_CUTS; a new test...'
+      - 'mlx_lm.server backlog fix: run it through harness.mlx_server (request_queue_size 256) and cap
+        MLX deployments at the gateway (sohot #N)'
+assert:
+  answers:
+    fix: 'mlx_lm.server backlog fix: run it through harness.mlx_server (request_queue_size 256) and cap
+      MLX deployments at the gateway (sohot #N)'
+attribution:
+  label_source: error_rule_fix
+  date: '2026-10-07'
+  split: train
+  record: error/205
+  generator: evals/decide_ops.py

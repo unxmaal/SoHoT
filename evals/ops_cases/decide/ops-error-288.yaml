@@ -1,0 +1,32 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-error-288
+modality: decide
+prompt: Match this failure to the lesson that fixed it.
+context: 'Failure: sohot #N workflow .claude/workflows/local-label-claude-check.js: label-select selected
+  119 items / 308 fields but the workflow read nTodo=0 and checked nothing. The haiku runner agent returned
+  the whole CLI envelope {ok, verb, body:{items,fields}} as body for label-select, but only the inner
+  body for decide --batch, so sel.body.items was undefined.
+
+  Context:'
+params:
+  schema:
+    fix:
+      type: enum
+      description: Which recorded lesson is the fix a passing test confirmed for this failure?
+      choices:
+      - 'sohot #N: queued rows no lane names get a lane or lane_source none:<reason> (harness/unlaned.py)'
+      - 'sohot #N round 2: ds4 prompt room is read from the shipped cases'' pad_tokens, budget-exhausted
+        errors carry usage so a context stop is named, served_ctx knob is in tokens, knob inventory sees
+        hyphenated table keys'
+      - 'Workflow scripts: unwrap a relayed CLI envelope; a relaying agent returns the outer or inner
+        body unpredictably (sohot #N)'
+assert:
+  answers:
+    fix: 'Workflow scripts: unwrap a relayed CLI envelope; a relaying agent returns the outer or inner
+      body unpredictably (sohot #N)'
+attribution:
+  label_source: error_rule_fix
+  date: '2026-10-11'
+  split: train
+  record: error/288
+  generator: evals/decide_ops.py

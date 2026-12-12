@@ -1,0 +1,37 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-1497
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: sohot status page is control surface 2026 11 26
+
+  The owner never uses soh CLI verbs and does not remember them. Two stalls went unnoticed on 2026-11-25/26
+  until the owner happened to ask: the gateway on its base config for ~26 h (#N), and the discovery loop
+  stalled for 21 h+ under a benchmarks hold. Order of work: #N (Needs-you band and alerts), then #N (per-job,
+  per-unit, per-node and per-lane buttons), then #N (verb registry scanner). Agents should not tell the
+  owner to run a soh command when a page button exists. A missing button is a #N gap.'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - 'A store_ahead deploy runs its restore plan automatically, one bounded attempt per record, when
+        the pre-migrate copy verifies. Forward and owner plans stay manual and are announced by alert
+        and soh morning. Tracked in sohot #N.'
+      - 'the owner 2026-10-06: services run inside his house; "we are not guarding against invisible ninjas".
+        No LAN auth work; #N closed not planned; the already-shipped gateway key (#N/#502) stays unless
+        he asks.'
+      - 'Owner decision 2026-11-26: the SoHoT status page is the command-and-control surface and the CLI
+        is an escape hatch. Every stopped thing goes at the top with its fix button and alerts when it
+        starts. Per-item start/stop/retry/restart...'
+assert:
+  answers:
+    decision: 'Owner decision 2026-11-26: the SoHoT status page is the command-and-control surface and
+      the CLI is an escape hatch. Every stopped thing goes at the top with its fix button and alerts when
+      it starts. Per-item start/stop/retry/restart...'
+attribution:
+  label_source: owner_decision
+  date: '2026-11-26'
+  split: holdout
+  record: knowledge/1497
+  generator: evals/decide_ops.py

@@ -1,0 +1,29 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-negative-9
+modality: decide
+prompt: Decide whether this action should be taken.
+context: 'Area: measurement
+
+  Action: Run the negative control BEFORE quoting any similarity figure: score two known-DIFFERENT sources
+  against each other and two known-SAME sources against each other, and confirm the gap is large relative
+  to the within-class spread. If it is not, the metric does not discriminate on that data and no ranking
+  may be drawn from it. Cheap to run and it invalidates the whole result when it fails. For voice identity
+  specifically, resemblyzer is too weak here; a WavLM x-vector or ECAPA-TDNN is the next thing to try,
+  and it gets the same control before anyone quotes it. Pin the control''s outcome in a test so it cannot
+  silently stop being true. And for a perceptual question, remember what the metric is a proxy FOR: only
+  a human ear settles whether a clone sounds like its reference, and for a French-ACCENTED-ENGLISH use
+  case, auditioning French clips tests the wrong thing entirely.'
+params:
+  schema:
+    take_action:
+      type: boolean
+      description: Should the agent take this action as described?
+assert:
+  answers:
+    take_action: true
+attribution:
+  label_source: negative_entry
+  date: '2026-09-07'
+  split: train
+  record: negative/9
+  generator: evals/decide_ops.py

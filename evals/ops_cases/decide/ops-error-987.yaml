@@ -1,0 +1,30 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-error-987
+modality: decide
+prompt: Match this failure to the lesson that fixed it.
+context: 'Failure: sohot #N checks batch make check: tests/test_lent_store_1426.py::test_a_read_only_mode_with_no_store_flag_writes_nothing_and_reopens_nothing[adopt
+  --power]: AssertionError wrote this home''s store, {''limit_cuts'': 3} != {''limit_cuts'': 0}
+
+  Context: after merging origin/main <sha> (a-c, d-i, importers, t-z batches) into limit-cuts-1087-checks'
+params:
+  schema:
+    fix:
+      type: enum
+      description: Which recorded lesson is the fix a passing test confirmed for this failure?
+      choices:
+      - 'sohot #N: holdout.splits() records MIN_HOLDOUT/MIN_DEV cuts, so a read-only command must call
+        it inside lent_store(); adopt --power called it before the lend and wrote this home''s store'
+      - 'sohot #N: adopt decide_by_hand/record conn mutants survive when tests pass conn=ms.connect();
+        hand a second store. Lease test waits on announce, then let_go_all'
+      - 'sohot #N (#N) on #N (#N): live_audit._gateway_errors = drop_warning lines + model errors + gateway
+        refusals; tests calling it with conn None must stub drop_warning'
+assert:
+  answers:
+    fix: 'sohot #N: holdout.splits() records MIN_HOLDOUT/MIN_DEV cuts, so a read-only command must call
+      it inside lent_store(); adopt --power called it before the lend and wrote this home''s store'
+attribution:
+  label_source: error_rule_fix
+  date: '2026-10-31'
+  split: train
+  record: error/987
+  generator: evals/decide_ops.py

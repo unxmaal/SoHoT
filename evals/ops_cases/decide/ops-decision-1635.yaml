@@ -1,0 +1,32 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-1635
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: sohot owner hold does not cover merge gate
+
+  **Scenario:** 2026-12-09: during an owner pause (soh hold benchmarks + gpu until 16:30 for Teams calls),
+  the merge gate''s poll ran a 6-worker make test-changed for PR #N (about 4 min). Offered to file an
+  issue making holds pause merge-gate test runs. **Reasoning:** Owner said "nah it''s fine". For a full
+  pause he asks for a stop and the coordinator boots out the launchd units. Confidence: 0.00'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - 'Keep both as built. Interactive traffic keeps pausing batch GPU work. The two holds are folded
+        into one hold with scopes when #N/#1558 step 2 reworks the queue.'
+      - 'the owner 2026-10-06: services run inside his house; "we are not guarding against invisible ninjas".
+        No LAN auth work; #N closed not planned; the already-shipped gateway key (#N/#502) stays unless
+        he asks.'
+      - No issue. Owner holds stay scoped to benchmarks and GPU jobs; merge gates still run under a hold.
+assert:
+  answers:
+    decision: No issue. Owner holds stay scoped to benchmarks and GPU jobs; merge gates still run under
+      a hold.
+attribution:
+  label_source: owner_decision
+  date: '2026-12-09'
+  split: holdout
+  record: knowledge/1635
+  generator: evals/decide_ops.py

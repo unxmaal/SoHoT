@@ -1,0 +1,24 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-negative-3
+modality: decide
+prompt: Decide whether this action should be taken.
+context: 'Area: mcm-engine
+
+  Action: Ran sync_rules from local context against the mcm-engine MCP server, which runs in docker compose
+  on a remote host. sync_rules scanned the container''s rules_path (which does not mount the local ~/projects/rules/
+  tree), saw zero .md files, and soft-deleted all 80 rules as orphans. Also add_rule with a local file_path
+  warned ''file does not exist'' because the container cannot see local files.'
+params:
+  schema:
+    take_action:
+      type: boolean
+      description: Should the agent take this action as described?
+assert:
+  answers:
+    take_action: false
+attribution:
+  label_source: negative_entry
+  date: '2026-07-04'
+  split: train
+  record: negative/3
+  generator: evals/decide_ops.py

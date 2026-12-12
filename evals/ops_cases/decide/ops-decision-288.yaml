@@ -1,0 +1,38 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-288
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: SoHoT threat model: trusted home LAN; do not build LAN side authentication
+
+  SoHoT''s services (gateway :4000, MCP :8899, TTS :8890) run on a trusted home LAN. Do not file or build
+  LAN authentication, binding hardening, or key requirements for them. #N (MCP/TTS auth) closed not planned.
+  #N/#499 (gateway master key) and #N/#502 (clear 401s) were merged and deployed before this was said;
+  they stay unless the owner asks to remove them (removing would also free infovore from #N). Security
+  work that still matters: anything published to the public repo or internet (privacy scanner, no home
+  paths/hostnames), and the agent-lane sandbox, which guards against model-written code, not people.'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - 'A store_ahead deploy runs its restore plan automatically, one bounded attempt per record, when
+        the pre-migrate copy verifies. Forward and owner plans stay manual and are announced by alert
+        and soh morning. Tracked in sohot #N.'
+      - 'the owner 2026-10-06: periodically retest failed discovery candidates, up to 3 times over 3 weeks,
+        to mitigate false negatives. Issue #N: eligible = terminal broken/declined at screen or measure
+        (not fact-based inspect/fetch declines,...'
+      - 'the owner 2026-10-06: services run inside his house; "we are not guarding against invisible ninjas".
+        No LAN auth work; #N closed not planned; the already-shipped gateway key (#N/#502) stays unless
+        he asks.'
+assert:
+  answers:
+    decision: 'the owner 2026-10-06: services run inside his house; "we are not guarding against invisible
+      ninjas". No LAN auth work; #N closed not planned; the already-shipped gateway key (#N/#502) stays
+      unless he asks.'
+attribution:
+  label_source: owner_decision
+  date: '2026-10-07'
+  split: train
+  record: knowledge/288
+  generator: evals/decide_ops.py

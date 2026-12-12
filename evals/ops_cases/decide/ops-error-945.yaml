@@ -1,0 +1,30 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-error-945
+modality: decide
+prompt: Match this failure to the lesson that fixed it.
+context: 'Failure: sohot #N make check: patch-reach guard: test_publish.py:352 patches harness.memory_store.machine_row
+  but harness.memory_store.revisit read it as harness.memory_store.revisit.machine_row (from-import added
+  in revisit.py)
+
+  Context:'
+params:
+  schema:
+    fix:
+      type: enum
+      description: Which recorded lesson is the fix a passing test confirmed for this failure?
+      choices:
+      - 'Workflow scripts: unwrap a relayed CLI envelope; a relaying agent returns the outer or inner
+        body unpredictably (sohot #N)'
+      - 'sohot #N: queued rows no lane names get a lane or lane_source none:<reason> (harness/unlaned.py)'
+      - 'sohot #N round 2: a seeded test store misses paths only live data reaches; run every READ_ONLY
+        mode on a .backup copy as the home and hold own counts at 0 (testing)'
+assert:
+  answers:
+    fix: 'sohot #N round 2: a seeded test store misses paths only live data reaches; run every READ_ONLY
+      mode on a .backup copy as the home and hold own counts at 0 (testing)'
+attribution:
+  label_source: error_rule_fix
+  date: '2026-10-31'
+  split: train
+  record: error/945
+  generator: evals/decide_ops.py

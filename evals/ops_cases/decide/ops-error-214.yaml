@@ -1,0 +1,31 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-error-214
+modality: decide
+prompt: Match this failure to the lesson that fixed it.
+context: 'Failure: sohot #N: tests/test_eval_service.py::test_no_other_alias_reaches_the_eval_server fails:
+  AssertionError imajev-4b, '':8082/'' in api_base. A gateway alias on llama-server :8082 must be named
+  eval-*.
+
+  Context:'
+params:
+  schema:
+    fix:
+      type: enum
+      description: Which recorded lesson is the fix a passing test confirmed for this failure?
+      choices:
+      - 'sohot #N cut batches: a cut-recording helper takes its limit value from the caller with no constant
+        default (one-default gauntlet), and tests read files with encoding="utf-8"'
+      - 'sohot #N batch merges: a clean git merge can leave two NEVER_CUTS dicts in one knobs file (the
+        second silently wins); mcp_server tests use mcp_server = pytest.importorskip("harness.mcp_server")'
+      - 'A lane whose requests carry response_format must default to a llama-server alias (eval-*), and
+        smoke must send the schema (sohot #N)'
+assert:
+  answers:
+    fix: 'A lane whose requests carry response_format must default to a llama-server alias (eval-*), and
+      smoke must send the schema (sohot #N)'
+attribution:
+  label_source: error_rule_fix
+  date: '2026-10-07'
+  split: train
+  record: error/214
+  generator: evals/decide_ops.py

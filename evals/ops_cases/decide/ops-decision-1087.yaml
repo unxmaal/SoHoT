@@ -1,0 +1,35 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-1087
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: sohot 1558 stack owner calls
+
+  **Scenario:** The #N stack (PRs #N hold scopes, #N resource classes, #N leases, #N memory admission)
+  left three calls. **Reasoning:** Serving first (decisions #N, #N). Pinned lanes never load models; other
+  lanes yield evals through #N. Discovery is held and not yet split into steps. Confidence: 0.00'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - An overrun watchdog stop ends the run and flags it as a suspected harness defect; the next sweep
+        does not resume it. The watchdog records its stop reason so other signal stops still resume. long_run
+        pauses stay resumable (#N).
+      - 'A store_ahead deploy runs its restore plan automatically, one bounded attempt per record, when
+        the pre-migrate copy verifies. Forward and owner plans stay manual and are announced by alert
+        and soh morning. Tracked in sohot #N.'
+      - '(1) generation.lock is retired only after #N (#N) lets with-gpu-lock take a store lease. (2)
+        Delegations stay outside admission gating. (3) discover --loop keeps the gpu class for its whole
+        run until #N splits discovery into step jobs,...'
+assert:
+  answers:
+    decision: '(1) generation.lock is retired only after #N (#N) lets with-gpu-lock take a store lease.
+      (2) Delegations stay outside admission gating. (3) discover --loop keeps the gpu class for its whole
+      run until #N splits discovery into step jobs,...'
+attribution:
+  label_source: owner_decision
+  date: '2026-11-07'
+  split: holdout
+  record: knowledge/1087
+  generator: evals/decide_ops.py

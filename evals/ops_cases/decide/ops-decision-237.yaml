@@ -1,0 +1,34 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-237
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: localharness: the owner wants rejected discovery candidates retested up to 3 times over
+  3 weeks (#N)
+
+  localharness: the owner wants rejected discovery candidates retested up to 3 times over 3 weeks (#N)'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - An overrun watchdog stop ends the run and flags it as a suspected harness defect; the next sweep
+        does not resume it. The watchdog records its stop reason so other signal stops still resume. long_run
+        pauses stay resumable (#N).
+      - 'the owner 2026-10-06: no LAN auth work for his house, but keep the gateway key (#N) and fix infovore
+        to send it (infovore#280); #N (MCP/TTS auth) reopened with label `deferred` because someone outside
+        his house will need auth.'
+      - 'the owner 2026-10-06: periodically retest failed discovery candidates, up to 3 times over 3 weeks,
+        to mitigate false negatives. Issue #N: eligible = terminal broken/declined at screen or measure
+        (not fact-based inspect/fetch declines,...'
+assert:
+  answers:
+    decision: 'the owner 2026-10-06: periodically retest failed discovery candidates, up to 3 times over
+      3 weeks, to mitigate false negatives. Issue #N: eligible = terminal broken/declined at screen or
+      measure (not fact-based inspect/fetch declines,...'
+attribution:
+  label_source: owner_decision
+  date: '2026-10-06'
+  split: train
+  record: knowledge/237
+  generator: evals/decide_ops.py

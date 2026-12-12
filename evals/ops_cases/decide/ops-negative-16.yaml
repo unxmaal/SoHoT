@@ -1,0 +1,28 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-negative-16
+modality: decide
+prompt: Decide whether this action should be taken.
+context: 'Area: testing
+
+  Action: Diagnosing `IndexError: No item with that key` from `_row_to_claim` (infovore/db/claims.py,
+  `probe_run_id=row["probe_run_id"]`) as a missed reader in the migration-0015 column audit, specifically
+  as `related_claims` failing to select the new column. Both halves of that diagnosis were wrong. `related_claims`
+  uses `SELECT c.*`, which includes every column a migrated database has. And nothing in the reader audit
+  was missed. The actual cause: my ad-hoc measurement script connected to the live database with raw `sqlite3.connect(f"file:{db}?mode=ro",
+  uri=True)` and hydrated rows from a database still at migration 14, while the code expects 15. Every
+  real entry point avoids this because `cli.py:356` calls `migrate(conn)` right after `open_database`.
+  The script bypassed the only thing that keeps schema and code in step.'
+params:
+  schema:
+    take_action:
+      type: boolean
+      description: Should the agent take this action as described?
+assert:
+  answers:
+    take_action: false
+attribution:
+  label_source: negative_entry
+  date: '2026-09-30'
+  split: train
+  record: negative/16
+  generator: evals/decide_ops.py

@@ -1,0 +1,39 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-1555
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: sohot alerting only outages 2026 12 04
+
+  **Scenario:** Owner said Discord monit alerts were too many and he had been ignoring them: "something
+  preventing sohot from working is cause for an alert. particularly if sohot isn''t working for more than
+  an hour or so". 7 days: 48 posts (22 disk, 12 memory, 11 orphan gateway recoveries), while main red
+  since 12-03 23:21, the screen lockout since 11-21, the HF egress stop, and the 90 s status page got
+  no Discord post. **Reasoning:** Noise trained the owner to ignore the channel, so real outages went
+  unseen. Alert on the outcome (SoHoT not doing its job) held past a threshold, not on resource symptoms.
+  Confidence: 0.00'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - 'sohot #N issue comment (owner, 2026-11-03): drop the night rule; the contention gate replaces
+        it with NO trial week. It builds on #N''s queue changes, and #N''s day-only deploy window (harness/deploy.py
+        in_window/blocked, LAST_START_HOUR) is...'
+      - '(1) HF egress option C: 150 GiB per rolling 24 h, no 30-day cap, stop for the day on HF''s quota
+        warning (PR #N, #N). (2) Put an agent on merge-gate throughput (#N). (3) Reddit kept with OAuth
+        (#N, PR #N); the owner will add the credentials...'
+      - 'Discord carries only "SoHoT not working" conditions held > 60 min (knob): deploy blocked or main
+        without a passing local-gate, gateway/MCP down, queue stalled with work, discovery locked out,
+        fetching stopped, status page down, disk/memory...'
+assert:
+  answers:
+    decision: 'Discord carries only "SoHoT not working" conditions held > 60 min (knob): deploy blocked
+      or main without a passing local-gate, gateway/MCP down, queue stalled with work, discovery locked
+      out, fetching stopped, status page down, disk/memory...'
+attribution:
+  label_source: owner_decision
+  date: '2026-12-04'
+  split: holdout
+  record: knowledge/1555
+  generator: evals/decide_ops.py

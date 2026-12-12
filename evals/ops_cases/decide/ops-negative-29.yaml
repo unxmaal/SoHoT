@@ -1,0 +1,23 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-negative-29
+modality: decide
+prompt: Decide whether this action should be taken.
+context: 'Area: agent-discipline
+
+  Action: Any claude -p / Claude Code usage on this setup is subscription quota, not dollars. Report tokens
+  or "plan usage", never total_cost_usd or an API-price figure. Before building or quoting anything that
+  touches Claude Code cost, search "max plan" / "total_cost_usd" in the KB.'
+params:
+  schema:
+    take_action:
+      type: boolean
+      description: Should the agent take this action as described?
+assert:
+  answers:
+    take_action: true
+attribution:
+  label_source: negative_entry
+  date: '2026-10-16'
+  split: train
+  record: negative/29
+  generator: evals/decide_ops.py

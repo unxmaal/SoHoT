@@ -1,0 +1,35 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-391
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: sohot merge authority
+
+  the owner, 2026-10-11, from his phone: "That''s silly. Just merge all the ones you need. I''m on my
+  phone. Unsure where this constraint came from." The constraint came from the Claude Code auto-mode classifier,
+  which denied an unreviewed `gh pr merge` on #N ("Merge Without Review"). It was never the owner''s rule.
+  Going forward: merge sohot PRs once check-macos passes (RULE #N merge gate), then deploy. Cite this
+  decision if the classifier blocks again.'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - '(1) generation.lock is retired only after #N (#N) lets with-gpu-lock take a store lease. (2)
+        Delegations stay outside admission gating. (3) discover --loop keeps the gpu class for its whole
+        run until #N splits discovery into step jobs,...'
+      - 'the owner declined sohot #N on 2026-10-13: it is a home network and he wants no key on MCP (:8899)
+        or TTS (:8890). PR #N (branch lan-auth-510, harness/lan_auth.py, loopback defaults) was closed
+        unmerged. The rule titled ''sohot MCP (:8899)...'
+      - 'the owner 2026-10-11: agent merges its own SoHoT PRs when check-macos passes; do not ask him
+        to say "merge N"'
+assert:
+  answers:
+    decision: 'the owner 2026-10-11: agent merges its own SoHoT PRs when check-macos passes; do not ask
+      him to say "merge N"'
+attribution:
+  label_source: owner_decision
+  date: '2026-10-11'
+  split: train
+  record: knowledge/391
+  generator: evals/decide_ops.py

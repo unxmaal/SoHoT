@@ -1,0 +1,33 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-242
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: localharness #N per machine adoption decision
+
+  localharness #N per machine adoption decision'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - 'Discord carries only "SoHoT not working" conditions held > 60 min (knob): deploy blocked or main
+        without a passing local-gate, gateway/MCP down, queue stalled with work, discovery locked out,
+        fetching stopped, status page down, disk/memory...'
+      - 'An unpowered futility stop carries lane_too_small with the lane''s cases: until, never a terminal
+        loss. Stored futility verdicts meeting the condition are re-decided via coherence (--apply by
+        the owner).'
+      - 'localharness #N design decision: adoptions are rows (adoptions table); a MEASURED adoption applies
+        only on the machine(s) that measured it (same hw_model, via runs.here), a BY-HAND adoption (human
+        preference, decide_by_hand) applies...'
+assert:
+  answers:
+    decision: 'localharness #N design decision: adoptions are rows (adoptions table); a MEASURED adoption
+      applies only on the machine(s) that measured it (same hw_model, via runs.here), a BY-HAND adoption
+      (human preference, decide_by_hand) applies...'
+attribution:
+  label_source: owner_decision
+  date: '2026-10-06'
+  split: train
+  record: knowledge/242
+  generator: evals/decide_ops.py

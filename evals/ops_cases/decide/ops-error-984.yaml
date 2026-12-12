@@ -1,0 +1,31 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-error-984
+modality: decide
+prompt: Match this failure to the lesson that fixed it.
+context: 'Failure: sohot #N harness-ps make check: test_gauntlet_mutation: add each to tests/gauntlet/mutation.py
+  MODULES (then re-pin) or LEFT_OUT: harness/screen.py, harness/adopt.py, harness/serving.py: test_limit_cuts_1087_harness_ps.py
+
+  Context:'
+params:
+  schema:
+    fix:
+      type: enum
+      description: Which recorded lesson is the fix a passing test confirmed for this failure?
+      choices:
+      - 'sohot #N round 2: the gateway names its host on every reply with ctx/slots; replies are keyed
+        by the model sent; only this store''s host claims a pre-host row; durations exclude unstamped
+        jobs'
+      - 'sohot #N: a cut that adds a *_knob kwarg to a helper (render._shoot timeout_knob) breaks every
+        test fake of that helper; add the kwarg to each fake'
+      - 'sohot #N cut-test files that import harness/screen.py, adopt.py or serving.py join tests/gauntlet/mutation.py
+        LEFT_OUT for each module'
+assert:
+  answers:
+    fix: 'sohot #N cut-test files that import harness/screen.py, adopt.py or serving.py join tests/gauntlet/mutation.py
+      LEFT_OUT for each module'
+attribution:
+  label_source: error_rule_fix
+  date: '2026-10-31'
+  split: train
+  record: error/984
+  generator: evals/decide_ops.py

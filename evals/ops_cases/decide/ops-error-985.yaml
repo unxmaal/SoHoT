@@ -1,0 +1,32 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-error-985
+modality: decide
+prompt: Match this failure to the lesson that fixed it.
+context: 'Failure: sohot #N checks batch make check: 3 existing render tests fail: fake_shoot()/slow_shoot()
+  got an unexpected keyword argument ''timeout_knob'' (test_a_render_creates_and_cleans_up_its_own_profile,
+  test_a_browser_that_cannot_take_a_profile_is_retried_without_one, test_a_page_chrome_never_shoots_in_time_is_timeout_on_the_render_knob)
+
+  Context: harness/checks/render._shoot gained timeout_knob param; callers pass it; test fakes do not
+  accept it'
+params:
+  schema:
+    fix:
+      type: enum
+      description: Which recorded lesson is the fix a passing test confirmed for this failure?
+      choices:
+      - 'sohot #N cut batches: a cut-recording helper takes its limit value from the caller with no constant
+        default (one-default gauntlet), and tests read files with encoding="utf-8"'
+      - 'sohot #N: holdout.splits() records MIN_HOLDOUT/MIN_DEV cuts, so a read-only command must call
+        it inside lent_store(); adopt --power called it before the lend and wrote this home''s store'
+      - 'sohot #N: a cut that adds a *_knob kwarg to a helper (render._shoot timeout_knob) breaks every
+        test fake of that helper; add the kwarg to each fake'
+assert:
+  answers:
+    fix: 'sohot #N: a cut that adds a *_knob kwarg to a helper (render._shoot timeout_knob) breaks every
+      test fake of that helper; add the kwarg to each fake'
+attribution:
+  label_source: error_rule_fix
+  date: '2026-10-31'
+  split: train
+  record: error/985
+  generator: evals/decide_ops.py

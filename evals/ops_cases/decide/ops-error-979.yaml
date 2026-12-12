@@ -1,0 +1,32 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-error-979
+modality: decide
+prompt: Match this failure to the lesson that fixed it.
+context: 'Failure: sohot #N importers make check: (1) gauntlet one-default-tuned-for-one-member-applied-to-all:
+  evals/importers/history.py:record_cuts(timeout) (a new function parameter defaulting to a module constant);
+  (2) text I/O without explicit encoding: tests/test_limit_cuts_1087_importers.py:232 .read_text()
+
+  Context:'
+params:
+  schema:
+    fix:
+      type: enum
+      description: Which recorded lesson is the fix a passing test confirmed for this failure?
+      choices:
+      - 'sohot #N round 2: one download budget (env-aware knob), budget-waiting rows skipped at the same
+        budget, HTTP-date Retry-After, behaviour-level reds'
+      - 'sohot #N round 2: ds4 prompt room is read from the shipped cases'' pad_tokens, budget-exhausted
+        errors carry usage so a context stop is named, served_ctx knob is in tokens, knob inventory sees
+        hyphenated table keys'
+      - 'sohot #N cut batches: a cut-recording helper takes its limit value from the caller with no constant
+        default (one-default gauntlet), and tests read files with encoding="utf-8"'
+assert:
+  answers:
+    fix: 'sohot #N cut batches: a cut-recording helper takes its limit value from the caller with no constant
+      default (one-default gauntlet), and tests read files with encoding="utf-8"'
+attribution:
+  label_source: error_rule_fix
+  date: '2026-10-31'
+  split: train
+  record: error/979
+  generator: evals/decide_ops.py

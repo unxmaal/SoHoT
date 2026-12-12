@@ -1,0 +1,29 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-probe-24131
+modality: decide
+prompt: Decide whether this log line needs action.
+context: 'probe of the web lane
+
+  model: mlx-community/Qwen3-4B-Instruct-2507-4bit
+
+  http_status: None
+
+  seconds: none
+
+  reason: the machine is held: eval for 21818s (pid 10550)
+
+  error: none'
+params:
+  schema:
+    needs_action:
+      type: boolean
+      description: Does this result need the owner or an agent to act, as opposed to routine?
+assert:
+  answers:
+    needs_action: false
+attribution:
+  label_source: routine_ok
+  date: '2026-10-30'
+  split: train
+  record: probe/24131
+  generator: evals/decide_ops.py

@@ -1,0 +1,35 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-1419
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: sohot 1921 1956 owner decisions
+
+  **Scenario:** sohot #N: 105 GB in <VOLUME_1>/hf quarantine-2026-11-09/-11-10, the second a byte-identical
+  re-download of six GGUFs; #N chose never-delete. #N: the time account reads blocked reasons from sources
+  nothing writes since #N. **Reasoning:** A byte-identical copy keeps nothing never-delete protects. An
+  owner hold is the owner using the machine, not a block. Pre-#N rows are true history. Dropping the old
+  tables costs a migration while they are still read. Confidence: 0.00'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - '(1) HF egress option C: 150 GiB per rolling 24 h, no 30-day cap, stop for the day on HF''s quota
+        warning (PR #N, #N). (2) Put an agent on merge-gate throughput (#N). (3) Reddit kept with OAuth
+        (#N, PR #N); the owner will add the credentials...'
+      - No issue. Owner holds stay scoped to benchmarks and GPU jobs; merge gates still run under a hold.
+      - 'Owner approved 2026-11-13: #N delete only quarantine files whose sha256 matches a kept copy,
+        then report size, no automatic deletion. #N contention pauses count as blocked, owner holds in
+        their own column; keep pre-#N sources and name...'
+assert:
+  answers:
+    decision: 'Owner approved 2026-11-13: #N delete only quarantine files whose sha256 matches a kept
+      copy, then report size, no automatic deletion. #N contention pauses count as blocked, owner holds
+      in their own column; keep pre-#N sources and name...'
+attribution:
+  label_source: owner_decision
+  date: '2026-11-13'
+  split: holdout
+  record: knowledge/1419
+  generator: evals/decide_ops.py

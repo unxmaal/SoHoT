@@ -1,0 +1,25 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-negative-62
+modality: decide
+prompt: Decide whether this action should be taken.
+context: 'Area: sohot-operations
+
+  Action: 2026-11-16: had a fix agent rebase #N onto the open #N branch (stacked, base still main). Auto-merge
+  squashed #N first, carrying #N''s commit into main; #N then sat open and redundant and #N stayed open
+  though fixed. Same day main''s push run 43897874570 and nightly 43900220305 showed conclusion failure
+  with no failing test: jobs cancelled with "The job was not acquired by Runner of type hosted" (GitHub
+  macOS arm64 capacity).'
+params:
+  schema:
+    take_action:
+      type: boolean
+      description: Should the agent take this action as described?
+assert:
+  answers:
+    take_action: false
+attribution:
+  label_source: negative_entry
+  date: '2026-11-17'
+  split: holdout
+  record: negative/62
+  generator: evals/decide_ops.py

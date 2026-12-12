@@ -1,0 +1,23 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-negative-51
+modality: decide
+prompt: Decide whether this action should be taken.
+context: 'Area: sohot-operations
+
+  Action: 2026-11-07: paused benchmarking by `launchctl disable gui/UID/com.unxmaal.localharness.discover`.
+  The next queue deploy (0240, <sha>) failed install with "not loaded: discover", rolled back to <sha>
+  and restored the store to schema 88; the rollback install also exited 1.'
+params:
+  schema:
+    take_action:
+      type: boolean
+      description: Should the agent take this action as described?
+assert:
+  answers:
+    take_action: false
+attribution:
+  label_source: negative_entry
+  date: '2026-11-07'
+  split: holdout
+  record: negative/51
+  generator: evals/decide_ops.py
