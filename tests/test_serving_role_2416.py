@@ -149,6 +149,10 @@ def test_a_serving_home_not_named_for_the_live_eval_home_is_refused(tmp_path):
 
 # --- the default role is untouched -----------------------------------------------------------------
 
+#: Units this branch retires that origin/main still renders. #2438.
+DROPPED = ("canary",)
+
+
 def _main_script(tmp_path: Path) -> Path | None:
     got = subprocess.run(["git", "show", "origin/main:scripts/launchd.sh"], cwd=REPO, capture_output=True, text=True)
     if got.returncode != 0:
@@ -167,7 +171,8 @@ def test_the_default_roles_render_byte_identical_to_main(tmp_path, extra):
     if main is None:
         pytest.skip("origin/main is not fetched here")
     extra = {**extra, "LOCALHARNESS_HOME": str(tmp_path / "eval")}
-    assert _render(tmp_path, "new", **extra) == _render(tmp_path, "old", script=main, **extra)
+    old = {n: raw for n, raw in _render(tmp_path, "old", script=main, **extra).items() if n.rsplit(".", 2)[-2] not in DROPPED}
+    assert _render(tmp_path, "new", **extra) == old
 
 
 def test_a_lone_install_keeps_every_unit_interactive_and_eval_units_yield_only_when_split(tmp_path):

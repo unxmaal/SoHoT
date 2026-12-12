@@ -37,6 +37,8 @@ CANCEL_GRACE_S = 30.0
 JOB_ENV = "LH_JOB_ID"
 #: Seconds of cases one queue item of an eval runs before the eval goes back to pending to wait its turn. #1618.
 ITEM_S = 600.0
+#: Hours of waiting that raise a pending job's priority by one, so a low-priority job is never starved. #2438.
+AGING_H = 2.0
 #: Set for a job the worker runs in items: an eval stops at the item's end and marks it, the next item resumes it.
 ITEM_ENV = "LH_QUEUE_ITEM_S"
 
@@ -269,9 +271,24 @@ def add(argv: list[str], title: str = "", cwd: str = "", kind: str = "command",
         return _select(c, "WHERE id = ?", (cur.lastrowid,))[0]
 
 
-def order(got: list[dict]) -> list[dict]:
-    """Run order: higher priority first, then the order added. #361."""
-    return sorted(got, key=lambda j: (-int(j.get("priority") or 0), int(j["id"])))
+def since(job: dict) -> float:
+    """When a pending job began to wait: its request, or its start time if that is later. Kept across a pause or a refusal. #2438."""
+    return max(_epoch(job.get("added")) or 0.0, _epoch(job.get("not_before")) or 0.0)
+
+
+def age_s(job: dict, now: float | None = None) -> float:
+    return max((time.time() if now is None else now) - since(job), 0.0)
+
+
+def effective(job: dict, now: float | None = None) -> float:
+    """A job's priority plus its hours waited over AGING_H. #2438."""
+    return int(job.get("priority") or 0) + age_s(job, now) / 3600.0 / AGING_H
+
+
+def order(got: list[dict], now: float | None = None) -> list[dict]:
+    """Run order: highest effective priority first, ties to the longest waiting, then the order added. #361, #2438."""
+    now = time.time() if now is None else now
+    return sorted(got, key=lambda j: (-effective(j, now), since(j), int(j["id"])))
 
 
 def _here(c) -> tuple[str, tuple]:
@@ -280,10 +297,10 @@ def _here(c) -> tuple[str, tuple]:
     return machine_scope.here(c, "jobs.claimable")
 
 
-def pending(conn=None) -> list[dict]:
+def pending(conn=None, now: float | None = None) -> list[dict]:
     with _store(conn) as c:
         where, args = _here(c)
-        return order(_select(c, f"WHERE state = ? AND {where}", (PENDING, *args)))
+        return order(_select(c, f"WHERE state = ? AND {where}", (PENDING, *args)), now)
 
 
 def due(job: dict, now: float | None = None) -> bool:
@@ -296,7 +313,7 @@ def ready(conn=None, now: float | None = None) -> list[dict]:
     """Pending jobs whose start time has come, in run order; a deploy only with no sweep running, and no measurement while it waits. #900, #1506, #1672."""
     from harness import hold
     with _store(conn) as c:
-        got = [j for j in pending(c) if due(j, now)]
+        got = [j for j in pending(c, now) if due(j, now)]
     if any(j["kind"] == DEPLOY for j in got):
         from harness import deploy
         if deploy.paused():
@@ -1032,7 +1049,7 @@ def import_json(conn) -> dict:
 def serve(poll: float = 30.0, sleep=time.sleep, popen=None,
           gate_fn=None, forever=True, clock=time.time) -> None:
     """The worker service: check the gate every `poll` seconds, run what waits."""
-    from harness import paused_jobs
+    from harness import canary, paused_jobs
     from harness.commands import loop_steps
     gate_fn = gate_fn or gate
     said = ""
@@ -1041,6 +1058,7 @@ def serve(poll: float = 30.0, sleep=time.sleep, popen=None,
         queue_pause.deploy_turn(clock())
         paused_jobs.turn(clock())
         loop_steps.turn()
+        canary.turn(clock())
         try:
             waiting = ready(now=clock())
         except RuntimeError as exc:

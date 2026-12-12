@@ -21,7 +21,7 @@ LH_LOGS="$LH_HOME/logs"
 PREFIX="com.unxmaal.localharness"
 # What a manual install read from the owner's shell, so a launchd reinstall renders the same units. #1518.
 INSTALL_ENV="$LH_HOME/install.env"
-RECORDED="LH_EVAL_SPLIT LH_EVAL_HOME HF_HOME HF_MIN_FREE_GB PATH LH_WATCHDOG_ACT LH_WATCHDOG_FILE LH_REVIEW_FILE DISCOVER_HOURS AUDIT_HOURS WATCHDOG_EVERY_MIN ENERGY_EVERY_MIN DELEGATIONS_EVERY_MIN DEPLOY_EVERY_MIN LEDGER_HOURS MORNING_HOURS MORNING_MINUTE CLAUDE_NEWS_WEEKDAY CLAUDE_NEWS_HOUR CANARY_WEEKDAY CANARY_HOUR REVIEW_WEEKDAY REVIEW_HOUR SWEEP_CHECK_HOURS"
+RECORDED="LH_EVAL_SPLIT LH_EVAL_HOME HF_HOME HF_MIN_FREE_GB PATH LH_WATCHDOG_ACT LH_WATCHDOG_FILE LH_REVIEW_FILE DISCOVER_HOURS AUDIT_HOURS WATCHDOG_EVERY_MIN ENERGY_EVERY_MIN DELEGATIONS_EVERY_MIN DEPLOY_EVERY_MIN LEDGER_HOURS MORNING_HOURS MORNING_MINUTE CLAUDE_NEWS_WEEKDAY CLAUDE_NEWS_HOUR REVIEW_WEEKDAY REVIEW_HOUR SWEEP_CHECK_HOURS"
 
 # One variable's recorded value; rc 1 when the record does not hold it.
 _recorded() {
@@ -98,14 +98,14 @@ SRC="${LH_REPO:-$REPO}"
 DEPLOY="${LH_DEPLOY:-$LH_HOME/deploy}"
 # `discover` is not a server. It is the scheduled sweep, and it is in this
 # list because the thing that must survive a reboot is the SCHEDULE. #261.
-SERVICES="interactive gateway mlx eval tts mcp discover worker audit ds4 watchdog energy ledger morning claude-news otel canary sweep-check delegations review holdout-sample deploy"
+SERVICES="interactive gateway mlx eval tts mcp discover worker audit ds4 watchdog energy ledger morning claude-news otel sweep-check delegations review holdout-sample deploy"
 
 #: Services that RUN AND EXIT rather than serve, at fixed local hours. KeepAlive
 #: would rerun a finished sweep at once; StartInterval counts from load, so a day
 #: of installs never lets it fire (#625). harness/heartbeat reads the installed hours (#705).
-declare -a PERIODIC=(discover audit watchdog energy ledger morning claude-news canary sweep-check delegations review holdout-sample deploy)
+declare -a PERIODIC=(discover audit watchdog energy ledger morning claude-news sweep-check delegations review holdout-sample deploy)
 # Units an older install loaded that no release runs any more; install boots each out. The day fetch: a test fetches what it runs (#2015).
-declare -a RETIRED=(fetch)
+declare -a RETIRED=(fetch canary)
 DISCOVER_HOURS="${DISCOVER_HOURS:-21}"
 AUDIT_HOURS="${AUDIT_HOURS:-3}"                   # nightly, #492
 # The watchdog watches this machine's own jobs, so every role runs it. #814.
@@ -126,9 +126,6 @@ MORNING_MINUTE="${MORNING_MINUTE:-30}"
 # Claude Code changelog digest, weekly: launchd Weekday 1 is Monday. #866.
 CLAUDE_NEWS_WEEKDAY="${CLAUDE_NEWS_WEEKDAY:-1}"
 CLAUDE_NEWS_HOUR="${CLAUDE_NEWS_HOUR:-9}"
-# The planted-candidate canary, weekly after the night's sweep; it waits for a sweep still running. #919.
-CANARY_WEEKDAY="${CANARY_WEEKDAY:-6}"
-CANARY_HOUR="${CANARY_HOUR:-4}"
 # The adversarial review, weekly on Sunday after the night's sweep; plan tokens, no GPU; it waits for a sweep still running. #1149.
 REVIEW_WEEKDAY="${REVIEW_WEEKDAY:-0}"
 REVIEW_HOUR="${REVIEW_HOUR:-4}"
@@ -137,7 +134,7 @@ SWEEP_CHECK_HOURS="${SWEEP_CHECK_HOURS:-22 23 0 1 2 3 4 5 6}"
 # queues the night sample of pending holdout case sources, at these local hours. #2257.
 HOLDOUT_SAMPLE_HOURS="${HOLDOUT_SAMPLE_HOURS:-2}"
 # Periodic jobs that read or write the shared store: only the scheduler runs them. #703.
-declare -a SCHEDULER_ONLY=(discover audit ledger morning claude-news canary sweep-check delegations review holdout-sample)
+declare -a SCHEDULER_ONLY=(discover audit ledger morning claude-news sweep-check delegations review holdout-sample)
 # Machines sharing one store run the periodic jobs on one of them: scheduler, or node for the rest. #703.
 # An interactive node runs only the interactive server, for lanes the scheduler's gateway sends it first. #1562.
 # A role given once is kept in $LH_HOME/role, so a later plain `make install` keeps it.
@@ -314,9 +311,8 @@ _schedule() {
       printf '  </array>\n'
       return
     fi
-    if [ "$p" = "$service" ] && { [ "$service" = claude-news ] || [ "$service" = canary ] || [ "$service" = review ]; }; then
+    if [ "$p" = "$service" ] && { [ "$service" = claude-news ] || [ "$service" = review ]; }; then
       local day="$CLAUDE_NEWS_WEEKDAY" hour="$CLAUDE_NEWS_HOUR"
-      [ "$service" = canary ] && day="$CANARY_WEEKDAY" && hour="$CANARY_HOUR"
       [ "$service" = review ] && day="$REVIEW_WEEKDAY" && hour="$REVIEW_HOUR"
       printf '  <key>StartCalendarInterval</key>\n  <array>\n'
       printf '    <dict><key>Weekday</key><integer>%s</integer><key>Hour</key><integer>%s</integer><key>Minute</key><integer>0</integer></dict>\n' \

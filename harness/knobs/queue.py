@@ -6,6 +6,8 @@ KNOBS = [
        note="seconds a paused queue job waits for its pause's cause to clear before it fails expired with one alert (#1764)"),
     _k("memory_wait_named", ["harness/memory_wait.py:LONG_S"], [3600.0, 21600.0, 86400.0], unit="s",
        note="seconds a pending gpu job may wait on memory admission before soh morning and soh jobs list name it with what it needs, what is admissible now and what holds the rest; job 1624 waited 94 h unseen (#1993)"),
+    _k("queue_aging_h", ["harness/workqueue.py:AGING_H"], [1.0, 2.0, 6.0], unit="h",
+       note="hours a pending job waits for one point of priority, so a p-10 job outranks a new p0 job after ten times this and no job starves; ties go to the oldest (#2438)"),
     _k("queue_item", ["harness/workqueue.py:ITEM_S"], [300.0, 600.0, 1800.0], unit="s",
        note="seconds of cases one queue item of a gpu eval or paired adopt runs before the job goes back to pending and "
             "its next item is taken like any job; at least one case runs, none is cut (#1618)"),

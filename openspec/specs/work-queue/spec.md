@@ -132,8 +132,33 @@ Test: tests/test_workqueue.py::test_a_deleted_highest_id_is_not_handed_out_again
 - **THEN** the new id is `10000` and pending order is 9999 then 10000
 Test: tests/test_workqueue.py::test_ids_are_ordered_as_numbers_not_filenames
 
-### Requirement: Run order is priority, then the order added
-The queue SHALL offer ready jobs higher priority first and, within a priority, by id. Only a pending job's priority MAY be changed.
+### Requirement: Run order is priority plus wait time, then the order added
+The queue SHALL offer ready jobs by effective priority, a job's priority plus the hours it has waited over `queue_aging_h`, highest first; ties go to the job that began waiting first, then the lowest id. A job waits from its request, or from its `not_before` when that is later, and a pause or an rc 75 refusal keeps its request time. Only a pending job's priority MAY be changed.
+
+#### Scenario: A low-priority job is not starved
+- **WHEN** a priority -10 gpu job waits while a new priority 0 discovery step is always ready
+- **THEN** the waiting job is the first ready job within ten times `queue_aging_h` of waiting
+Test: tests/test_queue_aging_2438.py::test_a_waiting_p_minus_10_job_runs_within_a_bounded_number_of_steps_of_always_ready_discovery
+
+#### Scenario: Ties and requeues
+- **WHEN** jobs have equal effective priority, or a discovery step is requeued behind older jobs of its priority
+- **THEN** the job that began waiting first runs first and the requeued step goes to the back
+Test: tests/test_queue_aging_2438.py::test_equal_effective_priority_goes_to_the_job_that_began_waiting_first_not_the_lower_id
+
+#### Scenario: An rc 75 job keeps its place
+- **WHEN** an eval item ends rc 75 and another job was queued after it
+- **THEN** the eval resumes before the later job
+Test: tests/test_queue_aging_2438.py::test_an_rc_75_item_end_keeps_its_place_ahead_of_a_job_queued_after_it
+
+#### Scenario: The weekly canary is a dated job
+- **WHEN** the worker takes its turn on the scheduler
+- **THEN** one canary job waits, due at the next canary weekday and hour
+Test: tests/test_queue_aging_2438.py::test_the_canary_is_queued_once_as_a_job_dated_for_the_next_saturday_hour
+
+#### Scenario: Age and effective priority are shown
+- **WHEN** `soh jobs list` or the status page lists a pending job
+- **THEN** its wait and effective priority are shown
+Test: tests/test_queue_aging_2438.py::test_jobs_list_shows_each_pending_jobs_age_and_effective_priority
 
 #### Scenario: Insertion order
 - **WHEN** three equal-priority jobs are queued and the worker runs

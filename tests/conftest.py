@@ -729,6 +729,13 @@ def _no_real_registry(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_canary_queued_by_a_worker_turn(monkeypatch):
+    """A worker turn in a test queues no weekly canary beside the jobs the test counts; test_queue_aging_2438 calls the real turn. #2438."""
+    from harness import canary
+    monkeypatch.setattr(canary, "turn", lambda now=None: None)
+
+
+@pytest.fixture(autouse=True)
 def _no_real_runtime_channel(monkeypatch):
     """No test reads PyPI or GitHub releases, or installs a runtime; tests pass fakes. #1474."""
     from harness import runtime_trials

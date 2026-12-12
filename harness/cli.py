@@ -635,13 +635,11 @@ def build_parser() -> argparse.ArgumentParser:
     spend.set_defaults(func=api_spend_cmd.cmd_api_spend)
     can = sub.add_parser("canary", help="planted candidates with known verdicts, run for real under an "
                          "isolated home; one receipt per run under the canary directory (#919)")
-    can.add_argument("canary_cmd", nargs="?", choices=("run", "check", "spend"), default="run",
-                     help="run (default) plants them; check asks whether the adopt gate separates each "
+    can.add_argument("canary_cmd", nargs="?", choices=("run", "check", "spend", "queue"), default="run",
+                     help="run (default) plants them; queue adds this week's canary as a dated job; check asks whether the adopt gate separates each "
                           "pair on this store's stored results; spend is the isolated home's own step")
     can.add_argument("--run", action="store_true", help="plant them; without it, list the plants and steps")
     can.add_argument("--plant", action="append", default=[], help="only this plant (repeatable)")
-    can.add_argument("--wait-h", type=float, default=None,
-                     help="how long to wait for the live discovery loop to finish first")
     can.add_argument("--lane", default="", help="spend: the lane")
     can.add_argument("--top", type=int, default=1, help="spend: candidates carried the whole way")
     can.set_defaults(func=canary_cmd.cmd_canary)

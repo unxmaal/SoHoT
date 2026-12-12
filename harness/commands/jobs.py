@@ -209,7 +209,9 @@ def cmd_jobs(a) -> int:
         lock = f" [holds the {j['lock']} lock]" if j.get("lock") else ""
         lock += " [held: benchmarks]" if j["id"] in waiting else ""
         lock += job_release.suffix(releases.get(j["id"]))
-        note(f"  {j['id']}  {j['state']:8}{rc:7}  p{pri:<3} {wq.needs(j):7} {at}{j['title']}{lock}")
+        wait = (f"waited {wq.age_s(j) / 3600:.1f}h, effective {wq.effective(j):.1f}  "
+                if j["state"] == wq.PENDING else "")
+        note(f"  {j['id']}  {j['state']:8}{rc:7}  p{pri:<3} {wq.needs(j):7} {wait}{at}{j['title']}{lock}")
     for h in loose:
         note(f"  {h['lock']} lock held by {exclusive.describe(h)}, outside the queue")
     from harness import item_lease
@@ -223,6 +225,7 @@ def cmd_jobs(a) -> int:
     long = _memory_waits()
     for w in long:
         note(f"  {w['line']}")
-    emit(running=wq.running(), gate_open=ok, why=why, jobs=got, loop=loop, contention=gpu, deploy_wait=waits, locks=locks,
+    emit(running=wq.running(), gate_open=ok, why=why,
+         jobs=[{**j, "age_s": wq.age_s(j), "effective": round(wq.effective(j), 2)} if j["state"] == wq.PENDING else j for j in got], loop=loop, contention=gpu, deploy_wait=waits, locks=locks,
          hold=held, held=sorted(waiting), leases=leases, releases=releases, memory_waits=long)
     return 0
