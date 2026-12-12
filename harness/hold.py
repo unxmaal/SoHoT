@@ -1,6 +1,7 @@
 """The owner's hold, one per scope: benchmarks (sweeps, reverifies, measurement jobs) or gpu (every batch GPU job and deploy). #1564, #1509, #1508."""
 from __future__ import annotations
 
+import contextlib
 import json
 import time
 
@@ -116,6 +117,40 @@ def release(conn, now: float | None = None, scope: str | None = None) -> dict | 
                      "AND (until IS NULL OR until > ?)", (now, *args, scope, now))
         conn.commit()
     return {**got, "released_at": now}
+
+
+@contextlib.contextmanager
+def turn(said: str, window_s: float, scope: str = BENCHMARKS):
+    """A waiting job's turn between the loop's steps: hold `scope` for at most window_s so no step starts after the running one; yields the hold's id, None when none could be placed. #2435."""
+    from harness import memory_store as ms
+    hold_id = None
+    try:
+        conn = ms.connect()
+        try:
+            hold_id = hold(conn, said, until=time.time() + window_s, scope=scope)["id"]
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001 - no hold means the waiter queues for the lease behind the loop's steps
+        hold_id = None
+    try:
+        yield hold_id
+    finally:
+        if hold_id is not None:
+            _end(hold_id)
+
+
+def _end(hold_id: int) -> None:
+    """End one hold by id, never another owner's; one that cannot be ended lapses at its until."""
+    from harness import memory_store as ms
+    try:
+        conn = ms.connect()
+        try:
+            conn.execute("UPDATE holds SET released_at = ? WHERE id = ? AND released_at IS NULL", (time.time(), hold_id))
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001 - the hold carries an until
+        pass
 
 
 def _at(t: float) -> str:

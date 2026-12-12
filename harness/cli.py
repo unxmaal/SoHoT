@@ -641,7 +641,7 @@ def build_parser() -> argparse.ArgumentParser:
     can.add_argument("--run", action="store_true", help="plant them; without it, list the plants and steps")
     can.add_argument("--plant", action="append", default=[], help="only this plant (repeatable)")
     can.add_argument("--wait-h", type=float, default=None,
-                     help="how long to wait for the live discovery loop to finish first")
+                     help="how long to wait for the canary's turn on the GPU between the loop's steps")
     can.add_argument("--lane", default="", help="spend: the lane")
     can.add_argument("--top", type=int, default=1, help="spend: candidates carried the whole way")
     can.set_defaults(func=canary_cmd.cmd_canary)

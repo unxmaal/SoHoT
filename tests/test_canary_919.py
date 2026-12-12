@@ -128,13 +128,76 @@ def test_the_known_better_incumbent_is_adopted_by_hand_in_the_isolated_store(tmp
     assert "nemotron" in got["serves"] and got["outcome"] == "", got
 
 
-@pytest.mark.gauntlet("one-default-tuned-for-one-member-applied-to-all", site="harness/canary.py:run(wait_h)")
-def test_a_running_loop_is_waited_for_then_given_up_on(monkeypatch, child):
+def _busy_loop(monkeypatch, turns=3):
+    """A loop that is always running: its steps hold the GPU until the benchmarks hold the canary places stops the next one."""
+    import contextlib
+
+    from harness import hold
     monkeypatch.setattr(heartbeat, "summary", lambda alive=None: {"status": "running"})
-    clock = iter(range(0, 10 ** 6, 1000))
-    r = canary.run([WORSE], run=child.run, now=lambda: float(next(clock)), sleep=lambda s: None, wait_h=1)
+    seen = {"polls": 0, "held_by": None}
+
+    @contextlib.contextmanager
+    def held(kind, announce=None, deadline_s=None, wait_s=None, **kw):
+        conn = ms.connect()
+        try:
+            while True:
+                mine = hold.active(conn)
+                if mine and mine["said"].startswith("canary"):
+                    break
+                seen["polls"] += 1
+                if seen["polls"] > turns:
+                    raise exclusive.WaitExpired(f"{kind} gave up waiting for the GPU behind a discover step")
+        finally:
+            conn.close()
+        seen["held_by"] = kind
+        yield False
+    monkeypatch.setattr(exclusive, "held", held)
+    return seen
+
+
+@pytest.mark.gauntlet("one-default-tuned-for-one-member-applied-to-all", site="harness/canary.py:run(wait_h)")
+def test_a_continuously_busy_loop_still_gives_the_canary_its_turn(monkeypatch, child):
+    seen = _busy_loop(monkeypatch)
+    child.plan(name="org/worse", lane="stt", outcome="declined", tier="adopt", reason="candidate")
+    r = canary.run([WORSE], run=child.run, wait_h=1, say=lambda *_: None)
+    assert not r.get("skipped") and r["ok"] and seen["held_by"] == "eval" and child.run.seen
+
+
+def test_the_canary_ends_its_own_hold_and_leaves_the_owners(monkeypatch, child):
+    from harness import hold
+    _busy_loop(monkeypatch)
+    conn = ms.connect()
+    owner = hold.hold(conn, "owner: a rebuild")
+    conn.close()
+    child.plan(name="org/worse", lane="stt", outcome="declined", tier="adopt", reason="candidate")
+    canary.run([WORSE], run=child.run, wait_h=1, say=lambda *_: None)
+    conn = ms.connect()
+    try:
+        now = hold.active(conn)
+    finally:
+        conn.close()
+    assert now and now["id"] == owner["id"]
+
+
+def test_no_turn_in_the_window_is_a_skip_that_ends_its_hold_and_exits_apart_from_a_miss(monkeypatch, child, capsys):
+    from harness import hold
+    from harness.commands import canary as canary_cmd
+    monkeypatch.setattr(heartbeat, "summary", lambda alive=None: {"status": "running"})
+
+    def never(*a, **kw):
+        raise exclusive.WaitExpired("eval gave up waiting for the GPU")
+    monkeypatch.setattr(exclusive, "held", never)
+    r = canary.run([WORSE], run=child.run, wait_h=1, say=lambda *_: None)
     assert r["skipped"] and not r["ok"] and child.run.seen == []
     assert "did not run" in canary.morning_line(r["started"])
+    conn = ms.connect()
+    try:
+        assert hold.active(conn) is None
+    finally:
+        conn.close()
+    args = type("A", (), {"canary_cmd": "", "plant": [WORSE.name], "run": True, "wait_h": 1})
+    monkeypatch.setattr(canary, "PLANTS", (WORSE,))
+    assert canary_cmd.cmd_canary(args) == canary.SKIPPED_RC != 1
 
 
 def _receipt(started, ok=True, leaked=0):

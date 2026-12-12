@@ -14,9 +14,10 @@ from harness import paths, reasons, store
 
 #: `soh morning` calls the canary stale when its newest receipt is older than this.
 STALE_DAYS = 8
-#: How long the canary waits for the live discovery loop to finish before giving up for the week.
+#: How long the canary waits for its turn on the GPU, behind the loop's running step, before skipping the week.
 WAIT_H = 3.0
-POLL_S = 300.0
+#: `soh canary --run` exits with this when it did not run (a miss is 1), so the unit says skipped from failed. #2435.
+SKIPPED_RC = 75
 #: The GPU lock's declared deadline per plant, so a watchdog can tell a stuck canary from a slow one.
 PLANT_DEADLINE_S = 2 * 3600.0
 SOURCE = "canary"
@@ -297,39 +298,65 @@ def run_plant(plant: Plant, home: Path, run=subprocess.run, say=print, prior: di
     return {**base, "observed": got, "rcs": rcs, "invalid": bad, "ok": not bad and matches(plant, got)}
 
 
-def loop_running() -> bool:
-    from harness import heartbeat
-    beat = heartbeat.summary()
-    return bool(beat) and beat.get("status") == "running"
+def _hold_loop(wait_h: float, plants: int, now: float) -> int | None:
+    """Hold the benchmarks scope for the canary's window so the loop queues no step after the running one; its id, None when it cannot."""
+    from harness import hold
+    from harness import memory_store as ms
+    until = now + wait_h * 3600 + PLANT_DEADLINE_S * plants
+    try:
+        conn = ms.connect()
+        try:
+            return hold.hold(conn, "canary: the weekly plants take the next turn on the GPU", until=until, now=now)["id"]
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001 - no hold means the canary queues for the lease behind the loop's steps
+        return None
 
 
-def run(plants=PLANTS, run=subprocess.run, now=time.time, sleep=time.sleep, wait_h: float = WAIT_H,
-        say=print, replays=()) -> dict:
-    """Every replay on stored rows, then every plant in its own isolated home after the live loop finishes; one receipt."""
+def _release_loop(hold_id: int | None) -> None:
+    """End the canary's own hold, not an owner's."""
+    from harness import memory_store as ms
+    if hold_id is None:
+        return
+    try:
+        conn = ms.connect()
+        try:
+            conn.execute("UPDATE holds SET released_at = ? WHERE id = ? AND released_at IS NULL", (time.time(), hold_id))
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception:  # noqa: BLE001 - the hold carries an until, so it ends by itself
+        pass
+
+
+def run(plants=PLANTS, run=subprocess.run, now=time.time, wait_h: float = WAIT_H, say=print, replays=()) -> dict:
+    """Every replay on stored rows, then every plant in its own isolated home on its turn for the GPU, alongside the loop; one receipt."""
     from harness import exclusive
     bad = [why for why in map(unsafe, plants) if why]
     if bad:
         raise ValueError("; ".join(bad))
     first = now()
     out = replay_all(replays)
-    deadline = first + wait_h * 3600
-    while plants and loop_running():
-        if now() >= deadline:
-            from harness import cuts
-            cuts.cut("canary_wait_h", "the canary's plants: the discovery loop was still running", value=wait_h,
-                     kept=0, dropped=len(plants))
-            return write({"started": first, "finished": now(), "plants": out, "leaked": 0, "ok": False,
-                          "skipped": f"the discovery loop was still running after {wait_h:g} h"})
-        say("  the discovery loop is running; waiting for it to finish")
-        sleep(POLL_S)
-    started = now()
-    stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(started))
+    started = first
     prior = latest()
-    if plants:
-        with exclusive.held("eval", announce=say, deadline_s=PLANT_DEADLINE_S * len(plants)):
-            for plant in plants:
-                out.append(run_plant(plant, receipts() / "homes" / stamp / plant.name, run=run, say=say,
-                                     prior=prior))
+    hold_id = _hold_loop(wait_h, len(plants), first) if plants else None
+    try:
+        if plants:
+            say("  taking the GPU's next turn between the discovery loop's steps" if hold_id else
+                "  queueing for the GPU behind the discovery loop's steps")
+            with exclusive.held("eval", announce=say, deadline_s=PLANT_DEADLINE_S * len(plants), wait_s=wait_h * 3600):
+                started = now()
+                stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(started))
+                for plant in plants:
+                    out.append(run_plant(plant, receipts() / "homes" / stamp / plant.name, run=run, say=say,
+                                         prior=prior))
+    except exclusive.WaitExpired as exc:
+        from harness import cuts
+        cuts.cut("canary_wait_h", "the canary's plants: no turn on the GPU", value=wait_h, kept=0, dropped=len(plants))
+        return write({"started": first, "finished": now(), "plants": out, "leaked": 0, "ok": False,
+                      "skipped": f"no turn on the GPU in {wait_h:g} h: {exc}"})
+    finally:
+        _release_loop(hold_id)
     n = leaked(paths.home() / "discovery.db", [p.challenger for p in plants], started)
     return write({"started": started, "finished": now(), "plants": out, "leaked": n,
                   "ok": bool(out) and all(p["ok"] for p in out) and n == 0})

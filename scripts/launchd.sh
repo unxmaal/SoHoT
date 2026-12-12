@@ -126,7 +126,7 @@ MORNING_MINUTE="${MORNING_MINUTE:-30}"
 # Claude Code changelog digest, weekly: launchd Weekday 1 is Monday. #866.
 CLAUDE_NEWS_WEEKDAY="${CLAUDE_NEWS_WEEKDAY:-1}"
 CLAUDE_NEWS_HOUR="${CLAUDE_NEWS_HOUR:-9}"
-# The planted-candidate canary, weekly after the night's sweep; it waits for a sweep still running. #919.
+# The planted-candidate canary, weekly after the night's sweep; it takes its turn on the GPU between the loop's steps. #919, #2435.
 CANARY_WEEKDAY="${CANARY_WEEKDAY:-6}"
 CANARY_HOUR="${CANARY_HOUR:-4}"
 # The adversarial review, weekly on Sunday after the night's sweep; plan tokens, no GPU; it waits for a sweep still running. #1149.
