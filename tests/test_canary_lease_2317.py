@@ -60,3 +60,19 @@ def test_a_canary_whose_plants_missed_is_a_needs_you_line(tmp_path):
     got = gather(tmp_path, now=time.time())
     assert "canary-failing" in keys(got)
     assert "gguf-first" in next(c for c in got["needs_you"] if c["key"] == "canary-failing")["why"]
+
+
+def test_a_skipped_canary_is_named_as_not_run_not_failing(tmp_path):
+    import json
+    import time
+
+    from test_needs_you_2134 import gather
+
+    d = canary.receipts()
+    d.mkdir(parents=True, exist_ok=True)
+    now = time.time()
+    (d / "canary-20261212-040006.json").write_text(json.dumps({
+        "started": now, "finished": now, "leaked": 0, "ok": False, "plants": [],
+        "skipped": "no turn on the GPU"}), encoding="utf-8")
+    row = next(c for c in gather(tmp_path, now=time.time())["needs_you"] if c["key"] == "canary-failing")
+    assert row["title"] == "The canary did not run" and "no turn" in row["why"]

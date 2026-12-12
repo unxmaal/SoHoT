@@ -544,7 +544,8 @@ def _egress(r: dict) -> list[dict]:
 def _canary(r: dict) -> list[dict]:
     """A Needs-you line while the canary's last run missed, did not run or is stale: the loop's verdicts are not vouched for. #2317."""
     line = ((r.get("stops") or {}).get("canary") or {}).get("line") or ""
-    return [cond("canary-failing", "The canary is failing", line, source="canary",
+    title = "The canary did not run" if line.startswith("the canary did not run") else "The canary is failing"
+    return [cond("canary-failing", title, line, source="canary",
                  none="fix what its receipt names; the weekly unit runs it again")] if line else []
 
 

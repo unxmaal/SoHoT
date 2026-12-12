@@ -17,6 +17,8 @@ STALE_DAYS = 8
 #: How long the canary waits for the live discovery loop to finish before giving up for the week.
 WAIT_H = 3.0
 POLL_S = 300.0
+#: `soh canary --run` exits with this when it did not run (a miss or a leak is 1), so a skipped week reads apart from a failed one. #2435.
+SKIPPED_RC = 75
 #: The GPU lock's declared deadline per plant, so a watchdog can tell a stuck canary from a slow one.
 PLANT_DEADLINE_S = 2 * 3600.0
 SOURCE = "canary"

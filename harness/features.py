@@ -65,6 +65,11 @@ def engine_units(root: Path, names) -> list[str]:
     return out
 
 
+def _skipped_rc() -> int:
+    from harness import canary
+    return canary.SKIPPED_RC
+
+
 def units(names, agents: Path, listed: dict | None, logs: Path, prefix: str, engines=()) -> list[dict]:
     """A row per unit scripts/launchd.sh installs, and one per engine unit that last found nothing to serve."""
     out, idle = [], []
@@ -83,6 +88,8 @@ def units(names, agents: Path, listed: dict | None, logs: Path, prefix: str, eng
             out.append(row("unit", name, ON, "loaded, running"))
         elif rc == 0:
             out.append(row("unit", name, ON_DEMAND, "loaded, idle, last exit 0"))
+        elif rc == _skipped_rc():
+            out.append(row("unit", name, ON_DEMAND, f"loaded, idle, last exit {rc}: skipped, did not run"))
         else:
             out.append(row("unit", name, BROKEN, f"loaded, idle, last exit {rc if rc is not None else 'unknown'}"))
         if name in engines:
