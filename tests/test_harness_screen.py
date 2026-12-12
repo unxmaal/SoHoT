@@ -323,6 +323,28 @@ def test_an_alias_served_by_mlx_or_by_no_named_base_travels_as_its_model(tmp_pat
     assert screen.upstream_of("q3-4b", _upstreams(tmp_path, base)) == "Qwen3-4B-Q4_K_M"
 
 
+@pytest.mark.parametrize("wrapped, want", [
+    ("best-of:5:q3-4b", "best-of:5:Qwen3-4B-Q4_K_M"),
+    ("best-of:2:Q3-4B ", "best-of:2:Qwen3-4B-Q4_K_M"),
+    ("plan:q3-4b", "plan:Qwen3-4B-Q4_K_M"),
+    ("neutral:q3-4b", "neutral:Qwen3-4B-Q4_K_M"),
+    ("best-of:5:plan:q3-4b", "best-of:5:plan:Qwen3-4B-Q4_K_M"),
+])
+def test_a_method_wrapped_alias_keeps_its_wrapper_and_resolves_the_base_2432(tmp_path, wrapped, want):
+    assert screen.upstream_of(wrapped, _upstreams(tmp_path, "http://127.0.0.1:8081/v1")) == want
+
+
+def test_a_method_wrapped_router_alias_travels_as_the_router_stem_2432(tmp_path):
+    cfg = _upstreams(tmp_path, "http://127.0.0.1:8082/v1")
+    assert screen.upstream_of("best-of:4:q3-4b", cfg) == "best-of:4:llamacpp:Qwen3-4B-Q4_K_M"
+
+
+@pytest.mark.parametrize("spec", ["best-of:3:org/x", "plan:org/x", "best-of:3:nope", "best-of:3:", "best-of:x:q3-4b",
+                                  "best-of:0:q3-4b", "BEST-OF:3:q3-4b", "org/x", "nope", "", "  "])
+def test_a_spec_with_no_gateway_alias_inside_it_resolves_to_exactly_nothing_2432(tmp_path, spec):
+    assert screen.upstream_of(spec, _upstreams(tmp_path, "http://127.0.0.1:8081/v1")) == ""
+
+
 def _argv_tail(row, outdir=None):
     argv = screen.argv({"modality": "code", **row}, outdir=outdir)
     return argv[argv.index("--candidates"):]
