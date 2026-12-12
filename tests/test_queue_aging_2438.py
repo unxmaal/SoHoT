@@ -159,3 +159,30 @@ def test_serve_gives_the_canary_its_turn_each_poll(monkeypatch):
     monkeypatch.setattr(canary, "turn", lambda now=None: turns.append(now))
     wq.serve(forever=False, gate_fn=lambda: (False, "closed"), clock=lambda: NOW)
     assert turns == [NOW]
+
+
+def test_an_rc_75_job_retried_with_a_later_not_before_keeps_its_effective_priority():
+    job = put(STEP, "refused video fill", priority=-10, waited_h=8 * 24)
+    before = wq.effective(wq.get(job["id"]), NOW)
+    with wq._store() as c:
+        c.execute("UPDATE jobs SET rc = ?, not_before = ? WHERE id = ?", (watch.PAUSED, NOW - 2 * H, int(job["id"])))
+        c.commit()
+    got = wq.get(job["id"])
+    assert wq.effective(got, NOW) == before and wq.age_s(got, NOW) == 8 * 24 * H
+
+
+def test_a_refused_old_job_stays_ahead_of_work_queued_after_it_despite_its_retry_not_before():
+    old = put(STEP, "refused old", priority=-10, waited_h=8 * 24)
+    put(STEP, "newer", priority=-10, waited_h=2 * 24)
+    with wq._store() as c:
+        c.execute("UPDATE jobs SET rc = ?, not_before = ? WHERE id = ?", (watch.PAUSED, NOW - H, int(old["id"])))
+        c.commit()
+    assert [j["title"] for j in wq.ready(now=NOW)] == ["refused old", "newer"]
+
+
+def test_a_dated_future_job_does_not_outrank_older_work_before_its_date_and_ages_from_its_date():
+    old = put(STEP, "older work", waited_h=3)
+    dated = put(STEP, "dated", priority=0, waited_h=10 * 24, not_before=NOW + 5 * H)
+    assert [j["title"] for j in wq.ready(now=NOW)] == ["older work"]
+    assert wq.effective(wq.get(dated["id"]), NOW) < wq.effective(wq.get(old["id"]), NOW)
+    assert wq.age_s(wq.get(dated["id"]), NOW + 7 * H) == 2 * H

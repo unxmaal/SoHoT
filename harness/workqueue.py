@@ -272,8 +272,11 @@ def add(argv: list[str], title: str = "", cwd: str = "", kind: str = "command",
 
 
 def since(job: dict) -> float:
-    """When a pending job began to wait: its request, or its start time if that is later. Kept across a pause or a refusal. #2438."""
-    return max(_epoch(job.get("added")) or 0.0, _epoch(job.get("not_before")) or 0.0)
+    """When a pending job began to wait: its request, or a dated first start if later; a job that already ran keeps its request. #2438, #2447."""
+    added = _epoch(job.get("added")) or 0.0
+    if job.get("rc") is not None:
+        return added
+    return max(added, _epoch(job.get("not_before")) or 0.0)
 
 
 def age_s(job: dict, now: float | None = None) -> float:
