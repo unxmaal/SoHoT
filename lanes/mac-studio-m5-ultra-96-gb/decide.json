@@ -3301,7 +3301,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-12-11T15:45:23Z",
+ "generated_at": "2026-12-12T05:28:58Z",
  "knobs": [],
  "lane": {
   "cases": 721,
@@ -3335,7 +3335,7 @@
   "pass_rate": 0.0,
   "serves": "imajev-4b-Q8_0",
   "serves_model": "imajev-4b-Q8_0; 4B params, Q8_0, by mindchain",
-  "stale": false
+  "stale": true
  },
  "since": 0
 }
