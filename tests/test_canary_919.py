@@ -138,11 +138,12 @@ def test_a_running_loop_does_not_hold_the_canary_back(monkeypatch, child):
 
 def test_a_skipped_run_exits_apart_from_a_failed_one(monkeypatch, child):
     from harness.commands import canary as canary_cmd
-    monkeypatch.setattr(heartbeat, "summary", lambda alive=None: {"status": "running"})
     monkeypatch.setattr(canary, "PLANTS", (WORSE,))
-    args = type("A", (), {"canary_cmd": "", "plant": [WORSE.name], "run": True, "wait_h": 0})
+    args = type("A", (), {"canary_cmd": "", "plant": [WORSE.name], "run": True})
+    real = canary.run
+    monkeypatch.setattr(canary, "run", lambda *a, **k: {"ok": False, "skipped": "did not run", "plants": [], "leaked": 0, "path": "receipt.json"})
     skipped = canary_cmd.cmd_canary(args)
-    monkeypatch.setattr(heartbeat, "summary", lambda alive=None: None)
+    monkeypatch.setattr(canary, "run", real)
     child.plan(name="org/worse", lane="stt", outcome="adopted", tier="adopt", reason="x")
     assert (skipped, canary_cmd.cmd_canary(args)) == (canary.SKIPPED_RC, 1)
 
