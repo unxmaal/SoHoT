@@ -49,7 +49,7 @@ def cmd_canary(a) -> int:
         note(f"not run: {r['skipped']}")
     note(f"leaked into the live store: {r['leaked']}\nreceipt {r['path']}")
     emit(**r)
-    return 0 if r["ok"] else 1
+    return 0 if r["ok"] else canary.SKIPPED_RC if r.get("skipped") else 1
 
 
 def _check(plants, replays=()) -> int:

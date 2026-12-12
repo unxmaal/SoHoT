@@ -105,6 +105,13 @@ def test_a_unit_that_last_exited_nonzero_is_broken_and_a_set_switch_is_on(tmp_pa
     assert _by(rows, "switch", "SOHOT_SPEECH")["state"] == f.ON
 
 
+def test_a_unit_that_exited_skipped_is_not_broken(tmp_path):
+    from harness import canary
+    rows = _gather(tmp_path, None, listed={"ds4": (None, canary.SKIPPED_RC), "deploy": (None, 0)})
+    got = _by(rows, "unit", "ds4")
+    assert got["state"] == f.ON_DEMAND and "skipped" in got["by"]
+
+
 def test_the_tool_route_hook_reads_from_the_settings_file(tmp_path):
     s = tmp_path / "settings.json"
     s.write_text(json.dumps({"hooks": {"PostToolUse": [{"matcher": "Bash|Read", "hooks": [

@@ -137,6 +137,17 @@ def test_a_running_loop_is_waited_for_then_given_up_on(monkeypatch, child):
     assert "did not run" in canary.morning_line(r["started"])
 
 
+def test_a_skipped_run_exits_apart_from_a_failed_one(monkeypatch, child):
+    from harness.commands import canary as canary_cmd
+    monkeypatch.setattr(heartbeat, "summary", lambda alive=None: {"status": "running"})
+    monkeypatch.setattr(canary, "PLANTS", (WORSE,))
+    args = type("A", (), {"canary_cmd": "", "plant": [WORSE.name], "run": True, "wait_h": 0})
+    skipped = canary_cmd.cmd_canary(args)
+    monkeypatch.setattr(heartbeat, "summary", lambda alive=None: None)
+    child.plan(name="org/worse", lane="stt", outcome="adopted", tier="adopt", reason="x")
+    assert (skipped, canary_cmd.cmd_canary(args)) == (canary.SKIPPED_RC, 1)
+
+
 def _receipt(started, ok=True, leaked=0):
     return canary.write({"started": started, "finished": started, "leaked": leaked, "ok": ok,
                          "plants": [{"plant": "stt-known-worse", "ok": ok}]})
