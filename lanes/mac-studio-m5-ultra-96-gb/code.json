@@ -4366,36 +4366,6 @@
    "until": ""
   },
   {
-   "candidate": "apple/LensVLM-9B",
-   "decided_at": "2026-11-28T17:56:48Z",
-   "detail": "retracted: cases:extract>2106 is met here",
-   "exam": null,
-   "outcome": "screened",
-   "proposal": "apple/LensVLM-9B",
-   "reason": "reopened",
-   "receipt_key": "apple/LensVLM-9B",
-   "run_id": null,
-   "serves": false,
-   "status": "screened",
-   "tier": "screen",
-   "until": ""
-  },
-  {
-   "candidate": "apple/LensVLM-9B,temperature=0",
-   "decided_at": "2026-11-28T17:56:48Z",
-   "detail": "retracted: cases:extract>2106 is met here",
-   "exam": null,
-   "outcome": "screened",
-   "proposal": "apple/LensVLM-9B",
-   "reason": "reopened",
-   "receipt_key": "apple/LensVLM-9B",
-   "run_id": null,
-   "serves": false,
-   "status": "screened",
-   "tier": "screen",
-   "until": ""
-  },
-  {
    "candidate": "bartowski/K2-Horizon-7B-GGUF",
    "decided_at": "2026-11-28T17:56:48Z",
    "detail": "retracted: cases:extract>2083 is met here",
@@ -8308,6 +8278,36 @@
    "until": ""
   },
   {
+   "candidate": "apple/LensVLM-9B",
+   "decided_at": "2026-12-12T05:28:35Z",
+   "detail": "stopped: the incumbent best-of-3/q3-4b answered none of its first 5 case(s), every one harness_error (warm-up: gateway returned HTTP 404: {\"error\": \"Cannot find an appropriate cached snapshot folder f",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "apple/LensVLM-9B",
+   "reason": "harness",
+   "receipt_key": "apple/LensVLM-9B",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "measure",
+   "until": ""
+  },
+  {
+   "candidate": "apple/LensVLM-9B,temperature=0",
+   "decided_at": "2026-12-12T05:28:35Z",
+   "detail": "stopped: the incumbent best-of-3/q3-4b answered none of its first 5 case(s), every one harness_error (warm-up: gateway returned HTTP 404: {\"error\": \"Cannot find an appropriate cached snapshot folder f",
+   "exam": null,
+   "outcome": "queued",
+   "proposal": "apple/LensVLM-9B",
+   "reason": "harness",
+   "receipt_key": "apple/LensVLM-9B",
+   "run_id": null,
+   "serves": false,
+   "status": "pending",
+   "tier": "measure",
+   "until": ""
+  },
+  {
    "candidate": "bartowski/FrogNano-4B-2609-GGUF",
    "decided_at": "2026-12-11T15:32:28Z",
    "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
@@ -9308,7 +9308,7 @@
    "until": ""
   }
  ],
- "cursor": 1796896621885479,
+ "cursor": 1797053315266169,
  "events": [
   {
    "at": "2026-09-18T20:46:27Z",
@@ -25314,6 +25314,21 @@
    "reason": "candidate",
    "run_id": 2434,
    "tier": "adopt"
+  },
+  {
+   "at": "2026-12-12T05:28:35Z",
+   "candidate": "apple/LensVLM-9B",
+   "chosen": null,
+   "detail": "stopped: the incumbent best-of-3/q3-4b answered none of its first 5 case(s), every one harness_error (warm-up: gateway returned HTTP 404: {\"error\": \"Cannot find an appropriate cached snapshot folder f",
+   "how": "",
+   "id": 1797053315266169,
+   "incumbent": "",
+   "kind": "verdict",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "harness",
+   "run_id": null,
+   "tier": "measure"
   }
  ],
  "exams": [
@@ -28586,7 +28601,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-12T02:50:33Z",
+ "generated_at": "2026-12-12T05:28:56Z",
  "knobs": [],
  "lane": {
   "cases": 2851,
