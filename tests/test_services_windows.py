@@ -24,6 +24,8 @@ import pytest
 
 import shells
 
+WHOLE_REPO = True
+
 REPO = Path(__file__).resolve().parents[1]
 SERVICES = REPO / "scripts" / "services.sh"
 LLAMACPP = REPO / "scripts" / "serve-llamacpp.sh"

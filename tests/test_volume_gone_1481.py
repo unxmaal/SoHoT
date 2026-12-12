@@ -17,6 +17,8 @@ from harness import memory_store as ms
 from harness.commands import loop
 from test_env_sh import REPO, run_env
 
+WHOLE_REPO = True
+
 NIGHT = time.mktime((2026, 10, 17, 1, 30, 0, 0, 0, -1))
 
 
