@@ -82,12 +82,12 @@
   }
  ],
  "export_version": 4,
- "generated_at": "2026-12-12T02:50:19Z",
+ "generated_at": "2026-12-12T05:28:43Z",
  "lanes": [
   {
    "adopted": true,
    "adopted_how": "by-hand",
-   "age_days": 7.84,
+   "age_days": 7.95,
    "comparison": [
     {
      "about": "",
@@ -509,7 +509,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 0.01,
+   "age_days": 0.12,
    "comparison": [
     {
      "about": "family nvidia/NVIDIA-Nemotron-3.5-Bolt-74B-A9B-BF16, 74B (9B active) params, by nvidia",
@@ -3817,15 +3817,15 @@
    "pass_rate": 0.0,
    "passed": 0,
    "real_use": {
-    "completion_tokens": 8890,
-    "error_rate": 0.007253886010362694,
+    "completion_tokens": 8884,
+    "error_rate": 0.007261410788381743,
     "errors": 7,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 117402,
-    "requests": 965,
+    "prompt_tokens": 117351,
+    "requests": 964,
     "tool_calls": 0,
     "ttft_p50": 1.4446,
     "ttft_p95": 3.3928
@@ -3842,7 +3842,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 0.12,
+   "age_days": 0.23,
    "comparison": [
     {
      "about": "family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
@@ -4640,7 +4640,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 0.08,
+   "age_days": 0.19,
    "comparison": [
     {
      "about": "7B params, 4bit, by mlx-community",
@@ -5459,30 +5459,63 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 0.28,
+   "age_days": 0.1,
    "comparison": [
     {
      "about": "",
      "candidate": "h3/minimax-h3",
-     "first_s": 330.32,
-     "median_s": 330.32,
+     "first_s": 297.402,
+     "median_s": 273.412,
      "metrics": {
-      "motion": 0.024
+      "co_tenancy": 1.0,
+      "motion": 0.0294
      },
      "model": "h3/minimax-h3",
      "not_run": "",
      "pass_rate": 1.0,
-     "passed": 3,
-     "peak_gb": 3.75,
+     "passed": 32,
+     "peak_gb": 4.24,
      "reference": false,
      "served_as": "",
      "source": "",
-     "total": 3,
+     "total": 32,
      "ttft_median_s": null,
      "ttft_p95_s": null
     }
    ],
    "exams": [
+    {
+     "cases": 35,
+     "differs": [],
+     "first_run_at": "2026-12-12T03:11:24Z",
+     "repeat": 1,
+     "rows": [
+      {
+       "about": "",
+       "candidate": "h3/minimax-h3",
+       "first_s": 297.402,
+       "median_s": 273.412,
+       "metrics": {
+        "co_tenancy": 1.0,
+        "motion": 0.0294
+       },
+       "model": "h3/minimax-h3",
+       "not_run": "",
+       "pass_rate": 1.0,
+       "passed": 32,
+       "peak_gb": 4.24,
+       "reference": false,
+       "run_at": "2026-12-12T03:11:24Z",
+       "served_as": "",
+       "source": "",
+       "total": 32,
+       "ttft_median_s": null,
+       "ttft_p95_s": null
+      }
+     ],
+     "run_at": "2026-12-12T03:11:24Z",
+     "runs": 1
+    },
     {
      "cases": 7,
      "differs": [],
@@ -5543,38 +5576,6 @@
       }
      ],
      "run_at": "2026-12-11T19:32:04Z",
-     "runs": 1
-    },
-    {
-     "cases": 35,
-     "differs": [],
-     "first_run_at": "2026-12-11T17:26:59Z",
-     "repeat": 1,
-     "rows": [
-      {
-       "about": "",
-       "candidate": "h3/minimax-h3",
-       "first_s": 297.402,
-       "median_s": 281.003,
-       "metrics": {
-        "co_tenancy": 1.0,
-        "motion": 0.0302
-       },
-       "model": "h3/minimax-h3",
-       "not_run": "",
-       "pass_rate": 1.0,
-       "passed": 27,
-       "peak_gb": 4.06,
-       "reference": false,
-       "run_at": "2026-12-11T17:26:59Z",
-       "served_as": "",
-       "source": "",
-       "total": 27,
-       "ttft_median_s": null,
-       "ttft_p95_s": null
-      }
-     ],
-     "run_at": "2026-12-11T17:26:59Z",
      "runs": 1
     },
     {
@@ -6305,22 +6306,23 @@
     }
    ],
    "lane": "video",
-   "last_run_at": "2026-12-11T20:07:41Z",
-   "measured_at": "2026-12-11T20:07:41Z",
-   "median_s": 330.32,
+   "last_run_at": "2026-12-12T03:11:24Z",
+   "measured_at": "2026-12-12T03:11:24Z",
+   "median_s": 273.412,
    "metrics": {
-    "motion": 0.024
+    "co_tenancy": 1.0,
+    "motion": 0.0294
    },
    "not_run": "",
    "parked": "",
    "parked_until": "",
    "pass_rate": 1.0,
-   "passed": 3,
+   "passed": 32,
    "real_use": null,
    "serves": "h3",
    "serves_model": "h3",
    "stale": false,
-   "total": 3,
+   "total": 32,
    "ttft_median_s": null,
    "ttft_p95_s": null,
    "unverified": false,
@@ -6329,7 +6331,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 10.0,
+   "age_days": 10.11,
    "comparison": [
     {
      "about": "",
@@ -6472,7 +6474,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 6.93,
+   "age_days": 7.04,
    "comparison": [
     {
      "about": "family Qwen/Qwen3.5-0.8B, 0.8B params, Q4_K_M, by unsloth",
@@ -7325,7 +7327,7 @@
    },
    "serves": "imajev-4b-Q8_0",
    "serves_model": "imajev-4b-Q8_0; 4B params, Q8_0, by mindchain",
-   "stale": false,
+   "stale": true,
    "total": 661,
    "ttft_median_s": null,
    "ttft_p95_s": null,
@@ -7335,7 +7337,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 12.28,
+   "age_days": 12.39,
    "comparison": [
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -7881,15 +7883,15 @@
    "pass_rate": 0.669,
    "passed": 785,
    "real_use": {
-    "completion_tokens": 953,
+    "completion_tokens": 979,
     "error_rate": 0.0,
     "errors": 0,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 8026,
-    "requests": 470,
+    "prompt_tokens": 8247,
+    "requests": 483,
     "tool_calls": 0,
     "ttft_p50": 0.2614,
     "ttft_p95": 0.2614
@@ -7906,7 +7908,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 11.99,
+   "age_days": 12.1,
    "comparison": [
     {
      "about": "",
@@ -8225,7 +8227,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 6.91,
+   "age_days": 7.02,
    "comparison": [
     {
      "about": "",
@@ -8401,7 +8403,7 @@
    "real_use": null,
    "serves": "bm25",
    "serves_model": "bm25",
-   "stale": false,
+   "stale": true,
    "total": 463,
    "ttft_median_s": null,
    "ttft_p95_s": null,
@@ -8411,7 +8413,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 7.98,
+   "age_days": 8.09,
    "comparison": [
     {
      "about": "",
@@ -8867,7 +8869,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 6.93,
+   "age_days": 7.04,
    "comparison": [
     {
      "about": "family Qwen/Qwen3.5-0.8B, 0.8B params, Q4_K_M, by unsloth",
@@ -9249,7 +9251,7 @@
    },
    "serves": "Qwen2.5-7B-Instruct-Q4_K_M",
    "serves_model": "Qwen2.5-7B-Instruct-Q4_K_M; 7B params, Q4_K_M, by bartowski",
-   "stale": false,
+   "stale": true,
    "total": 299,
    "ttft_median_s": 0.319,
    "ttft_p95_s": 0.319,
@@ -9259,7 +9261,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 3.09,
+   "age_days": 3.2,
    "comparison": [
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -10947,18 +10949,18 @@
    "pass_rate": 0.143,
    "passed": 2,
    "real_use": {
-    "completion_tokens": 81616,
-    "error_rate": 0.000942507068803016,
+    "completion_tokens": 83618,
+    "error_rate": 0.0009199632014719411,
     "errors": 1,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 168540,
-    "requests": 1061,
+    "prompt_tokens": 172674,
+    "requests": 1087,
     "tool_calls": 0,
-    "ttft_p50": 0.3925,
-    "ttft_p95": 0.5477
+    "ttft_p50": 0.3909,
+    "ttft_p95": 0.5448
    },
    "serves": "llamacpp:Ornith-1.5-35B-Q4_K_M",
    "serves_model": "llamacpp:Ornith-1.5-35B-Q4_K_M; 35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -10972,7 +10974,7 @@
   {
    "adopted": true,
    "adopted_how": "measured",
-   "age_days": 7.95,
+   "age_days": 8.06,
    "comparison": [
     {
      "about": "family Qwen/Qwen3.8-27B, 27B params, Q4_K_M, by OBLITERATUS",
@@ -13200,18 +13202,18 @@
    "pass_rate": 0.91,
    "passed": 1366,
    "real_use": {
-    "completion_tokens": 48285,
+    "completion_tokens": 48675,
     "error_rate": 0.0,
     "errors": 0,
     "gateway_error_rate": 0.0,
     "gateway_errors": 0,
     "invalid_calls": 0,
     "invalid_rate": null,
-    "prompt_tokens": 694466,
-    "requests": 3523,
+    "prompt_tokens": 697248,
+    "requests": 3549,
     "tool_calls": 0,
-    "ttft_p50": 0.11828994750976562,
-    "ttft_p95": 8.59666395187378
+    "ttft_p50": 0.11750292778015137,
+    "ttft_p95": 8.58912181854248
    },
    "serves": "OBLITERATUS/Qwen3.8-27B-OBLITERATED",
    "serves_model": "OBLITERATUS/Qwen3.8-27B-OBLITERATED; family Qwen/Qwen3.8-27B, 27B params, by OBLITERATUS",
@@ -13225,7 +13227,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 13.15,
+   "age_days": 13.26,
    "comparison": [
     {
      "about": "0.6B params",
@@ -13712,7 +13714,7 @@
   {
    "adopted": false,
    "adopted_how": "",
-   "age_days": 10.41,
+   "age_days": 10.52,
    "comparison": [
     {
      "about": "82M params, bf16, by Kokoro-82M-bf16",
@@ -14057,7 +14059,7 @@
   "first_seen": "2026-10-05T19:28:52Z",
   "hw_model": "Mac17,15",
   "label": "Mac Studio M5 Ultra 96 GB",
-  "last_seen": "2026-12-12T02:40:40Z",
+  "last_seen": "2026-12-12T05:28:35Z",
   "memory_gb": 96.0,
   "os": "macOS 27.2",
   "runtimes": [
@@ -14167,10 +14169,10 @@
       "2026-12-07": 164928.0,
       "2026-12-08": 346516.0,
       "2026-12-09": 308085.0,
-      "2026-12-10": 256806.0
+      "2026-12-10": 256806.0,
+      "2026-12-11": 14793.0
      },
      "claude-opus-4-8": {
-      "2026-09-13": 10550173.0,
       "2026-10-13": 197585489.0,
       "2026-10-14": 28743744.0,
       "2026-10-15": 36522593.0,
@@ -14178,7 +14180,6 @@
       "2026-10-20": 16649774.0
      },
      "claude-opus-5": {
-      "2026-09-13": 166649999.0,
       "2026-09-14": 181369261.0,
       "2026-09-16": 11835116.0,
       "2026-09-17": 76652200.0,
@@ -14266,7 +14267,8 @@
       "2026-12-07": 43242224.0,
       "2026-12-08": 30811207.0,
       "2026-12-09": 48287907.0,
-      "2026-12-10": 48143765.0
+      "2026-12-10": 50948991.0,
+      "2026-12-11": 17488277.0
      },
      "claude-sonnet-5-5": {
       "2026-10-02": 13147119.0,
@@ -14298,7 +14300,6 @@
       "2026-12-10": 37435052.0
      },
      "other": {
-      "2026-09-13": 407971.0,
       "2026-09-27": 28102.0,
       "2026-09-30": 2354338.0,
       "2026-10-02": 790301.0,
@@ -14323,7 +14324,6 @@
     "note": "Estimated as characters / 4 per tool result (soh context).",
     "series": {
      "Bash": {
-      "2026-09-13": 51132.0,
       "2026-09-14": 86630.0,
       "2026-09-16": 17568.0,
       "2026-09-17": 32607.0,
@@ -14404,11 +14404,10 @@
       "2026-12-07": 154919.0,
       "2026-12-08": 386198.0,
       "2026-12-09": 218941.0,
-      "2026-12-10": 152708.0,
-      "2026-12-11": 17821.0
+      "2026-12-10": 156069.0,
+      "2026-12-11": 18578.0
      },
      "Edit": {
-      "2026-09-13": 318.0,
       "2026-09-18": 201.0,
       "2026-09-20": 43.0,
       "2026-09-25": 891.0,
@@ -14481,7 +14480,6 @@
       "2026-12-10": 369.0
      },
      "Read": {
-      "2026-09-13": 37003.0,
       "2026-09-18": 33.0,
       "2026-09-19": 3660.0,
       "2026-09-21": 0.0,
@@ -14554,7 +14552,6 @@
       "2026-12-10": 74649.0
      },
      "WebFetch": {
-      "2026-09-13": 5747.0,
       "2026-09-20": 978.0,
       "2026-09-22": 1264.0,
       "2026-10-02": 21027.0,
@@ -14587,7 +14584,6 @@
       "2026-12-06": 13518.0
      },
      "mcm-engine get_entry": {
-      "2026-09-13": 713.0,
       "2026-09-19": 2205.0,
       "2026-09-21": 2269.0,
       "2026-09-25": 2271.0,
@@ -14650,7 +14646,6 @@
       "2026-12-11": 320.0
      },
      "mcm-engine report_error": {
-      "2026-09-13": 111.0,
       "2026-09-14": 331.0,
       "2026-09-16": 39.0,
       "2026-09-17": 156.0,
@@ -14731,7 +14726,6 @@
       "2026-12-10": 4965.0
      },
      "mcm-engine search": {
-      "2026-09-13": 73195.0,
       "2026-09-14": 100085.0,
       "2026-09-16": 16493.0,
       "2026-09-17": 55664.0,
@@ -14812,11 +14806,10 @@
       "2026-12-07": 91924.0,
       "2026-12-08": 140086.0,
       "2026-12-09": 61810.0,
-      "2026-12-10": 84931.0,
-      "2026-12-11": 12320.0
+      "2026-12-10": 87451.0,
+      "2026-12-11": 12665.0
      },
      "other": {
-      "2026-09-13": 2527.0,
       "2026-09-14": 5432.0,
       "2026-09-16": 2474.0,
       "2026-09-17": 1170.0,
@@ -14897,7 +14890,7 @@
       "2026-12-07": 5859.0,
       "2026-12-08": 11058.0,
       "2026-12-09": 10095.0,
-      "2026-12-10": 18296.0,
+      "2026-12-10": 18486.0,
       "2026-12-11": 1738.0
      }
     },
@@ -15150,7 +15143,8 @@
       "2026-12-07": "$0.15",
       "2026-12-08": "$0.12",
       "2026-12-09": "$0.10",
-      "2026-12-10": "$0.10"
+      "2026-12-10": "$0.10",
+      "2026-12-11": "$0.06"
      }
     },
     "note": "macmon power, integrated per day; the dollar figure at the ledger's tariff is in each point's label. 2 days are left out because their CPU was not read (2026-10-17 .. 2026-10-18).",
@@ -15212,7 +15206,8 @@
       "2026-12-07": 1.025544,
       "2026-12-08": 0.812436,
       "2026-12-09": 0.640892,
-      "2026-12-10": 0.643339
+      "2026-12-10": 0.663692,
+      "2026-12-11": 0.425602
      }
     },
     "title": "Energy, kWh per day",
@@ -15275,7 +15270,8 @@
       "2026-12-07": 1720623.0,
       "2026-12-08": 7787915.0,
       "2026-12-09": 5528402.0,
-      "2026-12-10": 8012810.0
+      "2026-12-10": 8669896.0,
+      "2026-12-11": 10574176.0
      },
      "internal": {
       "2026-10-24": 1513368.0,
@@ -15319,7 +15315,8 @@
       "2026-12-07": 305807.0,
       "2026-12-08": 20248.0,
       "2026-12-09": 24164.0,
-      "2026-12-10": 21319.0
+      "2026-12-10": 21319.0,
+      "2026-12-11": 21005.0
      },
      "smoke": {
       "2026-10-13": 2304.0,
@@ -15364,7 +15361,8 @@
       "2026-12-07": 217203.0,
       "2026-12-08": 211873.0,
       "2026-12-09": 181942.0,
-      "2026-12-10": 194324.0
+      "2026-12-10": 203008.0,
+      "2026-12-11": 196487.0
      },
      "unknown": {
       "2026-10-06": 1157538.0,
@@ -15447,7 +15445,8 @@
       "2026-12-07": 66867.0,
       "2026-12-08": 66221.0,
       "2026-12-09": 58658.0,
-      "2026-12-10": 65700.0
+      "2026-12-10": 68587.0,
+      "2026-12-11": 66601.0
      },
      "work": {
       "2026-10-13": 3188.0,
@@ -15592,8 +15591,8 @@
     "unit": "pct"
    }
   },
-  "first_day": "2026-09-13",
-  "last_day": "2026-12-11"
+  "first_day": "2026-09-14",
+  "last_day": "2026-12-12"
  },
  "vision": []
 }
