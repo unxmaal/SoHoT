@@ -1,0 +1,32 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-job-1755
+modality: decide
+prompt: Decide whether this log line needs action.
+context: 'queued job: reverify repo: llamacpp:Ornith-1.5-35B-Q4_K_M
+
+  kind: command
+
+  exit code: 75
+
+  seconds: 329132
+
+  note: refused: needs 25.2 GiB (llamacpp:Ornith-1.5-35B-Q4_K_M 25.2) but at most 23.2 GiB is ever admissible
+  here: a 77.8 GiB ceiling less a 18.0 GiB reserve and 36.6 GiB held by pinned models and the Docker VM.
+  Run it on another node, or with a smaller quant, or after stopping what holds the 36.6 GiB; a harness
+  limit, never the model''s
+
+  output: none'
+params:
+  schema:
+    needs_action:
+      type: boolean
+      description: Does this result need the owner or an agent to act, as opposed to routine?
+assert:
+  answers:
+    needs_action: true
+attribution:
+  label_source: routine_flag
+  date: '2026-11-18'
+  split: train
+  record: job/1755
+  generator: evals/decide_ops.py

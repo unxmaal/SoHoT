@@ -1,0 +1,29 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-job-1644
+modality: decide
+prompt: Decide whether this log line needs action.
+context: 'queued job: reverify decide: imajev-4b-Q8_0
+
+  kind: command
+
+  exit code: 143
+
+  seconds: 642
+
+  note: none
+
+  output: none'
+params:
+  schema:
+    needs_action:
+      type: boolean
+      description: Does this result need the owner or an agent to act, as opposed to routine?
+assert:
+  answers:
+    needs_action: true
+attribution:
+  label_source: routine_flag
+  date: '2026-11-11'
+  split: train
+  record: job/1644
+  generator: evals/decide_ops.py

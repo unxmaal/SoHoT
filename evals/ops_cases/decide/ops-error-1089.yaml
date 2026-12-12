@@ -27,6 +27,6 @@ assert:
 attribution:
   label_source: error_rule_fix
   date: '2026-11-07'
-  split: holdout
+  split: train
   record: error/1089
   generator: evals/decide_ops.py

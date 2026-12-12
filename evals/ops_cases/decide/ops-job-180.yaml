@@ -1,0 +1,30 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-job-180
+modality: decide
+prompt: Decide whether this log line needs action.
+context: 'queued job: #N/#890 Qwen3.6-27B repair harness on fixes <=56 lines (Q1 rerun of 0150 + Q2; proj
+  6.2-7.7 h; pauses 07:30, next night requeue with a new --stop-at)
+
+  kind: command
+
+  exit code: 0
+
+  seconds: 22174
+
+  note: none
+
+  output: none'
+params:
+  schema:
+    needs_action:
+      type: boolean
+      description: Does this result need the owner or an agent to act, as opposed to routine?
+assert:
+  answers:
+    needs_action: false
+attribution:
+  label_source: routine_ok
+  date: '2026-10-29'
+  split: train
+  record: job/180
+  generator: evals/decide_ops.py

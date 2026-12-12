@@ -1,0 +1,29 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-job-5618
+modality: decide
+prompt: Decide whether this log line needs action.
+context: 'queued job: image: a red apple on a white table
+
+  kind: image
+
+  exit code: 0
+
+  seconds: 41
+
+  note: waits for memory: memory pressure level 2, not normal
+
+  output: <PATH_HOME>/localharness/out/mcp/image-20261208-193122-957-0390.png'
+params:
+  schema:
+    needs_action:
+      type: boolean
+      description: Does this result need the owner or an agent to act, as opposed to routine?
+assert:
+  answers:
+    needs_action: false
+attribution:
+  label_source: routine_ok
+  date: '2026-12-09'
+  split: holdout
+  record: job/5618
+  generator: evals/decide_ops.py

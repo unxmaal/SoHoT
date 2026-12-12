@@ -1,0 +1,29 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-job-108
+modality: decide
+prompt: Decide whether this log line needs action.
+context: 'queued job: laya fine-tune vs bge-small on infovore labels (#N part 2)
+
+  kind: command
+
+  exit code: 0
+
+  seconds: 1026
+
+  note: none
+
+  output: none'
+params:
+  schema:
+    needs_action:
+      type: boolean
+      description: Does this result need the owner or an agent to act, as opposed to routine?
+assert:
+  answers:
+    needs_action: false
+attribution:
+  label_source: routine_ok
+  date: '2026-10-18'
+  split: train
+  record: job/108
+  generator: evals/decide_ops.py
