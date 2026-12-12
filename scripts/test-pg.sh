@@ -70,7 +70,7 @@ ensure() {
       : > "$PG_HOME/pg.log"
       "$b/pg_ctl" -D "$DATA" -l "$PG_HOME/pg.log" -w -o "$(server_opts)" start >/dev/null || { start_failed; exit 1; }
     fi
-    "$b/psql" -h "$SOCK" -p "$PORT" -U "$ROLE" -d postgres -Atc "select 1 from pg_database where datname = '$DB'" | grep -q 1 \
+    grep -q 1 < <("$b/psql" -h "$SOCK" -p "$PORT" -U "$ROLE" -d postgres -Atc "select 1 from pg_database where datname = '$DB'") \
       || "$b/createdb" -h "$SOCK" -p "$PORT" -U "$ROLE" "$DB"
   )
 }
