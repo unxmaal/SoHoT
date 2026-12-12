@@ -13,6 +13,7 @@ from harness import job_state as js
 from harness import memory_store as ms
 from harness import paused_jobs, workqueue as wq
 
+REAL_TURN = canary.turn
 H = 3600.0
 NOW = datetime(2026, 12, 9, 12, 0).timestamp()  # a Wednesday
 GPU_JOB = ["uv", "run", "python", "-m", "evals.run", "--modality", "code", "--candidates", "llamacpp:Small-4B"]
@@ -124,8 +125,8 @@ def test_a_canary_job_is_not_queued_by_a_machine_that_is_not_the_scheduler(monke
 
 
 def test_the_worker_queues_the_canary_on_its_turn_and_not_a_second_time(capsys):
-    canary.turn(NOW)
-    canary.turn(NOW)
+    REAL_TURN(NOW)
+    REAL_TURN(NOW)
     assert [j["title"] for j in wq.jobs()] == ["weekly canary"]
     assert capsys.readouterr().out.count("queued the weekly canary") == 1
 
@@ -151,3 +152,10 @@ def test_the_status_page_waiting_rows_carry_age_and_effective_priority():
     assert rows[0]["age_s"] == 4 * H and rows[0]["effective"] == -8.0
     html = status_buttons.jobs({"queue": {"waiting": rows}}, "tok")
     assert "effective -8.0" in html and "waited 4 h" in html
+
+
+def test_serve_gives_the_canary_its_turn_each_poll(monkeypatch):
+    turns = []
+    monkeypatch.setattr(canary, "turn", lambda now=None: turns.append(now))
+    wq.serve(forever=False, gate_fn=lambda: (False, "closed"), clock=lambda: NOW)
+    assert turns == [NOW]
