@@ -586,7 +586,6 @@ capabilities:
       - harness/sweep_guard.py
       - harness/venv_drift.py
       - harness/ci_budget.py
-      - harness/ci_rerun.py
       - harness/dora.py
       - harness/deploy_state.py
       - harness/deploy_hold.py

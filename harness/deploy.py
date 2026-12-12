@@ -400,41 +400,13 @@ def _retry(seen: list, now: float, conn=None, sha: str = "") -> str:
     return ""
 
 
-def _borrowed() -> Path:
-    return wq.root() / "deploy-borrowed"
-
-
-def confirm(own=None, alert=None) -> str:
-    """For a sha queued on its PR's run: '' until main's own run concludes, then what it said; alerts a failure. #1684."""
-    from harness import deploy_guard
-    try:
-        sha = _borrowed().read_text(encoding="utf-8").strip()
-    except OSError:
-        return ""
-    try:
-        state, why = (own or deploy_guard.own)(sha)
-    except (deploy_guard.GhError, ValueError, KeyError, TypeError) as exc:
-        return f"cannot yet confirm {sha[:12]} by main's own run: {exc}"
-    if state in (deploy_guard.WAITING, deploy_guard.NONE):
-        return ""
-    _borrowed().unlink(missing_ok=True)
-    if state == deploy_guard.FAILED:
-        line = (f"{sha[:12]} was queued to deploy on its PR's {deploy_guard.JOB} run and main's own run failed "
-                f"(soh deploy status says whether it is live): {why}")
-        (alert or (lambda m: _alert_script(m, "ci failed")))(line)
-        return line
-    return f"{sha[:12]}: main's own run is {state}: {why}"
-
-
 def poll(conn=None, now: float | None = None, *, src=None, sha: str = "", force: bool = False,
-         green=None, environ=None, own=None, alert=None) -> dict:
-    """Queue one deploy job for the newest main commit since live (or sha) that passed check-macos; supersede pending older ones."""
-    said = confirm(own, alert)
+         green=None, environ=None, alert=None) -> dict:
+    """Queue one deploy job for the newest main commit since live (or sha) the local gate passed; supersede pending older ones."""
     held = refused(environ, alert)
     if held:
-        return {"queued": None, "why": held["why"], "superseded": [], "confirm": said, "refused": held}
-    return {**_queue(conn, now, src=src, sha=sha, force=force, green=green, environ=environ),
-            "confirm": said}
+        return {"queued": None, "why": held["why"], "superseded": [], "refused": held}
+    return _queue(conn, now, src=src, sha=sha, force=force, green=green, environ=environ)
 
 
 def _refused_mark() -> Path:
@@ -494,10 +466,9 @@ def _queue(conn, now, *, src, sha: str, force: bool, green, environ) -> dict:
                    else "")
             if why:
                 return {"queued": None, "why": "; ".join([*refused, f"{want[:12]} {why}"]), "superseded": []}
-            by = deploy_guard.BY_MAIN
             if environ.get(deploy_guard.OVERRIDE) == "1":
                 break
-            ok, why, by = (*(green or (lambda s: deploy_guard.judge(s, repo=src)))(want), by)[:3]
+            ok, why = (green or (lambda s: deploy_guard.judge(s, repo=src)[:2]))(want)[:2]
             if ok:
                 break
             refused.append(why)
@@ -513,8 +484,6 @@ def _queue(conn, now, *, src, sha: str, force: bool, green, environ) -> dict:
         c.commit()
         job = wq.add([*SOH, "deploy", "run", want], title=f"deploy {want[:12]}", cwd=str(src), kind=KIND,
                      output=want, priority=PRIORITY, requested_by="deploy", conn=c)
-    if by == deploy_guard.BY_PR:
-        _borrowed().write_text(want, encoding="utf-8")
     return {"queued": job, "why": "", "superseded": superseded}
 
 

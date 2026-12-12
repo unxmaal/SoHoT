@@ -169,15 +169,12 @@ def test_a_status_on_main_itself_deploys_a_commit_no_pull_request_names(world):
     assert g.judge(sha, world["hub"], repo=world["live"])[2] == g.BY_GATE
 
 
-def test_a_gate_lookup_that_breaks_leaves_the_hosted_verdict_standing(world):
+def test_a_gate_lookup_that_breaks_refuses_and_says_it_cannot_read_the_gate(world):
     sha = world["squash"]("add x (#7)", {"x": "x\n"})
     def gh(argv):
-        if argv[0] == "api":
-            raise g.GhError("no statuses")
-        return json.dumps([{"databaseId": 1, "headSha": sha, "status": "completed", "conclusion": "failure", "url": "u"}]
-                          if argv[:2] == ["run", "list"] else {"jobs": [{"name": g.JOB, "conclusion": "failure"}]})
+        raise g.GhError("no statuses")
     ok, why, _ = g.judge(sha, gh, repo=world["live"])
-    assert not ok and "check-macos concluded failure" in why
+    assert not ok and "cannot read the local-gate status" in why and "no statuses" in why
 
 
 # --- the gate ---
@@ -382,7 +379,7 @@ def test_an_unmoved_ref_queues_nothing_after_its_pass_finished(world):
 def _polled(monkeypatch, capsys, queue):
     from harness import deploy
     from harness.commands import deploy as cmd
-    monkeypatch.setattr(deploy, "poll", lambda **kw: {"queued": None, "why": "nothing new", "superseded": [], "confirm": ""})
+    monkeypatch.setattr(deploy, "poll", lambda **kw: {"queued": None, "why": "nothing new", "superseded": []})
     monkeypatch.setattr(mg, "queue", queue)
     return cmd._poll(False, ""), capsys.readouterr().out
 

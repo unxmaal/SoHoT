@@ -259,13 +259,13 @@ def repos(tmp_path):
 
 
 FAKE_GH = """#!/bin/sh
-# run list ... --commit SHA ... | run view ID --json jobs; answers with FAKE_GH_CHECK for check-macos.
-if [ "$1 $2" = "run list" ]; then
-  while [ $# -gt 0 ]; do [ "$1" = --commit ] && sha="$2"; shift; done
-  printf '[{"databaseId":7,"status":"completed","conclusion":"%s","headSha":"%s","url":"https://example.invalid/7"}]' \
-    "$FAKE_GH_CHECK" "$sha"
+# api repos/{owner}/{repo}/commits/SHA/statuses: answers a local-gate status on SHA's tree with state FAKE_GH_CHECK.
+if [ "$1" = api ]; then
+  sha="${2#*/commits/}"; sha="${sha%%/*}"
+  printf '[{"context":"local-gate","state":"%s","description":"tree %s"}]' "$FAKE_GH_CHECK" "$(git rev-parse "$sha^{tree}")"
 else
-  printf '{"jobs":[{"name":"check-macos","status":"completed","conclusion":"%s"}]}' "$FAKE_GH_CHECK"
+  echo "unexpected gh call: $*" >&2
+  exit 9
 fi
 """
 

@@ -22,16 +22,16 @@ def _run(monkeypatch, tmp_path, *files):
 
 
 def test_a_changed_source_file_runs_only_the_tests_that_reach_it(monkeypatch, tmp_path):
-    rc, out, seen = _run(monkeypatch, tmp_path, "harness/ci_rerun.py")
+    rc, out, seen = _run(monkeypatch, tmp_path, "harness/deploy_guard.py")
     listed = out.read_text(encoding="utf-8").split()
     assert rc == 7 and seen["argv"] == ["pytest", "tests/", "-q"]
     assert seen["env"]["SOHOT_SELECTED"] == str(out)
-    assert "tests/test_ci_rerun_1520.py" in listed and "tests/test_scope_1567.py" not in listed
+    assert "tests/test_deploy_guard_870.py" in listed and "tests/test_scope_1567.py" not in listed
 
 
 def test_a_conftest_change_runs_the_full_suite(monkeypatch, tmp_path):
     out = tmp_path / "selected.txt"
-    out.write_text("tests/test_ci_rerun_1520.py\n", encoding="utf-8")
+    out.write_text("tests/test_deploy_guard_870.py\n", encoding="utf-8")
     rc, out, seen = _run(monkeypatch, tmp_path, "tests/conftest.py")
     assert rc == 7 and not out.exists()
     assert "SOHOT_SELECTED" not in seen["env"]
