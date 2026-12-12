@@ -552,6 +552,15 @@ def upstream_of(alias: str, config=None) -> str:
     want = (alias or "").strip().lower()
     if not want:
         return ""
+    from harness import methods
+    try:
+        wrapped = methods.parse(alias)
+    except ValueError:
+        wrapped = None
+    if wrapped is not None:
+        # A method wrapper travels intact; only the alias inside it is the gateway's. #2432.
+        inner = upstream_of(wrapped.base, config)
+        return wrapped.method.compose(inner, *wrapped.args) if inner else ""
     data = gateway.load(config)
     for entry in data.get("model_list") or []:
         if str(entry.get("model_name", "")).strip().lower() != want:
