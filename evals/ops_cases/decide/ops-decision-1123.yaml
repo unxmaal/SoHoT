@@ -1,0 +1,37 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-1123
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: sohot gpu lock and queued sweep owner decisions 2026 11 08
+
+  **Scenario:** Open questions after #N/#1626 (gpu lease as machine lock) and #N/#1641 (queued sweep).
+  **Reasoning:** One lock for every GPU user; with the store down no lease can be checked, so refuse rather
+  than run unseen; install/deploy repair the store so stay exempt. queue/runtimes load models. Each step
+  is its own job reading the store fresh; holding deploys behind an all-night sweep is worse. Confidence:
+  0.00'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - 'A store_ahead deploy runs its restore plan automatically, one bounded attempt per record, when
+        the pre-migrate copy verifies. Forward and owner plans stay manual and are announced by alert
+        and soh morning. Tracked in sohot #N.'
+      - 'the owner 2026-10-06: services run inside his house; "we are not guarding against invisible ninjas".
+        No LAN auth work; #N closed not planned; the already-shipped gateway key (#N/#502) stays unless
+        he asks.'
+      - 'the owner 2026-11-08: (a) infovore moves to SoHoT scripts/with-gpu-lock (infovore #N); (b) GPU
+        work refuses while the store is down, install/deploy exempt (SoHoT #N); (c) queue and runtimes
+        sweep steps stay gpu-class; (d) a deploy may land...'
+assert:
+  answers:
+    decision: 'the owner 2026-11-08: (a) infovore moves to SoHoT scripts/with-gpu-lock (infovore #N);
+      (b) GPU work refuses while the store is down, install/deploy exempt (SoHoT #N); (c) queue and runtimes
+      sweep steps stay gpu-class; (d) a deploy may land...'
+attribution:
+  label_source: owner_decision
+  date: '2026-11-08'
+  split: holdout
+  record: knowledge/1123
+  generator: evals/decide_ops.py

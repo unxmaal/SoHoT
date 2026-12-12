@@ -1,0 +1,29 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-probe-2964
+modality: decide
+prompt: Decide whether this log line needs action.
+context: 'probe of the svg lane
+
+  model: q3-30b
+
+  http_status: 200
+
+  seconds: 1.6
+
+  reason: none
+
+  error: none'
+params:
+  schema:
+    needs_action:
+      type: boolean
+      description: Does this result need the owner or an agent to act, as opposed to routine?
+assert:
+  answers:
+    needs_action: false
+attribution:
+  label_source: routine_ok
+  date: '2026-10-19'
+  split: train
+  record: probe/2964
+  generator: evals/decide_ops.py

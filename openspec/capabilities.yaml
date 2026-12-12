@@ -372,6 +372,7 @@ capabilities:
       - evals/benchmark_import.py
       - evals/corpora.py
       - evals/decide_corpus.py
+      - evals/decide_ops.py
       - evals/ocr_corpus.py
       - evals/private.py
       - evals/redact.py

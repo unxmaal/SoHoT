@@ -1,0 +1,32 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-error-359
+modality: decide
+prompt: Match this failure to the lesson that fixed it.
+context: 'Failure: sohot #N round 2 reds in tests/test_fetch_retention_704.py: knobs.limits()[''download_budget_gib'']
+  is 40 with DISCOVER_BUDGET_GIB=30 (shell knob ignores env); cli discover --budget-gib default 20.0 not
+  the registered 40; fetching.run retries a candidate with until limit:download_budget_gib>40 at the same
+  40 GiB budget every sweep; ratelimit.wait_s treats an HTTP-date Retry-After as backoff (1.0)
+
+  Context:'
+params:
+  schema:
+    fix:
+      type: enum
+      description: Which recorded lesson is the fix a passing test confirmed for this failure?
+      choices:
+      - 'sohot #N cut-test files that import harness/screen.py, adopt.py or serving.py join tests/gauntlet/mutation.py
+        LEFT_OUT for each module'
+      - 'sohot #N batch merges: a clean git merge can leave two NEVER_CUTS dicts in one knobs file (the
+        second silently wins); mcp_server tests use mcp_server = pytest.importorskip("harness.mcp_server")'
+      - 'sohot #N round 2: one download budget (env-aware knob), budget-waiting rows skipped at the same
+        budget, HTTP-date Retry-After, behaviour-level reds'
+assert:
+  answers:
+    fix: 'sohot #N round 2: one download budget (env-aware knob), budget-waiting rows skipped at the same
+      budget, HTTP-date Retry-After, behaviour-level reds'
+attribution:
+  label_source: error_rule_fix
+  date: '2026-10-11'
+  split: train
+  record: error/359
+  generator: evals/decide_ops.py

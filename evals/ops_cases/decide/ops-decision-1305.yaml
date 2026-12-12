@@ -1,0 +1,37 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-1305
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: sohot store ahead repair owner
+
+  **Scenario:** PR #N (#N) gave a stranded deploy switch the end state store_ahead with a repair plan
+  (restore / forward / owner) that ran only when the owner typed `soh deploy repair N`. The queue stays
+  paused until then. **Reasoning:** the owner chose option b on 2026-11-12: deploys must work without
+  him, and restoring a pre-migrate copy that verifies at the previous release''s schema is a safe automatic
+  action. Flip-forward (option c) was declined, so forward and owner plans stay manual. Confidence: 0.00'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - 'the owner 2026-11-08: (a) infovore moves to SoHoT scripts/with-gpu-lock (infovore #N); (b) GPU
+        work refuses while the store is down, install/deploy exempt (SoHoT #N); (c) queue and runtimes
+        sweep steps stay gpu-class; (d) a deploy may land...'
+      - '2026-11-09: main <sha> red on mutation harness/screen.py (37 new survivors, 2 stale pins after
+        #N/#1665), so the queue has not deployed; Studio still on release 20 <sha> (pre-#N). Filed #N.
+        Old nodes.py rejects a models entry {id, sha256}...'
+      - 'A store_ahead deploy runs its restore plan automatically, one bounded attempt per record, when
+        the pre-migrate copy verifies. Forward and owner plans stay manual and are announced by alert
+        and soh morning. Tracked in sohot #N.'
+assert:
+  answers:
+    decision: 'A store_ahead deploy runs its restore plan automatically, one bounded attempt per record,
+      when the pre-migrate copy verifies. Forward and owner plans stay manual and are announced by alert
+      and soh morning. Tracked in sohot #N.'
+attribution:
+  label_source: owner_decision
+  date: '2026-11-13'
+  split: holdout
+  record: knowledge/1305
+  generator: evals/decide_ops.py

@@ -1,0 +1,37 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-969
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: sohot 1452 unpowered futility is lane too small
+
+  **Scenario:** sohot #N: an interim-look futility stop was recorded as a terminal loss even when the
+  holdout could not power the lane''s effect, while the full gate calls the same null lane_too_small.
+  **Reasoning:** the owner 2026-10-31 ("proceed with your preferences"). #N made only a powered null a
+  loss; when a run happens to stop should not change its class. Coherence already proposed this for verdict
+  15807. Confidence: 0.00'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - '(1) HF egress option C: 150 GiB per rolling 24 h, no 30-day cap, stop for the day on HF''s quota
+        warning (PR #N, #N). (2) Put an agent on merge-gate throughput (#N). (3) Reddit kept with OAuth
+        (#N, PR #N); the owner will add the credentials...'
+      - 'the owner 2026-10-23: option 1, merge PR #N. Repo prompts state the names, wording and return
+        shapes their hidden tests check. Unasked behaviour stays unstated. interface.unlisted holds this
+        at zero for history cases; transcript cases are...'
+      - 'An unpowered futility stop carries lane_too_small with the lane''s cases: until, never a terminal
+        loss. Stored futility verdicts meeting the condition are re-decided via coherence (--apply by
+        the owner).'
+assert:
+  answers:
+    decision: 'An unpowered futility stop carries lane_too_small with the lane''s cases: until, never
+      a terminal loss. Stored futility verdicts meeting the condition are re-decided via coherence (--apply
+      by the owner).'
+attribution:
+  label_source: owner_decision
+  date: '2026-10-31'
+  split: train
+  record: knowledge/969
+  generator: evals/decide_ops.py

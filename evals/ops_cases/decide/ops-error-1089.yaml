@@ -1,0 +1,32 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-error-1089
+modality: decide
+prompt: Match this failure to the lesson that fixed it.
+context: 'Failure: sohot #N make check: swallowed errors 60 > pin 59 (harness/serve_lease.py _drop except
+  OSError: pass); test_no_new_gating_constant_is_unregistered evals/watch.py:Watch.yield_s and Watch.yield_since_case_s
+  (dataclass float defaults); knobs not in name order in harness/knobs/serve_lease.py; untraced limit
+  inventory; worker crashes in tests/test_loop_circuit.py and tests/test_planted_919.py
+
+  Context:'
+params:
+  schema:
+    fix:
+      type: enum
+      description: Which recorded lesson is the fix a passing test confirmed for this failure?
+      choices:
+      - 'Workflow scripts: unwrap a relayed CLI envelope; a relaying agent returns the outer or inner
+        body unpredictably (sohot #N)'
+      - 'sohot #N: a cuts.cut f-string in harness/fetching.py or funnel.py that names a new variable must
+        be listed in tests/test_knob_backlog_1085.py CARRIES'
+      - 'sohot #N serving lease: the make check ratchets a new harness module with dataclass float fields,
+        an except-pass and test comments trips'
+assert:
+  answers:
+    fix: 'sohot #N serving lease: the make check ratchets a new harness module with dataclass float fields,
+      an except-pass and test comments trips'
+attribution:
+  label_source: error_rule_fix
+  date: '2026-11-07'
+  split: holdout
+  record: error/1089
+  generator: evals/decide_ops.py

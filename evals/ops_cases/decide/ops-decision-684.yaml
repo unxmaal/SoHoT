@@ -1,0 +1,39 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-684
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: sohot repo lane: prompts state the wording and return shapes hidden tests check (#N,
+  reverses #N part)
+
+  **Scenario:** #N audit of Opus run 563: 47 of 68 history wrong_fix rows failed on a name, wording or
+  return shape the prompt never stated (2 blind labellers, kappa 0.75). RULE #N (#N) had kept output wording,
+  return shapes and dict keys unstated, with those cases tagged unfair. **Reasoning:** An exam where most
+  failures come from guessing the gold patch''s exact output measures luck, not usefulness. Real tickets
+  state the expected output. With details stated, the fair subset grows from 37 to 75 of 105 cases; 37
+  is too few to separate models. Confidence: 0.00'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - 'localharness #N design decision: adoptions are rows (adoptions table); a MEASURED adoption applies
+        only on the machine(s) that measured it (same hw_model, via runs.here), a BY-HAND adoption (human
+        preference, decide_by_hand) applies...'
+      - 'A store_ahead deploy runs its restore plan automatically, one bounded attempt per record, when
+        the pre-migrate copy verifies. Forward and owner plans stay manual and are announced by alert
+        and soh morning. Tracked in sohot #N.'
+      - 'the owner 2026-10-23: option 1, merge PR #N. Repo prompts state the names, wording and return
+        shapes their hidden tests check. Unasked behaviour stays unstated. interface.unlisted holds this
+        at zero for history cases; transcript cases are...'
+assert:
+  answers:
+    decision: 'the owner 2026-10-23: option 1, merge PR #N. Repo prompts state the names, wording and
+      return shapes their hidden tests check. Unasked behaviour stays unstated. interface.unlisted holds
+      this at zero for history cases; transcript cases are...'
+attribution:
+  label_source: owner_decision
+  date: '2026-10-23'
+  split: train
+  record: knowledge/684
+  generator: evals/decide_ops.py

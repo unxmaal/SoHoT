@@ -1,0 +1,33 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-1622
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: mcm engine no files direction
+
+  mcm engine no files direction'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - An overrun watchdog stop ends the run and flags it as a suspected harness defect; the next sweep
+        does not resume it. The watchdog records its stop reason so other signal stops still resume. long_run
+        pauses stay resumable (#N).
+      - 'the owner declined sohot #N on 2026-10-13: it is a home network and he wants no key on MCP (:8899)
+        or TTS (:8890). PR #N (branch lan-auth-510, harness/lan_auth.py, loopback defaults) was closed
+        unmerged. The rule titled ''sohot MCP (:8899)...'
+      - '2026-12-07: The owner rejected reorg''s mcm-engine change "one file format for every entry, history
+        included": no files, the file/markdown side is outdated and not a direction for mcm-engine. The
+        owner also requires mcm-engine to keep...'
+assert:
+  answers:
+    decision: '2026-12-07: The owner rejected reorg''s mcm-engine change "one file format for every entry,
+      history included": no files, the file/markdown side is outdated and not a direction for mcm-engine.
+      The owner also requires mcm-engine to keep...'
+attribution:
+  label_source: owner_decision
+  date: '2026-12-07'
+  split: holdout
+  record: knowledge/1622
+  generator: evals/decide_ops.py

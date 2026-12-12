@@ -1,0 +1,31 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-error-968
+modality: decide
+prompt: Match this failure to the lesson that fixed it.
+context: 'Failure: sohot #N harness-tz new tests: usage.regressions records no usage_min_requests/usage_z_warn
+  cut (held dict stays empty); watchdog wake escalation test sees escalate_window twice instead of escalate_after
+  on the third wake
+
+  Context:'
+params:
+  schema:
+    fix:
+      type: enum
+      description: Which recorded lesson is the fix a passing test confirmed for this failure?
+      choices:
+      - 'sohot #N round 2: plan''s models-max wins over LLAMACPP_MAX_MODELS; MLX cap leaves router plan
+        room; screen prices 1 request KV; CUDA uuid/order; Metal working set'
+      - 'sohot #N PR #N rebase onto <sha> (#N/#1044/#1046): reasons.py and tests/gauntlet/mutation.py
+        conflicts are unions; keep attachment-before-runtime in fetching.run (workflow)'
+      - 'sohot #N cuts: a held-off verdict binds when the other test would have tripped (rose == few),
+        and a watchdog escalation window binds only when total prior trips reach ESCALATE_AFTER'
+assert:
+  answers:
+    fix: 'sohot #N cuts: a held-off verdict binds when the other test would have tripped (rose == few),
+      and a watchdog escalation window binds only when total prior trips reach ESCALATE_AFTER'
+attribution:
+  label_source: error_rule_fix
+  date: '2026-10-31'
+  split: train
+  record: error/968
+  generator: evals/decide_ops.py

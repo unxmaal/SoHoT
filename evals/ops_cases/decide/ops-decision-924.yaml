@@ -1,0 +1,37 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-924
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: sohot 1409 overrun stop ends run
+
+  **Scenario:** sohot #N: measure resumed a paired run stopped by the overrun watchdog (#N) like any signal
+  stop, contradicting #N item 5 and DECISION #N. **Reasoning:** the owner ruled 2026-10-31 ("proceed with
+  your preferences"): an overrun means observed s/case far over plan, a suspected harness defect; resuming
+  it repeats the defect every night. Other signal stops and long_run pauses (#N) keep resuming. Confidence:
+  0.00'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - 'the owner 2026-10-06: services run inside his house; "we are not guarding against invisible ninjas".
+        No LAN auth work; #N closed not planned; the already-shipped gateway key (#N/#502) stays unless
+        he asks.'
+      - 'Discord carries only "SoHoT not working" conditions held > 60 min (knob): deploy blocked or main
+        without a passing local-gate, gateway/MCP down, queue stalled with work, discovery locked out,
+        fetching stopped, status page down, disk/memory...'
+      - An overrun watchdog stop ends the run and flags it as a suspected harness defect; the next sweep
+        does not resume it. The watchdog records its stop reason so other signal stops still resume. long_run
+        pauses stay resumable (#N).
+assert:
+  answers:
+    decision: An overrun watchdog stop ends the run and flags it as a suspected harness defect; the next
+      sweep does not resume it. The watchdog records its stop reason so other signal stops still resume.
+      long_run pauses stay resumable (#N).
+attribution:
+  label_source: owner_decision
+  date: '2026-10-31'
+  split: train
+  record: knowledge/924
+  generator: evals/decide_ops.py

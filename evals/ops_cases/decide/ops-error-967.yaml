@@ -1,0 +1,32 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-error-967
+modality: decide
+prompt: Match this failure to the lesson that fixed it.
+context: 'Failure: sohot #N harness-di: tests/test_knob_backlog_1085.py::test_every_name_a_funnel_or_fetch_reason_quotes_resolves_to_a_site_or_is_named_here:
+  harness/fetching.py: name what each hole carries in CARRIES; new [''repo''] after cuts.cut("disk_floor",
+  f"{repo}: download refused at the disk floor") in fetching.plan
+
+  Context:'
+params:
+  schema:
+    fix:
+      type: enum
+      description: Which recorded lesson is the fix a passing test confirmed for this failure?
+      choices:
+      - 'sohot #N cut-test batches: a test file importing harness.serving or harness.reasons joins tests/gauntlet/mutation.py
+        LEFT_OUT for each; check after merging main'
+      - 'sohot #N round 3: Ornith keeps its alone slots over a room-sized shared pool at models-max 2;
+        router_bytes reads the recorded models-max; llama-server pool-full is reasons.POOL_FULL (limit)
+        (#N)'
+      - 'sohot #N: a cuts.cut f-string in harness/fetching.py or funnel.py that names a new variable must
+        be listed in tests/test_knob_backlog_1085.py CARRIES'
+assert:
+  answers:
+    fix: 'sohot #N: a cuts.cut f-string in harness/fetching.py or funnel.py that names a new variable
+      must be listed in tests/test_knob_backlog_1085.py CARRIES'
+attribution:
+  label_source: error_rule_fix
+  date: '2026-10-31'
+  split: train
+  record: error/967
+  generator: evals/decide_ops.py

@@ -1,0 +1,33 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-229
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: localharness discovery is ON HOLD on the Studio by the owner''s decision (2026 10 05)
+
+  localharness discovery is ON HOLD on the Studio by the owner''s decision (2026 10 05)'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - 'localharness #N design decision: adoptions are rows (adoptions table); a MEASURED adoption applies
+        only on the machine(s) that measured it (same hw_model, via runs.here), a BY-HAND adoption (human
+        preference, decide_by_hand) applies...'
+      - 'Owner approved 2026-11-13: #N delete only quarantine files whose sha256 matches a kept copy,
+        then report size, no automatic deletion. #N contention pauses count as blocked, owner holds in
+        their own column; keep pre-#N sources and name...'
+      - 'the owner: "let''s hold discovery until i say, as i may want to revisit some of this." The scheduled
+        sweep agent com.unxmaal.localharness.discover is disabled (`launchctl disable` + bootout) and
+        the queued discovery loop job (0007) was...'
+assert:
+  answers:
+    decision: 'the owner: "let''s hold discovery until i say, as i may want to revisit some of this."
+      The scheduled sweep agent com.unxmaal.localharness.discover is disabled (`launchctl disable` + bootout)
+      and the queued discovery loop job (0007) was...'
+attribution:
+  label_source: owner_decision
+  date: '2026-10-05'
+  split: train
+  record: knowledge/229
+  generator: evals/decide_ops.py

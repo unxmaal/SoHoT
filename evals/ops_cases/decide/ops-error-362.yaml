@@ -1,0 +1,33 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-error-362
+modality: decide
+prompt: Match this failure to the lesson that fixed it.
+context: 'Failure: sohot #N review round 2 red: tests/test_slots_memory.py 6 new tests fail on branch
+  assumptions-699: CUDA_VISIBLE_DEVICES UUID drops the card and an index in FASTEST_FIRST order picks
+  by nvidia-smi PCI order; ceiling ignores Metal recommendedMaxWorkingSetSize; screen check_model prices
+  weights only, no KV; mlx_parallel ignores the router''s planned GGUF footprint; serve-llamacpp.sh passes
+  LLAMACPP_MAX_MODELS (3) over the plan''s models-max (2)
+
+  Context:'
+params:
+  schema:
+    fix:
+      type: enum
+      description: Which recorded lesson is the fix a passing test confirmed for this failure?
+      choices:
+      - 'sohot #N cut-test batches: a test file importing harness.serving or harness.reasons joins tests/gauntlet/mutation.py
+        LEFT_OUT for each; check after merging main'
+      - 'sohot #N batch merges: a clean git merge can leave two NEVER_CUTS dicts in one knobs file (the
+        second silently wins); mcp_server tests use mcp_server = pytest.importorskip("harness.mcp_server")'
+      - 'sohot #N round 2: plan''s models-max wins over LLAMACPP_MAX_MODELS; MLX cap leaves router plan
+        room; screen prices 1 request KV; CUDA uuid/order; Metal working set'
+assert:
+  answers:
+    fix: 'sohot #N round 2: plan''s models-max wins over LLAMACPP_MAX_MODELS; MLX cap leaves router plan
+      room; screen prices 1 request KV; CUDA uuid/order; Metal working set'
+attribution:
+  label_source: error_rule_fix
+  date: '2026-10-11'
+  split: train
+  record: error/362
+  generator: evals/decide_ops.py

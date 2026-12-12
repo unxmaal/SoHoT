@@ -1,0 +1,30 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-job-206
+modality: decide
+prompt: Decide whether this log line needs action.
+context: 'queued job: confirm code: Swift-Qwen3.8 over Ornith on dev (verdict 15807), resume of 0200,
+  234 cases left
+
+  kind: command
+
+  exit code: 75
+
+  seconds: 29823
+
+  note: none
+
+  output: none'
+params:
+  schema:
+    needs_action:
+      type: boolean
+      description: Does this result need the owner or an agent to act, as opposed to routine?
+assert:
+  answers:
+    needs_action: true
+attribution:
+  label_source: routine_flag
+  date: '2026-10-31'
+  split: train
+  record: job/206
+  generator: evals/decide_ops.py

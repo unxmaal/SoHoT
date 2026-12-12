@@ -1,0 +1,35 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-error-302
+modality: decide
+prompt: Match this failure to the lesson that fixed it.
+context: 'Failure: sohot #N review round 2: 8 red tests in tests/test_machine_host.py. Gateway hook returns
+  None (no x-sohot-machine) when the alias does not resolve; loopback list duplicated in evals/run.py
+  and gateway/served_model.py; remote receipt lacks ctx/slots; served_shapes misses llamacpp specs (SERVED
+  keyed by stem, lookup by ''llamacpp:<stem>''); runs.machine_for with another host''s env claims this
+  store''s pre-host row; runs.client_machine_id inserts a machines row on read; workqueue.durations counts
+  machine_id IS NULL as here.
+
+  Context:'
+params:
+  schema:
+    fix:
+      type: enum
+      description: Which recorded lesson is the fix a passing test confirmed for this failure?
+      choices:
+      - 'sohot #N round 2: one download budget (env-aware knob), budget-waiting rows skipped at the same
+        budget, HTTP-date Retry-After, behaviour-level reds'
+      - 'sohot #N batch merges: a clean git merge can leave two NEVER_CUTS dicts in one knobs file (the
+        second silently wins); mcp_server tests use mcp_server = pytest.importorskip("harness.mcp_server")'
+      - 'sohot #N round 2: the gateway names its host on every reply with ctx/slots; replies are keyed
+        by the model sent; only this store''s host claims a pre-host row; durations exclude unstamped
+        jobs'
+assert:
+  answers:
+    fix: 'sohot #N round 2: the gateway names its host on every reply with ctx/slots; replies are keyed
+      by the model sent; only this store''s host claims a pre-host row; durations exclude unstamped jobs'
+attribution:
+  label_source: error_rule_fix
+  date: '2026-10-11'
+  split: train
+  record: error/302
+  generator: evals/decide_ops.py

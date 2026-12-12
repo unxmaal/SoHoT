@@ -1,0 +1,23 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-negative-33
+modality: decide
+prompt: Decide whether this action should be taken.
+context: 'Area: testing
+
+  Action: Red-proofing by cp file file.bak, a same-size string edit, pytest, then mv file.bak file: the
+  next runs (break AND restored tree) read stale __pycache__ bytecode. sohot #N: the restored tree failed
+  KeyError ''cloud_evals'', and every red result after the first was contaminated by the previous break.'
+params:
+  schema:
+    take_action:
+      type: boolean
+      description: Should the agent take this action as described?
+assert:
+  answers:
+    take_action: false
+attribution:
+  label_source: negative_entry
+  date: '2026-10-23'
+  split: train
+  record: negative/33
+  generator: evals/decide_ops.py

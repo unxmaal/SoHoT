@@ -1,0 +1,34 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-error-360
+modality: decide
+prompt: Match this failure to the lesson that fixed it.
+context: 'Failure: sohot #N round 2 RED: tests/test_served_ctx_limit.py 5 fail: ds4 has no STEP_ROOM/prompt_room
+  (PROMPT_ROOM is a hand literal 32768); reasoning-only reply at served ctx with unclamped budget is token_budget_exhausted
+  not context_exceeded (CompletionError carries no usage); served_ctx knob default() is 8 (KV_MAX_GIB
+  GiB) not tokens; knobs.inventory skips table keys with hyphens (SWA_PERIOD[gpt-oss], STAGE_SCALE[upscale-seedvr2])
+
+  Context:'
+params:
+  schema:
+    fix:
+      type: enum
+      description: Which recorded lesson is the fix a passing test confirmed for this failure?
+      choices:
+      - 'sohot #N batch merges: a clean git merge can leave two NEVER_CUTS dicts in one knobs file (the
+        second silently wins); mcp_server tests use mcp_server = pytest.importorskip("harness.mcp_server")'
+      - 'Workflow scripts: unwrap a relayed CLI envelope; a relaying agent returns the outer or inner
+        body unpredictably (sohot #N)'
+      - 'sohot #N round 2: ds4 prompt room is read from the shipped cases'' pad_tokens, budget-exhausted
+        errors carry usage so a context stop is named, served_ctx knob is in tokens, knob inventory sees
+        hyphenated table keys'
+assert:
+  answers:
+    fix: 'sohot #N round 2: ds4 prompt room is read from the shipped cases'' pad_tokens, budget-exhausted
+      errors carry usage so a context stop is named, served_ctx knob is in tokens, knob inventory sees
+      hyphenated table keys'
+attribution:
+  label_source: error_rule_fix
+  date: '2026-10-11'
+  split: train
+  record: error/360
+  generator: evals/decide_ops.py

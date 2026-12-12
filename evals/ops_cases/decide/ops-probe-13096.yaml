@@ -1,0 +1,29 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-probe-13096
+modality: decide
+prompt: Decide whether this log line needs action.
+context: 'probe of the agent lane
+
+  model: llamacpp:Ornith-1.5-35B-Q4_K_M
+
+  http_status: None
+
+  seconds: none
+
+  reason: the server refused the residency query; no completion sent
+
+  error: http://127.0.0.1:8082: [Errno 61] Connection refused'
+params:
+  schema:
+    needs_action:
+      type: boolean
+      description: Does this result need the owner or an agent to act, as opposed to routine?
+assert:
+  answers:
+    needs_action: true
+attribution:
+  label_source: routine_flag
+  date: '2026-10-24'
+  split: train
+  record: probe/13096
+  generator: evals/decide_ops.py

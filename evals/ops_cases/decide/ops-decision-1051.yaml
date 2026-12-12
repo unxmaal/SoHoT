@@ -1,0 +1,35 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-1051
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: sohot interactive code lane ornith
+
+  **Scenario:** #N interactive server pinned Qwen3-4B for code because Ornith (21.3 GiB) did not fit the
+  25 GiB budget. Asked the owner 2026-11-07; he said "go with your preference". **Reasoning:** Serving
+  quality first (decisions #N, #N); evals are paused; the residency simulator showed loads are cheap and
+  contention is the cost. Confidence: 0.00'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - 'sohot #N issue comment (owner, 2026-11-03): drop the night rule; the contention gate replaces
+        it with NO trial week. It builds on #N''s queue changes, and #N''s day-only deploy window (harness/deploy.py
+        in_window/blocked, LAST_START_HOUR) is...'
+      - 'Standing owner OK: open SoHoT PRs (gh pr create) without asking, including when a subagent''s
+        create was denied by the classifier. Agents still never merge.'
+      - 'interactive_budget_gb 25 -> 35, Ornith pinned for the code lane (pinned set about 33.6 GiB);
+        eval headroom enforced at eval admission, not install (#N). Supersedes the 25 GB figure in decision
+        #N.'
+assert:
+  answers:
+    decision: 'interactive_budget_gb 25 -> 35, Ornith pinned for the code lane (pinned set about 33.6
+      GiB); eval headroom enforced at eval admission, not install (#N). Supersedes the 25 GB figure in
+      decision #N.'
+attribution:
+  label_source: owner_decision
+  date: '2026-11-07'
+  split: holdout
+  record: knowledge/1051
+  generator: evals/decide_ops.py

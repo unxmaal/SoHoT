@@ -1,0 +1,22 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-negative-47
+modality: decide
+prompt: Decide whether this action should be taken.
+context: 'Area: git-hygiene
+
+  Action: Commit (a WIP commit is fine) before any revert-and-restore red-proof, and check `git status
+  --short` is clean first. Then the HEAD restore is exact.'
+params:
+  schema:
+    take_action:
+      type: boolean
+      description: Should the agent take this action as described?
+assert:
+  answers:
+    take_action: true
+attribution:
+  label_source: negative_entry
+  date: '2026-11-01'
+  split: train
+  record: negative/47
+  generator: evals/decide_ops.py

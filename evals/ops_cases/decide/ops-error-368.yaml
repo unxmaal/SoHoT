@@ -1,0 +1,36 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-error-368
+modality: decide
+prompt: Match this failure to the lesson that fixed it.
+context: 'Failure: sohot #N round 3 red on assumptions-699 <sha>: tests/test_slots_memory.py: Ornith at
+  models-max 2 served 1 slot (slots: 1 x 262144, 4 asked, 1 fit) instead of 3 over a room-sized shared
+  pool (#N); router_bytes summed 2 plans (79188459520) when the recorded models-max was 1 (expected max
+  39594229760); reasons has no POOL_FULL, llama-server ''Context size has been exceeded.'' HTTP 500 classed
+  CRASHED
+
+  Context: PR #N round 3; #N decision shared pool'
+params:
+  schema:
+    fix:
+      type: enum
+      description: Which recorded lesson is the fix a passing test confirmed for this failure?
+      choices:
+      - 'sohot #N round 3: Ornith keeps its alone slots over a room-sized shared pool at models-max 2;
+        router_bytes reads the recorded models-max; llama-server pool-full is reasons.POOL_FULL (limit)
+        (#N)'
+      - 'sohot #N (#N) on #N (#N): live_audit._gateway_errors = drop_warning lines + model errors + gateway
+        refusals; tests calling it with conn None must stub drop_warning'
+      - 'sohot #N make check: a queue-time repo screen guard must spare the lane''s served model (reverify),
+        hosted candidates (claude-code, no GPU) and planner reruns (requested_by sweep/reverify); a look
+        interval is NEVER_CUTS; a new test...'
+assert:
+  answers:
+    fix: 'sohot #N round 3: Ornith keeps its alone slots over a room-sized shared pool at models-max 2;
+      router_bytes reads the recorded models-max; llama-server pool-full is reasons.POOL_FULL (limit)
+      (#N)'
+attribution:
+  label_source: error_rule_fix
+  date: '2026-10-11'
+  split: train
+  record: error/368
+  generator: evals/decide_ops.py

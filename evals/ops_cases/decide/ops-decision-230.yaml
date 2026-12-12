@@ -1,0 +1,35 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-230
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: localharness: rejected discovery candidates keep their weights for one day, then are
+  deleted (the owner, 2026 10 05)
+
+  localharness: rejected discovery candidates keep their weights for one day, then are deleted (the owner,
+  2026 10 05)'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - 'the owner 2026-10-06: no LAN auth work for his house, but keep the gateway key (#N) and fix infovore
+        to send it (infovore#280); #N (MCP/TTS auth) reopened with label `deferred` because someone outside
+        his house will need auth.'
+      - 'sohot #N issue comment (owner, 2026-11-03): drop the night rule; the contention gate replaces
+        it with NO trial week. It builds on #N''s queue changes, and #N''s day-only deploy window (harness/deploy.py
+        in_window/blocked, LAST_START_HOUR) is...'
+      - 'the owner''s decision on #N: when discovery rejects a candidate (broken/declined/retracted),
+        keep its downloaded weights for 24 hours so a harness-fault rejection can be re-screened without
+        re-downloading, then delete automatically. Never...'
+assert:
+  answers:
+    decision: 'the owner''s decision on #N: when discovery rejects a candidate (broken/declined/retracted),
+      keep its downloaded weights for 24 hours so a harness-fault rejection can be re-screened without
+      re-downloading, then delete automatically. Never...'
+attribution:
+  label_source: owner_decision
+  date: '2026-10-06'
+  split: train
+  record: knowledge/230
+  generator: evals/decide_ops.py

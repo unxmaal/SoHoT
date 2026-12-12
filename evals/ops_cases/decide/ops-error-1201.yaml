@@ -1,0 +1,31 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-error-1201
+modality: decide
+prompt: Match this failure to the lesson that fixed it.
+context: 'Failure: sohot #N mutation run --module harness/adopt.py --function decide_by_hand --function
+  record: 0 new survivors, 3 pinned now killed (decide_by_hand f'' preferred by hand: {why}''->None, votes=votes
+  dropped, ''votes''->None) by the new test_adopt_store_given_1673 asserting votes and why
+
+  Context:'
+params:
+  schema:
+    fix:
+      type: enum
+      description: Which recorded lesson is the fix a passing test confirmed for this failure?
+      choices:
+      - 'mlx_lm.server backlog fix: run it through harness.mlx_server (request_queue_size 256) and cap
+        MLX deployments at the gateway (sohot #N)'
+      - 'sohot #N round 2: a seeded test store misses paths only live data reaches; run every READ_ONLY
+        mode on a .backup copy as the home and hold own counts at 0 (testing)'
+      - 'sohot #N: adopt decide_by_hand/record conn mutants survive when tests pass conn=ms.connect();
+        hand a second store. Lease test waits on announce, then let_go_all'
+assert:
+  answers:
+    fix: 'sohot #N: adopt decide_by_hand/record conn mutants survive when tests pass conn=ms.connect();
+      hand a second store. Lease test waits on announce, then let_go_all'
+attribution:
+  label_source: error_rule_fix
+  date: '2026-11-10'
+  split: holdout
+  record: error/1201
+  generator: evals/decide_ops.py

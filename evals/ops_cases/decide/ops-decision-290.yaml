@@ -1,0 +1,39 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-290
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: SoHoT threat model: trusted home LAN now, auth deferred for outside deployments; gateway
+  key stays
+
+  Supersedes DECISION #N. Inside the owner''s house the LAN is trusted ("we are not guarding against invisible
+  ninjas"), so LAN-side auth is not current work. But: (1) the gateway master key (#N/#499) and clear
+  401s (#N/#502) stay; infovore is fixed to send the key (unxmaal/infovore#280). (2) #N (MCP :8899 and
+  TTS :8890 auth) is open with label `deferred`: wanted for deployments outside a trusted LAN, not now.
+  Do not start deferred-labelled issues unprompted. Security work that still matters now: anything published
+  to the public repo or internet, and the agent-lane sandbox (guards against model-written code).'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - '(1) generation.lock is retired only after #N (#N) lets with-gpu-lock take a store lease. (2)
+        Delegations stay outside admission gating. (3) discover --loop keeps the gpu class for its whole
+        run until #N splits discovery into step jobs,...'
+      - 'the owner chose the product name SoHoT = Self-optimizing Harness of Theseus (replaces SuperWonderHoT).
+        Issue #N retitled. Scope per #N: rename the product (repo, README, prose, CLI banner), keep internal
+        identifiers (LOCALHARNESS_HOME,...'
+      - 'the owner 2026-10-06: no LAN auth work for his house, but keep the gateway key (#N) and fix infovore
+        to send it (infovore#280); #N (MCP/TTS auth) reopened with label `deferred` because someone outside
+        his house will need auth.'
+assert:
+  answers:
+    decision: 'the owner 2026-10-06: no LAN auth work for his house, but keep the gateway key (#N) and
+      fix infovore to send it (infovore#280); #N (MCP/TTS auth) reopened with label `deferred` because
+      someone outside his house will need auth.'
+attribution:
+  label_source: owner_decision
+  date: '2026-10-07'
+  split: train
+  record: knowledge/290
+  generator: evals/decide_ops.py

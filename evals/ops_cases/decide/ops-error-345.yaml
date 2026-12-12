@@ -1,0 +1,35 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-error-345
+modality: decide
+prompt: Match this failure to the lesson that fixed it.
+context: 'Failure: sohot #N red on origin/main <sha>: tests/test_cold_load.py 11 failing: plain evals.run
+  never warms (first case TIMEOUT timeout_s>180); a cold timeout is timeout_s not load_timeout_s; router.Watch
+  records no swap on sleeping->loaded; no scripts/router-sleep-idle.sh, serve-llamacpp passes no --timeout;
+  served gateway litellm_settings lacks num_retries/request_timeout; delegate refusal says ''would load''
+  when /models timed out; delegate timeout is 300 regardless of max_tokens and residency
+
+  Context:'
+params:
+  schema:
+    fix:
+      type: enum
+      description: Which recorded lesson is the fix a passing test confirmed for this failure?
+      choices:
+      - 'sohot #N round 2: a seeded test store misses paths only live data reaches; run every READ_ONLY
+        mode on a .backup copy as the home and hold own counts at 0 (testing)'
+      - 'Workflow scripts: unwrap a relayed CLI envelope; a relaying agent returns the outer or inner
+        body unpredictably (sohot #N)'
+      - 'sohot #N round 2: a cold request is given the load allowance it is labelled with; delegate asks
+        residency for its timeout outside the gate; Watch keeps the observed status after a sleep; agent
+        lane warms'
+assert:
+  answers:
+    fix: 'sohot #N round 2: a cold request is given the load allowance it is labelled with; delegate asks
+      residency for its timeout outside the gate; Watch keeps the observed status after a sleep; agent
+      lane warms'
+attribution:
+  label_source: error_rule_fix
+  date: '2026-10-11'
+  split: train
+  record: error/345
+  generator: evals/decide_ops.py

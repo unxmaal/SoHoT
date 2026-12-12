@@ -1,0 +1,36 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-decision-1061
+modality: decide
+prompt: Decide what the owner chose in this situation.
+context: 'Topic: sohot 1509 gate owner calls
+
+  **Scenario:** PR #N (#N contention gate) left two owner calls: (1) requests to #N''s pinned interactive
+  server count as served traffic and pause batch GPU work; (2) two holds now exist: soh hold benchmarks
+  (#N, measurement jobs and fetch) and soh gate hold (#N, every batch GPU job and deploys). **Reasoning:**
+  Serving first (decisions #N, #N): interactive requests share the GPU''s compute even with pinned memory,
+  so batch work yielding protects LAN latency; live cost measured at about 0.34 h/day of held GPU work.
+  The two holds have different scopes and both are useful during the rebuild. Confidence: 0.00'
+params:
+  schema:
+    decision:
+      type: enum
+      description: Which outcome did the owner decide for this situation?
+      choices:
+      - 'interactive_budget_gb 25 -> 35, Ornith pinned for the code lane (pinned set about 33.6 GiB);
+        eval headroom enforced at eval admission, not install (#N). Supersedes the 25 GB figure in decision
+        #N.'
+      - '2026-11-09: main <sha> red on mutation harness/screen.py (37 new survivors, 2 stale pins after
+        #N/#1665), so the queue has not deployed; Studio still on release 20 <sha> (pre-#N). Filed #N.
+        Old nodes.py rejects a models entry {id, sha256}...'
+      - 'Keep both as built. Interactive traffic keeps pausing batch GPU work. The two holds are folded
+        into one hold with scopes when #N/#1558 step 2 reworks the queue.'
+assert:
+  answers:
+    decision: 'Keep both as built. Interactive traffic keeps pausing batch GPU work. The two holds are
+      folded into one hold with scopes when #N/#1558 step 2 reworks the queue.'
+attribution:
+  label_source: owner_decision
+  date: '2026-11-07'
+  split: holdout
+  record: knowledge/1061
+  generator: evals/decide_ops.py
