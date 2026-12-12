@@ -38,10 +38,10 @@ READY_TIMEOUT="${READY_TIMEOUT:-120}"
 printf 'wait  gateway accepting real requests'
 ready=0
 for i in $(seq 1 "$READY_TIMEOUT"); do
-  if curl -sf --max-time 10 "$G/v1/chat/completions" -H 'Content-Type: application/json' -H "$TAG" \
+  if grep -q '"content"' < <(curl -sf --max-time 10 "$G/v1/chat/completions" -H 'Content-Type: application/json' -H "$TAG" \
        -H "Authorization: Bearer $KEY" \
        -d '{"model":"'"$SMALL"'","messages":[{"role":"user","content":"hi"}],"max_tokens":2}' \
-       2>/dev/null | grep -q '"content"'; then
+       2>/dev/null); then
     printf ' ready after ~%ss\n' "$i"; ready=1; break
   fi
   printf '.'
@@ -90,49 +90,41 @@ else
   printf 'SKIP  engine checks: the engine listens on the serving machine only\n'
 fi
 
-curl -sf "$G/v1/chat/completions" -H 'Content-Type: application/json' -H "$TAG" \
+grep -q '"content"' < <(curl -sf "$G/v1/chat/completions" -H 'Content-Type: application/json' -H "$TAG" \
   -H "Authorization: Bearer $KEY" \
-  -d '{"model":"'"$SMALL"'","messages":[{"role":"user","content":"Reply with exactly: OK"}],"max_tokens":10}' \
-  | grep -q '"content"' && ok "gateway openai chat" || no "gateway openai chat"
+  -d '{"model":"'"$SMALL"'","messages":[{"role":"user","content":"Reply with exactly: OK"}],"max_tokens":10}') && ok "gateway openai chat" || no "gateway openai chat"
 
 # The reply names the model that answered, not the alias asked for (#670).
-curl -sf -D - -o /dev/null "$G/v1/chat/completions" -H 'Content-Type: application/json' -H "$TAG" \
+grep -qi '^x-sohot-model: ' < <(curl -sf -D - -o /dev/null "$G/v1/chat/completions" -H 'Content-Type: application/json' -H "$TAG" \
   -H "Authorization: Bearer $KEY" \
-  -d '{"model":"sohot-extract","messages":[{"role":"user","content":"Reply with exactly: OK"}],"max_tokens":5}' \
-  | grep -qi '^x-sohot-model: ' && ok "gateway names the served model" || no "gateway names the served model"
+  -d '{"model":"sohot-extract","messages":[{"role":"user","content":"Reply with exactly: OK"}],"max_tokens":5}') && ok "gateway names the served model" || no "gateway names the served model"
 
-curl -sfN "$G/v1/chat/completions" -H 'Content-Type: application/json' -H "$TAG" \
+grep -q 'data: \[DONE\]' < <(curl -sfN "$G/v1/chat/completions" -H 'Content-Type: application/json' -H "$TAG" \
   -H "Authorization: Bearer $KEY" \
-  -d '{"model":"'"$SMALL"'","messages":[{"role":"user","content":"count 1 2 3"}],"max_tokens":20,"stream":true}' \
-  | grep -q 'data: \[DONE\]' && ok "gateway sse streaming" || no "gateway sse streaming"
+  -d '{"model":"'"$SMALL"'","messages":[{"role":"user","content":"count 1 2 3"}],"max_tokens":20,"stream":true}') && ok "gateway sse streaming" || no "gateway sse streaming"
 
 # The regression this exists to catch.
-curl -sf "$G/v1/messages" -H 'Content-Type: application/json' -H "$TAG" \
+grep -q '"type":"message"' < <(curl -sf "$G/v1/messages" -H 'Content-Type: application/json' -H "$TAG" \
   -H "x-api-key: $KEY" -H 'anthropic-version: 2023-06-01' \
-  -d '{"model":"'"$SMALL"'","max_tokens":20,"messages":[{"role":"user","content":"Reply with exactly: OK"}]}' \
-  | grep -q '"type":"message"' && ok "gateway anthropic /v1/messages" || no "gateway anthropic /v1/messages"
+  -d '{"model":"'"$SMALL"'","max_tokens":20,"messages":[{"role":"user","content":"Reply with exactly: OK"}]}') && ok "gateway anthropic /v1/messages" || no "gateway anthropic /v1/messages"
 
-curl -sf "$G/v1/chat/completions" -H 'Content-Type: application/json' -H "$TAG" \
+grep -q '"tool_calls"' < <(curl -sf "$G/v1/chat/completions" -H 'Content-Type: application/json' -H "$TAG" \
   -H "Authorization: Bearer $KEY" \
-  -d '{"model":"'"$MID"'","messages":[{"role":"user","content":"Weather in Paris? Use the tool."}],"tools":[{"type":"function","function":{"name":"get_weather","parameters":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}}}],"max_tokens":80}' \
-  | grep -q '"tool_calls"' && ok "openai tool calling" || no "openai tool calling"
+  -d '{"model":"'"$MID"'","messages":[{"role":"user","content":"Weather in Paris? Use the tool."}],"tools":[{"type":"function","function":{"name":"get_weather","parameters":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}}}],"max_tokens":80}') && ok "openai tool calling" || no "openai tool calling"
 
-curl -sf "$G/v1/messages" -H 'Content-Type: application/json' -H "$TAG" \
+grep -q '"type": *"tool_use"' < <(curl -sf "$G/v1/messages" -H 'Content-Type: application/json' -H "$TAG" \
   -H "x-api-key: $KEY" -H 'anthropic-version: 2023-06-01' \
-  -d '{"model":"'"$MID"'","max_tokens":80,"messages":[{"role":"user","content":"Weather in Paris? Use the tool."}],"tools":[{"name":"get_weather","input_schema":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}}]}' \
-  | grep -q '"type": *"tool_use"' && ok "anthropic tool calling" || no "anthropic tool calling"
+  -d '{"model":"'"$MID"'","max_tokens":80,"messages":[{"role":"user","content":"Weather in Paris? Use the tool."}],"tools":[{"name":"get_weather","input_schema":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}}]}') && ok "anthropic tool calling" || no "anthropic tool calling"
 
 # The decide lane's requests carry a schema, so its alias must take one; a 200 without it proves nothing. #572.
-curl -sf --max-time 300 "$G/v1/chat/completions" -H 'Content-Type: application/json' -H "$TAG" \
+grep -q 'answer' < <(curl -sf --max-time 300 "$G/v1/chat/completions" -H 'Content-Type: application/json' -H "$TAG" \
   -H "Authorization: Bearer $KEY" \
-  -d '{"model":"sohot-decide","messages":[{"role":"user","content":"Is the sky blue on a clear day? A: yes, B: no. Reply as JSON."}],"max_tokens":20,"temperature":0,"chat_template_kwargs":{"enable_thinking":false},"response_format":{"type":"json_schema","json_schema":{"name":"decide","strict":true,"schema":{"type":"object","properties":{"answer":{"type":"string","enum":["A","B"]}},"required":["answer"],"additionalProperties":false}}}}' \
-  | grep -q 'answer' && ok "sohot-decide answers under its schema" || no "sohot-decide answers under its schema"
+  -d '{"model":"sohot-decide","messages":[{"role":"user","content":"Is the sky blue on a clear day? A: yes, B: no. Reply as JSON."}],"max_tokens":20,"temperature":0,"chat_template_kwargs":{"enable_thinking":false},"response_format":{"type":"json_schema","json_schema":{"name":"decide","strict":true,"schema":{"type":"object","properties":{"answer":{"type":"string","enum":["A","B"]}},"required":["answer"],"additionalProperties":false}}}}') && ok "sohot-decide answers under its schema" || no "sohot-decide answers under its schema"
 
 # The claims lane sends its tuple schema too. #654.
-curl -sf --max-time 300 "$G/v1/chat/completions" -H 'Content-Type: application/json' -H "$TAG" \
+grep -q '\\"c\\"' < <(curl -sf --max-time 300 "$G/v1/chat/completions" -H 'Content-Type: application/json' -H "$TAG" \
   -H "Authorization: Bearer $KEY" \
-  -d '{"model":"sohot-claims","messages":[{"role":"user","content":"[1] member-a: The fan runs at 12V."}],"max_tokens":100,"temperature":0,"response_format":{"type":"json_schema","json_schema":{"name":"claims","strict":true,"schema":{"type":"object","properties":{"c":{"type":"array","items":{"type":"array","prefixItems":[{"type":"string"},{"type":"string","maxLength":220},{"type":"array","items":{"type":"integer"},"minItems":1}],"minItems":3,"maxItems":3}}},"required":["c"],"additionalProperties":false}}}}' \
-  | grep -q '\\"c\\"' && ok "sohot-claims answers under its schema" || no "sohot-claims answers under its schema"
+  -d '{"model":"sohot-claims","messages":[{"role":"user","content":"[1] member-a: The fan runs at 12V."}],"max_tokens":100,"temperature":0,"response_format":{"type":"json_schema","json_schema":{"name":"claims","strict":true,"schema":{"type":"object","properties":{"c":{"type":"array","items":{"type":"array","prefixItems":[{"type":"string"},{"type":"string","maxLength":220},{"type":"array","items":{"type":"integer"},"minItems":1}],"minItems":3,"maxItems":3}}},"required":["c"],"additionalProperties":false}}}}') && ok "sohot-claims answers under its schema" || no "sohot-claims answers under its schema"
 
 # An alias with no weights behind it must FAIL rather than be answered with
 # whatever is loaded. gateway/config.cuda.yaml names GGUF files by filename
@@ -142,7 +134,7 @@ curl -sf --max-time 300 "$G/v1/chat/completions" -H 'Content-Type: application/j
 # unknown repo under HF_HUB_OFFLINE and fails as well.
 if [ "$LOCAL" -eq 1 ]; then
   missing="$(curl -s --max-time 30 "$E/v1/chat/completions"   -H 'Content-Type: application/json'   -d '{"model":"localharness-no-such-model","messages":[{"role":"user","content":"hi"}],"max_tokens":2}' 2>/dev/null)"
-  if printf '%s' "$missing" | grep -q '"content"'; then
+  if grep -q '"content"' <<<"$missing"; then
     no "engine answered for a model that does not exist"
   else
     ok "an unknown model is refused rather than served"
@@ -240,9 +232,8 @@ else
   fi
 
   if [ -s "$WAV" ]; then
-    curl -sf --max-time 60 "$A/audio/transcriptions" \
-      -F "file=@$WAV" -F "model=$SMOKE_STT_MODEL" \
-      | grep -qi 'gateway' && ok "stt transcription round trip" \
+    grep -qi 'gateway' < <(curl -sf --max-time 60 "$A/audio/transcriptions" \
+      -F "file=@$WAV" -F "model=$SMOKE_STT_MODEL") && ok "stt transcription round trip" \
       || no "stt transcription round trip"
   else
     no "stt transcription round trip (no audio to transcribe)"

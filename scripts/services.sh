@@ -188,7 +188,7 @@ alive() {
   if is_windows; then
     # tasklist rather than kill -0: a Windows pid is not in bash's process
     # table, so kill -0 reports every one of them as gone.
-    tasklist //FI "PID eq $pid" //NH 2>/dev/null | grep -q "$pid"
+    grep -q "$pid" < <(tasklist //FI "PID eq $pid" //NH 2>/dev/null)
   else
     kill -0 "$pid" 2>/dev/null
   fi
