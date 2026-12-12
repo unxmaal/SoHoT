@@ -249,12 +249,14 @@ def _flag_schema() -> dict:
                              "description": "Does this result need the owner or an agent to act, as opposed to routine?"}}
 
 
-def routine_cases(conn: sqlite3.Connection, known=None, want: dict | None = None) -> list[dict]:
-    """Probe and job log lines: ones a person would pass over (no action) and ones that failed (flag), by the recorded outcome."""
+def routine_cases(conn: sqlite3.Connection, known=None, want: dict | None = None, machine_id: int | None = None) -> list[dict]:
+    """Probe and job log lines: ones a person would pass over (no action) and ones that failed (flag), by the recorded outcome; one machine's when `machine_id` is given."""
     want = want or WANT
     rows = []
+    scope, args = ("AND machine_id = ?", (machine_id,)) if machine_id is not None else ("", ())
     for i, at, lane, spec, outcome, reason, status, error, secs in conn.execute(
-            "SELECT id, at, lane, spec, outcome, reason, http_status, error, seconds FROM lane_probes ORDER BY id"):
+            f"SELECT id, at, lane, spec, outcome, reason, http_status, error, seconds FROM lane_probes "
+            f"WHERE outcome IN ('up', 'skipped', 'down') {scope} ORDER BY id", args):
         lines = [f"probe of the {lane} lane", f"model: {spec or 'none'}", f"http_status: {status}",
                  f"seconds: {round(secs, 1) if secs is not None else 'none'}", f"reason: {reason or 'none'}",
                  f"error: {error or 'none'}"]
@@ -263,7 +265,7 @@ def routine_cases(conn: sqlite3.Connection, known=None, want: dict | None = None
             rows.append(("probe", i, _day(at), (lane, spec, outcome, _day(at)), "\n".join(lines), flag))
     for i, title, kind, state, rc, note, out, start, end in conn.execute(
             "SELECT id, title, kind, state, rc, note, output, started_at, finished_at FROM jobs "
-            "WHERE state IN ('done','failed') AND finished_at IS NOT NULL ORDER BY id"):
+            f"WHERE state IN ('done','failed') AND finished_at IS NOT NULL {scope} ORDER BY id", args):
         secs = round(end - start) if start else "unknown"
         lines = [f"queued job: {title}", f"kind: {kind}", f"exit code: {rc}", f"seconds: {secs}",
                  f"note: {note or 'none'}", f"output: {out or 'none'}"]
@@ -302,7 +304,8 @@ def case_yaml(case: dict) -> str:
             + yaml.safe_dump(body, sort_keys=False, allow_unicode=True, width=100))
 
 
-def build(kb_text: str, conn: sqlite3.Connection, known=None, want: dict | None = None) -> tuple[list[dict], dict]:
+def build(kb_text: str, conn: sqlite3.Connection, known=None, want: dict | None = None,
+          machine_id: int | None = None) -> tuple[list[dict], dict]:
     """The split cases and what was dropped, from KB pages and a store connection."""
     known = known if known is not None else redact.known_here()
     want = want or WANT
@@ -310,7 +313,7 @@ def build(kb_text: str, conn: sqlite3.Connection, known=None, want: dict | None 
     built = {"owner_decision": owner_cases(rows, known), "error_rule_fix": error_cases(rows, known),
              "negative_entry": negative_cases(rows, known)}
     cases = [c for label, got in built.items() for c in pick(sorted(got, key=lambda c: (c["date"], c["id"])), want[label])]
-    cases += routine_cases(conn, known, want)
+    cases += routine_cases(conn, known, want, machine_id)
     clean, dropped = [], Counter()
     for c in cases:
         found = [f for s in _strings([c["context"], c["schema"], c["answers"]]) for f in leaks(s, known)]
@@ -374,6 +377,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--kb", required=True, help="saved scroll_entries pages")
     b.add_argument("--db", required=True, help="the store, opened read-only")
     b.add_argument("--out", default=str(DEFAULT_OUT))
+    b.add_argument("--machine-id", type=int, default=None, help="only this machine's probes and jobs (default: all)")
     r = sub.add_parser("report", help="per-source accuracy of a decide run over these cases")
     r.add_argument("results", help="results.json of evals.run")
     r.add_argument("--cases", default=str(DEFAULT_OUT))
@@ -382,7 +386,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "build":
         conn = sqlite3.connect(f"file:{Path(a.db).resolve()}?mode=ro", uri=True)
         try:
-            cases, dropped = build(Path(a.kb).read_text(encoding="utf-8", errors="replace"), conn)
+            cases, dropped = build(Path(a.kb).read_text(encoding="utf-8", errors="replace"), conn, machine_id=a.machine_id)
         finally:
             conn.close()
         write_cases(cases, Path(a.out))

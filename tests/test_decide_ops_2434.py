@@ -3,6 +3,7 @@ import random
 import sqlite3
 from pathlib import Path
 
+import pytest
 import yaml
 
 from evals import core, decide_ops, redact
@@ -42,16 +43,16 @@ def _kb(plant=PLANT):
 def _db(plant=PLANT):
     conn = sqlite3.connect(":memory:")
     conn.execute("CREATE TABLE lane_probes (id INTEGER, at REAL, lane TEXT, spec TEXT, outcome TEXT, reason TEXT,"
-                 " http_status INTEGER, error TEXT, seconds REAL)")
+                 " http_status INTEGER, error TEXT, seconds REAL, machine_id INTEGER)")
     conn.execute("CREATE TABLE jobs (id INTEGER, title TEXT, kind TEXT, state TEXT, rc INTEGER, note TEXT,"
-                 " output TEXT, started_at REAL, finished_at REAL)")
+                 " output TEXT, started_at REAL, finished_at REAL, machine_id INTEGER)")
     base = 1_790_000_000
     for n in range(6):
-        conn.execute("INSERT INTO lane_probes VALUES (?,?,?,?,?,?,?,?,?)",
-                     (n, base + n * 90000, f"lane{n}", f"spec{n}", "up" if n % 3 else "down", plant, 200, plant, 1.5))
-        conn.execute("INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?)",
+        conn.execute("INSERT INTO lane_probes VALUES (?,?,?,?,?,?,?,?,?,?)",
+                     (n, base + n * 90000, f"lane{n}", f"spec{n}", "up" if n % 3 else "down", plant, 200, plant, 1.5, n % 2))
+        conn.execute("INSERT INTO jobs VALUES (?,?,?,?,?,?,?,?,?,?)",
                      (n, f"job{n} {plant}", "command", "done" if n % 2 else "failed", 0, plant, plant,
-                      base + n * 90000, base + n * 90000 + 60))
+                      base + n * 90000, base + n * 90000 + 60, n % 2))
     return conn
 
 
@@ -167,3 +168,34 @@ def test_report_reads_the_rows_of_an_evals_run_for_one_candidate(tmp_path, capsy
     got = json.loads(capsys.readouterr().out)
     assert got["all"]["n"] == len(ids) and got["all"]["accuracy"] == 1.0
     assert set(decide_ops.LABEL_SOURCES) <= set(got) and {"split:train", "split:holdout"} <= set(got)
+
+
+SCOPE = "a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null"
+
+
+def _records(cases, kind):
+    return {c["record"] for c in cases if c["record"].startswith(kind)}
+
+
+@pytest.mark.gauntlet(SCOPE, site="evals/decide_ops.py:routine_cases:lane_probes")
+def test_probe_rows_of_another_machine_or_an_unset_machine_are_left_out_of_a_scoped_build():
+    conn = _db()
+    conn.execute("INSERT INTO lane_probes VALUES (99, 1790000000, 'laneX', 'specX', 'up', 'r', 200, '', 1.0, NULL)")
+    want = {"owner_decision": 0, "error_rule_fix": 0, "negative_entry": 0, "routine_ok": 99, "routine_flag": 99}
+    every = _records(decide_ops.routine_cases(conn, KNOWN, want), "probe/")
+    mine = _records(decide_ops.routine_cases(conn, KNOWN, want, 1), "probe/")
+    assert "probe/99" in every
+    assert mine and mine < every and "probe/99" not in mine
+    assert mine == {f"probe/{n}" for n in range(6) if n % 2 == 1}
+
+
+@pytest.mark.gauntlet(SCOPE, site="evals/decide_ops.py:routine_cases:jobs")
+def test_job_rows_of_another_machine_or_an_unset_machine_are_left_out_of_a_scoped_build():
+    conn = _db()
+    conn.execute("INSERT INTO jobs VALUES (99, 'jobX', 'command', 'done', 0, '', '', 1790000000, 1790000060, NULL)")
+    want = {"owner_decision": 0, "error_rule_fix": 0, "negative_entry": 0, "routine_ok": 99, "routine_flag": 99}
+    every = _records(decide_ops.routine_cases(conn, KNOWN, want), "job/")
+    mine = _records(decide_ops.routine_cases(conn, KNOWN, want, 0), "job/")
+    assert "job/99" in every
+    assert mine and mine < every and "job/99" not in mine
+    assert mine == {f"job/{n}" for n in range(6) if n % 2 == 0}
