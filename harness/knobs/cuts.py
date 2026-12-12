@@ -30,6 +30,7 @@ NEVER_CUTS = {
     "harness/usage.py:FLUSH_S": "seconds the gateway usage writer waits before writing a batch; the queue bound drops rows",
     "harness/vllm.py:served(grace)": "seconds a vLLM server gets to exit before SIGKILL, after its work is done",
     "harness/vllm.py:served(poll)": "seconds between readiness probes; the timeout decides the wait",
+    "harness/workqueue.py:AGING_H": "hours of waiting per point of priority; it orders pending jobs and drops none",
     "harness/workqueue.py:CANCEL_GRACE_S": "seconds a cancelled job gets to exit before SIGKILL; the cancel already decided",
     "harness/workqueue.py:environ(LH_QUEUE_POLL)": "seconds between work queue looks for a pending job",
     "harness/workqueue.py:serve(poll)": "seconds between work queue looks for a pending job",

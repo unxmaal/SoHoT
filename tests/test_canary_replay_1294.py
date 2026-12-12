@@ -197,8 +197,7 @@ def test_run_with_a_replay_name_runs_only_that_replay(monkeypatch, capsys, name)
     monkeypatch.setattr(canary, "REPLAYS", (better, worse))
     monkeypatch.setattr(holdout, "for_lane", lambda lane, root=None: SPLIT)
     real = canary.run
-    monkeypatch.setattr(canary, "run", lambda plants, wait_h, replays=(): real(plants, wait_h=wait_h,
-                                                                                 replays=replays,
+    monkeypatch.setattr(canary, "run", lambda plants, replays=(): real(plants, replays=replays,
                                                                                  run=lambda *a, **k: None))
     assert cli.main(["canary", "--run", "--plant", name, "--json"]) == 0
     got = json.loads(capsys.readouterr().out.strip().splitlines()[-1])

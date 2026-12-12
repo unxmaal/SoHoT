@@ -14,11 +14,11 @@ from harness import paths, reasons, store
 
 #: `soh morning` calls the canary stale when its newest receipt is older than this.
 STALE_DAYS = 8
-#: How long the canary waits for the live discovery loop to finish before giving up for the week.
-WAIT_H = 3.0
-POLL_S = 300.0
 #: `soh canary --run` exits with this when it did not run (a miss or a leak is 1), so a skipped week reads apart from a failed one. #2435.
 SKIPPED_RC = 75
+#: The canary's weekly queue job is due on this local weekday (Monday 0, Saturday 5) and hour, after the night's sweep. #2438.
+WEEKDAY = 5
+HOUR = 4
 #: The GPU lock's declared deadline per plant, so a watchdog can tell a stuck canary from a slow one.
 PLANT_DEADLINE_S = 2 * 3600.0
 SOURCE = "canary"
@@ -305,25 +305,44 @@ def loop_running() -> bool:
     return bool(beat) and beat.get("status") == "running"
 
 
-def run(plants=PLANTS, run=subprocess.run, now=time.time, sleep=time.sleep, wait_h: float = WAIT_H,
-        say=print, replays=()) -> dict:
-    """Every replay on stored rows, then every plant in its own isolated home after the live loop finishes; one receipt."""
+def next_due(now: float) -> float:
+    """The next local WEEKDAY at HOUR strictly after `now`. #2438."""
+    from datetime import datetime, timedelta
+    t = datetime.fromtimestamp(now).replace(hour=HOUR, minute=0, second=0, microsecond=0)
+    t += timedelta(days=(WEEKDAY - t.weekday()) % 7)
+    return (t if t.timestamp() > now else t + timedelta(days=7)).timestamp()
+
+
+def queue(conn=None, now: float | None = None) -> dict | None:
+    """On the scheduler, the week's canary as a gpu queue job due at next_due, unless one waits or runs; else None. #2438."""
+    from harness import workqueue as wq
+    if paths.role() != paths.SCHEDULER:
+        return None
+    with wq._store(conn) as c:
+        if wq._select(c, "WHERE requested_by = ? AND state IN (?, ?)", (SOURCE, wq.PENDING, wq.RUNNING)):
+            return None
+        return wq.add([sys.executable, "-m", "harness.cli", "canary", "--run"], title="weekly canary",
+                      requested_by=SOURCE, not_before=next_due(time.time() if now is None else now), conn=c)
+
+
+def turn(now: float | None = None) -> None:
+    """The worker's turn: keep the weekly canary queued, logged rather than raised."""
+    try:
+        got = queue(now=now)
+    except Exception as exc:  # noqa: BLE001 - queueing the canary must not stop the worker, on any store
+        print(f"{time.strftime('%H:%M:%S')} canary queue failed: {exc}", flush=True)
+        return
+    if got:
+        print(f"{time.strftime('%H:%M:%S')} queued the weekly canary as job {got['id']}, due {got['not_before']}", flush=True)
+
+
+def run(plants=PLANTS, run=subprocess.run, now=time.time, say=print, replays=()) -> dict:
+    """Every replay on stored rows, then every plant in its own isolated home; one receipt. The queue gives it its turn."""
     from harness import exclusive
     bad = [why for why in map(unsafe, plants) if why]
     if bad:
         raise ValueError("; ".join(bad))
-    first = now()
     out = replay_all(replays)
-    deadline = first + wait_h * 3600
-    while plants and loop_running():
-        if now() >= deadline:
-            from harness import cuts
-            cuts.cut("canary_wait_h", "the canary's plants: the discovery loop was still running", value=wait_h,
-                     kept=0, dropped=len(plants))
-            return write({"started": first, "finished": now(), "plants": out, "leaked": 0, "ok": False,
-                          "skipped": f"the discovery loop was still running after {wait_h:g} h"})
-        say("  the discovery loop is running; waiting for it to finish")
-        sleep(POLL_S)
     started = now()
     stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(started))
     prior = latest()

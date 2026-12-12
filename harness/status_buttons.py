@@ -22,6 +22,7 @@ def _job_row(got: dict, tok: str, jid: str, text: str, actions: tuple[str, ...])
 
 def jobs(r: dict, tok: str) -> str:
     """The Queue tile's rows: running, waiting and failed or stuck jobs, each with the buttons that fit it."""
+    from harness import status_view as sv
     got = offered(r)
     q, out, seen = r.get("queue") or {}, [], set()
     for j in q.get("running") or []:
@@ -30,7 +31,8 @@ def jobs(r: dict, tok: str) -> str:
     for j in q.get("waiting") or []:
         seen.add(str(j["id"]))
         held = " (held by benchmarks)" if j.get("held") else ""
-        out.append(_job_row(got, tok, str(j["id"]), f"waiting job {j['id']} p{j.get('priority')}: {j.get('title')}{held}",
+        out.append(_job_row(got, tok, str(j["id"]), f"waiting job {j['id']} p{j.get('priority')} (effective {j.get('effective')}, waited "
+                            f"{sv.span(j.get('age_s') or 0)}): {j.get('title')}{held}",
                             ("job_cancel", "job_let", "job_first")))
     for j in ((r.get("stops") or {}).get("jobs") or {}).get("rows") or []:
         if str(j["id"]) in seen:

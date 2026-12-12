@@ -11,6 +11,11 @@ def cmd_canary(a) -> int:
     what = getattr(a, "canary_cmd", "") or "run"
     if what == "spend":
         return _spend(a)
+    if what == "queue":
+        job = canary.queue()
+        note(f"queued the weekly canary as job {job['id']}, due {job['not_before']}" if job else "a canary is queued already, or this is not the scheduler")
+        emit(job=job)
+        return 0
     plants = [p for p in canary.PLANTS if not a.plant or p.name in a.plant]
     replays = tuple(r for r in canary.REPLAYS if not a.plant or r.name in a.plant)
     names = [p.name for p in canary.PLANTS] + [r.name for r in canary.REPLAYS]
@@ -34,7 +39,7 @@ def cmd_canary(a) -> int:
         emit(plants=canary.plant_rows(), replays=[asdict(r) for r in replays])
         return 0
     try:
-        r = canary.run(plants, wait_h=canary.WAIT_H if a.wait_h is None else a.wait_h, replays=replays)
+        r = canary.run(plants, replays=replays)
     except (ValueError, RuntimeError) as exc:
         return err(str(exc))
     for p in r["plants"]:

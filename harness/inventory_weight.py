@@ -63,7 +63,6 @@ UNIT_OUTPUTS = {
     "morning": ("", "", "", ("morning.log",)),
     "claude-news": ("", "", "", ("claude-news", "claude_news")),
     "otel": ("otel_events", "received_at", "", ("otel_events",)),
-    "canary": ("", "", "", ("canary",)),
     "sweep-check": ("watchdog_actions", "at", "criterion = 'sweep_check'", ("sweep_check", "sweep-check.log")),
     "delegations": ("delegations", "outcome_at", "", ("delegations",)),
     "review": ("", "", "", ("review",)),

@@ -185,15 +185,6 @@ def test_unpopular_benchmark_datasets_are_a_cut_on_both_floors():
     assert _knobs() == ["harness/benchmarks.py:MIN_DOWNLOADS", "harness/benchmarks.py:MIN_LIKES"]
 
 
-def test_canary_plants_skipped_after_the_wait_are_a_cut(monkeypatch):
-    from harness import canary
-    monkeypatch.setattr(canary, "loop_running", lambda: True)
-    monkeypatch.setattr(canary, "unsafe", lambda plant: "")
-    clock = iter([0.0, 0.0, 10.0 ** 9, 10.0 ** 9])
-    got = canary.run(plants=canary.PLANTS[:1], now=lambda: next(clock), sleep=lambda s: None, say=lambda s: None)
-    assert got["skipped"] and _knobs() == ["canary_wait_h"]
-
-
 def test_a_stale_canary_receipt_is_a_cut_and_a_fresh_or_missing_one_is_not(monkeypatch):
     from harness import canary
     receipt = {"r": None}

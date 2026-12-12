@@ -112,7 +112,7 @@ def _waiting(conn, jobs: list[dict], now: float) -> list[dict]:
     from harness import workqueue as wq
     held = hold.active(conn, now)
     return [{"id": wq.label(j["id"]), "kind": j.get("kind"), "title": j.get("title"), "priority": int(j.get("priority") or 0),
-             "held": hold.held_back(conn, j, held)} for j in jobs[:WAITING_SHOWN]]
+             "age_s": wq.age_s(j, now), "effective": round(wq.effective(j, now), 1), "held": hold.held_back(conn, j, held)} for j in jobs[:WAITING_SHOWN]]
 
 
 def queue(conn, now: float) -> dict:

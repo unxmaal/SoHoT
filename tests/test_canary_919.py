@@ -128,13 +128,12 @@ def test_the_known_better_incumbent_is_adopted_by_hand_in_the_isolated_store(tmp
     assert "nemotron" in got["serves"] and got["outcome"] == "", got
 
 
-@pytest.mark.gauntlet("one-default-tuned-for-one-member-applied-to-all", site="harness/canary.py:run(wait_h)")
-def test_a_running_loop_is_waited_for_then_given_up_on(monkeypatch, child):
+def test_a_running_loop_does_not_hold_the_canary_back(monkeypatch, child):
+    child.plan(name="org/worse", lane="stt", outcome="declined", tier="adopt", reason="candidate")
+    ms.connect().close()
     monkeypatch.setattr(heartbeat, "summary", lambda alive=None: {"status": "running"})
-    clock = iter(range(0, 10 ** 6, 1000))
-    r = canary.run([WORSE], run=child.run, now=lambda: float(next(clock)), sleep=lambda s: None, wait_h=1)
-    assert r["skipped"] and not r["ok"] and child.run.seen == []
-    assert "did not run" in canary.morning_line(r["started"])
+    r = canary.run([WORSE], run=child.run)
+    assert r["ok"] and not r.get("skipped") and child.run.seen
 
 
 def test_a_skipped_run_exits_apart_from_a_failed_one(monkeypatch, child):
@@ -225,15 +224,15 @@ def test_check_misses_a_pair_the_gate_cannot_separate(tmp_path):
     assert not got["ok"], got
 
 
-def test_the_weekly_unit_runs_the_canary_on_the_scheduler_only():
+def test_no_launchd_unit_waits_for_the_loop_and_the_old_one_is_retired():
+    import re
     root = Path(paths.REPO)
     gen = (root / "scripts" / "launchd.sh").read_text(encoding="utf-8")
-    import re
     for name in ("SERVICES", "PERIODIC", "SCHEDULER_ONLY"):
         line = re.search(rf"^(?:declare -a )?{name}=[(\"]([^)\"]*)", gen, re.M).group(1).split()
-        assert "canary" in line, name
-    body = (root / "scripts" / "serve-canary.sh").read_text(encoding="utf-8")
-    assert "soh canary --run" in body
+        assert "canary" not in line, name
+    assert "canary" in re.search(r"^declare -a RETIRED=\(([^)]*)\)", gen, re.M).group(1).split()
+    assert not (root / "scripts" / "serve-canary.sh").exists()
 
 
 def test_dry_run_lists_every_plant(capsys):
@@ -313,7 +312,7 @@ def test_run_json_prints_the_receipt_and_exits_nonzero_on_a_miss(child, monkeypa
     child.plan(name="org/load", lane="code", outcome="broken", tier="screen", reason="candidate")
     monkeypatch.setattr(canary, "PLANTS", (SCREEN,))
     real = canary.run
-    monkeypatch.setattr(canary, "run", lambda plants, wait_h, replays=(): real(plants, run=child.run, wait_h=wait_h))
+    monkeypatch.setattr(canary, "run", lambda plants, replays=(): real(plants, run=child.run))
     assert cli.main(["canary", "--run", "--plant", "load", "--json"]) == 1
     got = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert got["ok"] is False and got["plants"][0]["plant"] == "load" and got["path"]
