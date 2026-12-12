@@ -340,7 +340,7 @@ def test_a_method_wrapped_router_alias_travels_as_the_router_stem_2432(tmp_path)
 
 
 @pytest.mark.parametrize("spec", ["best-of:3:org/x", "plan:org/x", "best-of:3:nope", "best-of:3:", "best-of:x:q3-4b",
-                                  "best-of:0:q3-4b", "org/x", "nope", "", "  "])
+                                  "best-of:0:q3-4b", "BEST-OF:3:q3-4b", "org/x", "nope", "", "  "])
 def test_a_spec_with_no_gateway_alias_inside_it_resolves_to_exactly_nothing_2432(tmp_path, spec):
     assert screen.upstream_of(spec, _upstreams(tmp_path, "http://127.0.0.1:8081/v1")) == ""
 
