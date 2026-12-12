@@ -1,0 +1,29 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-job-1950
+modality: decide
+prompt: Decide whether this log line needs action.
+context: 'queued job: discover measure (cycle 1795506317)
+
+  kind: command
+
+  exit code: 1
+
+  seconds: 3538
+
+  note: none
+
+  output: none'
+params:
+  schema:
+    needs_action:
+      type: boolean
+      description: Does this result need the owner or an agent to act, as opposed to routine?
+assert:
+  answers:
+    needs_action: true
+attribution:
+  label_source: routine_flag
+  date: '2026-11-24'
+  split: train
+  record: job/1950
+  generator: evals/decide_ops.py

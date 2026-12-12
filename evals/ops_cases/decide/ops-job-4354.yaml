@@ -1,0 +1,29 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-job-4354
+modality: decide
+prompt: Decide whether this log line needs action.
+context: 'queued job: reverify pii: hf-pii:openai/privacy-filter
+
+  kind: command
+
+  exit code: 158
+
+  seconds: 605
+
+  note: item ended after 611s of a planned 600s; the next item waits its turn
+
+  output: none'
+params:
+  schema:
+    needs_action:
+      type: boolean
+      description: Does this result need the owner or an agent to act, as opposed to routine?
+assert:
+  answers:
+    needs_action: true
+attribution:
+  label_source: routine_flag
+  date: '2026-12-01'
+  split: holdout
+  record: job/4354
+  generator: evals/decide_ops.py

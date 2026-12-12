@@ -1,9 +1,9 @@
 """Decide cases from knowledge-base entries and routine logs, scrubbed and split by date (#2434).
 
-    uv run python -m evals.decide_ops build --kb PAGES.txt --db STORE.db [--out evals/ops_cases]
+    uv run python -m evals.decide_ops build --kb PAGES.txt [--out evals/ops_cases]
     uv run python -m evals.decide_ops report RESULTS.json [--cases evals/ops_cases]
 
-PAGES.txt is a saved run of mcm-engine's read-only scroll_entries; STORE.db is opened read-only.
+PAGES.txt is a saved run of mcm-engine's read-only scroll_entries; the home's store is read through store.choose_read.
 """
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ import argparse
 import hashlib
 import json
 import re
-import sqlite3
 import sys
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
@@ -20,7 +19,7 @@ from pathlib import Path
 import yaml
 
 from evals import redact
-from harness import intervals, privacy
+from harness import intervals, privacy, store
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = Path(__file__).resolve().parent / "ops_cases"
@@ -249,13 +248,13 @@ def _flag_schema() -> dict:
                              "description": "Does this result need the owner or an agent to act, as opposed to routine?"}}
 
 
-def routine_cases(conn: sqlite3.Connection, known=None, want: dict | None = None, machine_id: int | None = None) -> list[dict]:
+def routine_cases(conn, known=None, want: dict | None = None, machine_id: int | None = None) -> list[dict]:
     """Probe and job log lines: ones a person would pass over (no action) and ones that failed (flag), by the recorded outcome; one machine's when `machine_id` is given."""
     want = want or WANT
     rows = []
     scope, args = ("AND machine_id = ?", (machine_id,)) if machine_id is not None else ("", ())
-    for i, at, lane, spec, outcome, reason, status, error, secs in conn.execute(
-            f"SELECT id, at, lane, spec, outcome, reason, http_status, error, seconds FROM lane_probes "
+    for i, at, lane, spec, outcome, reason, status, error, secs in store.read(
+            conn, "lane_probes", f"SELECT id, at, lane, spec, outcome, reason, http_status, error, seconds FROM lane_probes "
             f"WHERE outcome IN ('up', 'skipped', 'down') {scope} ORDER BY id", args):
         lines = [f"probe of the {lane} lane", f"model: {spec or 'none'}", f"http_status: {status}",
                  f"seconds: {round(secs, 1) if secs is not None else 'none'}", f"reason: {reason or 'none'}",
@@ -263,8 +262,8 @@ def routine_cases(conn: sqlite3.Connection, known=None, want: dict | None = None
         flag = outcome == "down"
         if outcome in ("up", "skipped", "down"):
             rows.append(("probe", i, _day(at), (lane, spec, outcome, _day(at)), "\n".join(lines), flag))
-    for i, title, kind, state, rc, note, out, start, end in conn.execute(
-            "SELECT id, title, kind, state, rc, note, output, started_at, finished_at FROM jobs "
+    for i, title, kind, state, rc, note, out, start, end in store.read(
+            conn, "jobs", "SELECT id, title, kind, state, rc, note, output, started_at, finished_at FROM jobs "
             f"WHERE state IN ('done','failed') AND finished_at IS NOT NULL {scope} ORDER BY id", args):
         secs = round(end - start) if start else "unknown"
         lines = [f"queued job: {title}", f"kind: {kind}", f"exit code: {rc}", f"seconds: {secs}",
@@ -304,7 +303,7 @@ def case_yaml(case: dict) -> str:
             + yaml.safe_dump(body, sort_keys=False, allow_unicode=True, width=100))
 
 
-def build(kb_text: str, conn: sqlite3.Connection, known=None, want: dict | None = None,
+def build(kb_text: str, conn, known=None, want: dict | None = None,
           machine_id: int | None = None) -> tuple[list[dict], dict]:
     """The split cases and what was dropped, from KB pages and a store connection."""
     known = known if known is not None else redact.known_here()
@@ -375,7 +374,6 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build", help="write the cases")
     b.add_argument("--kb", required=True, help="saved scroll_entries pages")
-    b.add_argument("--db", required=True, help="the store, opened read-only")
     b.add_argument("--out", default=str(DEFAULT_OUT))
     b.add_argument("--machine-id", type=int, default=None, help="only this machine's probes and jobs (default: all)")
     r = sub.add_parser("report", help="per-source accuracy of a decide run over these cases")
@@ -384,11 +382,18 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--candidate", default="", help="only this candidate's rows")
     a = ap.parse_args(argv)
     if a.cmd == "build":
-        conn = sqlite3.connect(f"file:{Path(a.db).resolve()}?mode=ro", uri=True)
+        chosen = store.choose_read()
+        print(f"store: {chosen.line()}", file=sys.stderr)
+        if chosen.conn is None:
+            print(f"store UNREAD {chosen.outcome}: {chosen.why}", file=sys.stderr)
+            return 1
         try:
-            cases, dropped = build(Path(a.kb).read_text(encoding="utf-8", errors="replace"), conn, machine_id=a.machine_id)
+            cases, dropped = build(Path(a.kb).read_text(encoding="utf-8", errors="replace"), chosen.conn, machine_id=a.machine_id)
+        except store.Unread as exc:
+            print(f"store UNREAD {exc.outcome}: {exc.why}", file=sys.stderr)
+            return 1
         finally:
-            conn.close()
+            chosen.close()
         write_cases(cases, Path(a.out))
         print(json.dumps({"cases": len(cases), "by_label_source": Counter(c["label_source"] for c in cases),
                           "by_split": Counter(c["split"] for c in cases), "dropped_for_leaks": dropped}, indent=1))

@@ -1,0 +1,29 @@
+# Built from a scrubbed knowledge-base entry or log line by evals/decide_ops.py; edit the builder, not this file.
+id: ops-probe-91469
+modality: decide
+prompt: Decide whether this log line needs action.
+context: 'probe of the claims lane
+
+  model: sohot-claims
+
+  http_status: 200
+
+  seconds: 3.7
+
+  reason: served by node styx; fallback sohot-claims@local at http://127.0.0.1:8082
+
+  error: none'
+params:
+  schema:
+    needs_action:
+      type: boolean
+      description: Does this result need the owner or an agent to act, as opposed to routine?
+assert:
+  answers:
+    needs_action: false
+attribution:
+  label_source: routine_ok
+  date: '2026-12-04'
+  split: holdout
+  record: probe/91469
+  generator: evals/decide_ops.py

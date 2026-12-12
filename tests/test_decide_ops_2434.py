@@ -170,6 +170,24 @@ def test_report_reads_the_rows_of_an_evals_run_for_one_candidate(tmp_path, capsy
     assert set(decide_ops.LABEL_SOURCES) <= set(got) and {"split:train", "split:holdout"} <= set(got)
 
 
+def test_a_store_without_the_log_tables_is_unread_not_an_empty_set_of_cases():
+    from harness import store
+    with pytest.raises(store.Unread) as got:
+        decide_ops.routine_cases(sqlite3.connect(":memory:"), KNOWN)
+    assert got.value.outcome == store.MISSING_TABLE
+
+
+def test_the_build_command_reads_the_homes_store_and_stops_when_it_is_unread(tmp_path, capsys):
+    pages = tmp_path / "pages.txt"
+    pages.write_text(_kb(), encoding="utf-8")
+    assert decide_ops.main(["build", "--kb", str(pages), "--out", str(tmp_path / "out")]) == 1
+    assert "store UNREAD" in capsys.readouterr().err and not (tmp_path / "out").exists()
+
+
+def test_the_builder_has_no_sqlite_of_its_own():
+    assert "sqlite3" not in (ROOT / "evals" / "decide_ops.py").read_text(encoding="utf-8")
+
+
 SCOPE = "a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null"
 
 
