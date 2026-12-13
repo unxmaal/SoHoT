@@ -289,9 +289,10 @@ def effective(job: dict, now: float | None = None) -> float:
 
 
 def order(got: list[dict], now: float | None = None) -> list[dict]:
-    """Run order: highest effective priority first, ties to the longest waiting, then the order added. #361, #2438."""
+    """Run order: a deploy, then a job a client waits on, then highest effective priority, ties to the longest waiting, then the order added. #361, #2438, #2449."""
+    from harness import contention
     now = time.time() if now is None else now
-    return sorted(got, key=lambda j: (-effective(j, now), since(j), int(j["id"])))
+    return sorted(got, key=lambda j: (j["kind"] != DEPLOY, contention.batch(j), -effective(j, now), since(j), int(j["id"])))
 
 
 def _here(c) -> tuple[str, tuple]:
