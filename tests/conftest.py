@@ -627,7 +627,7 @@ def _no_real_admission(monkeypatch):
     """No queue test reads this machine's memory to admit a job; a test of admission restores admission.admit.real. #1558."""
     from harness import admission
 
-    def roomy(n, held, sample=None):
+    def roomy(n, held, sample=None, freed_gb=0.0):
         return True, "admitted by the test's stub"
     roomy.real = admission.admit
     monkeypatch.setattr(admission, "admit", roomy)

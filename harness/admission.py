@@ -93,12 +93,12 @@ def _resident() -> list[str]:
         return []
 
 
-def budget_gb(held: list[dict]) -> tuple[float, str]:
-    """GiB a new load may take now: the least of what is free and what the ledger of live leases leaves."""
+def budget_gb(held: list[dict], freed_gb: float = 0.0) -> tuple[float, str]:
+    """GiB a new load may take now: the least of what is free and what the ledger of live leases leaves; freed_gb is memory a job about to stop gives back. #2451."""
     from harness import memory
     reserve, pinned = memory.measured_reserve_gb(), memory.held_gb()
     leased = sum(float(h.get("mem_gb") or 0.0) for h in held)
-    free = memory.budget_gb(memory.available_gb(), memory.ceiling_gb() - pinned, 0.0, reserve)
+    free = memory.budget_gb(memory.available_gb() + freed_gb, memory.ceiling_gb() - pinned, 0.0, reserve)
     ledger = memory.ceiling_gb() - pinned - reserve - leased
     return min(free, ledger), (f"{free:.1f} GiB free after a {reserve:.1f} GiB reserve and {pinned:.1f} GiB held "
                                f"by pinned models and the Docker VM; "
@@ -121,7 +121,7 @@ def never(n: Need) -> str:
             f"smaller quant{', or with the Docker VM stopped' if n.gb <= most + vm + 1e-9 else ''}; a harness limit, never the model's")
 
 
-def admit(n: Need, held: list[dict], sample=None) -> tuple[bool, str]:
+def admit(n: Need, held: list[dict], sample=None, freed_gb: float = 0.0) -> tuple[bool, str]:
     """(admitted, why): normal pressure, and a need that is unknown, resident or inside the budget."""
     from harness import pressure
     p = (sample or pressure.sample)()
@@ -131,7 +131,7 @@ def admit(n: Need, held: list[dict], sample=None) -> tuple[bool, str]:
         return True, f"admitted unchecked: {n.why}"
     if n.gb == 0.0:
         return True, f"its models are resident: {', '.join(n.resident)}" if n.resident else "it loads nothing here"
-    room, how = budget_gb(held)
+    room, how = budget_gb(held, freed_gb)
     if n.gb > room:
         return False, (f"needs {n.gb:.1f} GiB ({', '.join(f'{s} {g}' for s, g in n.priced)}) but {room:.1f} GiB is "
                        f"admissible: {how}; a harness limit, never the model's")
