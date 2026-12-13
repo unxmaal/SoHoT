@@ -181,12 +181,39 @@ def preempt_for_serving(now: float | None = None, evals=None, signal_=None, stop
     busy = [j for j in running if contention.batch(j) and wq.needs(j) == wq.GPU and hold.measurement(j)]
     if not waiting or not busy or not wq.gate()[0]:
         return []
+    said = _unstartable(waiting, busy)
+    if said is not None:
+        return said
     said = _ask_pause(busy, sig, evals, "a client's waiting job", job_procs._serving_flag) if sig is not None else []
     since = min(wq._epoch(j["added"]) or now for j in waiting)
     if now - since >= contention.SERVING_YIELD_S:
         cuts.cut("serving_yield", "a batch measurement stopped for a client's waiting job", dropped=len(busy))
         said += stop_running(stop=stop, tree=tree, stop_rest=stop_rest, only={j["id"] for j in busy}, why="a client's waiting job")
     return said
+
+
+def _unstartable(waiting: list[dict], busy: list[dict]) -> list[str] | None:
+    """None when a waiting client job would be admitted once `busy` stops; else why none would, noted once on the first, so the batch job keeps running. #2451."""
+    from harness import admission, item_lease, job_state as js, workqueue as wq
+    ids = {int(j["id"]) for j in busy}
+    with wq._store() as c:
+        held = item_lease.live(c)
+        freed = [h for h in held if h.get("job_id") is not None and int(h["job_id"]) in ids]
+        rest = [h for h in held if h not in freed]
+        gb = sum(float(h.get("mem_gb") or 0.0) for h in freed)
+        reasons = []
+        for job in waiting:
+            n = admission.need(job)
+            ok, why = admission.admit(n, rest, freed_gb=gb)
+            if ok and not admission.never(n):
+                return None
+            reasons.append(js.waiting(js.WAITS_MEMORY, admission.never(n) or why))
+        first = waiting[0]
+        if (first.get("note") or "") == reasons[0]:
+            return []
+        c.execute("UPDATE jobs SET note = ? WHERE id = ? AND state = ?", (reasons[0], int(first["id"]), wq.PENDING))
+        c.commit()
+    return [f"job {wq.label(first['id'])}: {reasons[0]}; job(s) {', '.join(wq.label(i) for i in sorted(ids))} keep running"]
 
 
 def _loop_pid() -> int | None:
