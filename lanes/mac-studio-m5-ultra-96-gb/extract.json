@@ -4068,8 +4068,8 @@
   },
   {
    "candidate": "apple/LensVLM-9B",
-   "decided_at": "2026-12-12T05:28:35Z",
-   "detail": "stopped: the incumbent best-of-3/q3-4b answered none of its first 5 case(s), every one harness_error (warm-up: gateway returned HTTP 404: {\"error\": \"Cannot find an appropriate cached snapshot folder f",
+   "decided_at": "2026-12-12T05:54:09Z",
+   "detail": "prefilter: refetch: apple/LensVLM-9B was downloaded 0.9 h ago (17.5 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
    "exam": {
     "about": "family Qwen/Qwen3.5-9B, 9B params, by apple",
     "candidate": "apple/LensVLM-9B",
@@ -4096,18 +4096,18 @@
    },
    "outcome": "queued",
    "proposal": "apple/LensVLM-9B",
-   "reason": "harness",
+   "reason": "limit",
    "receipt_key": "apple/LensVLM-9B",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "measure",
+   "tier": "fetch",
    "until": ""
   },
   {
    "candidate": "apple/LensVLM-9B,temperature=0",
-   "decided_at": "2026-12-12T05:28:35Z",
-   "detail": "stopped: the incumbent best-of-3/q3-4b answered none of its first 5 case(s), every one harness_error (warm-up: gateway returned HTTP 404: {\"error\": \"Cannot find an appropriate cached snapshot folder f",
+   "decided_at": "2026-12-12T05:54:09Z",
+   "detail": "prefilter: refetch: apple/LensVLM-9B was downloaded 0.9 h ago (17.5 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
    "exam": {
     "about": "family Qwen/Qwen3.5-9B, 9B params, by apple",
     "candidate": "apple/LensVLM-9B",
@@ -4134,12 +4134,12 @@
    },
    "outcome": "queued",
    "proposal": "apple/LensVLM-9B",
-   "reason": "harness",
+   "reason": "limit",
    "receipt_key": "apple/LensVLM-9B",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "measure",
+   "tier": "fetch",
    "until": ""
   },
   {
@@ -14081,7 +14081,7 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-12-12T05:29:01Z",
+ "generated_at": "2026-12-13T10:08:10Z",
  "knobs": [],
  "lane": {
   "cases": 2800,
