@@ -351,33 +351,33 @@
   },
   {
    "candidate": "akhilaaa3/Jev-Omni",
-   "decided_at": "2026-12-11T15:32:29Z",
-   "detail": "prefilter: refetch: akhilaaa3/Jev-Omni was downloaded 10.5 h ago (22.3 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
+   "decided_at": "2026-12-12T05:55:02Z",
+   "detail": "not screened: needs 23.1 GB but only -10.7 GB is safely available (7.3 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "limit",
+   "reason": "memory",
    "receipt_key": "akhilaaa3/Jev-Omni",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "fetch",
-   "until": ""
+   "tier": "screen",
+   "until": "room_gb:>23.1"
   },
   {
    "candidate": "akhilaaa3/Jev-Omni,temperature=0",
-   "decided_at": "2026-12-11T15:32:29Z",
-   "detail": "prefilter: refetch: akhilaaa3/Jev-Omni was downloaded 10.5 h ago (22.3 GiB) and no verdict was written since, so it is not downloaded again within 24 h (asked for by the prefilter)",
+   "decided_at": "2026-12-12T05:55:02Z",
+   "detail": "not screened: needs 23.1 GB but only -10.7 GB is safely available (7.3 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "limit",
+   "reason": "memory",
    "receipt_key": "akhilaaa3/Jev-Omni",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "fetch",
-   "until": ""
+   "tier": "screen",
+   "until": "room_gb:>23.1"
   },
   {
    "candidate": "apus-ailab/APUS-OpenJev-v1-4B-GGUF",
@@ -848,7 +848,7 @@
    "until": ""
   }
  ],
- "cursor": 1796965551284750,
+ "cursor": 1797054902819461,
  "events": [
   {
    "at": "2026-09-22T13:14:31Z",
@@ -2499,6 +2499,21 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-12T05:55:02Z",
+   "candidate": "akhilaaa3/Jev-Omni",
+   "chosen": null,
+   "detail": "not screened: needs 23.1 GB but only -10.7 GB is safely available (7.3 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "how": "",
+   "id": 1797054902819461,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -3301,7 +3316,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-12-12T05:28:58Z",
+ "generated_at": "2026-12-13T10:08:07Z",
  "knobs": [],
  "lane": {
   "cases": 721,
