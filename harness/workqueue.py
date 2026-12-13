@@ -348,11 +348,14 @@ def current(conn=None) -> dict | None:
 
 
 def running_between(t0: float, t1: float, conn=None) -> list[dict]:
-    """Jobs this machine ran at any moment of [t0, t1], oldest first: started by t1, not finished before t0. #2392."""
+    """Jobs this machine ran at any moment of [t0, t1], oldest first: a run started by t1 and not finished before t0, of any run of the job. #2392, #2452."""
     with _store(conn) as c:
         where, args = _claimed(c)
-        return _select(c, "WHERE started_at IS NOT NULL AND started_at <= ? AND "
-                          f"(finished_at >= ? OR (finished_at IS NULL AND state = ?)) AND {where}", (t1, t0, RUNNING, *args))
+        return _select(c, "WHERE ((started_at IS NOT NULL AND started_at <= ? AND "
+                          "(finished_at >= ? OR (finished_at IS NULL AND state = ?))) OR id IN "
+                          "(SELECT job_id FROM job_runs WHERE started_at <= ? AND (finished_at >= ? OR "
+                          f"(finished_at IS NULL AND EXISTS (SELECT 1 FROM jobs j WHERE j.id = job_runs.job_id AND j.state = ?))))) AND {where}",
+                       (t1, t0, RUNNING, t1, t0, RUNNING, *args))
 
 
 def durations(title: str, conn=None, anywhere: bool = False) -> list[float]:

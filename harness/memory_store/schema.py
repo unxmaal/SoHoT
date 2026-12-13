@@ -4,7 +4,7 @@ from __future__ import annotations
 from harness import store
 
 
-SCHEMA_VERSION = 109
+SCHEMA_VERSION = 110
 
 
 #: Outcomes a proposal can reach. TERMINAL ones suppress re-proposal.
@@ -1026,6 +1026,19 @@ CREATE INDEX IF NOT EXISTS ix_limit_cuts_knob ON limit_cuts(knob, at);
 CREATE INDEX IF NOT EXISTS ix_api_spend_at ON api_spend(at);
 """
 _DDL += OWNER_PICKS_DDL
+
+
+JOB_RUNS_DDL = """
+CREATE TABLE IF NOT EXISTS job_runs (
+    id          INTEGER PRIMARY KEY,
+    job_id      INTEGER NOT NULL,
+    started_at  REAL NOT NULL,
+    -- NULL while the run is open: job_state.move closes it when the job leaves running. #2452.
+    finished_at REAL
+);
+CREATE INDEX IF NOT EXISTS ix_job_runs_job ON job_runs(job_id);
+"""
+_DDL += JOB_RUNS_DDL
 
 
 GIB = 1024 ** 3

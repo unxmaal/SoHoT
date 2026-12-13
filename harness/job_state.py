@@ -97,7 +97,21 @@ def move(conn, job_id, frm: str, to: str, reason: str, note: str | None = None,
         vals.append(v)
     more, tail = "".join(f", {s}" for s in sets), f" AND {where}" if where else ""
     sql = f"UPDATE jobs SET state = ?, reason = ?{more} WHERE id = ? AND state = ?{tail}"
-    return conn.execute(sql, (to, reason, *vals, int(job_id), frm, *args)).rowcount == 1
+    won = conn.execute(sql, (to, reason, *vals, int(job_id), frm, *args)).rowcount == 1
+    if won:
+        _record_run(conn, int(job_id), frm, to, cols.get("finished_at"))
+    return won
+
+
+def _record_run(conn, job_id: int, frm: str, to: str, finished) -> None:
+    """Keep every run of a job: a claim opens a job_runs row, leaving running closes it, so a restart cannot erase the run before. #2452."""
+    import time
+    if to == RUNNING and frm != RUNNING:
+        conn.execute("INSERT INTO job_runs (job_id, started_at) SELECT id, started_at FROM jobs "
+                     "WHERE id = ? AND started_at IS NOT NULL", (job_id,))
+    elif frm == RUNNING and to != RUNNING:
+        conn.execute("UPDATE job_runs SET finished_at = ? WHERE job_id = ? AND finished_at IS NULL",
+                     (time.time() if finished is None else finished, job_id))
 
 
 def signalled(rc) -> bool:
