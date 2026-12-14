@@ -198,13 +198,17 @@ def _when(t, now: float, text: str | None = None) -> str:
     return f"<time title='{stamp(t)}'>{esc(text or ago(t, now))}</time>" if t else esc(text or "never")
 
 
-def _tile(t: dict, body: list[str], as_of, now: float, more: str = "") -> str:
+def _fold(items, label: str = "details") -> str:
+    return f"<details class='raw'><summary>{label}</summary><ul>{''.join(f'<li>{esc(x)}</li>' for x in items)}</ul></details>" if items else ""
+
+
+def _tile(t: dict, body: list[str], as_of, now: float, more: str = "", raw=()) -> str:
     head = esc(t["headline"])
     if t["at"]:
         head = f"<span title='{stamp(t['at'])}'>{head}</span>"
     return (f"<details class='tile {t['state']}' data-tile='{t['key']}'><summary>{_badge(t['state'])}"
             f"<h2>{esc(t['name'])} <span class='asof'>as of {_when(as_of, now)}</span></h2>"
-            f"<p class='head'>{head}</p></summary><ul>{''.join(f'<li>{esc(x)}</li>' for x in body)}</ul>{more}</details>")
+            f"<p class='head'>{head}</p></summary><ul>{''.join(f'<li>{esc(x)}</li>' for x in body)}</ul>{_fold(raw)}{more}</details>")
 
 
 def _pos(r: float) -> float:
@@ -308,18 +312,21 @@ def _timeline(tl: dict, now: float) -> str:
     return "".join(out) + "</section>"
 
 
-def _wip(rows: list) -> str:
-    """Each lane's measures in hand out of its WIP limit; a closed lane takes no challengers and says so. #2165."""
+def _wip(rows: list, words: dict | None = None) -> str:
+    """Each lane's models waiting for a full measurement against its limit, in a sentence; the names and the knob sit in details. #2165, #2468."""
+    from harness import status_words
     if not rows:
         return ""
-    items = "".join(f"<li class='wp{' full' if w['used'] >= w['limit'] and not w['closed'] else ''}' data-wip='{esc(w['lane'])}'>"
-                    f"{esc(w['lane'])} {'closed' if w['closed'] else str(w['used']) + ' of ' + str(w['limit'])}"
-                    f"{' (' + esc(', '.join(w['names'])) + ')' if w['names'] else ''}</li>" for w in rows)
-    return f"<p class='nn'>Measures in hand per lane (measure_wip)</p><ul class='fl wip'>{items}</ul>"
+    words = words or status_words.wip_words(rows)
+    items = "".join(f"<li class='wp{' full' if w['full'] else ''}' data-wip='{esc(w['lane'])}'>{esc(w['text'])}</li>" for w in words["lines"])
+    raw = [f"{w['lane']} {'closed' if w['closed'] else str(w['used']) + ' of ' + str(w['limit'])}" for w in rows] + words["details"]
+    return f"<p class='nn'>{esc(words['title'])}</p><ul class='fl wip'>{items}</ul>{_fold(raw)}"
 
 
-def _flow(fl: dict, now: float, needs: list) -> str:
+def _flow(fl: dict, now: float, needs: list, pn: dict | None = None) -> str:
     """The discovery flow: the seven nodes with in, out and time, an edge count between each, the repeats and the leak markers. #2158."""
+    from harness import status_words
+    pn = pn or {}
     out = [f"<section class='panel' data-flow='1'><h2>Discovery flow <span class='asof'>as of {_when(fl.get('as_of'), now)}"
            f"{' · last ' + span(fl['until'] - fl['since']) if fl.get('since') else ''}</span></h2>"]
     if fl.get("error"):
@@ -343,10 +350,12 @@ def _flow(fl: dict, now: float, needs: list) -> str:
                      f"<path d='M{x0 + pitch - bw - 9} 54 L{x0 + pitch - bw - 3} 59 L{x0 + pitch - bw - 9} 64'  fill='none'/>"
                      f"<text x='{x0 + (pitch - bw) / 2}' y='52' text-anchor='middle'>{e['n']}</text>"
                      + (f"<text x='{x0 + (pitch - bw) / 2}' y='80' text-anchor='middle'>x{max(r['n'] for r in e['repeats'])}</text>" if rep else "")
-                     + f"<title>{esc(', '.join(f'{r['name']} x{r['n']}' for r in e['repeats']) or 'no repeat')}</title></g>")
+                     + f"<title>{esc(status_words._plural(len(e['repeats']), 'model was', 'models were') + ' handled more than once' if e['repeats'] else 'no repeat')}</title></g>")
     parts.append("</svg>")
     out.append("".join(parts))
-    out.append(_wip(fl.get("wip") or []))
+    fw = pn.get("flow") or status_words.flow_words(fl)
+    out.append("".join(f"<p class='lead{' stuck' if fw['stuck'] else ''}'>{esc(x)}</p>" for x in fw["lead"]) + _fold(fw["details"], "counts per step"))
+    out.append(_wip(fl.get("wip") or [], pn.get("wip")))
     keys = [c.get("key", "") for c in needs]
 
     def link(prefix: str = "", ids=()) -> str:
@@ -354,19 +363,17 @@ def _flow(fl: dict, now: float, needs: list) -> str:
         hit = next((k for k in keys if k in want), "")
         return f" <a href='#need-{esc(hit)}'>Needs you</a>" if hit else ""
     rows = []
-    for e in fl["edges"]:
-        for r in e["repeats"]:
-            how = {"fetch": "fetched", "pair": "measured", "failure": ""}.get(r.get("kind"), "")
-            rows.append(f"<li class='rp' data-repeat='{esc(r.get('kind'))}'>{esc(e['src'])} to {esc(e['dst'])}: {esc(r['name'])} "
-                        f"{how} {r['n']} times{link('job-failed-', r.get('jobs') or ())}</li>")
+    for x in status_words.repeat_words(fl["edges"]):
+        rows.append(f"<li class='rp' data-repeat='{esc(x['kind'])}'>{esc(x['text'])}{link('job-failed-', x['jobs'])}{_fold(x['details'], 'which models')}</li>")
     for lk in fl["leaks"]:
-        rows.append(f"<li class='lk' data-leak='{esc(lk['key'])}'>{esc(lk['text'])}{link(lk.get('need', '')) if lk.get('need') else ''}</li>")
+        rows.append(f"<li class='lk' data-leak='{esc(lk['key'])}'>{esc(status_words.leak_words(lk))}"
+                    f"{link(lk.get('need', '')) if lk.get('need') else ''}{_fold([lk['text']])}</li>")
     from harness import refetch
     ref = fl.get("refused") or {}
     if ref.get("n"):
         items = "".join(f"<li data-refused='{esc(x['repo'])}'>{esc(x['repo'])}, {x['gib']:g} GiB, asked for by {esc(x['via'] or '?')}</li>" for x in ref["rows"])
-        rows.append(f"<li class='rf' data-refused-n='{ref['n']}'><details><summary>{ref['n']} model(s) refused a second download within "
-                    f"{refetch.REFETCH_WINDOW_S / 3600:g} h, {ref['gib']:g} GiB not refetched</summary><ul>{items}</ul></details></li>")
+        rows.append(f"<li class='rf' data-refused-n='{ref['n']}'><details><summary>{status_words._plural(ref['n'], 'model was', 'models were')} stopped from downloading again within "
+                    f"{refetch.REFETCH_WINDOW_S / 3600:g} h ({ref['gib']:g} GiB not fetched twice)</summary><ul>{items}</ul></details></li>")
     eg = fl.get("egress") or {}
     if eg.get("windows"):
         used = ", ".join(f"{w['name']} {w['used']:g} of {w['cap']:g} GiB ({w['pct']}%)" for w in eg["windows"])
@@ -376,15 +383,15 @@ def _flow(fl: dict, now: float, needs: list) -> str:
     return "".join(out) + "</section>"
 
 
-def _yield(y: dict, now: float) -> str:
+def _yield(y: dict, now: float, pn: dict | None = None) -> str:
     """Discovery yield: per lane, GPU hours per decided verdict and per adoption, GiB wasted and the undecided share of measure hours. #2163."""
-    from harness import pipeline_yield
+    from harness import pipeline_yield, status_words
     out = [f"<section class='panel' data-panel='yield'><h2>Discovery yield <span class='asof'>as of {_when(y.get('as_of'), now)}</span></h2>"]
     if y.get("error"):
         return "".join(out) + f"<p class='head'>{_badge(UNKNOWN)} not read</p></section>"
     wins = y.get("windows") or {}
     f = lambda v, spec=".1f": "-" if v is None else format(v, spec)  # noqa: E731
-    head = "".join(f"<th>{esc(d)} d h/decided</th><th>{esc(d)} d h/adoption</th><th>{esc(d)} d adopted of plausible</th>" for d in wins)
+    head = "".join(f"<th>{esc(d)} d GPU hours per verdict</th><th>{esc(d)} d GPU hours per adoption</th><th>{esc(d)} d adopted of plausible</th>" for d in wins)
     rows = []
     for lane in sorted({x["lane"] for w in wins.values() for x in w["lanes"]}):
         cells, red, last = [], False, None
@@ -399,8 +406,11 @@ def _yield(y: dict, now: float) -> str:
         rows.append(f"<tr class='{'bad' if red else ''}' data-lane='{esc(lane)}' data-red='{int(red)}'><th>{esc(lane or '(none)')}</th>{''.join(cells)}"
                     f"<td>{mark}{esc(share)}</td><td>{f(last and last['gib'])} / {f(last and last['wasted_gib'])} ({f(last and last['wasted_undecided_gib'])} undecided, {f(last and last['wasted_again_gib'])} again)</td></tr>")
     span_d = max((int(d) for d in wins), default=0)
-    out.append(f"<div class='yt'><table><tr><th>lane</th>{head}<th>{span_d} d undecided share of measure hours</th>"
-               f"<th>{span_d} d GiB / wasted</th></tr>{''.join(rows)}</table></div>")
+    out.append(f"<div class='yt'><table><tr><th>lane</th>{head}<th>{span_d} d measuring time with no verdict</th>"
+               f"<th>{span_d} d GiB downloaded / wasted</th></tr>{''.join(rows)}</table></div>")
+    yw = (pn or {}).get("yield") or status_words.yield_words(y)
+    lead = "".join(f"<p class='lead{' bad' if x['red'] else ''}' data-yield='{esc(x['lane'])}'>{_badge(BAD) + ' ' if x['red'] else ''}{esc(x['text'])}</p>" for x in yw["lines"])
+    out[-1] = lead + f"<details class='raw'><summary>full table</summary>{out[-1]}</details>"
     return "".join(out) + "</section>"
 
 
@@ -419,12 +429,15 @@ _FKIND = (("unit", "Units"), ("switch", "Switches"), ("lane", "Lanes"), ("node",
           ("hook", "Hooks"))
 
 
-def _features(fe: dict, now: float, acts=None) -> str:
+def _features(fe: dict, now: float, acts=None, pn: dict | None = None) -> str:
     out = [f"<section class='panel' data-panel='features'><h2>Features <span class='asof'>as of "
            f"{_when(fe.get('as_of'), now)}</span></h2>"]
     if fe.get("error"):
         return "".join(out) + f"<p class='head'>{_badge(UNKNOWN)} not read</p></section>"
+    from harness import status_words
     rows = fe.get("rows") or []
+    lead = (pn or {}).get("features") or status_words.features_words(fe)
+    out.append(f"<p class='lead'>{esc(lead)}</p>" if lead else "")
     rested = [r["name"] for r in rows if r["kind"] == "lane" and r["state"] == "parked"]
     rows = [r for r in rows if not (r["kind"] == "lane" and r["state"] == "parked")]
     for kind, name in _FKIND:
@@ -518,7 +531,7 @@ h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0}h3{font-size:13px;ma
 .need{background:var(--surface);border:1px solid var(--ring);border-left:4px solid var(--bad);border-radius:6px;padding:8px 10px;margin:0 0 8px}
 .nh{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}.nh h3{margin:0;font-size:15px;color:var(--ink);flex:1 1 220px}
 .nw{margin:6px 0 0;color:var(--ink2);overflow-wrap:anywhere;font-size:13px}.nf{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
-.nn{color:var(--ink2);font-size:13px;margin-top:6px}.stale{color:var(--bad);font-weight:600}
+.nn{color:var(--ink2);font-size:13px;margin-top:6px}.lead{font-size:15px;margin:8px 0}.lead.stuck,.lead.bad{font-weight:600}.stale{color:var(--bad);font-weight:600}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px;align-items:start}
 .tile,.panel{background:var(--surface);border:1px solid var(--ring);border-radius:8px}
 .tile{border-left:4px solid var(--st);padding:10px}.tile summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto 1fr;gap:2px 8px}
@@ -680,7 +693,13 @@ def _safe(name: str, fn, *args) -> str:
 
 def page(r: dict, lines: dict[str, list[str]], now: float | None = None, extra: str = "", token: str = "") -> str:
     """The page: the Needs-you band, six tiles, the ratio panel, the 24 h strip, the feature table and the monitor grid."""
+    from harness import status_words
     now = time.time() if now is None else now
+    try:
+        pn = r.get("panels") or status_words.panels(r, now)
+    except Exception:  # noqa: BLE001 - a panel that cannot be worded falls back to the raw lines
+        pn = {}
+    tw = pn.get("tiles") or {}
     gen = r["generated"]
     every = int(r.get("refresh_s") or 60)
     out = ["<!doctype html><html><head><meta charset='utf-8'>",
@@ -693,14 +712,15 @@ def page(r: dict, lines: dict[str, list[str]], now: float | None = None, extra: 
     out.append(_safe("Needs you", _band, r, now, token))
     out.append(_safe("What the machine is doing", _now_next, r, now))
     out.append("<div class='tiles'>")
-    out.append(_safe("Tiles", lambda: "".join(_tile(t, lines.get(t["name"]) or [], r[t["key"]].get("as_of"), now, _rows(t["key"], r, token))
+    out.append(_safe("Tiles", lambda: "".join(_tile(t, (tw.get(t["name"]) or {}).get("lines") or lines.get(t["name"]) or [], r[t["key"]].get("as_of"), now,
+                                                    _rows(t["key"], r, token), (tw.get(t["name"]) or {}).get("details") or ())
                                               for t in tiles(r, now))))
     out.append("</div>")
     out.append(_safe("Ratio", _ratio, r["ratio"], lines.get("Ratio") or [], now))
     out.append(_safe("Timeline", _timeline, r.get("timeline") or {"error": "not gathered"}, now))
-    out.append(_safe("Discovery flow", _flow, r.get("discovery_flow") or {"error": "not gathered"}, now, r.get("needs_you") or []))
-    out.append(_safe("Discovery yield", _yield, r.get("pipeline_yield") or {"error": "not gathered"}, now))
-    out.append(_safe("Features", _features, r.get("features") or {"error": "not gathered"}, now, _acts(r, token)))
+    out.append(_safe("Discovery flow", _flow, r.get("discovery_flow") or {"error": "not gathered"}, now, r.get("needs_you") or [], pn))
+    out.append(_safe("Discovery yield", _yield, r.get("pipeline_yield") or {"error": "not gathered"}, now, pn))
+    out.append(_safe("Features", _features, r.get("features") or {"error": "not gathered"}, now, _acts(r, token), pn))
     out.append(_safe("Closed lanes", _closed_lanes, r.get("lane_gate") or {"error": "not gathered"}, now, _gate_acts(r, token)))
     out.append(_safe("Lane bottlenecks", _bottleneck, r.get("bottleneck") or {"error": "not gathered"}, now))
     out.append(_safe("Checks", _checks, r["monitor"]))

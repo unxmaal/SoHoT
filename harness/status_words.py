@@ -269,3 +269,221 @@ def summary(r: dict, now: float | None = None) -> dict:
     by = {role: ranked([i for i in items if i["role"] == role]) for role in (USERS, OWNER, MACHINE)}
     state, text = verdict(len(by[USERS]), len(by[OWNER]), len(by[MACHINE]))
     return {"state": state, "headline": text, "counts": {k: len(v) for k, v in by.items()}, **by, **now_next(r)}
+
+
+SHOWN = 3
+_STAGE = {"sweep": "searching the sources", "inspect": "checking candidates", "rank": "ranking", "fetch": "downloading",
+          "screen": "the quick screen", "measure": "the full measurement", "adopt": "adopting winners"}
+
+
+def _ago(t, now: float) -> str:
+    from harness.status_view import ago
+    return ago(t, now)
+
+
+def _names(items, noun: str = "") -> str:
+    """Up to SHOWN names, then a count; the whole list belongs in a details expander."""
+    items = [str(x) for x in items]
+    out = ", ".join(items[:SHOWN])
+    return out + (f" and {len(items) - SHOWN} more" if len(items) > SHOWN else "") + (f" {noun}" if noun and items else "")
+
+
+def _lane(name) -> str:
+    name = str(name) or "?"
+    return name.upper() if len(name) <= 3 and name != "web" else name.capitalize()
+
+
+def wip_words(rows: list) -> dict:
+    """Per lane: how many models wait for a full measurement against the lane's limit, and what that blocks."""
+    lines, listed = [], []
+    for w in rows or []:
+        lane, used, limit, names = w["lane"], w["used"], w["limit"], w.get("names") or []
+        if w.get("closed"):
+            text = f"{_lane(lane)}: closed, so no new models are measured here."
+        elif used >= limit:
+            text = (f"{_lane(lane)}: {_plural(used, 'model is', 'models are')} waiting for a full measurement (limit {limit}), "
+                    f"so no new {lane} models are being screened.")
+        elif used:
+            text = f"{_lane(lane)}: {_plural(used, 'model is', 'models are')} waiting for a full measurement (limit {limit}); more can be screened."
+        else:
+            text = f"{_lane(lane)}: nothing is waiting for a full measurement; new models can be screened."
+        lines.append({"lane": lane, "full": used >= limit and not w.get("closed"), "text": text, "count": len(names)})
+        if names:
+            listed.append(f"{lane}: " + ", ".join(names))
+    return {"title": "Models waiting for a full measurement", "lines": lines,
+            "details": ["Per-lane limit: measure_wip. A lane at its limit takes no new screens until a measurement finishes.", *listed]}
+
+
+def flow_words(fl: dict) -> dict:
+    """Where the discovery funnel is stuck and how fast measuring finishes, from the node counts."""
+    if not fl or fl.get("error"):
+        return {"lead": [], "stuck": [], "details": []}
+    nodes = fl.get("nodes") or []
+    days = max((fl.get("until") or 0) - (fl.get("since") or 0), 0) / 86400
+    stuck = [next((n["name"] for n in nodes if n["in"] and not n["out"]), None)]
+    stuck = [x for x in stuck if x]
+    lead = []
+    for n in nodes:
+        if n["name"] in stuck:
+            lead.append(f"Nothing got through {_STAGE.get(n['name'], n['name'])} in the last {days:.0f} days: "
+                        f"{_plural(n['in'], 'model went', 'models went')} in and none came out.")
+    if not stuck and nodes:
+        lead.append(f"Models are moving through every step (last {days:.0f} days).")
+    meas = next((n for n in nodes if n["name"] == "measure"), None)
+    if meas and days:
+        rate = meas["out"] / days
+        lead.append(f"Full measurements finish about {rate:.1f} a day." if rate >= 0.05 else "No full measurement has finished.")
+    return {"lead": lead, "stuck": stuck, "details": [f"{n['name']}: {n['in']} in, {n['out']} out" for n in nodes]}
+
+
+def leak_words(lk: dict) -> str:
+    n, key = lk.get("n") or 0, lk.get("key")
+    if key == "deleted":
+        return (f"{n:.1f} GiB was downloaded and then deleted for nothing; {lk.get('undecided_gib', 0):.1f} GiB of it before the model was judged, "
+                f"{lk.get('again_gib', 0):.1f} GiB was fetched again later.")
+    if key == "evicted":
+        return f"{_plural(n, 'model had', 'models had')} its files deleted while it still waited for a full measurement."
+    if key == "backlog":
+        return f"{_plural(n, 'screened model waits', 'screened models wait')} for a full measurement."
+    if key == "power":
+        return f"{_plural(n, 'measurement started', 'measurements started')} with too few test cases to tell models apart."
+    if key == "refetched":
+        return f"{n:.1f} GiB was downloaded a second time within a day, which Hugging Face may count against our download limit."
+    return lk.get("text", "")
+
+
+def repeat_words(edges: list) -> list[dict]:
+    """Repeat rows between steps; over SHOWN repeats in all fold into one count with the names in details."""
+    how = {"fetch": "downloaded", "pair": "measured", "failure": "failed"}
+    reps = [(e, r) for e in edges for r in e.get("repeats") or []]
+    if len(reps) > SHOWN:
+        return [{"text": f"{len(reps)} models were handled more than once between steps.", "kind": "many", "jobs": (),
+                 "details": [f"{e['src']} to {e['dst']}: {r['name']} {how.get(r.get('kind'), 'handled')} {r['n']} times" for e, r in reps]}]
+    return [{"text": f"Between {_STAGE.get(e['src'], e['src'])} and {_STAGE.get(e['dst'], e['dst'])}, {r['name']} was "
+                     f"{how.get(r.get('kind'), 'handled')} {r['n']} times.", "kind": str(r.get("kind")), "details": [], "jobs": r.get("jobs") or ()}
+            for e, r in reps]
+
+
+def yield_words(y: dict) -> dict:
+    """One plain sentence per lane for the longest window; the table stays in details."""
+    wins = (y or {}).get("windows") or {}
+    if not wins or y.get("error"):
+        return {"lines": [], "days": ""}
+    key = max(wins, key=lambda d: int(d))
+    lines = []
+    for x in wins[key]["lanes"]:
+        per, share = x["hours_per_decided"], x["undecided_share"]
+        got = f"{per:.1f} GPU hours per finished verdict" if per is not None else "no finished verdict"
+        adopt = f"{x['adopted']} adopted of {x['plausible']} plausible" if x["plausible"] else "nothing plausible to adopt"
+        waste = f"; {share:.0%} of measuring time ended without a verdict" if share is not None else ""
+        lines.append({"lane": x["lane"], "red": bool(x["red"]),
+                      "text": f"{_lane(x['lane'] or '(none)')}, last {key} days: {got}, {adopt}{waste}; "
+                              f"{x['wasted_gib']:.1f} of {x['gib']:.1f} GiB downloaded was wasted."})
+    return {"lines": lines, "days": key}
+
+
+def features_words(fe: dict) -> str:
+    rows = (fe or {}).get("rows") or []
+    if not rows or fe.get("error"):
+        return ""
+    loud = [r for r in rows if r["state"] in ("broken", "paused", "parked", "unknown")]
+    if not loud:
+        return f"All {len(rows)} features are working or on demand."
+    c = {}
+    for r in loud:
+        c[r["state"]] = c.get(r["state"], 0) + 1
+    return f"{len(loud)} of {len(rows)} features need a look ({', '.join(f'{n} {k}' for k, n in c.items())}). Open a group below to see which."
+
+
+def _deploy_tile(d: dict, now: float) -> list[str]:
+    if d.get("error"):
+        return ["Deploy state could not be read."]
+    out = ["A deploy is in progress." if d.get("in_progress") else
+           f"The last {d['failing']} deploys failed." if d.get("failing") else
+           f"The machine serves code that is {_plural(d['behind'], 'commit')} behind main." if d.get("behind") else
+           "The machine serves the newest code." if d.get("head") and d.get("main") else "Whether the machine serves the newest code is unknown."]
+    last = d.get("last") or {}
+    out.append(f"The last deploy was {_ago(last.get('at'), now)}." if last.get("at") else "No deploy in the last 7 days.")
+    if (d.get("wait") or {}).get("since"):
+        out.append(f"A release has waited {_ago(d['wait']['since'], now).removesuffix(' ago')} to deploy.")
+    elif d.get("blocked"):
+        out.append("The next deploy is blocked; the reason is in details.")
+    else:
+        out.append("The next deploy starts at the next check.")
+    return out
+
+
+def _monitor_tile(mon: dict, now: float) -> list[str]:
+    if mon.get("error"):
+        return ["The monitor could not be read."]
+    checks = mon.get("checks") or []
+    bad = [c["check"].replace("_", " ") for c in checks if not c["ok"]]
+    out = ["Monit, the watchdog, is running." if mon.get("running") else "Monit, the watchdog, is not running, so nothing is watching the machine."]
+    if bad:
+        out.append(f"{len(bad)} of {len(checks)} checks are failing: {_names(bad)}.")
+    elif checks:
+        out.append(f"All {len(checks)} checks pass.")
+    if not mon.get("current"):
+        out.append("Its configuration is out of date.")
+    out.append("Alerts reach the webhook." if mon.get("alerting") else "Alerts show on the desktop only.")
+    out.append(f"The last alert was {_ago(mon['last_alert_at'], now)}." if mon.get("last_alert_at") else "No alert fired lately.")
+    return out
+
+
+def _services_tile(sv: dict, now: float) -> list[str]:
+    if sv.get("error"):
+        return ["Services could not be read."]
+    lane, nodes = sv.get("lane") or {}, sv.get("nodes") or []
+    out = []
+    if lane:
+        gen = lane.get("generating")
+        out.append(f"The {lane.get('lane')} lane is answering requests." if gen else
+                   f"The {lane.get('lane')} lane cannot answer requests." if gen is False else
+                   f"Whether the {lane.get('lane')} lane answers has not been checked.")
+    down = [n["node"] for n in nodes if n.get("down_now")]
+    out.append(f"{len(down)} of {len(nodes)} machines are down: {_names(down)}." if down else
+               f"All {len(nodes)} machines are up." if nodes else "No other machines are listed.")
+    out += [f"{n['node']} was out {n['down_s'] / 60:.0f} min in the last 24 h." for n in nodes if n.get("down_s") and not n.get("down_now")][:SHOWN]
+    return out
+
+
+def _store_tile(s: dict, now: float) -> list[str]:
+    out = ["The store, the database behind this page, is up." if s.get("up") else "The store is down, so jobs and history cannot be read."]
+    b = s.get("backup_at")
+    out.append(f"The last backup was {_ago(b, now)}." if b else "No backup has been taken yet.")
+    return out
+
+
+def _discovery_tile(disc: dict, now: float) -> list[str]:
+    if disc.get("error"):
+        return ["Discovery could not be read."]
+    out = [_running(disc) if disc.get("status") == "running" else
+           f"Discovery last ran {_ago(disc.get('finished'), now)}." if disc.get("finished") else "Discovery has not reported."]
+    if disc.get("next"):
+        out.append(f"It runs again around {_day(disc['next'])}." + (" It is overdue." if disc.get("overdue") else ""))
+    sp = disc.get("spend") or {}
+    if not sp.get("error") and sp.get("waiting") is not None:
+        out.append(f"{_plural(sp['waiting'], 'model waits', 'models wait')} for a screen or measurement"
+                   + (f"; the last one ran {_ago(sp['last_run_at'], now)}." if sp.get("last_run_at") else "."))
+    return out
+
+
+def tile_words(r: dict, now: float) -> dict:
+    """Each tile's plain body lines; the raw lines are kept beside them for the details expander."""
+    from harness import status_page
+    fns = {"Deploy": ("deploy", _deploy_tile), "Monitor": ("monitor", _monitor_tile), "Services": ("services", _services_tile),
+           "Store": ("store", _store_tile), "Discovery": ("discovery", _discovery_tile)}
+    raw = status_page.lines(r)
+    out = {}
+    for name, (key, fn) in fns.items():
+        out[name] = {"lines": fn(r.get(key) or {}, now), "details": raw.get(name) or []}
+    for name in ("Queue", "Ratio"):
+        out[name] = {"lines": raw.get(name) or [], "details": []}
+    return out
+
+
+def panels(r: dict, now: float) -> dict:
+    """Every lower panel's plain words, kept in the JSON beside the page that draws them."""
+    fl = r.get("discovery_flow") or {}
+    return {"tiles": tile_words(r, now), "wip": wip_words(fl.get("wip") or []), "flow": flow_words(fl),
+            "yield": yield_words(r.get("pipeline_yield") or {}), "features": features_words(r.get("features") or {})}
