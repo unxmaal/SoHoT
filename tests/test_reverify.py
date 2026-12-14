@@ -18,9 +18,15 @@ M2 = {"fingerprint": "Mac14,12/macOS/arm64", "hw_model": "Mac14,12",
       "versions": dict(VERSIONS)}
 
 
+def any_exam(monkeypatch):
+    """Any run is the lane's own exam; test_reverify_exam_2459 tests the rule itself."""
+    monkeypatch.setattr(reverify, "_exam_ids", lambda lane: set())
+
+
 @pytest.fixture
 def on(monkeypatch):
     """Pin the machine the code runs on, and its runtime versions now."""
+    any_exam(monkeypatch)
     def be(**changes):
         facts = {**M2, **changes}
         conftest.stand_in_machine(monkeypatch, facts)
@@ -40,6 +46,7 @@ def powered(monkeypatch):
     """Any shared case set has the power to see a loss; test_reverify_power_1504 tests the rule itself."""
     from harness import power
     monkeypatch.setattr(power, "TARGET", 0.0)
+    any_exam(monkeypatch)
 
 
 pytestmark = pytest.mark.usefixtures("powered")
