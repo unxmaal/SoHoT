@@ -442,8 +442,8 @@
   },
   {
    "candidate": "tts:OpenMOSS-Team/MOSS-TTS-v1.5",
-   "decided_at": "2026-12-12T05:55:11Z",
-   "detail": "not screened: needs 15.8 GB but only -3.0 GB is safely available (14.9 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: no engine bounds the screen, so the window could not be given an end",
+   "decided_at": "2026-12-14T04:43:29Z",
+   "detail": "fits: smallest variant model-00001-of-00004.safetensors (+3): 15.8 GiB of 4 weight files",
    "exam": {
     "about": "",
     "candidate": "MOSS-TTS-v1.5",
@@ -469,43 +469,43 @@
    },
    "outcome": "queued",
    "proposal": "OpenMOSS-Team/MOSS-TTS-v1.5",
-   "reason": "memory",
+   "reason": "candidate",
    "receipt_key": "MOSS-TTS-v1.5",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>15.8"
+   "tier": "inspect",
+   "until": ""
   },
   {
    "candidate": "tts:nvidia/magpie_tts_multilingual_357m",
-   "decided_at": "2026-12-11T19:33:10Z",
-   "detail": "not screened: needs 2.2 GB but only -2.5 GB is safely available (15.5 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: no engine bounds the screen, so the window could not be given an end",
+   "decided_at": "2026-12-14T04:43:24Z",
+   "detail": "unknown: runners wanted: its weights are .gguf, .nemo, and no tts runner here loads that format",
    "exam": null,
    "outcome": "queued",
    "proposal": "nvidia/magpie_tts_multilingual_357m",
-   "reason": "memory",
+   "reason": "harness",
    "receipt_key": "magpie_tts_multilingual_357m",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>2.2"
+   "tier": "inspect",
+   "until": "format:.gguf|.nemo"
   },
   {
    "candidate": "tts:owensong/Inflect-Nano-v1",
-   "decided_at": "2026-12-11T19:33:12Z",
-   "detail": "not screened: needs 0.0 GB but only -0.2 GB is safely available (17.8 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM); no screen window: no engine bounds the screen, so the window could not be given an end",
+   "decided_at": "2026-12-14T04:43:25Z",
+   "detail": "unknown: runners wanted: its weights are .pt, and no tts runner here loads that format",
    "exam": null,
    "outcome": "queued",
    "proposal": "owensong/Inflect-Nano-v1",
-   "reason": "memory",
+   "reason": "harness",
    "receipt_key": "Inflect-Nano-v1",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>0.0"
+   "tier": "inspect",
+   "until": "format:.pt"
   }
  ],
  "cursor": 1797054911743348,
@@ -3348,7 +3348,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-13T10:08:10Z",
+ "generated_at": "2026-12-14T07:17:12Z",
  "knobs": [],
  "lane": {
   "cases": 1310,
