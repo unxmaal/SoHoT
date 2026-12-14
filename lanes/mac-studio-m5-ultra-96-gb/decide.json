@@ -351,33 +351,33 @@
   },
   {
    "candidate": "akhilaaa3/Jev-Omni",
-   "decided_at": "2026-12-12T05:55:02Z",
-   "detail": "not screened: needs 23.1 GB but only -10.7 GB is safely available (7.3 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "decided_at": "2026-12-14T07:12:11Z",
+   "detail": "not fetched 2026-12-14: the screen share of the sweep ceiling is spent",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "memory",
+   "reason": "limit",
    "receipt_key": "akhilaaa3/Jev-Omni",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>23.1"
+   "tier": "fetch",
+   "until": ""
   },
   {
    "candidate": "akhilaaa3/Jev-Omni,temperature=0",
-   "decided_at": "2026-12-12T05:55:02Z",
-   "detail": "not screened: needs 23.1 GB but only -10.7 GB is safely available (7.3 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "decided_at": "2026-12-14T07:12:11Z",
+   "detail": "not fetched 2026-12-14: the screen share of the sweep ceiling is spent",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "memory",
+   "reason": "limit",
    "receipt_key": "akhilaaa3/Jev-Omni",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>23.1"
+   "tier": "fetch",
+   "until": ""
   },
   {
    "candidate": "apus-ailab/APUS-OpenJev-v1-4B-GGUF",
@@ -3316,7 +3316,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-12-13T10:08:07Z",
+ "generated_at": "2026-12-14T07:17:08Z",
  "knobs": [],
  "lane": {
   "cases": 721,
