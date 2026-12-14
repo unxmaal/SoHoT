@@ -659,7 +659,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-09T05:20:35Z",
+ "generated_at": "2026-12-14T19:04:47Z",
  "knobs": [],
  "lane": {
   "cases": 1508,
@@ -684,12 +684,12 @@
    "cer": 0.5362
   },
   "not_run": "",
-  "parked": "",
-  "parked_until": "",
+  "parked": "no work calls in 30 days",
+  "parked_until": "a client asks for it",
   "pass_rate": 0.835,
   "serves": "hf-ocr:PaddlePaddle/PaddleOCR-VL-1.6",
   "serves_model": "hf-ocr:PaddlePaddle/PaddleOCR-VL-1.6",
-  "stale": true
+  "stale": false
  },
  "since": 0
 }
