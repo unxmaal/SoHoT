@@ -207,7 +207,9 @@ def _sat(store_run, conn, lane, inc_passes, ch_passes, digest="exam2463"):
 
 @pytest.fixture
 def exam(monkeypatch):
-    monkeypatch.setattr(baseline, "exam", lambda lane, split="all", repeat=1, suite=None: (EXAM_IDS, "exam2463"))
+    asked = []
+    monkeypatch.setattr(baseline, "exam", lambda lane, split="all", repeat=1, suite=None: asked.append((lane, split)) or (EXAM_IDS, "exam2463"))
+    return asked
 
 
 def _code_win():
@@ -255,3 +257,61 @@ def test_a_by_hand_adoption_of_code_is_not_held_by_the_follower_exams(conn, exam
     v = adopt.Verdict("code", OLD, CHALLENGER, True, "owner's choice", adopt.BY_HAND, forced=True)
     adopt.record(conn, v, spec=CHALLENGER)
     assert adopt.current(conn)["code"]["spec"] == CHALLENGER
+
+
+def test_the_follower_exam_asked_for_is_the_followers_own_holdout(conn, store_run, exam):
+    _sat(store_run, conn, "web", 30, 31)
+    assert adopt.follower_regression(conn, "web", OLD, CHALLENGER) == ""
+    assert exam == [("web", "holdout")]
+
+
+def test_a_follower_missing_both_sides_names_both(conn, exam):
+    why = adopt.follower_regression(conn, "web", OLD, CHALLENGER)
+    assert f"{OLD}, {CHALLENGER} has not sat the web holdout" in why and f"--candidates {OLD},{CHALLENGER}" in why
+
+
+def test_the_guard_declines_with_every_field_of_the_win_kept_and_each_follower_named(conn, store_run, exam):
+    _sat(store_run, conn, "web", 34, 12)
+    _sat(store_run, conn, "svg", 34, 12)
+    win = adopt.Verdict("code", OLD, "an-alias", True, "won", adopt.MEASURED, evidence={"k": 1})
+    got = adopt._follower_guard(conn, win, CHALLENGER)
+    assert (got.lane, got.incumbent, got.challenger, got.adopt, got.how, got.failure_class, got.evidence) == (
+        "code", OLD, "an-alias", False, adopt.MEASURED, reasons.INCONCLUSIVE, {"k": 1})
+    assert "the web lane follows it" in got.why and "; the svg lane follows it" in got.why and got.why.endswith("(won)")
+    assert "significantly worse" in got.why
+
+
+def test_the_guard_judges_the_spec_that_ran_not_the_verdicts_name_and_falls_back_to_the_name(conn, store_run, exam):
+    _sat(store_run, conn, "web", 34, 12)
+    _sat(store_run, conn, "svg", 30, 30)
+    win = adopt.Verdict("code", OLD, "an-alias", True, "won", adopt.MEASURED)
+    assert "significantly worse" in adopt._follower_guard(conn, win, CHALLENGER).why
+    assert "has not sat" in adopt._follower_guard(conn, win, "").why
+    vid = adopt.record(conn, win, spec=CHALLENGER)
+    assert "significantly worse" in conn.execute("SELECT detail FROM verdicts WHERE id = ?", (vid,)).fetchone()["detail"]
+
+
+def test_the_guard_passes_a_loss_a_by_hand_win_and_a_lane_nobody_follows_unchanged(conn, exam):
+    for v in (adopt.Verdict("code", OLD, CHALLENGER, False, "lost", adopt.MEASURED),
+              adopt.Verdict("code", OLD, CHALLENGER, True, "hand", adopt.BY_HAND),
+              adopt.Verdict("image", OLD, CHALLENGER, True, "won", adopt.MEASURED)):
+        assert adopt._follower_guard(conn, v, CHALLENGER) is v
+    assert exam == []
+
+
+def test_the_follows_guard_declines_a_win_keeping_every_field_and_passes_the_rest_unchanged():
+    win = adopt.Verdict("web", OLD, CHALLENGER, True, "won", adopt.MEASURED, failure_class="x", evidence={"k": 1})
+    got = adopt._follows_guard(win)
+    assert (got.lane, got.incumbent, got.challenger, got.adopt, got.how, got.failure_class, got.evidence) == (
+        "web", OLD, CHALLENGER, False, adopt.MEASURED, "x", {"k": 1})
+    assert got.why == f"not adopted: the web lane follows the code lane: it serves that lane's model (won)"
+    for v in (adopt.Verdict("web", OLD, CHALLENGER, False, "lost", adopt.MEASURED),
+              adopt.Verdict("web", OLD, CHALLENGER, True, "hand", adopt.BY_HAND),
+              adopt.Verdict("code", OLD, CHALLENGER, True, "won", adopt.MEASURED)):
+        assert adopt._follows_guard(v) is v
+
+
+def test_an_alpha_given_is_the_level_the_follower_is_judged_at(conn, store_run, exam):
+    _sat(store_run, conn, "web", 34, 12)
+    assert adopt.follower_regression(conn, "web", OLD, CHALLENGER)
+    assert adopt.follower_regression(conn, "web", OLD, CHALLENGER, alpha=0.0) == ""
