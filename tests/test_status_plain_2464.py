@@ -212,3 +212,95 @@ def test_the_machine_now_and_next_say_what_runs_and_roughly_when(tmp_path):
                                               ("command", "reverify web: best-of:3:q3-4b", "Re-checking the web lane's current best model")])
 def test_job_titles_lose_their_ids_and_specs(kind, title, want):
     assert sw.job_words(kind, title) == want
+
+
+IDS = [f"org{i}/Model-{i}B-GGUF" for i in range(62)]
+MODEL_ID = re.compile(r"[\w.-]+/[\w.-]*\d[\w.-]*|\b\w+:llamacpp:\S+")
+
+
+def lower(tmp_path):
+    from harness import knobs
+    r = render(tmp_path, [])
+    nodes = [("sweep", 5, 260), ("inspect", 300, 255), ("rank", 255, 213), ("fetch", 213, 3), ("screen", 21, 0), ("measure", 53, 6), ("adopt", 6, 0)]
+    r["discovery_flow"] = {
+        "as_of": NOW, "since": NOW - 7 * DAY, "until": NOW, "cycle": "1",
+        "nodes": [{"name": n, "in": i, "out": o, "seconds": 60, "redone": {"gib": 0}} for n, i, o in nodes],
+        "edges": [{"src": a[0], "dst": b[0], "n": a[2], "repeats": ([{"name": x, "n": 2, "kind": "fetch"} for x in IDS[:5]] if a[0] == "rank" else [])}
+                  for a, b in zip(nodes, nodes[1:])],
+        "leaks": [{"key": "backlog", "n": 62, "text": "62 screened candidate(s) wait for measure; it finished 6 run(s) in 7 d"},
+                  {"key": "power", "n": 3, "text": "3 measure run(s) started with power below 0.8: web 0.41"}],
+        "refused": {"n": 0, "rows": [], "gib": 0}, "egress": {"windows": []},
+        "wip": [{"lane": "code", "used": 62, "limit": 2, "names": IDS, "closed": False},
+                {"lane": "image", "used": 0, "limit": 2, "names": [], "closed": True}]}
+    r["pipeline_yield"] = {"as_of": NOW, "windows": {"7": {"lanes": [
+        {"lane": "code", "hours_per_decided": 12.4, "hours_per_adoption": None, "adopted": 0, "plausible": 3, "undecided_share": 0.8, "red": True,
+         "gib": 140.0, "wasted_gib": 60.5, "wasted_undecided_gib": 40.0, "wasted_again_gib": 20.5}]}}}
+    r["features"] = {"as_of": NOW, "rows": [
+        {"kind": "unit", "name": "mlx", "state": "broken", "by": "loaded, idle, last exit 2", "since": None},
+        {"kind": "switch", "name": "SOH_FOO", "state": "on", "by": "env, read by x.y", "since": None}]}
+    r["summary"] = sw.summary(r, NOW)
+    r["panels"] = sw.panels(r, NOW)
+    return r, {k for k in knobs.KNOBS if "_" in k}
+
+
+def test_no_lower_panel_shows_a_knob_name_or_a_wall_of_model_ids(tmp_path):
+    r, knob_names = lower(tmp_path)
+    page = sp.page(r, NOW, token="tok")
+    for name, text in (("page", visible(page)), ("flow", visible(sv._flow(r["discovery_flow"], NOW, [], r["panels"]))),
+                       ("yield", visible(sv._yield(r["pipeline_yield"], NOW, r["panels"]))),
+                       ("features", visible(sv._features(r["features"], NOW, None, r["panels"])))):
+        assert not [k for k in knob_names if re.search(rf"\b{re.escape(k)}\b", text)], (name, text[:300])
+        assert len(MODEL_ID.findall(text)) <= 3, (name, MODEL_ID.findall(text)[:5])
+    assert "measure_wip" in page and IDS[0] in page
+
+
+def test_the_wip_panel_leads_with_what_it_blocks_and_folds_the_names(tmp_path):
+    r, _ = lower(tmp_path)
+    html = sv._flow(r["discovery_flow"], NOW, [], r["panels"])
+    assert "Code: 62 models are waiting for a full measurement (limit 2), so no new code models are being screened." in visible(html)
+    assert "Image: closed" in visible(html) and "62 of 2" not in visible(html)
+    raw = re.search(r"data-wip='code'.*?(<details class='raw'>.*?</details>)", html, re.S).group(1)
+    assert all(i in raw for i in IDS) and "measure_wip" in raw and "code 62 of 2" in raw
+
+
+def test_a_repeat_list_over_three_becomes_a_count_with_the_names_in_details(tmp_path):
+    r, _ = lower(tmp_path)
+    html = sv._flow(r["discovery_flow"], NOW, [], r["panels"])
+    assert "5 models were handled more than once between steps." in visible(html) and IDS[0] not in visible(html)
+    assert IDS[4] in re.search(r"data-repeat='many'.*?</details>", html, re.S).group()
+    r["discovery_flow"]["edges"][2]["repeats"] = r["discovery_flow"]["edges"][2]["repeats"][:2]
+    assert IDS[0] in visible(sv._flow(r["discovery_flow"], NOW, []))
+
+
+def test_the_flow_says_where_it_is_stuck_and_how_fast_measuring_finishes(tmp_path):
+    r, _ = lower(tmp_path)
+    assert r["panels"]["flow"]["lead"] == ["Nothing got through the quick screen in the last 7 days: 21 models went in and none came out.",
+                                          "Full measurements finish about 0.9 a day."]
+
+
+def test_the_tiles_speak_plain_and_keep_the_raw_lines_in_details(tmp_path):
+    r, knob_names = lower(tmp_path)
+    tiles = r["panels"]["tiles"]
+    for name in ("Deploy", "Monitor", "Services", "Store", "Discovery"):
+        body = " ".join(tiles[name]["lines"])
+        assert not BANNED.search(body) and not [k for k in knob_names if k in body] and not re.search(r"\b[0-9a-f]{8}\b", body), (name, body)
+        assert tiles[name]["details"], name
+    assert any("schema" in x for x in tiles["Store"]["details"])
+    page = sp.page(r, NOW, token="tok")
+    assert "The store, the database behind this page, is up." in page
+    assert "class='raw'" in page
+
+
+def test_the_json_keeps_every_field_and_the_plain_words_beside_them(tmp_path):
+    r, _ = lower(tmp_path)
+    wire = json.loads(sp.as_json(r))
+    assert len(wire["discovery_flow"]["wip"][0]["names"]) == 62 and wire["discovery_flow"]["leaks"][0]["text"].startswith("62 screened")
+    assert wire["panels"]["wip"]["lines"][0]["text"].startswith("Code: 62 models are waiting")
+    assert wire["panels"]["yield"]["lines"][0]["red"] is True
+    assert "features need a look" in wire["panels"]["features"]
+
+
+@pytest.mark.gauntlet("a-closed-table-fronting-an-open-set", site="harness/status_words.py:_STAGE")
+def test_a_step_the_table_does_not_name_is_shown_by_its_own_name():
+    fl = {"since": 0, "until": 86400, "nodes": [{"name": "mystery", "in": 4, "out": 0}, {"name": "measure", "in": 1, "out": 1}]}
+    assert sw.flow_words(fl)["lead"][0].startswith("Nothing got through mystery in the last 1 days: 4 models went in")

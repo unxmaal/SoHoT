@@ -58,7 +58,7 @@ def test_the_flow_panel_sums_the_refused_downloads_in_one_row():
         conn.close()
     assert (fl["refused"]["n"], fl["refused"]["gib"]) == (2, 78.1)
     html = sv._flow(fl, now, [])
-    assert "2 model(s) refused a second download within 24 h, 78.1 GiB not refetched" in html
+    assert "2 models were stopped from downloading again within 24 h (78.1 GiB not fetched twice)" in html
     assert len(re.findall(r"data-refused='org/", html)) == 2
 
 

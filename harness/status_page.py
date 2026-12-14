@@ -419,6 +419,7 @@ def _gather(now, connect, beat, where, git, mon, health, reach, flow, home, envi
     r["needs_you"] = needs_you.conditions(r)
     r["banner"] = [c["line"] for c in r["needs_you"]]
     r["summary"] = status_words.summary(r, now)
+    r["panels"] = status_words.panels(r, now)
     return scrub(r, _secret_values(environ, home))
 
 
