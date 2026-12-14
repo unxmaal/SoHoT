@@ -33,9 +33,9 @@ def test_every_needs_you_item_carries_an_owner_button(tmp_path):
     known = {a.name if hasattr(a, "name") else a[0] for a in owner_actions.ACTIONS}
     assert all(c["fix"] and {f["action"] for f in c["fix"]} <= known for c in mine)
     html = sv._band(r, NOW, "tok")
-    needs, folded = html.split("<details", 1)
-    assert needs.count("<article") == 1 and needs.count("<form") >= 1
-    assert "stopped with nothing for you to press" in folded and "node-styx" in folded
+    needs, folded = html.split("<details class='fg'", 1)
+    assert needs.count("<article") == 2 and needs.count("<form") >= 1 and "node-styx" in needs
+    assert "stopped and will clear on their own" in folded and "monit-memory_pressure" in folded
 
 
 def test_a_refused_refetch_is_not_a_needs_you_item(tmp_path):

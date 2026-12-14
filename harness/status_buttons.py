@@ -13,32 +13,36 @@ def _forms(got: dict, tok: str, wanted: list[tuple[str, str]]) -> str:
     return "".join(oa.button(action, arg, tok, bare=True) for action, arg in wanted if arg in got.get(action, ()))
 
 
-def _job_row(got: dict, tok: str, jid: str, text: str, actions: tuple[str, ...]) -> str:
+def _job_row(got: dict, tok: str, jid: str, text: str, actions: tuple[str, ...], more: str = "") -> str:
     from harness import status_view as sv
+    raw = f"<details class='raw'><summary>details</summary>{sv.esc(more)}</details>" if more else ""
     first = next((a for a in sorted(got.get("job_first", ())) if a.startswith(jid + ":")), "")
     buttons = _forms(got, tok, [(a, first if a == "job_first" else jid) for a in actions])
-    return f"<div class='jr' data-job='{sv.esc(jid)}'><span class='jt'>{sv.esc(text)}</span><span class='fa'>{buttons}</span></div>"
+    return f"<div class='jr' data-job='{sv.esc(jid)}'><span class='jt'>{sv.esc(text)}{raw}</span><span class='fa'>{buttons}</span></div>"
 
 
 def jobs(r: dict, tok: str) -> str:
     """The Queue tile's rows: running, waiting and failed or stuck jobs, each with the buttons that fit it."""
     from harness import status_view as sv
+    from harness import status_words as words
     got = offered(r)
     q, out, seen = r.get("queue") or {}, [], set()
     for j in q.get("running") or []:
         seen.add(str(j["id"]))
-        out.append(_job_row(got, tok, str(j["id"]), f"running job {j['id']} {j.get('kind')}: {j.get('title')}", ("job_cancel",)))
+        out.append(_job_row(got, tok, str(j["id"]), f"Running: {words.job_words(j.get('kind'), j.get('title'))}", ("job_cancel",),
+                            f"job {j['id']} {j.get('kind')}: {j.get('title')}"))
     for j in q.get("waiting") or []:
         seen.add(str(j["id"]))
-        held = " (held by benchmarks)" if j.get("held") else ""
-        out.append(_job_row(got, tok, str(j["id"]), f"waiting job {j['id']} p{j.get('priority')} (effective {j.get('effective')}, waited "
-                            f"{sv.span(j.get('age_s') or 0)}): {j.get('title')}{held}",
-                            ("job_cancel", "job_let", "job_first")))
+        held = ", held back by the benchmarks hold" if j.get("held") else ""
+        out.append(_job_row(got, tok, str(j["id"]), f"Waiting {sv.span(j.get('age_s') or 0)}: {words.job_words(j.get('kind'), j.get('title'))}{held}",
+                            ("job_cancel", "job_let", "job_first"),
+                            f"job {j['id']} priority {j.get('priority')}, effective {j.get('effective')}: {j.get('title')}"))
     for j in ((r.get("stops") or {}).get("jobs") or {}).get("rows") or []:
         if str(j["id"]) in seen:
             continue
         acts = ("job_retry",) if j["state"] == "failed" else ("job_cancel",)
-        out.append(_job_row(got, tok, str(j["id"]), f"{j['state']} job {j['id']} {j.get('kind')}: {j.get('title')}", acts))
+        out.append(_job_row(got, tok, str(j["id"]), f"{j['state'].capitalize()}: {words.job_words(j.get('kind'), j.get('title'))}", acts,
+                            f"job {j['id']} {j.get('kind')}: {j.get('title')}"))
     return f"<div class='rows' data-rows='jobs'>{''.join(out)}</div>" if out else ""
 
 
@@ -50,7 +54,7 @@ def discovery(r: dict, tok: str) -> str:
     wanted = [("discovery_on", "")] if not queued else [("discovery_off", x) for x in sorted(queued)]
     buttons = "".join(oa.button(a, arg, tok, bare=True) for a, arg in wanted)
     return (f"<div class='rows' data-rows='discovery'><div class='jr'><span class='jt'>"
-            f"{sv.esc('continuous discovery: ' + ('on, a sweep step waits' if queued else 'no sweep step waits'))}</span>"
+            f"{sv.esc('automatic discovery: ' + ('on, a step is queued' if queued else 'no step is queued'))}</span>"
             f"<span class='fa'>{buttons}</span></div></div>")
 
 

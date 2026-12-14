@@ -98,10 +98,10 @@ def _queue(q: dict, now: float):
         return UNKNOWN, "jobs not read", None
     run, moved = q.get("running") or [], q.get("last_moved")
     if run:
-        return OK, f"running {run[0].get('kind')} · {q.get('pending') or 0} pending", moved
+        return OK, f"running · {q.get('pending') or 0} waiting", moved
     if q.get("pending"):
-        return OK, f"{q['pending']} pending · moved {ago(moved, now)}", moved
-    return OK, f"idle · last job {ago(moved, now)}", moved
+        return OK, f"{q['pending']} waiting · moved {ago(moved, now)}", moved
+    return OK, f"idle · last job {ago(moved, now)}" if moved else "idle · no job yet", moved
 
 
 def _discovery(disc: dict, now: float):
@@ -173,7 +173,7 @@ def _store(s: dict, now: float):
     if s.get("error"):
         return UNKNOWN, "not read", None
     b = s.get("backup_at")
-    head = f"schema {s.get('schema')} · backup {ago(b, now)}"
+    head = f"schema {s.get('schema')} · " + (f"backup {ago(b, now)}" if b else "no backup yet")
     return (WARN if not b or now - b > BACKUP_STALE_S else OK), head, b
 
 
@@ -570,11 +570,19 @@ h1{font-size:20px;margin:0 0 4px}h2{font-size:15px;margin:0}h3{font-size:13px;ma
 .pp{margin:10px 0 0;padding-top:6px;border-top:1px solid var(--grid)}.ps{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .ps img,.ps video{width:100%;max-height:320px;object-fit:contain}.ps audio{width:100%}.pp .pb{display:flex;flex-wrap:wrap;gap:6px}.pp .pb .act{margin:6px 0 0}
 .pp .pb .on button{border-width:2px}.picks{flex:1 1 100%}
+.verdict{font-size:18px;font-weight:600}.need .nw{margin:4px 0}.raw{margin:6px 0 0;font-size:12px;color:var(--ink2)}.raw ul{margin:4px 0;padding-left:18px}
+.nownext h3{margin:8px 0 2px;font-size:14px}.nownext ul{margin:0;padding-left:18px}
 """)
 
 
-def _need(c: dict, now: float, tok: str) -> str:
-    from harness import owner_actions
+def _sum(r: dict, now: float) -> dict:
+    from harness import status_words
+    return r.get("summary") or status_words.summary(r, now)
+
+
+def _need(c: dict, now: float, tok: str, i: dict | None = None) -> str:
+    from harness import owner_actions, status_words
+    i = i or status_words.classify(c)
     stopped = f"stopped {span(now - float(c['since']))}" if c.get("since") else "age unknown"
     when = f"<time title='{stamp(c['since'])}'>{esc(stopped)}</time>" if c.get("since") else esc(stopped)
     if c.get("pairs") is not None:
@@ -585,24 +593,37 @@ def _need(c: dict, now: float, tok: str) -> str:
     elif c.get("fix"):
         fix = "<span class='nn'>Open this page from a device that may press buttons to fix it here.</span>"
     else:
-        fix = f"<span class='nn'>No button: {esc(c.get('none') or 'it clears when its cause does')}</span>"
-    why = f"<p class='nw'>{esc(c['why'])}</p>" if c.get("why") else ""
-    return (f"<article class='need' id='need-{esc(c['key'])}' data-key='{esc(c['key'])}'><div class='nh'>{_badge(BAD)}<h3>{esc(c['title'])}</h3>"
-            f"<span class='asof'>{when}</span></div>{why}<div class='nf'>{fix}</div></article>")
+        fix = ""
+    d = i["details"]
+    raw = [("id", c["key"]), ("title", d["title"]), ("raw cause", d["raw"]), ("note", d["hint"]), ("source", d["source"])]
+    more = "".join(f"<li><b>{esc(k)}</b> {esc(v)}</li>" for k, v in raw if v)
+    return (f"<article class='need' id='need-{esc(c['key'])}' data-key='{esc(c['key'])}'><div class='nh'>{_badge(BAD)}<h3>{esc(i['what'])}</h3>"
+            f"<span class='asof'>{when}</span></div><p class='nw'><b>Why it matters:</b> {esc(i['why'])}</p>"
+            f"<p class='nw'><b>What to do:</b> {esc(i['action'])}</p><div class='nf'>{fix}</div>"
+            f"<details class='raw'><summary>details</summary><ul>{more}</ul></details></article>")
 
 
 def _band(r: dict, now: float, tok: str) -> str:
-    """Every condition the owner can act on, each with its age, cause and button; the stops with nothing to press fold below. #2188."""
-    from harness import needs_you
-    every = r.get("needs_you") or []
-    conds = needs_you.owner_items(every)
-    rest = [c for c in every if c not in conds]
-    held = (f"<details class='fg' data-stopped='{len(rest)}'><summary><b>{len(rest)}</b> stopped with nothing for you to press</summary>"
-            f"{''.join(_need(c, now, tok) for c in rest)}</details>") if rest else ""
-    if not conds:
-        return f"<section class='needs ok' data-needs='0'><p class='clear'>{_badge(OK)} {'Nothing needs you.' if rest else 'Nothing is stopped.'}</p>{held}</section>"
-    return (f"<section class='needs' data-needs='{len(conds)}' aria-live='polite'><h2>Needs you "
-            f"<span class='count'>{len(conds)}</span></h2>{''.join(_need(c, now, tok) for c in conds)}{held}</section>")
+    """The verdict, what is broken for users, what the owner must do (ranked) and the stops that clear on their own. #2188, #2464."""
+    s = _sum(r, now)
+    cond = {c["key"]: c for c in r.get("needs_you") or []}
+    draw = lambda rows: "".join(_need(cond[i["key"]], now, tok, i) for i in rows if i["key"] in cond)  # noqa: E731
+    users, owner, rest = s["users"], s["owner"], s["machine"]
+    held = (f"<details class='fg' data-stopped='{len(rest)}'><summary><b>{len(rest)}</b> stopped and will clear on their own</summary>"
+            f"{draw(rest)}</details>") if rest else ""
+    head = f"<p class='clear verdict' data-state='{s['state']}'>{_badge(s['state'])} {esc(s['headline'])}</p>"
+    n = len(users) + len(owner)
+    if not n:
+        return f"<section class='needs ok' data-needs='0'>{head}{held}</section>"
+    broke = f"<h2>Broken for users <span class='count'>{len(users)}</span></h2>{draw(users)}" if users else ""
+    mine = f"<h2>Needs you <span class='count'>{len(owner)}</span></h2>{draw(owner)}" if owner else ""
+    return f"<section class='needs' data-needs='{n}' aria-live='polite'>{head}{broke}{mine}{held}</section>"
+
+
+def _now_next(r: dict, now: float) -> str:
+    s = _sum(r, now)
+    block = lambda title, rows: f"<h3>{title}</h3><ul>{''.join(f'<li>{esc(x)}</li>' for x in rows)}</ul>" if rows else ""  # noqa: E731
+    return f"<section class='panel nownext' data-panel='nownext'><h2>What the machine is doing</h2>{block('Now', s['now'])}{block('Next', s['next'])}</section>"
 
 
 REFRESH_JS = """(function(){
@@ -665,6 +686,7 @@ def page(r: dict, lines: dict[str, list[str]], now: float | None = None, extra: 
            f"<div class='top'><h1>SoHoT status</h1><span class='asof'>gathered {_when(gen, now)} · data <span id='age'>"
            f"{esc(span(max(0.0, now - gen)))} old</span> · <a href='status.json'>json</a></span></div>"]
     out.append(_safe("Needs you", _band, r, now, token))
+    out.append(_safe("What the machine is doing", _now_next, r, now))
     out.append("<div class='tiles'>")
     out.append(_safe("Tiles", lambda: "".join(_tile(t, lines.get(t["name"]) or [], r[t["key"]].get("as_of"), now, _rows(t["key"], r, token))
                                               for t in tiles(r, now))))

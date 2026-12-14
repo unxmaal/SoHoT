@@ -26,10 +26,11 @@ STATE = "needs-you.json"
 
 
 def cond(key: str, title: str, why: str, *, since=None, fix=(), none: str = "", source: str = "", alert: bool = True,
-         line: str = "", pairs=None) -> dict:
+         line: str = "", pairs=None, facts=None) -> dict:
     """One thing that stops work: `fix` is the (action, arg) buttons that clear it, `none` says why there is no button."""
     got = {"key": key, "title": title, "why": why, "since": since, "fix": [{"action": a, "arg": g} for a, g in fix],
            "none": none, "source": source, "alert": alert, "line": line or (f"{title}: {why}" if why else title)}
+    got = {**got, "facts": facts} if facts else got
     return {**got, "pairs": pairs} if pairs is not None else got
 
 
@@ -93,7 +94,8 @@ def _serving(r: dict) -> list[dict]:
         return []
     why = "; ".join(f"{x['lane']}: {x['why']}" for x in rows)
     return [cond("serving-failing", "Lanes the serving probe cannot use: " + ", ".join(x["lane"] for x in rows), why,
-                 since=min(x["since"] for x in rows), source="serving", none="the probe calls each lane through MCP; it clears when a call passes")]
+                 since=min(x["since"] for x in rows), source="serving", facts={"lanes": [x["lane"] for x in rows]},
+                 none="the probe calls each lane through MCP; it clears when a call passes")]
 
 
 def _runtimes(r: dict) -> list[dict]:
@@ -101,6 +103,7 @@ def _runtimes(r: dict) -> list[dict]:
     for x in ((r.get("stops") or {}).get("runtimes") or {}).get("rows") or []:
         out.append(cond(f"runtime-pin-{x['runtime']}", f"Move the {x['runtime']} pin to {x['version']}", x["detail"],
                         since=x.get("at"), source="runtimes",
+                        facts={k: x[k] for k in ("runtime", "version", "pin", "file", "name")},
                         none=f"set {x['name']} in {x['file']} (now {x['pin']}) and regenerate its model-type snapshot; the stop clears once the repo pins {x['version']}",
                         line=f"{x['runtime']} {x['pin']} -> {x['version']} held: the pin can move"))
     return out
@@ -418,16 +421,17 @@ def _jobs(r: dict) -> list[dict]:
     out = []
     for j in (r.get("stops") or {}).get("jobs", {}).get("rows") or []:
         what = f"job {j['id']} ({j['kind']}: {j['title']})"
+        facts = {"kind": j["kind"], "title": j["title"]}
         if j["state"] == "failed":
             out.append(cond(f"job-failed-{j['id']}", f"A job failed: {what}", j["why"], since=j["at"], source="jobs",
-                            fix=[("job_retry", j["id"])]))
+                            fix=[("job_retry", j["id"])], facts=facts))
         elif j["state"] == "running":
             out.append(cond(f"job-stuck-{j['id']}", f"A job is stuck: {what}",
                             f"running past the watchdog's longest limit, {j['limit_s'] / 3600:.0f} h", since=j["at"],
-                            source="jobs", fix=[("job_cancel", j["id"])]))
+                            source="jobs", fix=[("job_cancel", j["id"])], facts=facts))
         else:
             out.append(cond(f"job-paused-{j['id']}", f"A job is paused: {what}", j["why"], since=j["at"], source="jobs",
-                            fix=[("job_cancel", j["id"])]))
+                            fix=[("job_cancel", j["id"])], facts=facts))
     return out
 
 
@@ -570,7 +574,7 @@ def _monit(r: dict) -> list[dict]:
                             since=a["at"], source="monit", fix=[("unit_restart", svc.removeprefix("service_"))]))
         elif kind in MONIT_KINDS:
             out.append(cond(f"monit-{svc}", "Memory pressure is high" if kind == "memory" else f"{svc} needs attention",
-                            a["description"] or "", since=a["at"], source="monit",
+                            a["description"] or "", since=a["at"], source="monit", facts={"kind": kind, "service": svc},
                             none="it clears when the load ends; GPU jobs and deploys wait for it" if kind == "memory"
                             else "free space on that volume, then it clears"))
     return out

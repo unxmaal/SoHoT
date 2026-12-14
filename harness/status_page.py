@@ -378,7 +378,7 @@ def gather(now: float | None = None, *, connect=None, beat=None, where=None, git
 
 
 def _gather(now, connect, beat, where, git, mon, health, reach, flow, home, environ, features, light, memo) -> dict:
-    from harness import lane_gate, morning, needs_you
+    from harness import lane_gate, morning, needs_you, status_words
     conn, why = None, ""
     fetched: dict = {}
     fetch = threading.Thread(target=lambda: fetched.update(tree=_section(_tree_of, where, git)), daemon=True)
@@ -418,6 +418,7 @@ def _gather(now, connect, beat, where, git, mon, health, reach, flow, home, envi
             conn.close()
     r["needs_you"] = needs_you.conditions(r)
     r["banner"] = [c["line"] for c in r["needs_you"]]
+    r["summary"] = status_words.summary(r, now)
     return scrub(r, _secret_values(environ, home))
 
 
@@ -479,13 +480,17 @@ def as_json(r: dict) -> str:
     return json.dumps(r, indent=1, sort_keys=True, default=str)
 
 
+def _plural(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
 def _t(t) -> str:
-    return time.strftime("%Y-%m-%d %H:%M", time.localtime(float(t))) if t else "never"
+    return time.strftime("%Y-%m-%d %H:%M", time.localtime(float(t))) if t else "not yet"
 
 
 def _ago(t, now: float) -> str:
     if not t:
-        return "never"
+        return "not yet"
     s = max(0.0, now - float(t))
     return f"{_t(t)} ({s / 3600:.1f} h ago)" if s >= 3600 else f"{_t(t)} ({s / 60:.0f} min ago)"
 
@@ -497,8 +502,22 @@ def _spend_line(sp: dict, now: float) -> str:
             f"last verdict not queued {_ago(sp.get('last_decision_at'), now)}, {sp.get('cycles_since', 0)} cycle(s) since")
 
 
+def _run_line(disc: dict) -> str:
+    """When the last discovery run started and how it ended, in words."""
+    if not disc.get("started"):
+        return "no run recorded yet"
+    began = f"started {_t(disc['started'])}"
+    if not disc.get("finished"):
+        return began + ", still running"
+    ended = f"ended {_t(disc['finished'])}"
+    if disc.get("failure"):
+        return f"{began}, {ended}, failed: {disc['failure']}"
+    return f"{began}, {ended}, " + ("finished cleanly" if disc.get("rc") in (0, None) else f"failed (exit code {disc['rc']})")
+
+
 def lines(r: dict) -> dict[str, list[str]]:
     """Each section as plain lines, the page's text."""
+    from harness import status_words
     now = r["generated"]
     s, q, d, disc, mon, sv, ra = (r[k] for k in ("store", "queue", "deploy", "discovery", "monitor", "services", "ratio"))
     out = {}
@@ -509,13 +528,12 @@ def lines(r: dict) -> dict[str, list[str]]:
         f"waiting: {d['wait']['line']}" if d.get("wait") else f"next: {d.get('blocked') or 'a deploy may start at the next poll'}"]
     out["Queue"] = q.get("error") and [q["error"]] or [
         (f"PAUSED since {_ago(q['paused_since'], now)}: {q['reason']}" + (f" by {q['by']}" if q.get("by") else ""))
-        if q.get("paused") else "running (not paused)",
-        *[f"running job {j['id']} {j['kind']}: {j['title']} since {_t(j['started_at'])}" for j in q.get("running") or []],
-        q.get("why") or f"{q.get('pending')} pending; last moved {_ago(q.get('last_moved'), now)}"]
+        if q.get("paused") else "Running normally.",
+        *[f"Running: {status_words.job_words(j['kind'], j['title'])}, since {_t(j['started_at'])}" for j in q.get("running") or []],
+        q.get("why") or f"{_plural(q.get('pending') or 0, 'job waits', 'jobs wait')}; the queue last moved {_ago(q.get('last_moved'), now)}"]
     out["Discovery"] = disc.get("error") and [disc["error"]] or [
         disc.get("line") or "no discovery loop heartbeat",
-        f"started {_t(disc.get('started'))}, finished {_t(disc.get('finished'))}, rc {disc.get('rc')}"
-        + (f", error: {disc['failure']}" if disc.get("failure") else ""),
+        _run_line(disc),
         f"next scheduled {_t(disc.get('next'))}" + (f"; overdue: {disc['overdue']}" if disc.get("overdue") else ""),
         _spend_line(disc.get("spend") or {}, now)]
     out["Monitor"] = mon.get("error") and [mon["error"]] or [
