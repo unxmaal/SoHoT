@@ -36,10 +36,10 @@ def _skip(conn, gate, now: float) -> str:
 
 def plan(conn, now: float, gates=None, lane: str = "") -> list[dict]:
     """One entry per lane the power gate closes whose incumbent lacks draws on holdout cases: the job it would queue, or why not."""
-    from harness import lane_gate, reverify
+    from harness import lane_gate, lanes, reverify
     out = []
     for name, g in (lane_gate.gates(conn, lane) if gates is None else gates).items():
-        if (lane and name != lane) or g is None or g.kind != "power" or not g.unmeasured or not g.inc_spec:
+        if (lane and name != lane) or lanes.is_parked(name) or g is None or g.kind != "power" or not g.unmeasured or not g.inc_spec:
             continue
         out.append({"lane": name, "spec": g.inc_spec, "cases": len(g.unmeasured), "holdout": g.holdout,
                     "title": title(g), "skip": _skip(conn, g, now), "ids": list(g.unmeasured),

@@ -245,7 +245,7 @@ PRIORITY = 2.0
 def priority_of(lane: str) -> float:
     """A lane's share of PRIORITY, 0.0 for one nobody asked for."""
     lane = (lane or "").strip().lower()
-    if lane not in LANE_PRIORITY:
+    if lane not in LANE_PRIORITY or lanes.is_parked(lane):
         return 0.0
     rank_from_top = LANE_PRIORITY.index(lane)
     return PRIORITY * (len(LANE_PRIORITY) - rank_from_top) / len(LANE_PRIORITY)
@@ -362,6 +362,8 @@ def rank(rows, *, serving=(), measured_lanes=(), ceiling_gib: float | None = Non
     out = []
     for row in rows:
         if not keep_laneless and not lane_of(row):
+            continue
+        if lanes.is_parked(lane_of(row)):
             continue
         # The card's word, stored by inspect; and the NAME, which carries it
         # as often: `...-lora-I2V` and `...-ComfyUI` say what they are. #414.

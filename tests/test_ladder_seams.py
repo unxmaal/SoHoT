@@ -105,8 +105,8 @@ def test_the_fetch_tier_reads_the_queue_in_rank_order(store, video_parked):
     ])
     rows = fetching.queued(store, needs_lane=False)
     ranked = [r["name"] for r in fetching.in_rank_order(rows, store)]
-    assert ranked[-1] == "org/parked", (
-        f"a parked lane's candidate must rank last, got {ranked}")
+    assert "org/parked" not in ranked and ranked, (
+        f"a parked lane's candidate must not be ranked, got {ranked}")
 
 
 def test_a_parked_lane_never_reaches_a_download(store, tmp_path, video_parked):

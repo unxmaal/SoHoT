@@ -425,8 +425,13 @@ def _features(fe: dict, now: float, acts=None) -> str:
     if fe.get("error"):
         return "".join(out) + f"<p class='head'>{_badge(UNKNOWN)} not read</p></section>"
     rows = fe.get("rows") or []
+    rested = [r["name"] for r in rows if r["kind"] == "lane" and r["state"] == "parked"]
+    rows = [r for r in rows if not (r["kind"] == "lane" and r["state"] == "parked")]
     for kind, name in _FKIND:
         got = [r for r in rows if r["kind"] == kind]
+        if kind == "lane" and rested:
+            got_line = f"<p class='head' data-parked='lanes'>{_badge(WARN)} parked: {esc(', '.join(rested))}</p>"
+            out.append(got_line)
         if not got:
             continue
         counts = {}

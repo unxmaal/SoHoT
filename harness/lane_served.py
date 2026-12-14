@@ -32,8 +32,9 @@ def _same(lane: str, adopted: str, served: str) -> bool:
     return served == adopted or (served == pin.get("served") and pin.get("spec") == adopted)
 
 
-def rows(conn, lanes=serving_probe.LANES, typed: dict | None = None) -> list[dict]:
-    """One row per lane: the adoption state and spec, the spec served, and `verdict` same, explained or UNEXPLAINED."""
+def rows(conn, lanes=None, typed: dict | None = None) -> list[dict]:
+    """One row per active lane: the adoption state and spec, the spec served, and `verdict` same, explained or UNEXPLAINED."""
+    lanes = serving_probe.active_lanes() if lanes is None else lanes
     got = st.table(conn, typed=typed)
     out = []
     for lane in lanes:
