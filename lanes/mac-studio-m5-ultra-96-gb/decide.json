@@ -351,33 +351,33 @@
   },
   {
    "candidate": "akhilaaa3/Jev-Omni",
-   "decided_at": "2026-12-14T07:12:11Z",
-   "detail": "not fetched 2026-12-14: the screen share of the sweep ceiling is spent",
+   "decided_at": "2026-12-14T07:35:09Z",
+   "detail": "not screened: needs 23.1 GB but only -9.6 GB is safely available (8.4 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "limit",
+   "reason": "memory",
    "receipt_key": "akhilaaa3/Jev-Omni",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "fetch",
-   "until": ""
+   "tier": "screen",
+   "until": "room_gb:>23.1"
   },
   {
    "candidate": "akhilaaa3/Jev-Omni,temperature=0",
-   "decided_at": "2026-12-14T07:12:11Z",
-   "detail": "not fetched 2026-12-14: the screen share of the sweep ceiling is spent",
+   "decided_at": "2026-12-14T07:35:09Z",
+   "detail": "not screened: needs 23.1 GB but only -9.6 GB is safely available (8.4 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "limit",
+   "reason": "memory",
    "receipt_key": "akhilaaa3/Jev-Omni",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "fetch",
-   "until": ""
+   "tier": "screen",
+   "until": "room_gb:>23.1"
   },
   {
    "candidate": "apus-ailab/APUS-OpenJev-v1-4B-GGUF",
@@ -848,7 +848,7 @@
    "until": ""
   }
  ],
- "cursor": 1797054902819461,
+ "cursor": 1797233709552308,
  "events": [
   {
    "at": "2026-09-22T13:14:31Z",
@@ -2514,6 +2514,21 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-14T07:35:09Z",
+   "candidate": "akhilaaa3/Jev-Omni",
+   "chosen": null,
+   "detail": "not screened: needs 23.1 GB but only -9.6 GB is safely available (8.4 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 31.8 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "how": "",
+   "id": 1797233709552308,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -3316,7 +3331,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-12-14T07:17:08Z",
+ "generated_at": "2026-12-14T19:04:46Z",
  "knobs": [],
  "lane": {
   "cases": 721,
