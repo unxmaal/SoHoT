@@ -16,6 +16,8 @@ from harness import lanes as L
 
 #: Seconds a re-run's job may wait pending before the reverification settles unrun and the job is cancelled. #1765.
 PENDING_EXPIRY_S = 259200.0
+#: Share of PENDING_EXPIRY_S after which a re-run's job outranks aged batch work, so the queue alone cannot expire it. #2457.
+DUE_SHARE = 0.5
 
 #: Days without a passing run before a served model is due again; per lane in meta.
 DEFAULT_DAYS = 7.0
