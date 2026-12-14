@@ -2098,7 +2098,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-12-08T03:49:06Z",
+ "generated_at": "2026-12-14T19:04:49Z",
  "knobs": [],
  "lane": {
   "cases": 1420,
@@ -2123,12 +2123,12 @@
    "wer": 0.0251
   },
   "not_run": "",
-  "parked": "",
-  "parked_until": "",
+  "parked": "no work calls in 30 days",
+  "parked_until": "a client asks for it",
   "pass_rate": 0.964,
   "serves": "mlx-community/parakeet-tdt-0.6b-v2",
   "serves_model": "mlx-community/parakeet-tdt-0.6b-v2; 0.6B params, by mlx-community",
-  "stale": true
+  "stale": false
  },
  "since": 0
 }
