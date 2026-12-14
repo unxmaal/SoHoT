@@ -364,16 +364,16 @@ def active_lanes() -> tuple:
     return tuple(ln for ln in LANES if not lanes.is_parked(ln))
 
 
-def parked_by(c: "Client", tools: list) -> set:
-    """The lanes the serving machine says it parks; none when it cannot say."""
+def parked_by(c: "Client", tools: list) -> set | None:
+    """The lanes the serving machine says it parks; None when it cannot say, so every lane is probed."""
     if PARKED_TOOL not in tools:
-        return set()
+        return None
     try:
         got = c.call(PARKED_TOOL, {}, 30.0)
         names = (got.get("structuredContent") or {}).get("result")
         return {str(n) for n in (names if names is not None else json.loads(_text(got)))}
     except (OSError, Failed, ValueError, TypeError):
-        return set()
+        return None
 
 
 def run_once(url: str, state: Path | None = None) -> list:
@@ -388,7 +388,7 @@ def run_once(url: str, state: Path | None = None) -> list:
         if "image" in lanes:
             _attempted(state, now)
         return [{"lane": ln, "at": now, "seconds": 0.0, "ok": False, "reason": reason[:REASON_CHARS]} for ln in lanes]
-    skip = parked_by(c, tools)
+    skip = parked_by(c, tools) or set()
     lanes = tuple(ln for ln in lanes if ln not in skip)
     if "image" in lanes:
         _attempted(state, now)

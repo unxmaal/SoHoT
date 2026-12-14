@@ -66,18 +66,16 @@ ALIASES = {"text": "code", "all": ""}
 #: `unverified` says nobody has got round to it and invites somebody to,
 #: whereas parked says somebody looked and chose, and names the condition
 #: under which the choice expires.
-#: Read from parked_lanes.yaml, the one switch every consumer reads. #2465.
+#: Read from parked_lanes.toml, the one switch every consumer reads. #2465.
 PARKED: dict[str, tuple[str, str]] = {}
-PARKED_FILE = Path(__file__).with_name("parked_lanes.yaml")
+PARKED_FILE = Path(__file__).with_name("parked_lanes.toml")
 
 
 def load_parked(path=None) -> dict[str, tuple[str, str]]:
-    """The parked lanes of the yaml file, lane -> (why, until); ValueError naming a stray lane or a line with no why."""
-    import yaml
+    """The parked lanes of the toml file, lane -> (why, until); ValueError naming a stray lane or a line with no why."""
+    import tomllib
     file = Path(path or PARKED_FILE)
-    got = yaml.safe_load(file.read_text(encoding="utf-8")) or {}
-    if not isinstance(got, dict):
-        raise ValueError(f"{file.name}: expected one `lane: {{why, until}}` line per lane")
+    got = tomllib.loads(file.read_text(encoding="utf-8"))
     stray = [str(k) for k in got if k not in ALL]
     if stray:
         raise ValueError(f"{file.name} names {', '.join(stray)}; the lanes are {', '.join(ALL)}")

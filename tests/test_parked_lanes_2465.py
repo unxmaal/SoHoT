@@ -24,10 +24,10 @@ def test_the_config_file_parks_exactly_the_eight_lanes_and_keeps_the_rest_active
 
 def test_a_config_naming_no_lane_or_giving_no_reason_is_refused(tmp_path):
     f = tmp_path / "p.yaml"
-    f.write_text("nonesuch: {why: x}\n", encoding="utf-8")
+    f.write_text("[nonesuch]\nwhy = \"x\"\n", encoding="utf-8")
     with pytest.raises(ValueError, match="nonesuch"):
         lanes.load_parked(f)
-    f.write_text("video: {until: later}\n", encoding="utf-8")
+    f.write_text("[video]\nuntil = \"later\"\n", encoding="utf-8")
     with pytest.raises(ValueError, match="needs a `why`"):
         lanes.load_parked(f)
     f.write_text("", encoding="utf-8")
@@ -56,19 +56,20 @@ def test_the_probe_calls_no_parked_lane_and_report_lists_none(monkeypatch):
     assert {"ocr", "pii"} <= set(sp.active_lanes()) and {"ocr", "pii"} <= set(sp.report([], 1.0))
 
 
+@pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/serving_probe.py:parked_by:except")
 def test_the_probe_leaves_the_lanes_the_serving_machine_names_uncalled():
     class C:
         def call(self, tool, args, timeout):
             return {"structuredContent": {"result": ["ocr", "pii"]}}
 
     assert sp.parked_by(C(), [sp.PARKED_TOOL]) == {"ocr", "pii"}
-    assert sp.parked_by(C(), ["code"]) == set()
+    assert sp.parked_by(C(), ["code"]) is None
 
     class Down:
         def call(self, tool, args, timeout):
             raise sp.Failed("boom")
 
-    assert sp.parked_by(Down(), [sp.PARKED_TOOL]) == set()
+    assert sp.parked_by(Down(), [sp.PARKED_TOOL]) is None
 
 
 def test_the_serving_machine_names_its_parked_lanes_and_drops_their_shipped_rows():
@@ -187,5 +188,5 @@ def test_one_question_one_answer_every_consumer_reads_the_same_set(monkeypatch, 
 
 
 def test_the_yaml_lines_are_the_issue_list():
-    text = (ROOT / "harness" / "parked_lanes.yaml").read_text(encoding="utf-8")
-    assert sorted(re.findall(r"^(\w+):", text, re.M)) == sorted(PARKED)
+    text = (ROOT / "harness" / "parked_lanes.toml").read_text(encoding="utf-8")
+    assert sorted(re.findall(r"^\[(\w+)\]", text, re.M)) == sorted(PARKED)

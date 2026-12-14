@@ -1,9 +1,0 @@
-# One line per parked lane; delete the line to unpark it. Parked lanes keep their cases, runs and adoption history. #2465
-ocr: {why: "no work calls in 30 days", until: "a client asks for it"}
-pii: {why: "no work calls in 30 days", until: "a client asks for it"}
-claims: {why: "no work calls in 30 days, only watchdog calls", until: "infovore claim extraction runs again"}
-video: {why: "no work calls in 30 days; fill jobs hold the GPU", until: "a client asks for it"}
-music: {why: "no work calls in 30 days", until: "a client asks for it"}
-tts: {why: "no work calls in 30 days", until: "a client asks for it"}
-stt: {why: "no work calls in 30 days", until: "a client asks for it"}
-retrieval: {why: "no work calls in 30 days", until: "a client asks for it"}
