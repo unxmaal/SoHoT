@@ -151,7 +151,7 @@ def test_the_status_page_waiting_rows_carry_age_and_effective_priority():
         conn.close()
     assert rows[0]["age_s"] == 4 * H and rows[0]["effective"] == -8.0
     html = status_buttons.jobs({"queue": {"waiting": rows}}, "tok")
-    assert "effective -8.0" in html and "waited 4 h" in html
+    assert "effective -8.0" in html and "Waiting 4 h" in html
 
 
 def test_serve_gives_the_canary_its_turn_each_poll(monkeypatch):

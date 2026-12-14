@@ -75,7 +75,7 @@ def test_all_clear_is_six_green_tiles_and_one_line(tmp_path):
     assert {k: s for k, (s, _) in got.items()} == dict.fromkeys(("deploy", "queue", "discovery", "monitor", "services",
                                                                  "store"), sv.OK)
     assert got["deploy"][1] == "release 1 · 5 min ago"
-    assert got["queue"][1] == "idle · last job never"
+    assert got["queue"][1] == "idle · no job yet"
     assert got["discovery"][1].startswith("ran 10 min ago · next ")
     assert got["monitor"][1] == "2/2 checks OK"
     assert got["services"][1] == "1 node up · lane generating"
@@ -121,7 +121,7 @@ def test_a_failing_deploy_is_red_and_its_detail_and_path_stay_folded(tmp_path):
     assert _drawn(page)["deploy"] == sv.BAD
     assert str(Path.home()) not in _outside(page)
     assert "smoke before the switch" in page and str(Path.home()) not in page
-    assert "<h3>Deploys are failing</h3>" in page
+    assert "<h3>Recent deploys have failed.</h3>" in page
     assert "3" * 9 not in page and "3" * 8 in page
 
 
@@ -145,7 +145,7 @@ def test_with_the_store_down_its_tiles_say_so_and_the_error_stays_folded(tmp_pat
     assert got["deploy"] == (sv.UNKNOWN, "history not read")
     assert got["discovery"][0] == sv.OK and got["monitor"][0] == sv.OK
     page = sp.page(r, NOW)
-    assert "connection refused" in page and "<h3>The store is down</h3>" in page
+    assert "connection refused" in page and "<h3>The memory store is down.</h3>" in page
 
 
 @pytest.mark.parametrize("beat", [BEAT, {**BEAT, "rc": 1, "error": CRASH}, {**BEAT, "status": "stalled"}, {}])
