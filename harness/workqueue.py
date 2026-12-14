@@ -288,11 +288,17 @@ def effective(job: dict, now: float | None = None) -> float:
     return int(job.get("priority") or 0) + age_s(job, now) / 3600.0 / AGING_H
 
 
+def overdue(job: dict, now: float | None = None) -> bool:
+    """A reverify job that has waited DUE_SHARE of reverify_pending_expiry: it runs ahead of aged batch work, so waiting on the queue alone never expires it. #2457."""
+    from harness import reverify
+    return (job.get("requested_by") or "") == reverify.REQUESTED_BY and age_s(job, now) >= reverify.DUE_SHARE * reverify.PENDING_EXPIRY_S
+
+
 def order(got: list[dict], now: float | None = None) -> list[dict]:
-    """Run order: a deploy, then a job a client waits on, then highest effective priority, ties to the longest waiting, then the order added. #361, #2438, #2449."""
+    """Run order: a deploy, then a job a client waits on, then an overdue reverify, then highest effective priority, ties to the longest waiting, then the order added. #361, #2438, #2449, #2457."""
     from harness import contention
     now = time.time() if now is None else now
-    return sorted(got, key=lambda j: (j["kind"] != DEPLOY, contention.batch(j), -effective(j, now), since(j), int(j["id"])))
+    return sorted(got, key=lambda j: (j["kind"] != DEPLOY, contention.batch(j), not overdue(j, now), -effective(j, now), since(j), int(j["id"])))
 
 
 def _here(c) -> tuple[str, tuple]:
