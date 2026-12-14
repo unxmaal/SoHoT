@@ -217,18 +217,28 @@ def _scored(rows: list[dict], lane: str) -> str:
 
 
 def baseline(conn, lane: str, cid, machines) -> dict | None:
-    """The newest run here in which the served candidate worked (see _working) and that did not fail or regress."""
-    from harness import runs
+    """The newest run here of the lane's own exam in which the served candidate worked (see _working) and that did not fail or regress."""
+    from harness import holdout, runs
     if cid is None:
         return None
     skip = _flagged_runs(conn)
+    exam = _exam_ids(lane)
     for run in runs.find(conn, lane=lane, tier=runs.MEASURE, machines=machines,
                          candidate_id=cid):
         if run["id"] in skip or run.get("generated_at") is None:
             continue
-        if _working(runs.rows(conn, run["id"], cid), lane):
+        got = runs.rows(conn, run["id"], cid)
+        if exam and not exam & {holdout.base_id(r["case_id"]) for r in got}:
+            continue
+        if _working(got, lane):
             return run
     return None
+
+
+def _exam_ids(lane: str) -> set[str]:
+    """The base case ids of the lane's own exam; a run sharing none of them was another case set. #2459."""
+    from harness import holdout
+    return {holdout.base_id(c.id) for c in holdout.lane_cases(lane)}
 
 
 def _same(cid) -> tuple[str, tuple]:
