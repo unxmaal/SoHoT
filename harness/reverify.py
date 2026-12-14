@@ -621,13 +621,35 @@ def judge(conn, rv: dict, job: dict | None) -> tuple[str, str, str, str, int | N
     return PASSED, reasons.CANDIDATE, "", said, rid
 
 
-def _resume(conn, rv: dict, job: dict, now: float, add) -> dict | None:
-    """Queue a paused re-run's continuation and repoint the reverification in one commit; None if another settle did. #1403, #1755."""
+def _stale_continuation(conn, job: dict | None) -> bool:
+    """A continuation (--resume) that exited watch.STALE: its exam changed and it stored no run. #2458."""
+    from evals import watch
+    from harness import job_state as js, runs
+    return (job is not None and job["state"] == js.FAILED and job["rc"] == watch.STALE
+            and "--resume" in [str(a) for a in job["argv"]] and runs.for_job(conn, int(job["id"])) is None)
+
+
+def _fresh_argv(argv: list) -> list[str]:
+    """argv without --out or --resume: the same re-run from its first case, into a new run."""
+    got, skip = [], False
+    for a in map(str, argv):
+        if skip:
+            skip = False
+        elif a == "--out":
+            skip = True
+        elif a != "--resume" and not a.startswith("--out="):
+            got.append(a)
+    return got
+
+
+def _resume(conn, rv: dict, job: dict, now: float, add, fresh: bool = False) -> dict | None:
+    """Queue a paused re-run's continuation, or with `fresh` a stale one's re-run from scratch, and repoint the reverification in one commit; None if another settle did. #1403, #1755, #2458."""
     from harness import job_state as js
     from harness import job_release, runs
     from harness import job_settle
-    run = runs.for_job(conn, int(job["id"]))
-    argv = job["argv"] if run is None else job_settle.resume_argv(job["argv"], runs.run_dir(run["path"]))
+    run = None if fresh else runs.for_job(conn, int(job["id"]))
+    argv = _fresh_argv(job["argv"]) if fresh else (
+        job["argv"] if run is None else job_settle.resume_argv(job["argv"], runs.run_dir(run["path"])))
     cwd, argv = job_release.continuation(job, argv)
 
     def own(jobs):
@@ -640,7 +662,7 @@ def _resume(conn, rv: dict, job: dict, now: float, add) -> dict | None:
         return None
     nxt = rows[0]
     return {"id": rv["id"], "lane": rv["lane"], "spec": rv["spec"], "paused": job["id"], "job": nxt["id"],
-            "out": None if run is None else str(runs.run_dir(run["path"]))}
+            "out": None if run is None else str(runs.run_dir(run["path"])), **({"fresh": True} if fresh else {})}
 
 
 def _settle(conn, rv_id: int, outcome: str, **cols) -> bool:
@@ -692,10 +714,11 @@ def settle(conn, *, now: float, write: bool = True, add=None, resumed: list | No
             continue
         if job is not None and job["state"] in (wq.PENDING, wq.RUNNING):
             continue
-        if job is not None and job["state"] == wq.PAUSED:
+        stale = _stale_continuation(conn, job)
+        if job is not None and (job["state"] == wq.PAUSED or stale):
             if write:
                 try:
-                    got = _resume(conn, rv, job, now, add or wq.add)
+                    got = _resume(conn, rv, job, now, add or wq.add, fresh=stale)
                 except ValueError as e:
                     got = {"id": rv["id"], "lane": rv["lane"], "spec": rv["spec"], "paused": job["id"],
                            "job": None, "out": None, "refused": str(e)}

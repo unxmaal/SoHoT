@@ -431,6 +431,46 @@ def test_a_paused_continuation_keeps_one_out_and_resume(upgraded):
     assert _latest(conn)["job_id"] == int(second["id"])
 
 
+def _stale_continuation(conn, rc=77):
+    job = _queue_and_finish(conn, cases("q3-4b", 2, total=2), rc=75, state=wq.PAUSED)
+    check(conn, now=NOW + 120)
+    cont = _continuation(conn, {job["id"]})
+    job_rows.put({**cont, "state": wq.FAILED, "rc": rc}, conn=conn)
+    return job, cont
+
+
+def test_a_stale_continuation_queues_a_fresh_rerun_not_a_seven_day_hold(upgraded):
+    """The exam changed under a paused re-run's checkpoint (rc 77, no rows kept): run it again now. #2458."""
+    conn = upgraded
+    job, cont = _stale_continuation(conn)
+    got = check(conn, now=NOW + 300)
+    fresh = _continuation(conn, {job["id"], cont["id"]})
+    assert got["settled"] == [] and _latest(conn)["outcome"] == ""
+    assert _latest(conn)["job_id"] == int(fresh["id"])
+    assert fresh["argv"] == job["argv"] and "--resume" not in fresh["argv"] and "--out" not in fresh["argv"]
+    assert [r["job"] for r in got["resumed"]] == [fresh["id"]] and got["resumed"][0]["fresh"]
+    assert fresh["not_before"] == "" and fresh["requested_by"] == reverify.REQUESTED_BY
+    assert reverify.flags(conn) == {}
+
+
+def test_a_stale_fresh_rerun_that_fails_settles_unrun_as_any_failure(upgraded):
+    conn = upgraded
+    job, cont = _stale_continuation(conn)
+    check(conn, now=NOW + 300)
+    fresh = _continuation(conn, {job["id"], cont["id"]})
+    job_rows.put({**fresh, "state": wq.FAILED, "rc": 1}, conn=conn)
+    got = check(conn, now=NOW + 400)
+    assert [s["outcome"] for s in got["settled"]] == [reverify.UNRUN]
+
+
+def test_a_continuation_failing_for_another_reason_settles_unrun(upgraded):
+    conn = upgraded
+    job, cont = _stale_continuation(conn, rc=1)
+    got = check(conn, now=NOW + 300)
+    assert [s["outcome"] for s in got["settled"]] == [reverify.UNRUN]
+    assert got["resumed"] == [] and _latest(conn)["job_id"] == int(cont["id"])
+
+
 def test_a_dry_run_leaves_a_paused_rerun_alone(upgraded):
     conn = upgraded
     job = _queue_and_finish(conn, cases("q3-4b", 3, total=3), rc=75, state=wq.PAUSED)
