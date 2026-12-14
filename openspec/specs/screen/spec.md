@@ -436,10 +436,10 @@ A candidate in a parked lane SHALL score `PARKED_LANE`, below a laneless candida
 - **THEN** the parked candidate scores lower
 Test: tests/test_harness_lanes.py::test_a_parked_lanes_candidates_sink_below_the_laneless
 
-#### Scenario: Parked stays in the queue, last
+#### Scenario: A parked lane's candidate is left out of the ranking and returns when unparked
 - **WHEN** a parked candidate and a live candidate are ranked
-- **THEN** both are returned and the parked one is last
-Test: tests/test_harness_lanes.py::test_a_parked_candidate_stays_in_the_queue
+- **THEN** only the live one is returned, and the parked one is ranked again once its lane is unparked
+Test: tests/test_harness_lanes.py::test_a_parked_candidate_is_left_out_of_the_ranking_and_returns_when_unparked
 
 ### Requirement: Rows the next tier would refuse never rank
 `rank.rank` SHALL drop an attachment unless its lane has an engine that loads that kind, a technique, and a row whose runtime this machine lacks; whether a row is runnable MUST be answered for the machine asking and never stored as a verdict.

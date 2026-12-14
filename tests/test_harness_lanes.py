@@ -311,15 +311,15 @@ def test_a_parked_lanes_candidates_sink_below_the_laneless(video_parked):
     assert parked < laneless
 
 
-def test_a_parked_candidate_stays_in_the_queue(video_parked, store_conn):
-    """Ranked down, never dropped. When the Studio arrives the lane un-parks
-    and these candidates must still be here with their recurrence intact,
-    which is why this is a ranking answer and never a stored verdict."""
+def test_a_parked_candidate_is_left_out_of_the_ranking_and_returns_when_unparked(video_parked, store_conn, monkeypatch):
+    """Ranking is read-only and never a stored verdict: the row stays in the store, so un-parking brings it back. #2465."""
     rows = [_row("org/v", lane="video", description="a text-to-video model"),
             _row("org/i", lane="image", description="a text-to-image model")]
     got = [r["name"] for r in rank.rank(rows, serving=(), measured_lanes=(), conn=store_conn)]
-    assert set(got) == {"org/v", "org/i"}, "a parked candidate was discarded"
-    assert got[-1] == "org/v", "a parked candidate must rank last"
+    assert got == ["org/i"], "a parked lane's candidate was ranked"
+    monkeypatch.delitem(lanes.PARKED, "video")
+    got = [r["name"] for r in rank.rank(rows, serving=(), measured_lanes=(), conn=store_conn)]
+    assert set(got) == {"org/v", "org/i"}
 
 
 def test_the_reason_a_candidate_sank_names_the_condition(video_parked):

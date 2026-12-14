@@ -146,6 +146,15 @@ def cmd_jobs(a) -> int:
             note(f"{job['id']} priority {job['priority']}: {job['title']}")
             emit(job=job)
             return 0
+        if a.action == "cancel-parked":
+            from harness import parked_jobs
+            dry = "--dry-run" in rest
+            with wq._store() as conn:
+                got = parked_jobs.cancel(conn, dry_run=dry)
+            for j in got:
+                note(f"{'would cancel' if dry else 'cancelled'} {j['id']} ({j['lane']}): {j['title']}")
+            emit(jobs=got, dry_run=dry)
+            return 0
         if a.action == "retry":
             if not rest:
                 return err("retry needs a job id")

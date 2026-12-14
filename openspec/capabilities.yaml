@@ -191,6 +191,7 @@ capabilities:
       - harness/commands/reverify.py
       - harness/verify.py
       - harness/incumbent_fill.py
+      - harness/parked_jobs.py
 
   - name: coherence-audit
     summary: Terminal verdicts re-decided when they contradict themselves, the live store audit and the blame audit.
