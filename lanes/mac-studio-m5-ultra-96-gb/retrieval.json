@@ -344,7 +344,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-12T05:29:00Z",
+ "generated_at": "2026-12-14T19:04:48Z",
  "knobs": [],
  "lane": {
   "cases": 1434,
@@ -370,12 +370,12 @@
    "retrieval_recall": 0.5313
   },
   "not_run": "",
-  "parked": "",
-  "parked_until": "",
+  "parked": "no work calls in 30 days",
+  "parked_until": "a client asks for it",
   "pass_rate": 0.531,
   "serves": "bm25",
   "serves_model": "bm25",
-  "stale": true
+  "stale": false
  },
  "since": 0
 }
