@@ -353,7 +353,7 @@
    "runs": 6
   }
  ],
- "generated_at": "2026-12-09T04:11:14Z",
+ "generated_at": "2026-12-14T19:04:46Z",
  "knobs": [],
  "lane": {
   "cases": 4,
@@ -394,12 +394,12 @@
    "wer": 0.4312
   },
   "not_run": "",
-  "parked": "",
-  "parked_until": "",
+  "parked": "no work calls in 30 days",
+  "parked_until": "a client asks for it",
   "pass_rate": 1.0,
   "serves": "acestep:acestep-v15-turbo",
   "serves_model": "acestep:acestep-v15-turbo",
-  "stale": true
+  "stale": false
  },
  "since": 0
 }
