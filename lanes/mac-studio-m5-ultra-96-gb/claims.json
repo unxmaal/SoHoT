@@ -622,7 +622,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-12-12T05:29:00Z",
+ "generated_at": "2026-12-14T19:04:48Z",
  "knobs": [],
  "lane": {
   "cases": 1739,
@@ -656,12 +656,12 @@
    "tokens_per_s": 14.4
   },
   "not_run": "",
-  "parked": "",
-  "parked_until": "",
+  "parked": "no work calls in 30 days, only watchdog calls",
+  "parked_until": "infovore claim extraction runs again",
   "pass_rate": 0.003,
   "serves": "Qwen2.5-7B-Instruct-Q4_K_M",
   "serves_model": "Qwen2.5-7B-Instruct-Q4_K_M; 7B params, Q4_K_M, by bartowski",
-  "stale": true
+  "stale": false
  },
  "since": 0
 }
