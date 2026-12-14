@@ -8,22 +8,22 @@
     "about": "",
     "candidate": "mflux/dev-q8",
     "cases": 181,
-    "first_s": 47.76,
-    "median_s": 17.605,
+    "first_s": 36.875,
+    "median_s": 37.697,
     "metrics": {
-     "staging": 0.6764
+     "staging": 0.9434
     },
     "model": "mflux/dev-q8",
     "not_run": "",
-    "pass_rate": 0.392,
-    "passed": 47,
-    "peak_gb": 20.53,
+    "pass_rate": 0.906,
+    "passed": 48,
+    "peak_gb": 20.55,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-04T06:39:57Z",
+    "run_at": "2026-12-14T07:11:01Z",
     "served_as": "",
     "source": "",
-    "total": 120,
+    "total": 53,
     "ttft_median_s": null,
     "ttft_p95_s": null
    },
@@ -532,33 +532,33 @@
   },
   {
    "candidate": "mflux:Boogu/Boogu-Image-0.1-Edit",
-   "decided_at": "2026-12-11T15:33:48Z",
-   "detail": "not screened: needs 35.8 GiB but at most 24.2 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them",
+   "decided_at": "2026-12-14T04:43:25Z",
+   "detail": "fits the ceiling, not what stays held: needs 35.8 GiB but at most 24.1 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
    "exam": null,
    "outcome": "queued",
    "proposal": "Boogu/Boogu-Image-0.1-Edit",
-   "reason": "memory",
+   "reason": "limit",
    "receipt_key": "mflux/Boogu/Boogu-Image-0.1-Edit-q8",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>35.8"
+   "tier": "inspect",
+   "until": ""
   },
   {
    "candidate": "mflux:Qwen/Qwen-Image-2.1",
-   "decided_at": "2026-12-11T15:33:38Z",
-   "detail": "not screened: needs 30.8 GiB but at most 24.2 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them",
+   "decided_at": "2026-12-14T04:43:28Z",
+   "detail": "fits the ceiling, not what stays held: needs 30.8 GiB but at most 24.1 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
    "exam": null,
    "outcome": "queued",
    "proposal": "Qwen/Qwen-Image-2.1",
-   "reason": "memory",
+   "reason": "limit",
    "receipt_key": "mflux/Qwen/Qwen-Image-2.1-q8",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>30.8"
+   "tier": "inspect",
+   "until": ""
   },
   {
    "candidate": "mflux:Qwen/Qwen-Image-Bench",
@@ -4593,6 +4593,27 @@
    "rows": [
     {
      "about": "",
+     "candidate": "mflux/dev-q8",
+     "first_s": 36.875,
+     "median_s": 37.697,
+     "metrics": {
+      "staging": 0.9434
+     },
+     "model": "mflux/dev-q8",
+     "not_run": "",
+     "pass_rate": 0.906,
+     "passed": 48,
+     "peak_gb": 20.55,
+     "reference": false,
+     "run_at": "2026-12-14T07:11:01Z",
+     "served_as": "",
+     "source": "",
+     "total": 53,
+     "ttft_median_s": null,
+     "ttft_p95_s": null
+    },
+    {
+     "about": "",
      "candidate": "diffusers/prxpixel-t2i",
      "first_s": 67.835,
      "median_s": 61.683,
@@ -4634,27 +4655,6 @@
      "ttft_p95_s": null
     },
     {
-     "about": "",
-     "candidate": "mflux/dev-q8",
-     "first_s": 47.76,
-     "median_s": 17.605,
-     "metrics": {
-      "staging": 0.6764
-     },
-     "model": "mflux/dev-q8",
-     "not_run": "",
-     "pass_rate": 0.392,
-     "passed": 47,
-     "peak_gb": 20.53,
-     "reference": false,
-     "run_at": "2026-12-04T06:39:57Z",
-     "served_as": "",
-     "source": "",
-     "total": 120,
-     "ttft_median_s": null,
-     "ttft_p95_s": null
-    },
-    {
      "about": "by Tongyi-MAI",
      "candidate": "mflux/Tongyi-MAI/Z-Image-q8",
      "first_s": 25.296,
@@ -4676,8 +4676,8 @@
      "ttft_p95_s": null
     }
    ],
-   "run_at": "2026-12-04T06:39:57Z",
-   "runs": 3
+   "run_at": "2026-12-14T07:11:01Z",
+   "runs": 4
   },
   {
    "cases": 584,
@@ -4938,7 +4938,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-12-11T15:45:20Z",
+ "generated_at": "2026-12-14T07:17:05Z",
  "knobs": [],
  "lane": {
   "cases": 584,
@@ -4967,18 +4967,18 @@
   "adopted_at": "2026-10-06T19:21:16Z",
   "adopted_how": "by-hand",
   "incumbent": "mflux:flux2-klein-4b",
-  "measured_at": "2026-12-04T06:39:57Z",
-  "median_s": 17.605,
+  "measured_at": "2026-12-14T07:11:01Z",
+  "median_s": 37.697,
   "metrics": {
-   "staging": 0.6764
+   "staging": 0.9434
   },
   "not_run": "",
   "parked": "",
   "parked_until": "",
-  "pass_rate": 0.392,
+  "pass_rate": 0.906,
   "serves": "mflux:dev",
   "serves_model": "mflux:dev",
-  "stale": true
+  "stale": false
  },
  "since": 0
 }
