@@ -1433,7 +1433,7 @@ def take_incumbents(want: str = "") -> list:
     typed = winners.typed()
     out = []
     for lane in ([lanes.canonical(want)] if want else sorted(typed)):
-        if not typed.get(lane):
+        if not typed.get(lane) or lanes.follows(lane):
             continue
         served = adopt.default_for(lane, typed[lane])
         inc_spec = screen.candidate_for(lane, served) or served

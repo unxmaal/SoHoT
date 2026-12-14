@@ -140,7 +140,7 @@ def replay(conn, r: Replay, split=None) -> dict:
 def unparked(items) -> list:
     """The plants or replays whose lane is not parked: the weekly canary leaves a parked lane's alone. #2465."""
     from harness import lanes
-    return [x for x in items if not lanes.is_parked(x.lane)]
+    return [x for x in items if not lanes.is_closed(x.lane)]
 
 
 def replay_all(replays) -> list[dict]:

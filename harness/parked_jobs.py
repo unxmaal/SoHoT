@@ -1,4 +1,4 @@
-"""Cancel the queued reverify and incumbent-fill jobs of a parked lane, the reason on each row. #2465."""
+"""Cancel the queued reverify and incumbent-fill jobs of a parked or following lane, the reason on each row. #2465."""
 from __future__ import annotations
 
 import time
@@ -19,12 +19,12 @@ def lane_of(job: dict) -> str:
 
 
 def queued(conn) -> list[dict]:
-    """Each pending or paused reverify or incumbent-fill job whose lane is parked, with its `lane`."""
+    """Each pending or paused reverify or incumbent-fill job whose lane is parked or follows another, with its `lane`."""
     from harness import incumbent_fill, reverify
     from harness import workqueue as wq
     who = (reverify.REQUESTED_BY, incumbent_fill.REQUESTED_BY)
     rows = wq._select(conn, "WHERE state IN (?, ?) AND requested_by IN (?, ?)", (js.PENDING, js.PAUSED, *who))
-    return [{**j, "lane": lane} for j in rows if lanes.is_parked(lane := lane_of(j))]
+    return [{**j, "lane": lane} for j in rows if lanes.is_closed(lane := lane_of(j))]
 
 
 def cancel(conn, dry_run: bool = False, now: float | None = None) -> list[dict]:
@@ -35,8 +35,7 @@ def cancel(conn, dry_run: bool = False, now: float | None = None) -> list[dict]:
     now = time.time() if now is None else now
     done = []
     for j in got:
-        why = lanes.parked(j["lane"])[0]
-        note = f"cancelled at {time.strftime('%Y-%m-%d %H:%M', time.localtime(now))}: the {j['lane']} lane is parked ({why})"
+        note = f"cancelled at {time.strftime('%Y-%m-%d %H:%M', time.localtime(now))}: {lanes.closed_says(j['lane'])}"
         if js.move(conn, j["id"], j["state"], js.CANCELLED, js.CANCEL, note, finished_at=now):
             done.append({**j, "state": js.CANCELLED, "note": note})
     conn.commit()

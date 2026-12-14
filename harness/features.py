@@ -220,8 +220,13 @@ def lanes_rows(defaults: dict, pinned, routed: list) -> list[dict]:
     """Each lane with something to serve: parked, served by a node, resident here, or loaded on demand."""
     from harness import lanes
     out = []
-    for lane, spec in sorted(defaults.items()):
+    for lane, spec in sorted(defaults.items(), key=lambda kv: (bool(lanes.follows(kv[0])), kv[0])):
         engine = _engine_of(lane, spec)
+        target = lanes.follows(lane)
+        if target and not lanes.parked(lane)[0]:
+            base = next((r for r in out if r["name"] == target), None)
+            out.append(row("lane", lane, base["state"] if base else ON_DEMAND, f"follows the {target} lane: {spec}"))
+            continue
         why, until = lanes.parked(lane)
         node = next((n for n in routed if lane in n.lanes), None)
         if why:

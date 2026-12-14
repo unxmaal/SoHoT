@@ -173,7 +173,7 @@ def idle_lanes(conn, since: float) -> list[dict]:
             waiting[lane] = waiting.get(lane, 0) + 1
     out = []
     for lane in lanes.WANTED:
-        if lane in ran or lanes.parked(lane)[0]:
+        if lane in ran or lanes.is_closed(lane):
             continue
         last = conn.execute(f"SELECT MAX(recorded_at) AS t FROM runs WHERE lane = ? AND tier = 'measure' AND {here}",
                             (lane, *mine)).fetchone()["t"]

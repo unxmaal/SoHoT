@@ -154,7 +154,7 @@ def served(conn) -> dict[str, dict]:
     held = adopt.current(conn)
     out = {}
     for lane in L.WANTED:
-        if L.parked(lane)[0]:
+        if L.is_closed(lane):
             continue
         row = held.get(lane) or {}
         spec = row.get("spec") or typed.get(lane, "")

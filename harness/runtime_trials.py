@@ -432,7 +432,7 @@ def incumbents(conn, rt: Runtime, incumbent_of=None) -> list[tuple[str, str]]:
 
         def incumbent_of(lane):
             return adopt.default_for(lane, typed.get(lane, ""), conn=conn)
-    return [(lane, spec) for lane in lanes.ALL if not lanes.parked(lane)[0]
+    return [(lane, spec) for lane in lanes.ALL if not lanes.is_closed(lane)
             for spec in [incumbent_of(lane) or ""] if spec and runtime_of(spec, lane) == rt.name]
 
 

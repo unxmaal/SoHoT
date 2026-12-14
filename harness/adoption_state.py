@@ -17,6 +17,8 @@ WITHDRAWN = "withdrawn"
 CONFIGURED = "configured"
 NONE = "none"
 STATES = (ADOPTED, WITHDRAWN, CONFIGURED, NONE)
+#: What table() says of a lane in lanes.FOLLOWS: it serves what its target serves and holds no chain, so no move enters or leaves it. #2463.
+FOLLOWS = "follows"
 
 #: (state the lane leaves on the writer's machine, move) -> the state it enters. Only a served adoption is withdrawn.
 MOVES: dict[tuple[str, str], str] = {
@@ -57,6 +59,9 @@ class Served:
     def says(self) -> str:
         if self.state == ADOPTED:
             out = f"adopted {self.spec} (adoption {self.row['id']}, {self.row['how']})"
+        elif self.state == FOLLOWS:
+            from harness import lanes
+            out = f"follows the {lanes.follows(self.lane)} lane: {self.spec or '(none)'}"
         elif self.state == WITHDRAWN:
             out = (f"configured default {self.spec or '(none)'}; adoption of {self.row['spec']} withdrawn "
                    f"(adoption {self.row['id']}): {self.row.get('why') or 'no reason given'}")
@@ -127,13 +132,19 @@ def _resolve(conn, lane: str, rows: list[dict], ids: tuple, default: str) -> Ser
 
 def table(conn, machine=HERE, typed=None, lane: str | None = None) -> dict[str, Served]:
     """lane -> Served on a machine (an id, ids, HERE or adopt.HERE), for every lane typed or an adoption names."""
+    from harness import lanes, winners
     if typed is None:
-        from harness import winners
         typed = winners.typed()
     ids = _ids(conn, machine)
     got = chains(conn, lane)
     names = {lane} if lane else set(typed) | set(got)
-    return {n: _resolve(conn, n, got.get(n, []), ids, typed.get(n, "")) for n in sorted(names)}
+    out = {n: _resolve(conn, n, got.get(n, []), ids, typed.get(n, "")) for n in sorted(names) if not lanes.follows(n)}
+    for n in sorted(n for n in names if lanes.follows(n)):
+        target = lanes.follows(n)
+        held = got if lane is None else chains(conn, target)
+        served = _resolve(conn, target, held.get(target, []), ids, typed.get(target) or winners.typed().get(target, ""))
+        out[n] = Served(n, FOLLOWS, served.spec)
+    return {n: out[n] for n in sorted(names)}
 
 
 def serving(conn, lane: str, machine=HERE, typed=None) -> Served:
@@ -179,7 +190,9 @@ def move(conn, lane: str, kind: str, candidate_id: int, *, how: str, machine_id,
     enters = MOVES.get((here.state, kind))
     if enters is None:
         raise IllegalMove(f"{lane} is {here.state} on machine {machine_id}; {kind} does not move it")
-    from harness import adopt
+    from harness import adopt, lanes
+    if kind == ADOPT and lanes.follows(lane):
+        raise IllegalMove(f"{lane} follows the {lanes.follows(lane)} lane and holds no adoption of its own")
     spec = conn.execute("SELECT spec FROM candidates WHERE id = ?", (candidate_id,)).fetchone()
     if kind == ADOPT and spec and adopt.is_reference(spec["spec"]):
         raise IllegalMove(f"{spec['spec']} is a reference model; never a lane default (#374)")

@@ -587,7 +587,7 @@ def external(lane: str, limit: int = 8) -> list[Capability]:
     the date the registry last changed it, so a stale suggestion is visible as
     stale rather than quietly believed.
     """
-    if lanes.is_parked(lane):
+    if lanes.is_closed(lane):
         return []
     queries = lane_queries(lane)
 

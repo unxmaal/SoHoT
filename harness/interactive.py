@@ -385,6 +385,7 @@ def route(lane: str, get=None, config=None) -> tuple[str, serving.Route] | None:
     via = node_route(lane, config)
     if via:
         return via
+    lane = lanes_mod.follows(lane) or lane
     if windowed() and lane in pinned():
         from harness import completion, routes
         return routes.CLOUD, serving.Route(completion.gateway_url(), routes.CLOUD, {}, {})
