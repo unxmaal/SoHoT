@@ -1849,7 +1849,7 @@
    "runs": 7
   }
  ],
- "generated_at": "2026-12-14T07:17:08Z",
+ "generated_at": "2026-12-14T19:04:46Z",
  "knobs": [],
  "lane": {
   "cases": 151,
@@ -2049,8 +2049,8 @@
    "motion": 0.0107
   },
   "not_run": "",
-  "parked": "",
-  "parked_until": "",
+  "parked": "no work calls in 30 days; fill jobs hold the GPU",
+  "parked_until": "a client asks for it",
   "pass_rate": 1.0,
   "serves": "h3",
   "serves_model": "h3",
