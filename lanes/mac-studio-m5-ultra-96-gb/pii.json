@@ -748,7 +748,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-14T07:17:10Z",
+ "generated_at": "2026-12-14T19:04:48Z",
  "knobs": [],
  "lane": {
   "cases": 1696,
@@ -776,8 +776,8 @@
    "pii_recall": 0.8802
   },
   "not_run": "",
-  "parked": "",
-  "parked_until": "",
+  "parked": "no work calls in 30 days",
+  "parked_until": "a client asks for it",
   "pass_rate": 0.773,
   "serves": "hf-pii:openai/privacy-filter",
   "serves_model": "hf-pii:openai/privacy-filter",
