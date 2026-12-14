@@ -17,6 +17,7 @@ UNIT = "run by its own launchd unit, not by hand"
 # A verb is a leaf path ("deploy now"); every owner verb with no Action is here, with why.
 OWNER_EXEMPT = {
     "jobs add": "takes an arbitrary command; not one tap",
+    "jobs cancel-parked": "the reverify step cancels these by itself on every pass (#2465); the verb is for a dry run by hand",
     "deploy poll": "follows the nodes over ssh in the foreground; the page's 120 s action timeout would kill it mid-install",
     "deploy nodes": "installs on each node over ssh in the foreground; the 120 s action timeout would kill it mid-install",
     "deploy repair": "restores the store and reinstalls a release for up to an hour; the 120 s action timeout would kill it",

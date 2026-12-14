@@ -10,6 +10,7 @@ import time
 from pathlib import Path
 
 from harness import atomic_file
+from harness import lanes as lanes_mod
 from harness import serving
 
 #: Lanes whose model the interactive server pins, in the order its budget is spent.
@@ -206,6 +207,9 @@ def choose(defaults: dict, typed: dict, config=None, models_dir=None, budget_gb:
     for lane in LANES:
         if lane not in mine:
             skipped[lane] = f"{LANES_ENV} leaves it to another machine"
+            continue
+        if lanes_mod.is_parked(lane):
+            skipped[lane] = f"the lane is parked: {lanes_mod.parked(lane)[0]}"
             continue
         tried = []
         for spec in dict.fromkeys(s for s in (defaults.get(lane), typed.get(lane)) if s):

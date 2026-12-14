@@ -10,7 +10,7 @@ from harness import audio, completion, exclusive, proc, purpose, vector
 from harness.checks import (code as code_check, html as html_check,
     image as image_check, svg as svg_check)
 from harness.engines import resolve
-from harness.commands.common import default_output, emit, err, note, say
+from harness.commands.common import default_output, emit, err, note, parked_note, say
 
 
 # Named per engine family because the fix differs, and because `uv tool install
@@ -156,6 +156,7 @@ def cmd_prompt(a) -> int:
 
 
 def cmd_video(a) -> int:
+    parked_note("video")
     params = {k: getattr(a, k) for k in
               ("width", "height", "frames", "seconds", "steps", "seed")}
     return _generate(lane_model("video", a.model), a.prompt, a.output, params)
@@ -386,6 +387,7 @@ def cmd_label_select(a) -> int:
 
 
 def cmd_say(a) -> int:
+    parked_note("tts")
     text = sys.stdin.read() if a.text == "-" else a.text
     if not text.strip():
         return err("nothing to say")
@@ -550,6 +552,7 @@ def _stored_clips(a) -> int:
 
 
 def cmd_hear(a) -> int:
+    parked_note("stt")
     if getattr(a, "worst", "") or getattr(a, "rates", False) or getattr(a, "suspect", False):
         return _stored_clips(a)
     clip = Path(a.file) if a.file else Path(a.output or

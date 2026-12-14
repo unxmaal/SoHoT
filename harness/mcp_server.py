@@ -630,9 +630,15 @@ def serving_rows(rows: list[dict]) -> int:
     keep = [{"lane": r["lane"], "at": float(r["at"]), "seconds": float(r["seconds"]), "ok": bool(r["ok"]),
              "reason": str(r.get("reason", ""))[:serving_probe.REASON_CHARS],
              **{k: str(r[k])[:n] for k, n in {**serving_probe.EVIDENCE_CHARS, "probe": serving_probe.DIGEST_CHARS}.items() if r.get(k)}}
-            for r in rows if isinstance(r, dict) and r.get("lane") in serving_probe.LANES and {"at", "seconds", "ok"} <= set(r)]
+            for r in rows if isinstance(r, dict) and r.get("lane") in serving_probe.active_lanes() and {"at", "seconds", "ok"} <= set(r)]
     serving_probe.append(serving_probe.shipped_path(), keep)
     return len(keep)
+
+
+@SERVER.tool(description="The lanes this machine parks; the serving probe leaves them uncalled. Read-only.")
+def serving_parked() -> list[str]:
+    from harness import lanes
+    return [ln for ln in lanes.ALL if lanes.is_parked(ln)]
 
 
 # ---------------------------------------------------------------------------

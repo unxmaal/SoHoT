@@ -1065,7 +1065,7 @@ def build_parser() -> argparse.ArgumentParser:
     jobs = sub.add_parser("jobs", help="the work queue: by priority then id, one GPU job at a time and "
                           "network, disk and cpu jobs beside it up to their capacity, while memory pressure is normal")
     jobs.add_argument("action", choices=("add", "list", "pause", "resume",
-                                         "cancel", "priority", "retry"))
+                                         "cancel", "priority", "retry", "cancel-parked"))
     jobs.add_argument("rest", nargs=argparse.REMAINDER,
                       help="add: -- <command...>; cancel, retry: <id>")
     jobs.add_argument("--title", default="")

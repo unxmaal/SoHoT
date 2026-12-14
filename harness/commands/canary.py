@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 
+from harness import lanes
 from harness.commands.common import emit, err, note
 
 
@@ -16,8 +17,11 @@ def cmd_canary(a) -> int:
         note(f"queued the weekly canary as job {job['id']}, due {job['not_before']}" if job else "a canary is queued already, or this is not the scheduler")
         emit(job=job)
         return 0
-    plants = [p for p in canary.PLANTS if not a.plant or p.name in a.plant]
-    replays = tuple(r for r in canary.REPLAYS if not a.plant or r.name in a.plant)
+    plants = [p for p in canary.PLANTS if p.name in a.plant] if a.plant else canary.unparked(canary.PLANTS)
+    replays = tuple(r for r in canary.REPLAYS if r.name in a.plant) if a.plant else tuple(canary.unparked(canary.REPLAYS))
+    for x in (*plants, *replays):
+        if lanes.is_parked(x.lane):
+            note(f"{x.name}: the {x.lane} lane is parked ({lanes.parked(x.lane)[0]}); running it because it was asked for by name")
     names = [p.name for p in canary.PLANTS] + [r.name for r in canary.REPLAYS]
     unknown = sorted(set(a.plant or ()) - set(names))
     if unknown:

@@ -774,6 +774,8 @@ def check(conn, *, now: float | None = None, facts: dict | None = None, lane: st
     if not dry_run:
         ms.remember_machine(conn, facts)
     resumed: list[dict] = []
+    from harness import parked_jobs
+    cancelled = [] if dry_run else parked_jobs.cancel(conn, now=now)
     settled = settle(conn, now=now, write=not dry_run, add=add, resumed=resumed)
     planned = plan(conn, now=now, facts=facts, lane=lane, force=force)
     queued = []
@@ -786,4 +788,4 @@ def check(conn, *, now: float | None = None, facts: dict | None = None, lane: st
     from harness import incumbent_fill
     filled = incumbent_fill.check(conn, now=now, dry_run=dry_run, add=add, held=held is not None, lane=want)
     return {"settled": settled, "resumed": resumed, "planned": planned, "queued": queued, "dry_run": dry_run,
-            "held": hold.line(held, now) if held else "", "filled": filled}
+            "held": hold.line(held, now) if held else "", "filled": filled, "cancelled": cancelled}

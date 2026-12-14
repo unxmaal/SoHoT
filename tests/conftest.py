@@ -190,6 +190,15 @@ def _admin(dsn: str, psycopg):
 
 
 @pytest.fixture(autouse=True)
+def _no_lane_parked(request, monkeypatch):
+    """No lane is parked unless the test says so or sets USES_PARKED_CONFIG, so a lane's tests do not follow the config. #2465."""
+    if getattr(request.module, "USES_PARKED_CONFIG", False):
+        return
+    from harness import lanes
+    monkeypatch.setattr(lanes, "PARKED", {})
+
+
+@pytest.fixture(autouse=True)
 def _no_reverse_dns(monkeypatch):
     """A reverse lookup costs ~35 s on check-macos; build servers from harness.loopback. #711."""
     def refuse(name=""):

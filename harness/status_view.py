@@ -438,8 +438,13 @@ def _features(fe: dict, now: float, acts=None, pn: dict | None = None) -> str:
     rows = fe.get("rows") or []
     lead = (pn or {}).get("features") or status_words.features_words(fe)
     out.append(f"<p class='lead'>{esc(lead)}</p>" if lead else "")
+    rested = [r["name"] for r in rows if r["kind"] == "lane" and r["state"] == "parked"]
+    rows = [r for r in rows if not (r["kind"] == "lane" and r["state"] == "parked")]
     for kind, name in _FKIND:
         got = [r for r in rows if r["kind"] == kind]
+        if kind == "lane" and rested:
+            got_line = f"<p class='head' data-parked='lanes'>{_badge(WARN)} parked: {esc(', '.join(rested))}</p>"
+            out.append(got_line)
         if not got:
             continue
         counts = {}

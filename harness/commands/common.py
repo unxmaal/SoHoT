@@ -92,6 +92,14 @@ def note(*args, **kw) -> None:
     print(*args, file=sys.stderr if _JSON else sys.stdout, **kw)
 
 
+def parked_note(lane: str) -> None:
+    """Say a lane is parked when a command for it runs on demand anyway. #2465."""
+    from harness import lanes
+    why, until = lanes.parked(lane)
+    if why:
+        note(f"the {lanes.canonical(lane)} lane is parked ({why}); running it because it was asked for" + (f". Unparked when: {until}" if until else ""))
+
+
 def emit(ok: bool = True, **data) -> None:
     """Under --json, the verb's result as one object on stdout. #329."""
     if _JSON:

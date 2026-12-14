@@ -26,6 +26,8 @@ SMOKE = "smoke"
 
 #: The active lanes, in report order.
 LANES = ("image", "code", "web", "svg", "agent", "ocr", "pii", "repo", "extract")
+#: The serving machine's tool that names its parked lanes; an older server lacks it and every lane is probed. #2465.
+PARKED_TOOL = "serving_parked"
 #: The MCP tool a lane is served through; a lane absent here has no route.
 TOOL = {"image": "image", "code": "code", "web": "web", "svg": "svg", "agent": "agent_run", "extract": "local_complete", "ocr": "ocr", "pii": "pii", "repo": "local_complete"}
 #: Seconds a lane's call may take, image counting its queue wait.
@@ -353,6 +355,27 @@ def _attempted(state: Path | None, at: float) -> None:
         state.write_text(json.dumps({"image_at": at}), encoding="utf-8")
 
 
+def active_lanes() -> tuple:
+    """LANES less the lanes harness.lanes parks; every lane where this file runs alone, without the harness. #2465."""
+    try:
+        from harness import lanes
+    except ImportError:
+        return LANES
+    return tuple(ln for ln in LANES if not lanes.is_parked(ln))
+
+
+def parked_by(c: "Client", tools: list) -> set | None:
+    """The lanes the serving machine says it parks; None when it cannot say, so every lane is probed."""
+    if PARKED_TOOL not in tools:
+        return None
+    try:
+        got = c.call(PARKED_TOOL, {}, 30.0)
+        names = (got.get("structuredContent") or {}).get("result")
+        return {str(n) for n in (names if names is not None else json.loads(_text(got)))}
+    except (OSError, Failed, ValueError, TypeError):
+        return None
+
+
 def run_once(url: str, state: Path | None = None) -> list:
     """One row per lane; image only when due by `state` (always with none), and its attempt recorded there. #2322."""
     now = time.time()
@@ -365,6 +388,8 @@ def run_once(url: str, state: Path | None = None) -> list:
         if "image" in lanes:
             _attempted(state, now)
         return [{"lane": ln, "at": now, "seconds": 0.0, "ok": False, "reason": reason[:REASON_CHARS]} for ln in lanes]
+    skip = parked_by(c, tools) or set()
+    lanes = tuple(ln for ln in lanes if ln not in skip)
     if "image" in lanes:
         _attempted(state, now)
     return [probe_lane(ln, c, tools) for ln in sorted(lanes, key=lambda ln: ln == "image")]
@@ -430,7 +455,7 @@ def report(rows: list, now: float, jobs_during=None) -> dict:
 
     `jobs_during(row)` names the queue jobs that ran through a failure; its jobs, or why it could not, ride on last_failure. #2392."""
     out = {}
-    for lane in LANES:
+    for lane in active_lanes():
         mine = sorted((r for r in rows if r.get("lane") == lane), key=lambda r: r["at"])
         wins = {}
         for name, span in WINDOWS:

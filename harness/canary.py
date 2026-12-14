@@ -137,6 +137,12 @@ def replay(conn, r: Replay, split=None) -> dict:
     return {**base, "observed": got, "invalid": "", "ok": ok}
 
 
+def unparked(items) -> list:
+    """The plants or replays whose lane is not parked: the weekly canary leaves a parked lane's alone. #2465."""
+    from harness import lanes
+    return [x for x in items if not lanes.is_parked(x.lane)]
+
+
 def replay_all(replays) -> list[dict]:
     """Every replay on the live store's stored rows, opened read-only."""
     live = paths.home() / "discovery.db"

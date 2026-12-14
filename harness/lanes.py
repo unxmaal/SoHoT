@@ -18,6 +18,8 @@ table. It is one NAMING, here, plus a test that every table covers it.
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 #: Every lane, in the priority order this harness was given, then the ones
 #: nobody asked for. A directory under evals/cases must exist for each, and
 #: tests/test_harness_lanes.py asserts it.
@@ -64,15 +66,48 @@ ALIASES = {"text": "code", "all": ""}
 #: `unverified` says nobody has got round to it and invites somebody to,
 #: whereas parked says somebody looked and chose, and names the condition
 #: under which the choice expires.
-#:
-#: Empty since the Studio ran video in 7.3 minutes (#347). It stays in
-#: verify.DELIBERATE, so it runs only when asked for by name.
+#: Read from parked_lanes.toml, the one switch every consumer reads. #2465.
 PARKED: dict[str, tuple[str, str]] = {}
+PARKED_FILE = Path(__file__).with_name("parked_lanes.toml")
+
+
+def load_parked(path=None) -> dict[str, tuple[str, str]]:
+    """The parked lanes of the toml file, lane -> (why, until); ValueError naming a stray lane or a line with no why."""
+    import tomllib
+    file = Path(path or PARKED_FILE)
+    got = tomllib.loads(file.read_text(encoding="utf-8"))
+    stray = [str(k) for k in got if k not in ALL]
+    if stray:
+        raise ValueError(f"{file.name} names {', '.join(stray)}; the lanes are {', '.join(ALL)}")
+    out = {}
+    for lane, v in got.items():
+        if not isinstance(v, dict) or not str(v.get("why") or "").strip():
+            raise ValueError(f"{file.name}: {lane} needs a `why`")
+        out[lane] = (str(v["why"]).strip(), str(v.get("until") or "").strip())
+    return out
+
+
+PARKED.update(load_parked())
 
 
 def parked(lane) -> tuple[str, str]:
     """(why, until) for a parked lane, or ("", "") for one that is not."""
     return PARKED.get(canonical(lane), ("", ""))
+
+
+def is_parked(lane) -> bool:
+    return bool(parked(lane)[0])
+
+
+def active(names) -> list[str]:
+    """`names` less the parked lanes, in order."""
+    return [n for n in names if not is_parked(n)]
+
+
+def parked_line(names=None) -> str:
+    """One line naming each parked lane of `names` (default every lane), or "" with none."""
+    got = [n for n in (ALL if names is None else names) if is_parked(n)]
+    return "parked: " + ", ".join(got) if got else ""
 
 
 #: Lanes a text model serves through mlx_lm.server, which takes the request's

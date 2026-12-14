@@ -321,6 +321,7 @@ def keep(conn, rows: list[dict], lane_of=None, now: float | None = None, say=Non
     """`rows` less those in a closed lane, and the gates that closed them; each cut is a recorded limit."""
     from harness import cuts, lanes
     lane_of = lane_of or (lambda r: r.get("measure_lane") or r.get("lane") or "")
+    rows = [r for r in rows if not lanes.is_parked(lane_of(r))]
     shutting = shut(conn, [lanes.canonical(lane_of(r)) for r in rows], now)
     if not shutting:
         return rows, {}
@@ -338,6 +339,8 @@ def keep(conn, rows: list[dict], lane_of=None, now: float | None = None, say=Non
 def hold_back(conn, name: str, lane: str, now: float | None = None) -> str:
     """'' when `lane` takes `name`; else why not, with the cut recorded and the name's paused runs there noted, still paused."""
     from harness import lanes, paused
+    if lanes.is_parked(lane):
+        return f"the {lanes.canonical(lane)} lane is parked: {lanes.parked(lane)[0]}"
     kept, gates = keep(conn, [{"name": name, "lane": lane}], now=now)
     if kept:
         return ""
@@ -361,10 +364,11 @@ def record(conn, rows: list[dict], gates: dict[str, Gate], lane_of=None) -> None
 
 def gates(conn, only: str = "") -> dict[str, Gate | None]:
     """Every lane with a holdout (or just `only`) -> its gate by power, None when open; one plan per lane."""
-    from harness import holdout, power
+    from harness import holdout, lanes, power
     splits = holdout.splits()
     with power.prefetched(conn):
-        return {lane: gate_for(conn, lane, splits[lane]) for lane in sorted(splits) if not only or lane == only}
+        return {lane: gate_for(conn, lane, splits[lane]) for lane in sorted(splits)
+                if (not only or lane == only) and not lanes.is_parked(lane)}
 
 
 def status(conn, now: float | None = None) -> dict:
