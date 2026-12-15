@@ -53,11 +53,13 @@ def cmd_serving(a) -> int:
     parked = lanes.parked_line()
     if parked:
         note(parked)
+    for f, target in lanes.FOLLOWS.items():
+        note(f"{f} follows {target}: it is probed and served with the {target} lane's model")
     behind = serving_probe.stale(rows, serving_probe.digest())
     if behind:
         note(behind)
     held = serving_hold.reloads(now - 7 * 86400)
     for ln in serving_hold.lines(held):
         note(ln)
-    emit(lanes=rep, reloads=held, stale_probe=behind, parked=[ln for ln in lanes.ALL if lanes.is_parked(ln)])
+    emit(lanes=rep, reloads=held, stale_probe=behind, parked=[ln for ln in lanes.ALL if lanes.is_parked(ln)], follows=dict(lanes.FOLLOWS))
     return 0

@@ -99,6 +99,64 @@ def is_parked(lane) -> bool:
     return bool(parked(lane)[0])
 
 
+#: lane -> the lane whose adopted model it serves, read from lane_follows.toml, the one switch every consumer reads. #2463.
+FOLLOWS: dict[str, str] = {}
+FOLLOWS_FILE = Path(__file__).with_name("lane_follows.toml")
+
+
+def load_follows(path=None) -> dict[str, str]:
+    """lane -> the lane it follows, from the toml file; ValueError for a stray lane, a missing `why`, a chain or a lane that follows itself."""
+    import tomllib
+    file = Path(path or FOLLOWS_FILE)
+    got = tomllib.loads(file.read_text(encoding="utf-8"))
+    out = {}
+    for lane, v in got.items():
+        target = str(v.get("follows") or "").strip() if isinstance(v, dict) else ""
+        if lane not in ALL or target not in ALL:
+            raise ValueError(f"{file.name}: {lane} follows {target or '(nothing)'}; the lanes are {', '.join(ALL)}")
+        if not str(v.get("why") or "").strip():
+            raise ValueError(f"{file.name}: {lane} needs a `why`")
+        out[lane] = target
+    chained = [lane for lane, t in out.items() if t == lane or t in out]
+    if chained:
+        raise ValueError(f"{file.name}: {', '.join(chained)} follow a lane that follows, or themselves")
+    return out
+
+
+FOLLOWS.update(load_follows())
+
+
+def follows(lane) -> str:
+    """The lane `lane` serves the model of, "" for a lane that serves its own."""
+    return FOLLOWS.get(canonical(lane), "")
+
+
+def followers(target) -> list[str]:
+    """The lanes that follow `target`, in lane order."""
+    return [n for n in ALL if FOLLOWS.get(n) == canonical(target)]
+
+
+def closed(lane) -> tuple[str, str]:
+    """(why, until) while a lane takes no challenger: parked, or following another lane's model; ("", "") otherwise."""
+    why, until = parked(lane)
+    if why:
+        return why, until
+    target = follows(lane)
+    return (f"it serves the {target} lane's model", f"{target} adopts another") if target else ("", "")
+
+
+def is_closed(lane) -> bool:
+    return bool(closed(lane)[0])
+
+
+def closed_says(lane) -> str:
+    """One clause for why a lane takes no challenger, naming parking or the lane it follows."""
+    name = canonical(lane)
+    if is_parked(name):
+        return f"the {name} lane is parked: {parked(name)[0]}"
+    return f"the {name} lane follows the {follows(name)} lane: it serves that lane's model"
+
+
 def active(names) -> list[str]:
     """`names` less the parked lanes, in order."""
     return [n for n in names if not is_parked(n)]

@@ -1,0 +1,8 @@
+# One table per lane that serves another lane's adopted model; delete a table to give the lane its own adoption again. #2463
+[web]
+follows = "code"
+why = "Ornith beat the web incumbent by 26.2 points on the holdout (run 2694); the owner chose one model for web and code"
+
+[svg]
+follows = "code"
+why = "Ornith beat the svg incumbent by 15.6 points on the holdout (run 2708); the owner chose one model for svg and code"

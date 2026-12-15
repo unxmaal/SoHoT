@@ -634,6 +634,8 @@ def record(conn, verdict: Verdict, spec: str = "",
     spec = spec or verdict.challenger
     verdict = _control_guard(verdict, spec)
     verdict = _schema_guard(verdict, spec)
+    verdict = _follower_guard(conn, verdict, spec)
+    verdict = _follows_guard(verdict)
     from harness import owner_picks
     verdict, waits = owner_picks.gate(conn, verdict, spec, run_id)
     outcome, reason = outcome_of(verdict)
@@ -748,6 +750,46 @@ def _schema_guard(verdict: Verdict, spec: str) -> Verdict:
                    f"lane's response_format would be refused or silently dropped "
                    f"({verdict.why})", verdict.how, reasons.REFUSED_BY_GATEWAY,
                    verdict.evidence)
+
+
+def _follows_guard(verdict: Verdict) -> Verdict:
+    """A measured win in a lane that follows another is not adopted: it serves that lane's model. #2463."""
+    from harness import lanes
+    if not verdict.adopt or verdict.how != MEASURED or not lanes.follows(verdict.lane):
+        return verdict
+    return Verdict(verdict.lane, verdict.incumbent, verdict.challenger, False,
+                   f"not adopted: {lanes.closed_says(verdict.lane)} ({verdict.why})", verdict.how, verdict.failure_class, verdict.evidence)
+
+
+def _on_exam(got: list[dict], name: str) -> dict | None:
+    return next((m for m in got if name in (m["spec"], m["key"])), None)
+
+
+def follower_regression(conn, follower: str, incumbent: str, spec: str, alpha: float | None = None) -> str:
+    """Why `spec` may not take over from `incumbent` on the lane that follows, "" when it is not significantly worse there: the test adopt applies to any loss. #2463."""
+    from harness import baseline, runs
+    ids, digest = baseline.exam(follower, "holdout")
+    got = baseline.measured(conn, follower, ids, digest, runs.here(conn))
+    inc, ch = _on_exam(got, incumbent), _on_exam(got, spec)
+    absent = [n for n, m in ((incumbent, inc), (spec, ch)) if m is None]
+    if absent:
+        return (f"the {follower} lane follows it and {', '.join(absent)} has not sat the {follower} holdout "
+                f"(run evals.run --modality {follower} --split holdout --candidates {incumbent},{spec})")
+    worse = _worse(inc["rows"] + ch["rows"], inc["key"], ch["key"], follower, alpha_for() if alpha is None else alpha)
+    return f"the {follower} lane follows it and {spec} is {worse}" if worse else ""
+
+
+def _follower_guard(conn, verdict: Verdict, spec: str) -> Verdict:
+    """A measured win in a lane others follow also stands on their holdouts: not adopted when it is significantly worse on one, or has not sat it. #2463."""
+    from harness import lanes, reasons
+    if not verdict.adopt or verdict.how != MEASURED:
+        return verdict
+    held = [why for f in lanes.followers(verdict.lane)
+            if (why := follower_regression(conn, f, verdict.incumbent, spec or verdict.challenger))]
+    if not held:
+        return verdict
+    return Verdict(verdict.lane, verdict.incumbent, verdict.challenger, False,
+                   f"not adopted: {'; '.join(held)} ({verdict.why})", verdict.how, reasons.INCONCLUSIVE, verdict.evidence)
 
 
 def _incumbent_id(conn, lane: str, name: str) -> int | None:

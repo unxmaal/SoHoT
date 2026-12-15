@@ -136,15 +136,14 @@ def value(row: dict, *, serving: set[str] = frozenset(),
         # gap in this harness and sometimes the work worth doing.
         score += NO_LANE
         why.append("no lane can measure it")
-    elif lanes.parked(lane)[0]:
+    elif lanes.is_closed(lane):
         # NOT DROPPED FROM THE QUEUE. When the Studio arrives the lane
         # un-parks and these candidates should still be here with their
         # recurrence intact, so this is a ranking answer and never a stored
         # verdict -- the same reasoning that keeps unrunnable() out of the
         # store, because the answer is a fact about this machine.
         score += PARKED_LANE
-        why.append(f"the {lane} lane is parked: {lanes.parked(lane)[1]} "
-                   f"would change that")
+        why.append(f"{lanes.closed_says(lane)}; {lanes.closed(lane)[1]} would change that")
     elif lane not in measured_lanes:
         score += OPEN_LANE
         why.append(f"no run receipt in the {lane} lane")
@@ -245,7 +244,7 @@ PRIORITY = 2.0
 def priority_of(lane: str) -> float:
     """A lane's share of PRIORITY, 0.0 for one nobody asked for."""
     lane = (lane or "").strip().lower()
-    if lane not in LANE_PRIORITY or lanes.is_parked(lane):
+    if lane not in LANE_PRIORITY or lanes.is_closed(lane):
         return 0.0
     rank_from_top = LANE_PRIORITY.index(lane)
     return PRIORITY * (len(LANE_PRIORITY) - rank_from_top) / len(LANE_PRIORITY)
@@ -363,7 +362,7 @@ def rank(rows, *, serving=(), measured_lanes=(), ceiling_gib: float | None = Non
     for row in rows:
         if not keep_laneless and not lane_of(row):
             continue
-        if lanes.is_parked(lane_of(row)):
+        if lanes.is_closed(lane_of(row)):
             continue
         # The card's word, stored by inspect; and the NAME, which carries it
         # as often: `...-lora-I2V` and `...-ComfyUI` say what they are. #414.

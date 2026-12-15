@@ -266,7 +266,7 @@ def cross(conn, method, want, technique: str, incumbent_of) -> list:
     from harness import memory_store as ms
     out = []
     for lane in want:
-        if lanes.parked(lane)[0]:
+        if lanes.is_closed(lane):
             continue
         base = incumbent_of(lane)
         if not base or methods.is_method(base):

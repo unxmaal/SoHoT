@@ -76,6 +76,8 @@ def cmd_adopt(a) -> int:
     lane = lanes.canonical(a.lane)
     if lane not in lanes.ALL:
         return err(f"unknown lane {a.lane!r}; known: {', '.join(lanes.ALL)}")
+    if lanes.follows(lane):
+        return err(f"{a.challenger}: not measured: {lanes.closed_says(lane)}; adopt it on {lanes.follows(lane)}")
     from harness import lane_gate
     with lent_store() as conn:
         shut = lane_gate.shut(conn, [lane]).get(lane)
@@ -158,6 +160,8 @@ def _from_measurement(a) -> int:
     from harness.commands import measure as m
     lane = lanes.canonical(a.lane or "")
     typed = winners.typed().get(lane, "")
+    if lanes.follows(lane):
+        return err(f"{lanes.closed_says(lane)}; it takes no incumbent of its own")
     if not typed:
         return err(f"--from-measurement needs --lane with a typed default; known: {', '.join(sorted(winners.typed()))}")
     served = adopt.default_for(lane, typed)

@@ -174,7 +174,7 @@ def report(conn, now: float | None = None, gate: dict | None = None) -> dict:
     for r in conn.execute("SELECT lane, state, COUNT(*) AS n FROM proposals GROUP BY lane, state"):
         mine = states.setdefault(lanes.canonical(r["lane"]), {})
         mine[r["state"]] = mine.get(r["state"], 0) + r["n"]
-    names = [lane for lane in dict.fromkeys([*lanes.ALL, *by_lane]) if lane and not lanes.is_parked(lane)]
+    names = [lane for lane in dict.fromkeys([*lanes.ALL, *by_lane]) if lane and not lanes.is_closed(lane)]
     return {"lanes": [_lane_row(conn, lane, by_lane.get(lane, []), held, gate, used, states) for lane in sorted(names)],
             "unlaned": len(by_lane.get("", [])), "settled": set_aside, "as_of": now}
 

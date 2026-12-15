@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from harness import adoption_state as st, delegate, interactive, routes, serving_probe
+from harness import lanes as lanes_mod
 
 WINDOW = "a screen window is open: the pinned lane is answered by the cloud route"
 SAME, EXPLAINED, UNEXPLAINED = "same", "explained", "UNEXPLAINED"
@@ -41,8 +42,9 @@ def rows(conn, lanes=None, typed: dict | None = None) -> list[dict]:
         want = got.get(lane)
         adopted = want.spec if want else ""
         served = served_spec(lane)
-        same = _same(lane, adopted, served)
-        why = "" if same else fallback(lane, served, adopted)
+        pin = lanes_mod.follows(lane) or lane
+        same = _same(pin, adopted, served)
+        why = "" if same else fallback(pin, served, adopted)
         verdict = SAME if same else EXPLAINED if why else UNEXPLAINED
         out.append({"lane": lane, "state": want.state if want else st.NONE, "adopted": adopted,
                     "served": served, "verdict": verdict, "reason": why})

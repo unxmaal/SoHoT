@@ -296,6 +296,8 @@ def served_ids(conn) -> dict[str, int]:
     from harness import adoption_state as st, candidates, screen
     out = {}
     for lane, s in st.table(conn, typed=typed()).items():
+        if s.state == st.FOLLOWS:
+            continue
         if s.state == st.ADOPTED:
             out[lane] = s.candidate_id
         elif s.spec:

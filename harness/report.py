@@ -106,11 +106,11 @@ def lanes_state(conn, now: float | None = None) -> list[dict]:
             "last_run": newest["path"] if newest else "",
             "age_days": age,
             # Unverified: nothing ran here. Parked: somebody decided. #244.
-            "unverified": not newest and not L.parked(lane)[0],
+            "unverified": not newest and not L.is_closed(lane),
             "parked": L.parked(lane)[0],
             "parked_until": L.parked(lane)[1],
             "stale": bool(age is not None and age > reverify.days_for(conn, lane)
-                          and not L.parked(lane)[0]),
+                          and not L.is_closed(lane)),
             # Its cases can no longer separate candidates; feeds #491. #479.
             "holdout_pass_rate": held_rate,
             # The lane's rank key over holdout, so the tag and the rank read one number. #1267.

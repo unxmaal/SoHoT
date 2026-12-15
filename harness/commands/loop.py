@@ -1148,7 +1148,7 @@ def _cross_methods(store, want: str = "") -> list[tuple[str, str, bool]]:
 
     out = []
     for lane in lanes.ALL:
-        if (want and lane != lanes.canonical(want)) or lanes.parked(lane)[0]:
+        if (want and lane != lanes.canonical(want)) or lanes.is_closed(lane):
             continue
         for spec in methods.crossings(lane, incumbent_of):
             known = store.execute("SELECT 1 FROM proposals WHERE name = ?",

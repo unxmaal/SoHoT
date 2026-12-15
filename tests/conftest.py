@@ -199,6 +199,15 @@ def _no_lane_parked(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_lane_follows(request, monkeypatch):
+    """No lane follows another unless the test sets USES_FOLLOW_CONFIG, so a lane's tests do not follow the config. #2463."""
+    if getattr(request.module, "USES_FOLLOW_CONFIG", False):
+        return
+    from harness import lanes
+    monkeypatch.setattr(lanes, "FOLLOWS", {})
+
+
+@pytest.fixture(autouse=True)
 def _no_reverse_dns(monkeypatch):
     """A reverse lookup costs ~35 s on check-macos; build servers from harness.loopback. #711."""
     def refuse(name=""):
