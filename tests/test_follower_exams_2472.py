@@ -287,3 +287,16 @@ def test_the_by_hand_notice_leaves_a_lost_by_hand_verdict_and_a_measured_win_alo
               adopt.Verdict("code", OLD, CH, False, "lost", adopt.MEASURED)):
         assert adopt._by_hand_notice(conn, v, CH) is v
     assert capsys.readouterr().err == ""
+
+
+def test_the_hold_names_the_spec_that_ran_and_falls_back_to_the_verdicts_challenger(conn):
+    win = adopt.Verdict("code", OLD, "an-alias", True, "won", adopt.MEASURED)
+    assert adopt._follower_guard(conn, win, CH).evidence[adopt.FOLLOWER]["challenger"] == CH
+    assert adopt._follower_guard(conn, win, "").evidence[adopt.FOLLOWER]["challenger"] == "an-alias"
+
+
+def test_a_verdict_with_an_empty_stored_power_is_held_for_nothing(conn):
+    vid = _held(conn)
+    conn.execute("UPDATE verdicts SET power = '' WHERE id = ?", (vid,))
+    conn.commit()
+    assert adopt._held_for(conn, vid) is None and adopt.queue_follower_exams(conn, vid) == []
