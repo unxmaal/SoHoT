@@ -1,13 +1,14 @@
-"""The code lane's measure backlog: which screened candidates are dropped before a measurement, and why, as data (#2471)."""
+"""The code lane's measure backlog: which screened candidates are kept out of a code measurement, and why, as data (#2471)."""
 from __future__ import annotations
 
 import re
 
-from harness import cuts, reasons
+from harness import cuts
 from harness import memory_store as ms
 
 LANE = "code"
-JUDGE = "rule:backlog_trim"
+#: Names never dropped, by hand: the owner overrides the rule by listing one here.
+KEEP: frozenset = frozenset()
 #: Billions of parameters under which a candidate cannot plausibly beat the code incumbent.
 MIN_PARAMS_B = 4.0
 #: Weights under this many GB are too small whatever the name claims: a 1-bit 8B is 1.2 GB.
@@ -155,43 +156,37 @@ def facts(conn) -> dict[str, dict]:
     return {r["name"]: dict(r) for r in cur.fetchall()}
 
 
-def overridden(conn) -> set[str]:
-    """Names this rule already dropped once: a hand reopen of one stands, and is not dropped again."""
-    cur = conn.execute("SELECT DISTINCT p.name AS name FROM verdicts v JOIN proposals p ON p.id = v.proposal_id "
-                       "WHERE v.judge = ?", (JUDGE,))
-    return {r["name"] for r in cur.fetchall()}
-
-
 def dropped(conn, rows: list[dict]) -> dict[str, tuple[str, str]]:
-    """{name: (reason, why)} of the survivors `rows` this rule drops from the measure queue."""
+    """{name: (reason, why)} of the survivors `rows` this rule keeps out of the code lane's measurement; other lanes still see them."""
     if not any(r.get("lane") == LANE for r in rows):
         return {}
     known = facts(conn)
-    held = overridden(conn)
     full = [{**known.get(r["name"], {}), **r} for r in rows]
     measured = [v for v in known.values() if v["state"] == "measured"]
-    return {n: d for n, d in decide(full, measured).items() if n not in held}
+    return {n: d for n, d in decide(full, measured).items() if n not in KEEP}
 
 
-def keep(conn, rows: list[dict]) -> list[dict]:
-    """`rows` without the ones this rule drops."""
-    gone = dropped(conn, rows)
-    return [r for r in rows if r["name"] not in gone]
+def keep(conn, rows: list[dict], lane_of, survivors: list[dict] | None = None) -> list[dict]:
+    """`rows` without the ones this rule drops that `lane_of` would measure in the code lane; a row measured in another lane stays.
+
+    The drops are judged against all the `survivors` (default `rows`), so a lane's own scope never changes them.
+    """
+    gone = dropped(conn, rows if survivors is None else survivors)
+    return [r for r in rows if r["name"] not in gone or lane_of(r) != LANE]
 
 
 def record(conn) -> dict[str, tuple[str, str]]:
-    """Write each drop of the current survivors as a declined verdict naming its reason, and the knob that bound as a cut; what it dropped."""
+    """Say each drop once as a cut naming its reason and the knob that bound, leaving the proposal's state alone; what it dropped."""
     gone = dropped(conn, ms.survivors(conn, limit=1_000_000))
     for name, (why, detail) in gone.items():
-        if ms.decide_or_skip(conn, name, "declined", tier=ms.MEASURE, reason=reasons.OWNER, judge=JUDGE,
-                             detail=f"code backlog trim (#2471) {why}: {detail}") is not None:
-            _cut(conn, name, why)
+        _cut(conn, name, why, f"{name}: {why}: {detail}")
     return gone
 
 
-def _cut(conn, name: str, why: str) -> None:
-    """The knob that bound, said where a limit's cut is read."""
-    what = f"{name}: {why}"
+def _cut(conn, name: str, why: str, what: str) -> None:
+    """The knob that bound, said where a limit's cut is read, once per drop."""
+    if conn.execute(f"SELECT 1 FROM {cuts.TABLE} WHERE what = ? LIMIT 1", (what[:500],)).fetchone():
+        return
     if why == SUPERSEDED:
         cuts.cut("backlog_same_size", what, conn=conn)
     elif (params_b(name) or MIN_PARAMS_B) < MIN_PARAMS_B:

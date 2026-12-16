@@ -138,33 +138,52 @@ def _record(conn):
     return list(bt.record(conn))
 
 
-def test_record_writes_each_drop_as_a_declined_verdict_with_its_reason_and_keeps_the_rest(conn):
+def _cuts(conn):
+    return {r["what"].split(":")[0]: r["knob"] for r in conn.execute(f"SELECT knob, what FROM {cuts.TABLE}")}
+
+
+def test_record_says_each_drop_once_as_a_cut_and_leaves_the_proposal_screened(conn):
     _screened(conn, "unsloth/Qwen3.5-0.8B-GGUF", gb=0.5)
     _screened(conn, "JetBrains/Mellum2-12B-A2.5B-Thinking")
-    gone = _record(conn)
-    assert gone == ["unsloth/Qwen3.5-0.8B-GGUF"]
-    held = conn.execute("SELECT p.state, v.outcome, v.reason, v.judge, v.detail FROM proposals p JOIN verdicts v "
-                        "ON v.id = p.state_verdict_id WHERE p.name = ?", ("unsloth/Qwen3.5-0.8B-GGUF",)).fetchone()
-    assert (held["state"], held["outcome"], held["judge"]) == ("declined", "declined", bt.JUDGE)
-    assert "too_small" in held["detail"]
-    assert [r["name"] for r in ms.survivors(conn, limit=10)] == ["JetBrains/Mellum2-12B-A2.5B-Thinking"]
+    assert _record(conn) == ["unsloth/Qwen3.5-0.8B-GGUF"]
+    assert _record(conn) == ["unsloth/Qwen3.5-0.8B-GGUF"]
+    assert conn.execute(f"SELECT COUNT(*) FROM {cuts.TABLE}").fetchone()[0] == 1
+    assert "too_small" in conn.execute(f"SELECT what FROM {cuts.TABLE}").fetchone()["what"]
+    state = conn.execute("SELECT state FROM proposals WHERE name = ?", ("unsloth/Qwen3.5-0.8B-GGUF",)).fetchone()["state"]
+    assert state == "screened"
+    assert {r["name"] for r in ms.survivors(conn, limit=10)} == {"unsloth/Qwen3.5-0.8B-GGUF", "JetBrains/Mellum2-12B-A2.5B-Thinking"}
 
 
-def test_the_queue_leaves_a_drop_out_before_it_is_recorded(conn):
+def test_a_model_dropped_for_code_is_still_measurable_on_extract_and_the_other_lanes_it_serves(conn):
     _screened(conn, "unsloth/Qwen3.5-0.8B-GGUF", gb=0.5)
     _screened(conn, "JetBrains/Mellum2-12B-A2.5B-Thinking")
-    got = {r["name"] for r in measure_cmd.measurable(conn, 100)}
-    assert got == {"JetBrains/Mellum2-12B-A2.5B-Thinking"}
-    assert len(ms.survivors(conn, limit=10)) == 2
+    assert "unsloth/Qwen3.5-0.8B-GGUF" in bt.dropped(conn, ms.survivors(conn, limit=10))
+    every = {(r["name"], measure_cmd.lane_for(r, "")) for r in measure_cmd.measurable(conn, 100)}
+    assert ("unsloth/Qwen3.5-0.8B-GGUF", "code") not in every
+    assert ("JetBrains/Mellum2-12B-A2.5B-Thinking", "code") in every
+    assert ("unsloth/Qwen3.5-0.8B-GGUF", "extract") in every
+    on_extract = {r["name"] for r in measure_cmd.measurable(conn, 100, "extract")}
+    assert "unsloth/Qwen3.5-0.8B-GGUF" in on_extract
+    assert "unsloth/Qwen3.5-0.8B-GGUF" not in {r["name"] for r in measure_cmd.measurable(conn, 100, "code")}
 
 
-@pytest.mark.gauntlet("a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null", site="harness/backlog_trim.py:overridden:verdicts")
-def test_a_hand_reopen_of_a_drop_stands_and_is_not_dropped_again(conn):
+def test_a_drop_is_judged_against_every_survivor_not_the_ones_the_scope_lets_through(conn, monkeypatch):
+    _screened(conn, "unsloth/Qwen3.6-27B-GGUF")
+    _screened(conn, "unsloth/Qwen3.8-27B-GGUF")
+    real = measure_cmd.takes
+    monkeypatch.setattr(measure_cmd, "takes", lambda row, want="": "3.8" not in row["name"] and real(row, want))
+    assert "unsloth/Qwen3.6-27B-GGUF" not in {r["name"] for r in measure_cmd.measurable(conn, 100, "code")}
+
+
+def test_a_name_listed_in_keep_is_never_dropped(conn, monkeypatch):
     _screened(conn, "unsloth/Qwen3.5-0.8B-GGUF", gb=0.5)
-    _record(conn)
-    ms.retract(conn, "unsloth/Qwen3.5-0.8B-GGUF", "owner: measure it anyway", outcome="screened", tier=ms.SCREEN)
+    monkeypatch.setattr(bt, "KEEP", frozenset({"unsloth/Qwen3.5-0.8B-GGUF"}))
     assert _record(conn) == []
-    assert {r["name"] for r in measure_cmd.measurable(conn, 100)} == {"unsloth/Qwen3.5-0.8B-GGUF"}
+    assert "unsloth/Qwen3.5-0.8B-GGUF" in {r["name"] for r in measure_cmd.measurable(conn, 100, "code")}
+
+
+def test_a_queue_with_no_code_row_reads_no_store():
+    assert bt.dropped(None, [{"name": "org/stt-model", "lane": "stt"}]) == {}
 
 
 def test_each_recorded_drop_leaves_a_cut_row_naming_the_knob_that_bound(conn):
@@ -173,10 +192,80 @@ def test_each_recorded_drop_leaves_a_cut_row_naming_the_knob_that_bound(conn):
     _screened(conn, "unsloth/Qwen3.6-27B-GGUF")
     _screened(conn, "unsloth/Qwen3.8-27B-GGUF")
     assert sorted(_record(conn)) == ["openbmb/MiniCPM5-1B", "prism-ml/Bonsai-8B-gguf", "unsloth/Qwen3.6-27B-GGUF"]
-    got = {r["what"].split(":")[0]: r["knob"] for r in conn.execute(f"SELECT knob, what FROM {cuts.TABLE}")}
-    assert got == {"openbmb/MiniCPM5-1B": "backlog_min_params_b", "prism-ml/Bonsai-8B-gguf": "backlog_min_gb",
-                   "unsloth/Qwen3.6-27B-GGUF": "backlog_same_size"}
+    assert _cuts(conn) == {"openbmb/MiniCPM5-1B": "backlog_min_params_b", "prism-ml/Bonsai-8B-gguf": "backlog_min_gb",
+                           "unsloth/Qwen3.6-27B-GGUF": "backlog_same_size"}
 
 
-def test_a_queue_with_no_code_row_reads_no_store():
-    assert bt.dropped(None, [{"name": "org/stt-model", "lane": "stt"}]) == {}
+def test_the_floors_are_exclusive_at_their_edges():
+    edge = row("org/Foo-4B", gb=bt.MIN_GB)
+    assert why([edge], "org/Foo-4B") == ""
+    assert why([row("org/Foo-4B", gb=bt.MIN_GB - 0.01)], "org/Foo-4B") == bt.TOO_SMALL
+    assert why([{**row("org/Foo-8B"), "size_bytes": None, "hf_task": None, "card_tags": None}], "org/Foo-8B") == ""
+
+
+def test_a_size_drop_at_the_parameter_floor_names_the_size_knob(conn):
+    _screened(conn, "org/Foo-4B", gb=1.2)
+    _record(conn)
+    assert _cuts(conn) == {"org/Foo-4B": "backlog_min_gb"}
+
+
+def test_a_newer_generation_at_exactly_the_size_share_supersedes():
+    old, new = row("org/Qwen3.5-20B"), row("org/Qwen3.6-17B")
+    assert why([old, new], "org/Qwen3.5-20B") == bt.SUPERSEDED
+    assert why([row("org/Qwen3.5-20B"), row("org/Qwen3.6-16B")], "org/Qwen3.5-20B") == ""
+
+
+def test_a_row_with_no_generation_or_no_size_is_left_alone_beside_a_family():
+    rows = [row("x/Darwin-4B-David"), row("x/Darwin2-8B"), row("x/mystery2-gguf", gb=0), row("x/mystery3-8B")]
+    assert why(rows, "x/Darwin-4B-David") == ""
+    assert why(rows, "x/mystery2-gguf") == ""
+
+
+def test_an_unmarked_row_before_an_uncensored_copy_does_not_stop_the_scan():
+    rows = [row("org/Plain-8B"), row("a/Gemma-4-12B-abliterated"), row("google/gemma-4-12B-it")]
+    assert why(rows, "a/Gemma-4-12B-abliterated") == bt.UNCENSORED_COPY
+
+
+def test_an_uncensored_copy_names_the_base_nearest_its_size():
+    rows = [row("a/Gemma-4-12B-abliterated"), row("google/gemma-4-4B-it"), row("google/gemma-4-12B-it"), row("google/gemma-4-70B-it")]
+    assert bt.decide(rows, [])["a/Gemma-4-12B-abliterated"][1].endswith("google/gemma-4-12B-it")
+
+
+def test_the_name_parts():
+    assert bt.basename("x/Qwen_Qwen3.5-4B-GGUF") == "qwen3.5-4b-gguf"
+    assert bt.basename("x/apodex_Apodex-1.1-mini-GGUF") == "apodex-1.1-mini-gguf"
+    assert bt.basename("x/foo_bar") == "foo_bar"
+    assert bt.basename("Plain") == "plain"
+    assert bt.uploader("IFM/K2-Horizon") == "ifm" and bt.uploader("plain") == "" and bt.uploader("a/b/c") == "a"
+    assert bt.family("123-foo") == ("", None)
+    assert bt.variant("x/gemma-4-e4b-it") == frozenset()
+    assert bt.variant("x/k2-horizon-7b-gguf") == frozenset({"horizon"})
+
+
+def test_a_measured_code_row_in_the_store_supersedes_a_queued_older_one(conn):
+    _screened(conn, "unsloth/Qwen3.6-27B-GGUF")
+    ms.record(conn, ms.Seen(name="Qwen/Qwen3.8-27B", source="t", lane="code"))
+    ms.decide(conn, "Qwen/Qwen3.8-27B", "measured", tier=ms.MEASURE, detail="done")
+    assert _record(conn) == ["unsloth/Qwen3.6-27B-GGUF"]
+
+
+def test_a_row_the_store_has_no_facts_for_is_still_judged(conn):
+    got = bt.dropped(conn, [{"name": "org/Foo-1B", "lane": "code"}])
+    assert got["org/Foo-1B"][0] == bt.TOO_SMALL
+
+
+def test_every_survivor_is_recorded_past_ten(conn):
+    for i in range(12):
+        _screened(conn, f"org/Tiny{i}-1B", gb=0.5)
+    assert len(_record(conn)) == 12
+
+
+def test_keep_judges_against_its_own_rows_when_no_survivors_are_given(conn):
+    rows = [{"name": "org/Foo-1B", "lane": "code"}, {"name": "org/Bar-8B", "lane": "code"}]
+    assert [r["name"] for r in bt.keep(conn, rows, lambda r: "code")] == ["org/Bar-8B"]
+
+
+def test_a_big_model_with_tiny_weights_is_too_small_and_a_scan_goes_past_a_row_with_no_generation():
+    assert why([row("org/Foo-8B", gb=0.5)], "org/Foo-8B") == bt.TOO_SMALL
+    rows = [row("x/Darwin-4B-David"), row("org/Qwen3.5-20B"), row("org/Qwen3.6-20B")]
+    assert why(rows, "org/Qwen3.5-20B") == bt.SUPERSEDED
