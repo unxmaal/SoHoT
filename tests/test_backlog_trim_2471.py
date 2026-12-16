@@ -269,3 +269,35 @@ def test_a_big_model_with_tiny_weights_is_too_small_and_a_scan_goes_past_a_row_w
     assert why([row("org/Foo-8B", gb=0.5)], "org/Foo-8B") == bt.TOO_SMALL
     rows = [row("x/Darwin-4B-David"), row("org/Qwen3.5-20B"), row("org/Qwen3.6-20B")]
     assert why(rows, "org/Qwen3.5-20B") == bt.SUPERSEDED
+
+
+def test_a_dropped_model_leaves_the_agent_and_repo_rows_and_keeps_its_extract_row(conn):
+    _screened(conn, "unsloth/Qwen3.5-0.8B-GGUF", gb=0.5)
+    every = {(r["name"], measure_cmd.lane_for(r, "")) for r in measure_cmd.measurable(conn, 100)}
+    small = {lane for name, lane in every if name == "unsloth/Qwen3.5-0.8B-GGUF"}
+    assert "extract" in small
+    assert not small & {"code", "agent", "repo", "web"}
+
+
+def test_the_lanes_on_the_code_models_are_derived_from_incumbents_and_follows(monkeypatch):
+    from harness import lanes, rank
+    monkeypatch.setattr(rank, "incumbents", lambda conn: {"code": "m-a", "agent": "m-a", "repo": "m-a", "extract": "m-b", "web": "m-c"})
+    monkeypatch.setattr(lanes, "FOLLOWS", {"svg": "code"})
+    assert bt.code_lanes(None) == {"code", "agent", "repo", "svg"}
+
+
+def test_a_lane_whose_incumbent_is_unset_is_not_on_the_code_model(monkeypatch):
+    from harness import rank
+    monkeypatch.setattr(rank, "incumbents", lambda conn: {"agent": ""})
+    assert bt.code_lanes(None) == {"code"}
+
+
+def test_keep_drops_a_row_in_each_lane_of_the_code_model_and_no_other(conn, monkeypatch):
+    from harness import rank
+    monkeypatch.setattr(rank, "incumbents", lambda c: {"code": "m", "agent": "m", "extract": "n"})
+    _screened(conn, "unsloth/Qwen3.5-0.8B-GGUF", gb=0.5)
+    rows = ms.survivors(conn, limit=10)
+    by = {lane: [{**r, "measure_lane": lane} for r in rows] for lane in ("code", "agent", "extract")}
+    lane_of = lambda r: r["measure_lane"]
+    assert [bt.keep(conn, by[lane], lane_of) for lane in ("code", "agent")] == [[], []]
+    assert bt.keep(conn, by["extract"], lane_of) == by["extract"]

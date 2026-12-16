@@ -166,13 +166,25 @@ def dropped(conn, rows: list[dict]) -> dict[str, tuple[str, str]]:
     return {n: d for n, d in decide(full, measured).items() if n not in KEEP}
 
 
+def code_lanes(conn) -> frozenset[str]:
+    """The lanes that measure the code lane's model: the lane, the lanes following it, and each text-served lane whose incumbent is its incumbent."""
+    from harness import lanes, rank
+    now = rank.incumbents(conn)
+    mine = now.get(LANE)
+    same = {w for w in lanes.TEXT_SERVED if mine and now.get(w) == mine}
+    return frozenset({LANE, *lanes.followers(LANE), *same})
+
+
 def keep(conn, rows: list[dict], lane_of, survivors: list[dict] | None = None) -> list[dict]:
-    """`rows` without the ones this rule drops that `lane_of` would measure in the code lane; a row measured in another lane stays.
+    """`rows` without the ones this rule drops that `lane_of` would measure in a lane on the code lane's model; a row measured in another lane stays.
 
     The drops are judged against all the `survivors` (default `rows`), so a lane's own scope never changes them.
     """
     gone = dropped(conn, rows if survivors is None else survivors)
-    return [r for r in rows if r["name"] not in gone or lane_of(r) != LANE]
+    if not gone:
+        return rows
+    shared = code_lanes(conn)
+    return [r for r in rows if r["name"] not in gone or lane_of(r) not in shared]
 
 
 def record(conn) -> dict[str, tuple[str, str]]:
