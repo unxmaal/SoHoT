@@ -833,8 +833,12 @@ def _by_hand_notice(conn, verdict: Verdict, spec: str) -> Verdict:
     return replace(verdict, why=why)
 
 
+def follower_job_prefix(lane: str, incumbent: str, spec: str) -> str:
+    return f"follower holdout {lane}: {spec} over {incumbent} ("
+
+
 def follower_job_title(lane: str, incumbent: str, spec: str, vid: int) -> str:
-    return f"follower holdout {lane}: {spec} over {incumbent} (code verdict {vid})"
+    return f"{follower_job_prefix(lane, incumbent, spec)}code verdict {vid})"
 
 
 def follower_job_argv(vid: int, lane: str) -> list[str]:
@@ -852,7 +856,7 @@ def _held_for(conn, vid: int) -> tuple[dict, dict] | None:
     return (dict(row), hold) if hold.get("lanes") and not hold.get("settled") else None
 
 
-def queue_follower_exams(conn, vid: int, now: float | None = None) -> list[dict]:
+def queue_follower_exams(conn, vid: int) -> list[dict]:
     """Queue each missing follower holdout of a code win held for them as a job behind the contention gate, once per challenger and follower. #2472."""
     from harness import paths, workqueue
     got = _held_for(conn, vid)
@@ -861,8 +865,7 @@ def queue_follower_exams(conn, vid: int, now: float | None = None) -> list[dict]
     row, hold = got
     out = []
     for lane in hold["lanes"]:
-        prefix = follower_job_title(lane, hold["incumbent"], hold["challenger"], 0).rsplit(" (code verdict", 1)[0] + " ("
-        if workqueue.titled_jobs(conn, prefix, (workqueue.PENDING, workqueue.RUNNING, workqueue.PAUSED, workqueue.DONE)):
+        if workqueue.titled_jobs(conn, follower_job_prefix(lane, hold["incumbent"], hold["challenger"]), (workqueue.PENDING, workqueue.RUNNING, workqueue.PAUSED, workqueue.DONE)):
             continue
         out.append(workqueue.add(follower_job_argv(vid, lane), title=follower_job_title(lane, hold["incumbent"], hold["challenger"], vid),
                                  cwd=str(paths.REPO), requested_by="adopt", conn=conn))
@@ -874,7 +877,7 @@ def _settler(conn, vid: int) -> int | None:
     from harness import machine_scope
     here, mine = machine_scope.here(conn, "verdicts.decided_here")
     for r in conn.execute(f"SELECT id, power FROM verdicts WHERE id > ? AND power LIKE ? AND {here} ORDER BY id", (int(vid), '%"settles"%', *mine)):
-        if (json.loads(r["power"] or "{}") or {}).get("settles") == int(vid):
+        if json.loads(r["power"]).get("settles") == int(vid):
             return r["id"]
     return None
 

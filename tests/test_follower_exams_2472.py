@@ -195,3 +195,76 @@ def test_a_crash_between_judging_the_win_again_and_marking_it_settled_is_repaire
     assert conn.execute("SELECT COUNT(*) FROM verdicts").fetchone()[0] == judged
     assert conn.execute("SELECT COUNT(*) FROM adoptions WHERE lane = 'code'").fetchone()[0] == adoptions
     assert adopt.settle_follower_hold(conn, vid) is None
+
+
+def test_each_job_is_the_exact_command_titled_for_the_challenger_run_from_the_repo_by_adopt(conn, monkeypatch):
+    import sys
+
+    from harness import paths
+    vid = _held(conn)
+    seen = []
+    real = wq.add
+    monkeypatch.setattr(wq, "add", lambda argv, **kw: seen.append((argv, kw)) or real(argv, **kw))
+    adopt.queue_follower_exams(conn, vid)
+    assert [a for a, _ in seen] == [[sys.executable, "-m", "harness.cli", "adopt", "--follower-exam", str(vid), "--lane", lane]
+                                    for lane in ("web", "svg")]
+    assert adopt.follower_job_argv(vid, "web") == seen[0][0]
+    for (_, kw), lane in zip(seen, ("web", "svg")):
+        assert kw == {"title": f"follower holdout {lane}: {CH} over {OLD} (code verdict {vid})", "cwd": str(paths.REPO),
+                      "requested_by": "adopt", "conn": conn}
+    row = conn.execute("SELECT priority, requested_by, cwd FROM jobs WHERE title LIKE 'follower holdout web%'").fetchone()
+    assert (row["priority"], row["requested_by"], row["cwd"]) == (0, "adopt", str(paths.REPO))
+
+
+def test_a_lane_already_queued_is_skipped_and_the_next_one_still_queued(conn):
+    vid = _held(conn)
+    adopt.queue_follower_exams(conn, vid)
+    conn.execute("DELETE FROM jobs WHERE title LIKE 'follower holdout svg%'")
+    conn.commit()
+    assert [j["title"].split(":")[0] for j in adopt.queue_follower_exams(conn, vid)] == ["follower holdout svg"]
+    assert len(_jobs(conn)) == 2
+
+
+def test_a_challenger_whose_name_holds_the_title_words_is_still_found_by_its_own_prefix(conn):
+    odd = "org/odd (code verdict model"
+    win = adopt.Verdict("code", OLD, odd, True, "won", adopt.MEASURED)
+    vid = adopt.record(conn, win, spec=odd)
+    assert len(adopt.queue_follower_exams(conn, vid)) == 2 and adopt.queue_follower_exams(conn, vid) == []
+    assert adopt.follower_job_title("web", OLD, odd, vid).startswith(adopt.follower_job_prefix("web", OLD, odd))
+
+
+def test_the_win_is_judged_again_as_the_same_measured_win_on_the_spec_that_ran_and_the_mark_keeps_the_hold(conn, store_run, monkeypatch):
+    vid = _held(conn)
+    _sat(store_run, conn, "web", 30, 31)
+    _sat(store_run, conn, "svg", 24, 24)
+    seen = []
+    real = adopt.record
+    monkeypatch.setattr(adopt, "record", lambda c, v, **kw: seen.append((v, kw)) or real(c, v, **kw))
+    new = adopt.settle_follower_hold(conn, vid)
+    assert seen == [(adopt.Verdict("code", OLD, CH, True, "beats it on code", adopt.MEASURED, evidence={"settles": vid}), {"spec": CH})]
+    assert conn.execute("SELECT detail FROM verdicts WHERE id = ?", (new,)).fetchone()["detail"] == "code: beats it on code"
+    marked = json.loads(conn.execute("SELECT power FROM verdicts WHERE id = ?", (vid,)).fetchone()["power"])[adopt.FOLLOWER]
+    assert marked == {"lanes": ["web", "svg"], "incumbent": OLD, "challenger": CH, "why": "beats it on code", "settled": new}
+    assert json.loads(conn.execute("SELECT power FROM verdicts WHERE id = ?", (new,)).fetchone()["power"])["settles"] == vid
+    assert adopt._settler(conn, vid) == new and adopt._settler(conn, new) is None
+
+
+def test_a_hold_with_no_why_is_judged_again_with_an_empty_one(conn, store_run):
+    vid = _held(conn)
+    power = json.loads(conn.execute("SELECT power FROM verdicts WHERE id = ?", (vid,)).fetchone()["power"])
+    del power[adopt.FOLLOWER]["why"]
+    conn.execute("UPDATE verdicts SET power = ? WHERE id = ?", (json.dumps(power), vid))
+    conn.commit()
+    _sat(store_run, conn, "web", 30, 31)
+    _sat(store_run, conn, "svg", 24, 24)
+    new = adopt.settle_follower_hold(conn, vid)
+    assert conn.execute("SELECT detail FROM verdicts WHERE id = ?", (new,)).fetchone()["detail"] == "code: "
+
+
+def test_a_by_hand_win_is_judged_on_the_spec_that_ran_not_on_the_verdicts_own_name(conn, store_run, capsys):
+    _sat(store_run, conn, "web", 30, 31)
+    _sat(store_run, conn, "svg", 30, 31)
+    hand = adopt.Verdict("code", OLD, "an-alias", True, "hand", adopt.BY_HAND, forced=True)
+    assert adopt._by_hand_notice(conn, hand, CH) is hand
+    adopt.record(conn, hand, spec=CH)
+    assert capsys.readouterr().err == ""
