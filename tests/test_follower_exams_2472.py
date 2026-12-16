@@ -268,3 +268,22 @@ def test_a_by_hand_win_is_judged_on_the_spec_that_ran_not_on_the_verdicts_own_na
     assert adopt._by_hand_notice(conn, hand, CH) is hand
     adopt.record(conn, hand, spec=CH)
     assert capsys.readouterr().err == ""
+
+
+def test_the_by_hand_notice_flushes_stderr_and_joins_each_followers_reason_with_a_semicolon(conn, monkeypatch):
+    import builtins
+    import sys
+    seen = []
+    monkeypatch.setattr(builtins, "print", lambda *a, **k: seen.append((a, k)))
+    hand = adopt.Verdict("code", OLD, CH, True, "owner's choice", adopt.BY_HAND, forced=True)
+    got = adopt._by_hand_notice(conn, hand, CH)
+    web, svg = (adopt.follower_regression(conn, f, OLD, CH) for f in ("web", "svg"))
+    assert got.why == f"adopted by hand WITHOUT the follower check: {web}; {svg} (owner's choice)"
+    assert seen == [((f"  code: {got.why}",), {"file": sys.stderr, "flush": True})]
+
+
+def test_the_by_hand_notice_leaves_a_lost_by_hand_verdict_and_a_measured_win_alone_even_when_followers_would_hold(conn, capsys):
+    for v in (adopt.Verdict("code", OLD, CH, False, "lost", adopt.BY_HAND), adopt.Verdict("code", OLD, CH, True, "won", adopt.MEASURED),
+              adopt.Verdict("code", OLD, CH, False, "lost", adopt.MEASURED)):
+        assert adopt._by_hand_notice(conn, v, CH) is v
+    assert capsys.readouterr().err == ""

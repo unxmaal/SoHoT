@@ -897,7 +897,7 @@ def settle_follower_hold(conn, vid: int) -> int | None:
     if new is None:
         if any(_follower_check(conn, f, hold["incumbent"], hold["challenger"])[1] for f in hold["lanes"]):
             return None
-        win = Verdict(row["lane"], hold["incumbent"], hold["challenger"], True, hold.get("why", ""), MEASURED,
+        win = Verdict(row["lane"], hold["incumbent"], hold["challenger"], True, hold.get("why", ""),
                       evidence={"settles": int(vid)})
         new = record(conn, win, spec=hold["challenger"])
     _mark_settled(conn, vid, row["power"], hold, new)
