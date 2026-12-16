@@ -6,7 +6,7 @@ import json
 import math
 from pathlib import Path
 
-from harness import lanes, paths
+from harness import follower_exams, lanes, paths
 from harness.commands.common import emit, err, lent_store, note
 from harness.commands import measure as measure_cmd
 
@@ -63,6 +63,10 @@ def cmd_adopt(a) -> int:
         if dry:
             return err("--dry-run: adopt --confirm runs the held confirmation and cannot dry-run (#1548)")
         return measure_cmd.confirm_job(a.confirm)
+    if getattr(a, "follower_exam", None) is not None:
+        if dry:
+            return err("--dry-run: adopt --follower-exam runs a holdout and cannot dry-run")
+        return follower_exams.run(a.follower_exam, lanes.canonical(a.lane or ""))
     if getattr(a, "power", False):
         return cmd_power(a)
     if getattr(a, "serving", False):
@@ -133,12 +137,12 @@ def argv_screen_refusal(argv) -> str:
     if "adopt" not in argv:
         return ""
     ap = argparse.ArgumentParser(add_help=False)
-    for flag in ("--lane", "--challenger", "--confirm"):
+    for flag in ("--lane", "--challenger", "--confirm", "--follower-exam"):
         ap.add_argument(flag, default="")
     for flag in ("--unscreened", "--power", "--from-measurement"):
         ap.add_argument(flag, action="store_true")
     got, _ = ap.parse_known_args(argv[argv.index("adopt") + 1:])
-    if got.confirm or got.power or got.from_measurement or not got.challenger:
+    if got.confirm or got.follower_exam or got.power or got.from_measurement or not got.challenger:
         return ""
     return measure_cmd._screen_refusal(got, lanes.canonical(got.lane or ""), got.challenger)
 

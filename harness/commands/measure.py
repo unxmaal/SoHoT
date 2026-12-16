@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from evals import watch
-from harness import incumbent_down, lane_gate, lanes, methods, overrun, paths, paused, reasons, refetch, runs, test_weights
+from harness import follower_exams, incumbent_down, lane_gate, lanes, methods, overrun, paths, paused, reasons, refetch, runs, test_weights
 from harness.commands.common import emit, err, note
 from harness.measure_slices import case_s as _case_s, short_slice as _short_slice, slice_of as _slice
 from harness.commands import jobs as jobs_cmd
@@ -1370,10 +1370,10 @@ def _record(verdict, spec: str, run_id, out) -> None:
         store.commit()
         if verdict.adopt and lanes.perceptual(verdict.lane):
             print(f"    a {verdict.lane} win waits for the owner's blind picks on the status page before it is adopted", flush=True)
-        if verdict.failure_class == reasons.CONFIRMING:
-            job = adopt.queue_confirmation(store, vid, verdict)
-            if job:
-                print(f"    confirmation queued behind the contention gate as job {job['id']}", flush=True)
+        job = adopt.queue_confirmation(store, vid, verdict) if verdict.failure_class == reasons.CONFIRMING else None
+        if job:
+            print(f"    confirmation queued behind the contention gate as job {job['id']}", flush=True)
+        follower_exams.queue(store, vid)
     except ms.IllegalTransition as exc:
         print(f"  skipped {exc}", flush=True)
     finally:
