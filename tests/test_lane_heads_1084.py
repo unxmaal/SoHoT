@@ -183,6 +183,7 @@ def _spend(monkeypatch, top):
     monkeypatch.setattr(discover_cmd, "cmd_discover", lambda a: seen.setdefault("screen", a) and 0)
     monkeypatch.setattr(measure_cmd, "measurable", lambda store, top, want="": seen.setdefault("measure", top) and [])
     monkeypatch.setattr(measure_cmd, "resume_first", lambda store, fresh, want="": fresh)
+    monkeypatch.setattr("harness.backlog_trim.record", lambda store: {})
     monkeypatch.setattr("harness.memory_store.connect",
                         lambda *a, **k: type("S", (), {"close": lambda s: None})())
     loop_cmd._loop_spend(argparse.Namespace(top=top, budget_gib=40, lane=""), 0,

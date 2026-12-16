@@ -209,9 +209,9 @@ def _same_verdict(was: dict | None, now: dict | None) -> bool:
 
 
 def measurable(store, top: int, want: str = "", top_knob: str = "discover_top") -> list[dict]:
-    """Survivors in the scoped lane, filtered before the limit; a limit that drops one is a cut. #386, #1087."""
-    from harness import cuts, gguf, memory_store as ms
-    every = ms.survivors(store, limit=1_000_000, limit_knob="harness/commands/measure.py:measurable->ms.survivors(limit)")
+    """Survivors in the scoped lane, filtered before the limit; a limit that drops one is a cut; the code backlog's drops are left out. #386, #1087, #2471."""
+    from harness import backlog_trim, cuts, gguf, memory_store as ms
+    every = backlog_trim.keep(store, ms.survivors(store, limit=1_000_000, limit_knob="harness/commands/measure.py:measurable->ms.survivors(limit)"))
     if not want:
         # A text survivor is every lane's challenger it is testable in, claims only as a GGUF. #2033, #2233.
         every = every + [{**r, "measure_lane": w} for r in every for w in lanes.also_in(r.get("lane"))
