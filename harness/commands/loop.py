@@ -668,9 +668,10 @@ def _pinned_incumbents(lanes) -> set[str]:
 
 
 def _measure_queued(a, sweep, failed: list, rc: int, want: str, top: int) -> int:
-    from harness import memory_store as ms
+    from harness import backlog_trim, memory_store as ms
     store = ms.connect()
     try:
+        backlog_trim.record(store)
         fresh = measure_queue(store, want, top, sweep)
     finally:
         store.close()
