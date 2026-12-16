@@ -174,3 +174,24 @@ def test_the_job_runs_the_followers_holdout_for_the_pair_then_judges_the_win_aga
 def test_the_job_does_nothing_for_a_verdict_that_is_not_held_for_that_lane(conn, monkeypatch):
     monkeypatch.setattr(measure, "_launch", lambda *a, **k: pytest.fail("ran an exam"))
     assert follower_exams.run(424242, "web") == 0
+
+
+@pytest.mark.gauntlet("two-durable-writes-with-no-repair-for-the-gap", site="harness/adopt.py:settle_follower_hold")
+def test_a_crash_between_judging_the_win_again_and_marking_it_settled_is_repaired_by_a_rerun(conn, store_run, monkeypatch):
+    vid = _held(conn)
+    _sat(store_run, conn, "web", 30, 31)
+    _sat(store_run, conn, "svg", 24, 24)
+    real = adopt._mark_settled
+    monkeypatch.setattr(adopt, "_mark_settled", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("died between the writes")))
+    with pytest.raises(RuntimeError):
+        adopt.settle_follower_hold(conn, vid)
+    judged = conn.execute("SELECT COUNT(*) FROM verdicts").fetchone()[0]
+    adoptions = conn.execute("SELECT COUNT(*) FROM adoptions WHERE lane = 'code'").fetchone()[0]
+    assert adoptions == 1 and adopt._held_for(conn, vid) is not None
+    monkeypatch.setattr(adopt, "_mark_settled", real)
+    monkeypatch.setattr(adopt, "record", lambda *a, **k: pytest.fail("judged the win a second time"))
+    new = adopt.settle_follower_hold(conn, vid)
+    assert new and adopt._held_for(conn, vid) is None
+    assert conn.execute("SELECT COUNT(*) FROM verdicts").fetchone()[0] == judged
+    assert conn.execute("SELECT COUNT(*) FROM adoptions WHERE lane = 'code'").fetchone()[0] == adoptions
+    assert adopt.settle_follower_hold(conn, vid) is None

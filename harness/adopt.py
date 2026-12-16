@@ -688,7 +688,8 @@ def record(conn, verdict: Verdict, spec: str = "",
                                 if verdict.evidence.get(owner_picks.PICKED) else {}),
                              **({"min_effect": verdict.evidence["min_effect"]}
                                 if verdict.evidence.get("min_effect") else {}),
-                             **({FOLLOWER: verdict.evidence[FOLLOWER]} if verdict.evidence.get(FOLLOWER) else {})}), vid))
+                             **({FOLLOWER: verdict.evidence[FOLLOWER]} if verdict.evidence.get(FOLLOWER) else {}),
+                             **({"settles": verdict.evidence["settles"]} if verdict.evidence.get("settles") else {})}), vid))
         if waits:
             owner_picks.open_item(conn, vid, waits, row["proposal"] or spec)
         if serve:
@@ -868,19 +869,35 @@ def queue_follower_exams(conn, vid: int, now: float | None = None) -> list[dict]
     return out
 
 
+def _settler(conn, vid: int) -> int | None:
+    """The verdict that already judged held verdict `vid` again (its power names it), else None."""
+    from harness import machine_scope
+    here, mine = machine_scope.here(conn, "verdicts.decided_here")
+    for r in conn.execute(f"SELECT id, power FROM verdicts WHERE id > ? AND power LIKE ? AND {here} ORDER BY id", (int(vid), '%"settles"%', *mine)):
+        if (json.loads(r["power"] or "{}") or {}).get("settles") == int(vid):
+            return r["id"]
+    return None
+
+
+def _mark_settled(conn, vid: int, power: str, hold: dict, new: int) -> None:
+    conn.execute("UPDATE verdicts SET power = ? WHERE id = ?", (json.dumps({**json.loads(power), FOLLOWER: {**hold, "settled": new}}), int(vid)))
+    conn.commit()
+
+
 def settle_follower_hold(conn, vid: int) -> int | None:
-    """Judge a code win held for follower holdouts again once every one has been sat: the new verdict's id, None while one is missing or it was settled. #2472."""
+    """Judge a code win held for follower holdouts again once every one has been sat: the new verdict's id, None while one is missing or it was settled. The new verdict names what it settles, so a rerun after a crash before the mark only marks. #2472."""
     got = _held_for(conn, vid)
     if got is None:
         return None
     row, hold = got
-    win = Verdict(row["lane"], hold["incumbent"], hold["challenger"], True, hold.get("why", ""), MEASURED)
-    if any(_follower_check(conn, f, hold["incumbent"], hold["challenger"])[1] for f in hold["lanes"]):
-        return None
-    new = record(conn, win, spec=hold["challenger"])
-    conn.execute("UPDATE verdicts SET power = ? WHERE id = ?",
-                 (json.dumps({**json.loads(row["power"]), FOLLOWER: {**hold, "settled": new}}), int(vid)))
-    conn.commit()
+    new = _settler(conn, vid)
+    if new is None:
+        if any(_follower_check(conn, f, hold["incumbent"], hold["challenger"])[1] for f in hold["lanes"]):
+            return None
+        win = Verdict(row["lane"], hold["incumbent"], hold["challenger"], True, hold.get("why", ""), MEASURED,
+                      evidence={"settles": int(vid)})
+        new = record(conn, win, spec=hold["challenger"])
+    _mark_settled(conn, vid, row["power"], hold, new)
     return new
 
 
