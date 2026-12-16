@@ -35,6 +35,9 @@ TIER = "adopt"
 MEASURED, BY_HAND = "measured", "by-hand"
 HOW = (MEASURED, BY_HAND)
 
+#: The key of a verdict's evidence, and of its stored power, that names the follower lanes whose holdout it waits for. #2472.
+FOLLOWER = "follower"
+
 #: Fewer answers than this and a by-hand adoption needs --force. #485.
 MIN_VOTES = 10
 
@@ -635,6 +638,7 @@ def record(conn, verdict: Verdict, spec: str = "",
     verdict = _control_guard(verdict, spec)
     verdict = _schema_guard(verdict, spec)
     verdict = _follower_guard(conn, verdict, spec)
+    verdict = _by_hand_notice(conn, verdict, spec)
     verdict = _follows_guard(verdict)
     from harness import owner_picks
     verdict, waits = owner_picks.gate(conn, verdict, spec, run_id)
@@ -683,7 +687,9 @@ def record(conn, verdict: Verdict, spec: str = "",
                              **({owner_picks.PICKED: verdict.evidence[owner_picks.PICKED]}
                                 if verdict.evidence.get(owner_picks.PICKED) else {}),
                              **({"min_effect": verdict.evidence["min_effect"]}
-                                if verdict.evidence.get("min_effect") else {})}), vid))
+                                if verdict.evidence.get("min_effect") else {}),
+                             **({FOLLOWER: verdict.evidence[FOLLOWER]} if verdict.evidence.get(FOLLOWER) else {}),
+                             **({"settles": verdict.evidence["settles"]} if verdict.evidence.get("settles") else {})}), vid))
         if waits:
             owner_picks.open_item(conn, vid, waits, row["proposal"] or spec)
         if serve:
@@ -765,8 +771,8 @@ def _on_exam(got: list[dict], name: str) -> dict | None:
     return next((m for m in got if name in (m["spec"], m["key"])), None)
 
 
-def follower_regression(conn, follower: str, incumbent: str, spec: str, alpha: float | None = None) -> str:
-    """Why `spec` may not take over from `incumbent` on the lane that follows, "" when it is not significantly worse there: the test adopt applies to any loss. #2463."""
+def _follower_check(conn, follower: str, incumbent: str, spec: str, alpha: float | None = None) -> tuple[str, bool]:
+    """(why `spec` may not take over on the follower, whether that is a missing holdout rather than a loss)."""
     from harness import baseline, runs
     ids, digest = baseline.exam(follower, "holdout")
     got = baseline.measured(conn, follower, ids, digest, runs.here(conn))
@@ -774,22 +780,128 @@ def follower_regression(conn, follower: str, incumbent: str, spec: str, alpha: f
     absent = [n for n, m in ((incumbent, inc), (spec, ch)) if m is None]
     if absent:
         return (f"the {follower} lane follows it and {', '.join(absent)} has not sat the {follower} holdout "
-                f"(run evals.run --modality {follower} --split holdout --candidates {incumbent},{spec})")
+                f"(run evals.run --modality {follower} --split holdout --candidates {incumbent},{spec})"), True
     worse = _worse(inc["rows"] + ch["rows"], inc["key"], ch["key"], follower, alpha_for() if alpha is None else alpha)
-    return f"the {follower} lane follows it and {spec} is {worse}" if worse else ""
+    return (f"the {follower} lane follows it and {spec} is {worse}" if worse else ""), False
+
+
+def follower_regression(conn, follower: str, incumbent: str, spec: str, alpha: float | None = None) -> str:
+    """Why `spec` may not take over from `incumbent` on the lane that follows, "" when it is not significantly worse there: the test adopt applies to any loss. #2463."""
+    return _follower_check(conn, follower, incumbent, spec, alpha)[0]
+
+
+def _held_followers(conn, verdict: Verdict, spec: str) -> tuple[list[str], list[str]]:
+    """(why each follower holds `verdict`, the followers held only for a missing holdout)."""
+    from harness import lanes
+    held, gaps = [], []
+    for f in lanes.followers(verdict.lane):
+        why, missing = _follower_check(conn, f, verdict.incumbent, spec or verdict.challenger)
+        if why:
+            held.append(why)
+            if missing:
+                gaps.append(f)
+    return held, gaps
 
 
 def _follower_guard(conn, verdict: Verdict, spec: str) -> Verdict:
-    """A measured win in a lane others follow also stands on their holdouts: not adopted when it is significantly worse on one, or has not sat it. #2463."""
-    from harness import lanes, reasons
+    """A measured win in a lane others follow also stands on their holdouts: not adopted when it is significantly worse on one, or has not sat it; one held only for a missing holdout is marked for queue_follower_exams. #2463, #2472."""
+    from harness import reasons
     if not verdict.adopt or verdict.how != MEASURED:
         return verdict
-    held = [why for f in lanes.followers(verdict.lane)
-            if (why := follower_regression(conn, f, verdict.incumbent, spec or verdict.challenger))]
+    held, gaps = _held_followers(conn, verdict, spec)
     if not held:
         return verdict
+    evidence = verdict.evidence
+    if len(gaps) == len(held):
+        evidence = {**evidence, FOLLOWER: {"lanes": gaps, "incumbent": verdict.incumbent,
+                                           "challenger": spec or verdict.challenger, "why": verdict.why}}
     return Verdict(verdict.lane, verdict.incumbent, verdict.challenger, False,
-                   f"not adopted: {'; '.join(held)} ({verdict.why})", verdict.how, reasons.INCONCLUSIVE, verdict.evidence)
+                   f"not adopted: {'; '.join(held)} ({verdict.why})", verdict.how, reasons.INCONCLUSIVE, evidence)
+
+
+def _by_hand_notice(conn, verdict: Verdict, spec: str) -> Verdict:
+    """A by-hand win in a lane others follow skips their holdouts: it says so in the verdict and on stderr, with what the guard would have held on. #2472."""
+    import sys
+    from dataclasses import replace
+    if not verdict.adopt or verdict.how != BY_HAND:
+        return verdict
+    held, _ = _held_followers(conn, verdict, spec)
+    if not held:
+        return verdict
+    why = f"adopted by hand WITHOUT the follower check: {'; '.join(held)} ({verdict.why})"
+    print(f"  {verdict.lane}: {why}", file=sys.stderr, flush=True)
+    return replace(verdict, why=why)
+
+
+def follower_job_prefix(lane: str, incumbent: str, spec: str) -> str:
+    return f"follower holdout {lane}: {spec} over {incumbent} ("
+
+
+def follower_job_title(lane: str, incumbent: str, spec: str, vid: int) -> str:
+    return f"{follower_job_prefix(lane, incumbent, spec)}code verdict {vid})"
+
+
+def follower_job_argv(vid: int, lane: str) -> list[str]:
+    import sys
+    return [sys.executable, "-m", "harness.cli", "adopt", "--follower-exam", str(int(vid)), "--lane", lane]
+
+
+def _held_for(conn, vid: int) -> tuple[dict, dict] | None:
+    """(the verdict row, its follower hold) for a verdict still held for follower holdouts, else None."""
+    from harness import reasons
+    row = conn.execute("SELECT lane, failure_class, power FROM verdicts WHERE id = ?", (int(vid),)).fetchone()
+    if row is None or row["failure_class"] != reasons.INCONCLUSIVE:
+        return None
+    hold = (json.loads(row["power"] or "{}") or {}).get(FOLLOWER) or {}
+    return (dict(row), hold) if hold.get("lanes") and not hold.get("settled") else None
+
+
+def queue_follower_exams(conn, vid: int) -> list[dict]:
+    """Queue each missing follower holdout of a code win held for them as a job behind the contention gate, once per challenger and follower. #2472."""
+    from harness import paths, workqueue
+    got = _held_for(conn, vid)
+    if got is None:
+        return []
+    row, hold = got
+    out = []
+    for lane in hold["lanes"]:
+        if workqueue.titled_jobs(conn, follower_job_prefix(lane, hold["incumbent"], hold["challenger"]), (workqueue.PENDING, workqueue.RUNNING, workqueue.PAUSED, workqueue.DONE)):
+            continue
+        out.append(workqueue.add(follower_job_argv(vid, lane), title=follower_job_title(lane, hold["incumbent"], hold["challenger"], vid),
+                                 cwd=str(paths.REPO), requested_by="adopt", conn=conn))
+    return out
+
+
+def _settler(conn, vid: int) -> int | None:
+    """The verdict that already judged held verdict `vid` again (its power names it), else None."""
+    from harness import machine_scope
+    here, mine = machine_scope.here(conn, "verdicts.decided_here")
+    for r in conn.execute(f"SELECT id, power FROM verdicts WHERE id > ? AND power LIKE ? AND {here} ORDER BY id", (int(vid), '%"settles"%', *mine)):
+        if json.loads(r["power"]).get("settles") == int(vid):
+            return r["id"]
+    return None
+
+
+def _mark_settled(conn, vid: int, power: str, hold: dict, new: int) -> None:
+    conn.execute("UPDATE verdicts SET power = ? WHERE id = ?", (json.dumps({**json.loads(power), FOLLOWER: {**hold, "settled": new}}), int(vid)))
+    conn.commit()
+
+
+def settle_follower_hold(conn, vid: int) -> int | None:
+    """Judge a code win held for follower holdouts again once every one has been sat: the new verdict's id, None while one is missing or it was settled. The new verdict names what it settles, so a rerun after a crash before the mark only marks. #2472."""
+    got = _held_for(conn, vid)
+    if got is None:
+        return None
+    row, hold = got
+    new = _settler(conn, vid)
+    if new is None:
+        if any(_follower_check(conn, f, hold["incumbent"], hold["challenger"])[1] for f in hold["lanes"]):
+            return None
+        win = Verdict(row["lane"], hold["incumbent"], hold["challenger"], True, hold.get("why", ""),
+                      evidence={"settles": int(vid)})
+        new = record(conn, win, spec=hold["challenger"])
+    _mark_settled(conn, vid, row["power"], hold, new)
+    return new
 
 
 def _incumbent_id(conn, lane: str, name: str) -> int | None:

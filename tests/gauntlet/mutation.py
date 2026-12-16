@@ -57,7 +57,7 @@ MODULES = {
         "tests/test_stt_screen_power_1007.py", "tests/test_staging_torch_1358.py",
         "tests/test_presence_960.py", "tests/test_limit_cuts_1087_harness_ps.py"],
     "harness/adopt.py": [
-        "tests/test_follow_lanes_2463.py", "tests/test_confirm_held_2201.py", "tests/test_adopt_retest_1001.py", "tests/test_harness_adopt.py", "tests/test_harness_adopt_receipt.py", "tests/test_adopt_by_spec.py",
+        "tests/test_follow_lanes_2463.py", "tests/test_follower_exams_2472.py", "tests/test_confirm_held_2201.py", "tests/test_adopt_retest_1001.py", "tests/test_harness_adopt.py", "tests/test_harness_adopt_receipt.py", "tests/test_adopt_by_spec.py",
         "tests/test_adoptions.py", "tests/test_adopt_cmd.py", "tests/test_human_verdicts.py",
         "tests/test_schema_lanes.py", "tests/test_holdout_power.py", "tests/test_power_budget.py",
         "tests/test_methods.py", "tests/test_adopt_scope.py", "tests/test_method_serving.py",
@@ -96,7 +96,7 @@ LEFT_OUT = {
                                             "test_revisit_tier_1060.py", "test_revisitable_after_deploy_1361.py",
                                             "test_revisitable_met_1749.py", "test_site.py", "test_futility_lane_too_small_1452.py", "test_verdict_lane_1777.py",
                                             "test_two_writes_1887.py", "test_verdict_event_1942.py", "test_detail_prefix_1998.py"),
-    "harness/reasons.py": ("test_follow_lanes_2463.py", "test_egress_2245.py", "test_holdout_night_2257.py", "test_owner_picks_2183.py", "test_needs_you_owner_2188.py", "test_screen_race_2166.py", "test_loop_circuit.py", "test_refetch_2161.py", "test_incumbent_down_2157.py", "test_adapter_measure_2086.py", "test_test_weights_2015.py", "test_harness_error_streak_2012.py", "test_screen_passed_over_2020.py", 
+    "harness/reasons.py": ("test_follow_lanes_2463.py", "test_follower_exams_2472.py", "test_egress_2245.py", "test_holdout_night_2257.py", "test_owner_picks_2183.py", "test_needs_you_owner_2188.py", "test_screen_race_2166.py", "test_loop_circuit.py", "test_refetch_2161.py", "test_incumbent_down_2157.py", "test_adapter_measure_2086.py", "test_test_weights_2015.py", "test_harness_error_streak_2012.py", "test_screen_passed_over_2020.py", 
         "test_passed_over_class_1779.py", "test_owner_decline_1564.py", "test_verdict_lane_1777.py", "test_runtime_trials_1474.py", "test_repo_repair_890.py", "test_agent_cut_call_1547.py", "test_craft_lane_1209.py", "test_staging_1244.py", "test_staging_torch_1358.py",
         "test_vision_engines_1282.py", "test_two_writes_1887.py",
         "test_shots_check_1208.py", "test_node_drain_1815.py",

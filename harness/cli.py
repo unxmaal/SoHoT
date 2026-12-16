@@ -1163,6 +1163,9 @@ def build_parser() -> argparse.ArgumentParser:
     ado.add_argument("--confirm", type=int, default=None, metavar="VERDICT",
                      help="run a held holdout win's dev confirmation and adopt or decline it; the adopt step "
                           "queues this behind the contention gate (#725, #1509)")
+    ado.add_argument("--follower-exam", type=int, default=None, metavar="VERDICT",
+                     help="with --lane: sit that follower lane's holdout for a code win held on it, then adopt or decline "
+                          "the win; the adopt step queues this behind the contention gate (#2472)")
     ado.add_argument("--confirm-cleanup", action="store_true",
                      help="list the paused confirm jobs that piled up (#2201); with --apply cancel them, logged, and queue one "
                           "for each verdict still held with none live")

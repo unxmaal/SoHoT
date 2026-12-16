@@ -1127,6 +1127,16 @@ def confirm_jobs(conn, vid: int, states: tuple) -> list[dict]:
     return out
 
 
+def titled_jobs(conn, prefix: str, states: tuple) -> list[dict]:
+    """The jobs of this machine in `states` whose title starts with `prefix`. #2472."""
+    from harness import machine_scope
+    here, args = machine_scope.here(conn, "jobs.twin")
+    marks = ",".join("?" * len(states))
+    return [{"id": r["id"], "state": r["state"]}
+            for r in conn.execute(f"SELECT id, state FROM jobs WHERE state IN ({marks}) AND substr(title, 1, ?) = ? AND {here} "
+                                  "ORDER BY id", (*states, len(prefix), prefix, *args))]
+
+
 def live_confirms(conn, vid: int, mine: int | None = None) -> list[dict]:
     """Pending or running confirmations of `vid` other than job `mine`: at most one is ever live. #2201."""
     return [j for j in confirm_jobs(conn, vid, (PENDING, RUNNING)) if j["id"] != mine]
