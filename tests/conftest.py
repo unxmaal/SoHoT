@@ -208,6 +208,15 @@ def _no_lane_follows(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_backlog_trim(request, monkeypatch):
+    """The code backlog trim drops small fixture models unless the test sets USES_BACKLOG_TRIM. #2471."""
+    if getattr(request.module, "USES_BACKLOG_TRIM", False):
+        return
+    from harness import backlog_trim
+    monkeypatch.setattr(backlog_trim, "LANE", "no-lane-in-tests")
+
+
+@pytest.fixture(autouse=True)
 def _no_reverse_dns(monkeypatch):
     """A reverse lookup costs ~35 s on check-macos; build servers from harness.loopback. #711."""
     def refuse(name=""):
