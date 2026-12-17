@@ -383,6 +383,76 @@
    "until": "cases:code>3156"
   },
   {
+   "candidate": "mlx-community/Qwen3-8B-4bit",
+   "decided_at": "2026-12-17T02:19:21Z",
+   "detail": "code: futility: look 5 at 61/870 holdout cells: 7 gained, 14 lost, conditional power 0.04, alpha 0.0000 of 0.0250 spendable here, no adopt until 809 more case(s) have a cell; under the plan's +0.10 th",
+   "exam": {
+    "about": "family Qwen/Qwen3-8B, 8B params, 4bit, by mlx-community",
+    "candidate": "mlx-community/Qwen3-8B-4bit",
+    "cases": 72,
+    "first_s": null,
+    "median_s": null,
+    "metrics": {},
+    "model": "mlx-community/Qwen3-8B-4bit",
+    "not_run": "server_dead",
+    "pass_rate": null,
+    "passed": null,
+    "peak_gb": null,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-11-06T02:54:03Z",
+    "served_as": "",
+    "source": "https://huggingface.co/mlx-community/Qwen3-8B-4bit",
+    "total": 16,
+    "ttft_median_s": null,
+    "ttft_p95_s": null
+   },
+   "outcome": "declined",
+   "proposal": "mlx-community/Qwen3-8B-4bit",
+   "reason": "candidate",
+   "receipt_key": "mlx-community/Qwen3-8B-4bit",
+   "run_id": 2825,
+   "serves": false,
+   "status": "rejected",
+   "tier": "adopt",
+   "until": ""
+  },
+  {
+   "candidate": "mlx-community/Qwen3-8B-4bit,temperature=0",
+   "decided_at": "2026-12-17T02:19:21Z",
+   "detail": "code: futility: look 5 at 61/870 holdout cells: 7 gained, 14 lost, conditional power 0.04, alpha 0.0000 of 0.0250 spendable here, no adopt until 809 more case(s) have a cell; under the plan's +0.10 th",
+   "exam": {
+    "about": "family Qwen/Qwen3-8B, 8B params, 4bit, by mlx-community",
+    "candidate": "mlx-community/Qwen3-8B-4bit",
+    "cases": 72,
+    "first_s": null,
+    "median_s": null,
+    "metrics": {},
+    "model": "mlx-community/Qwen3-8B-4bit",
+    "not_run": "server_dead",
+    "pass_rate": null,
+    "passed": null,
+    "peak_gb": null,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-11-06T02:54:03Z",
+    "served_as": "",
+    "source": "https://huggingface.co/mlx-community/Qwen3-8B-4bit",
+    "total": 16,
+    "ttft_median_s": null,
+    "ttft_p95_s": null
+   },
+   "outcome": "declined",
+   "proposal": "mlx-community/Qwen3-8B-4bit",
+   "reason": "candidate",
+   "receipt_key": "mlx-community/Qwen3-8B-4bit",
+   "run_id": 2825,
+   "serves": false,
+   "status": "rejected",
+   "tier": "adopt",
+   "until": ""
+  },
+  {
    "candidate": "llamacpp:Qwen3.6-27B-Q4_K_M",
    "decided_at": "2026-11-28T17:56:48Z",
    "detail": "retracted: cases:extract>1763 is met here",
@@ -635,76 +705,6 @@
    "until": ""
   },
   {
-   "candidate": "mlx-community/Qwen3-8B-4bit",
-   "decided_at": "2026-11-28T17:56:49Z",
-   "detail": "retracted: cases:extract>2116 is met here",
-   "exam": {
-    "about": "family Qwen/Qwen3-8B, 8B params, 4bit, by mlx-community",
-    "candidate": "mlx-community/Qwen3-8B-4bit",
-    "cases": 72,
-    "first_s": null,
-    "median_s": null,
-    "metrics": {},
-    "model": "mlx-community/Qwen3-8B-4bit",
-    "not_run": "server_dead",
-    "pass_rate": null,
-    "passed": null,
-    "peak_gb": null,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-06T02:54:03Z",
-    "served_as": "",
-    "source": "https://huggingface.co/mlx-community/Qwen3-8B-4bit",
-    "total": 16,
-    "ttft_median_s": null,
-    "ttft_p95_s": null
-   },
-   "outcome": "screened",
-   "proposal": "mlx-community/Qwen3-8B-4bit",
-   "reason": "reopened",
-   "receipt_key": "mlx-community/Qwen3-8B-4bit",
-   "run_id": null,
-   "serves": false,
-   "status": "screened",
-   "tier": "screen",
-   "until": ""
-  },
-  {
-   "candidate": "mlx-community/Qwen3-8B-4bit,temperature=0",
-   "decided_at": "2026-11-28T17:56:49Z",
-   "detail": "retracted: cases:extract>2116 is met here",
-   "exam": {
-    "about": "family Qwen/Qwen3-8B, 8B params, 4bit, by mlx-community",
-    "candidate": "mlx-community/Qwen3-8B-4bit",
-    "cases": 72,
-    "first_s": null,
-    "median_s": null,
-    "metrics": {},
-    "model": "mlx-community/Qwen3-8B-4bit",
-    "not_run": "server_dead",
-    "pass_rate": null,
-    "passed": null,
-    "peak_gb": null,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-06T02:54:03Z",
-    "served_as": "",
-    "source": "https://huggingface.co/mlx-community/Qwen3-8B-4bit",
-    "total": 16,
-    "ttft_median_s": null,
-    "ttft_p95_s": null
-   },
-   "outcome": "screened",
-   "proposal": "mlx-community/Qwen3-8B-4bit",
-   "reason": "reopened",
-   "receipt_key": "mlx-community/Qwen3-8B-4bit",
-   "run_id": null,
-   "serves": false,
-   "status": "screened",
-   "tier": "screen",
-   "until": ""
-  },
-  {
    "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
    "decided_at": "2026-12-04T15:11:59Z",
    "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
@@ -789,7 +789,7 @@
    "until": ""
   }
  ],
- "cursor": 1795888609386470,
+ "cursor": 1797473961587766,
  "events": [
   {
    "at": "2026-09-18T20:46:27Z",
@@ -2575,6 +2575,21 @@
    "reason": "reopened",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-17T02:19:21Z",
+   "candidate": "mlx-community/Qwen3-8B-4bit",
+   "chosen": null,
+   "detail": "code: futility: look 5 at 61/870 holdout cells: 7 gained, 14 lost, conditional power 0.04, alpha 0.0000 of 0.0250 spendable here, no adopt until 809 more case(s) have a cell; under the plan's +0.10 th",
+   "how": "",
+   "id": 1797473961587766,
+   "incumbent": "",
+   "kind": "verdict",
+   "knob": "",
+   "outcome": "declined",
+   "reason": "candidate",
+   "run_id": 2825,
+   "tier": "adopt"
   }
  ],
  "exams": [
@@ -4219,7 +4234,7 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-12-09T02:38:38Z",
+ "generated_at": "2026-12-17T02:21:42Z",
  "knobs": [
   {
    "candidate": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
@@ -4305,7 +4320,7 @@
   "pass_rate": 0.143,
   "serves": "llamacpp:Ornith-1.5-35B-Q4_K_M",
   "serves_model": "llamacpp:Ornith-1.5-35B-Q4_K_M; 35B (3B active) params, Q4_K_M, by ornith-ai",
-  "stale": false
+  "stale": true
  },
  "since": 0
 }
