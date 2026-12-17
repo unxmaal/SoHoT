@@ -305,6 +305,82 @@
    "until": ""
   },
   {
+   "candidate": "bartowski/apodex_Apodex-1.1-mini-GGUF",
+   "decided_at": "2026-12-16T11:55:48Z",
+   "detail": "code: futility: look 3 at 94/870 holdout cells: 15 gained, 16 lost, conditional power 0.09, alpha 0.0000 of 0.0250 spendable here, no adopt until 774 more case(s) have a cell; under the plan's +0.10 t",
+   "exam": {
+    "about": "family apodex/Apodex-1.1-mini, by bartowski",
+    "candidate": "bartowski/apodex_Apodex-1.1-mini-GGUF",
+    "cases": 152,
+    "first_s": 13.382,
+    "median_s": 4.547,
+    "metrics": {
+     "completion_tokens": 689.0339,
+     "tokens_per_s": 139.2347
+    },
+    "model": "bartowski/apodex_Apodex-1.1-mini-GGUF",
+    "not_run": "",
+    "pass_rate": 0.658,
+    "passed": 100,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-11-23T13:31:36Z",
+    "served_as": "",
+    "source": "https://huggingface.co/bartowski/apodex_Apodex-1.1-mini-GGUF",
+    "total": 152,
+    "ttft_median_s": 3.843,
+    "ttft_p95_s": 12.002
+   },
+   "outcome": "declined",
+   "proposal": "bartowski/apodex_Apodex-1.1-mini-GGUF",
+   "reason": "candidate",
+   "receipt_key": "bartowski/apodex_Apodex-1.1-mini-GGUF",
+   "run_id": 2800,
+   "serves": false,
+   "status": "rejected",
+   "tier": "adopt",
+   "until": ""
+  },
+  {
+   "candidate": "bartowski/apodex_Apodex-1.1-mini-GGUF,temperature=0",
+   "decided_at": "2026-12-16T11:55:48Z",
+   "detail": "code: futility: look 3 at 94/870 holdout cells: 15 gained, 16 lost, conditional power 0.09, alpha 0.0000 of 0.0250 spendable here, no adopt until 774 more case(s) have a cell; under the plan's +0.10 t",
+   "exam": {
+    "about": "family apodex/Apodex-1.1-mini, by bartowski",
+    "candidate": "bartowski/apodex_Apodex-1.1-mini-GGUF",
+    "cases": 152,
+    "first_s": 13.382,
+    "median_s": 4.547,
+    "metrics": {
+     "completion_tokens": 689.0339,
+     "tokens_per_s": 139.2347
+    },
+    "model": "bartowski/apodex_Apodex-1.1-mini-GGUF",
+    "not_run": "",
+    "pass_rate": 0.658,
+    "passed": 100,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-11-23T13:31:36Z",
+    "served_as": "",
+    "source": "https://huggingface.co/bartowski/apodex_Apodex-1.1-mini-GGUF",
+    "total": 152,
+    "ttft_median_s": 3.843,
+    "ttft_p95_s": 12.002
+   },
+   "outcome": "declined",
+   "proposal": "bartowski/apodex_Apodex-1.1-mini-GGUF",
+   "reason": "candidate",
+   "receipt_key": "bartowski/apodex_Apodex-1.1-mini-GGUF",
+   "run_id": 2800,
+   "serves": false,
+   "status": "rejected",
+   "tier": "adopt",
+   "until": ""
+  },
+  {
    "candidate": "bartowski/microsoft_Fara-7B-GGUF",
    "decided_at": "2026-11-23T13:44:35Z",
    "detail": "extract: does not beat the incumbent on the lane's metric; significantly worse: 109 lost against 2 gained, p=0.00; comparison 7 on this holdout, so alpha 0.05/7 = 0.0071; dev: not run, dev and holdout",
@@ -717,6 +793,82 @@
    "reason": "candidate",
    "receipt_key": "local-large",
    "run_id": null,
+   "serves": false,
+   "status": "rejected",
+   "tier": "adopt",
+   "until": ""
+  },
+  {
+   "candidate": "mlx-community/Qwen3-8B-4bit",
+   "decided_at": "2026-12-17T02:19:21Z",
+   "detail": "code: futility: look 5 at 61/870 holdout cells: 7 gained, 14 lost, conditional power 0.04, alpha 0.0000 of 0.0250 spendable here, no adopt until 809 more case(s) have a cell; under the plan's +0.10 th",
+   "exam": {
+    "about": "family Qwen/Qwen3-8B, 8B params, 4bit, by mlx-community",
+    "candidate": "mlx-community/Qwen3-8B-4bit",
+    "cases": 152,
+    "first_s": 2.523,
+    "median_s": 1.506,
+    "metrics": {
+     "completion_tokens": 210.48,
+     "tokens_per_s": 109.7293
+    },
+    "model": "mlx-community/Qwen3-8B-4bit",
+    "not_run": "",
+    "pass_rate": 0.803,
+    "passed": 122,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-11-24T19:28:02Z",
+    "served_as": "",
+    "source": "https://huggingface.co/mlx-community/Qwen3-8B-4bit",
+    "total": 152,
+    "ttft_median_s": 1.323,
+    "ttft_p95_s": 4.149
+   },
+   "outcome": "declined",
+   "proposal": "mlx-community/Qwen3-8B-4bit",
+   "reason": "candidate",
+   "receipt_key": "mlx-community/Qwen3-8B-4bit",
+   "run_id": 2825,
+   "serves": false,
+   "status": "rejected",
+   "tier": "adopt",
+   "until": ""
+  },
+  {
+   "candidate": "mlx-community/Qwen3-8B-4bit,temperature=0",
+   "decided_at": "2026-12-17T02:19:21Z",
+   "detail": "code: futility: look 5 at 61/870 holdout cells: 7 gained, 14 lost, conditional power 0.04, alpha 0.0000 of 0.0250 spendable here, no adopt until 809 more case(s) have a cell; under the plan's +0.10 th",
+   "exam": {
+    "about": "family Qwen/Qwen3-8B, 8B params, 4bit, by mlx-community",
+    "candidate": "mlx-community/Qwen3-8B-4bit",
+    "cases": 152,
+    "first_s": 2.523,
+    "median_s": 1.506,
+    "metrics": {
+     "completion_tokens": 210.48,
+     "tokens_per_s": 109.7293
+    },
+    "model": "mlx-community/Qwen3-8B-4bit",
+    "not_run": "",
+    "pass_rate": 0.803,
+    "passed": 122,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-11-24T19:28:02Z",
+    "served_as": "",
+    "source": "https://huggingface.co/mlx-community/Qwen3-8B-4bit",
+    "total": 152,
+    "ttft_median_s": 1.323,
+    "ttft_p95_s": 4.149
+   },
+   "outcome": "declined",
+   "proposal": "mlx-community/Qwen3-8B-4bit",
+   "reason": "candidate",
+   "receipt_key": "mlx-community/Qwen3-8B-4bit",
+   "run_id": 2825,
    "serves": false,
    "status": "rejected",
    "tier": "adopt",
@@ -2167,82 +2319,6 @@
    "until": ""
   },
   {
-   "candidate": "bartowski/apodex_Apodex-1.1-mini-GGUF",
-   "decided_at": "2026-11-28T17:56:48Z",
-   "detail": "retracted: cases:extract>1889 is met here",
-   "exam": {
-    "about": "family apodex/Apodex-1.1-mini, by bartowski",
-    "candidate": "bartowski/apodex_Apodex-1.1-mini-GGUF",
-    "cases": 152,
-    "first_s": 13.382,
-    "median_s": 4.547,
-    "metrics": {
-     "completion_tokens": 689.0339,
-     "tokens_per_s": 139.2347
-    },
-    "model": "bartowski/apodex_Apodex-1.1-mini-GGUF",
-    "not_run": "",
-    "pass_rate": 0.658,
-    "passed": 100,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-23T13:31:36Z",
-    "served_as": "",
-    "source": "https://huggingface.co/bartowski/apodex_Apodex-1.1-mini-GGUF",
-    "total": 152,
-    "ttft_median_s": 3.843,
-    "ttft_p95_s": 12.002
-   },
-   "outcome": "screened",
-   "proposal": "bartowski/apodex_Apodex-1.1-mini-GGUF",
-   "reason": "reopened",
-   "receipt_key": "bartowski/apodex_Apodex-1.1-mini-GGUF",
-   "run_id": null,
-   "serves": false,
-   "status": "screened",
-   "tier": "screen",
-   "until": ""
-  },
-  {
-   "candidate": "bartowski/apodex_Apodex-1.1-mini-GGUF,temperature=0",
-   "decided_at": "2026-11-28T17:56:48Z",
-   "detail": "retracted: cases:extract>1889 is met here",
-   "exam": {
-    "about": "family apodex/Apodex-1.1-mini, by bartowski",
-    "candidate": "bartowski/apodex_Apodex-1.1-mini-GGUF",
-    "cases": 152,
-    "first_s": 13.382,
-    "median_s": 4.547,
-    "metrics": {
-     "completion_tokens": 689.0339,
-     "tokens_per_s": 139.2347
-    },
-    "model": "bartowski/apodex_Apodex-1.1-mini-GGUF",
-    "not_run": "",
-    "pass_rate": 0.658,
-    "passed": 100,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-23T13:31:36Z",
-    "served_as": "",
-    "source": "https://huggingface.co/bartowski/apodex_Apodex-1.1-mini-GGUF",
-    "total": 152,
-    "ttft_median_s": 3.843,
-    "ttft_p95_s": 12.002
-   },
-   "outcome": "screened",
-   "proposal": "bartowski/apodex_Apodex-1.1-mini-GGUF",
-   "reason": "reopened",
-   "receipt_key": "bartowski/apodex_Apodex-1.1-mini-GGUF",
-   "run_id": null,
-   "serves": false,
-   "status": "screened",
-   "tier": "screen",
-   "until": ""
-  },
-  {
    "candidate": "ccore/Qwen3.5-4B-3D-Coder",
    "decided_at": "2026-11-28T17:56:48Z",
    "detail": "retracted: cases:extract>1949 is met here",
@@ -3155,82 +3231,6 @@
    "until": ""
   },
   {
-   "candidate": "mlx-community/Qwen3-8B-4bit",
-   "decided_at": "2026-11-28T17:56:49Z",
-   "detail": "retracted: cases:extract>2116 is met here",
-   "exam": {
-    "about": "family Qwen/Qwen3-8B, 8B params, 4bit, by mlx-community",
-    "candidate": "mlx-community/Qwen3-8B-4bit",
-    "cases": 152,
-    "first_s": 2.523,
-    "median_s": 1.506,
-    "metrics": {
-     "completion_tokens": 210.48,
-     "tokens_per_s": 109.7293
-    },
-    "model": "mlx-community/Qwen3-8B-4bit",
-    "not_run": "",
-    "pass_rate": 0.803,
-    "passed": 122,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-24T19:28:02Z",
-    "served_as": "",
-    "source": "https://huggingface.co/mlx-community/Qwen3-8B-4bit",
-    "total": 152,
-    "ttft_median_s": 1.323,
-    "ttft_p95_s": 4.149
-   },
-   "outcome": "screened",
-   "proposal": "mlx-community/Qwen3-8B-4bit",
-   "reason": "reopened",
-   "receipt_key": "mlx-community/Qwen3-8B-4bit",
-   "run_id": null,
-   "serves": false,
-   "status": "screened",
-   "tier": "screen",
-   "until": ""
-  },
-  {
-   "candidate": "mlx-community/Qwen3-8B-4bit,temperature=0",
-   "decided_at": "2026-11-28T17:56:49Z",
-   "detail": "retracted: cases:extract>2116 is met here",
-   "exam": {
-    "about": "family Qwen/Qwen3-8B, 8B params, 4bit, by mlx-community",
-    "candidate": "mlx-community/Qwen3-8B-4bit",
-    "cases": 152,
-    "first_s": 2.523,
-    "median_s": 1.506,
-    "metrics": {
-     "completion_tokens": 210.48,
-     "tokens_per_s": 109.7293
-    },
-    "model": "mlx-community/Qwen3-8B-4bit",
-    "not_run": "",
-    "pass_rate": 0.803,
-    "passed": 122,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-24T19:28:02Z",
-    "served_as": "",
-    "source": "https://huggingface.co/mlx-community/Qwen3-8B-4bit",
-    "total": 152,
-    "ttft_median_s": 1.323,
-    "ttft_p95_s": 4.149
-   },
-   "outcome": "screened",
-   "proposal": "mlx-community/Qwen3-8B-4bit",
-   "reason": "reopened",
-   "receipt_key": "mlx-community/Qwen3-8B-4bit",
-   "run_id": null,
-   "serves": false,
-   "status": "screened",
-   "tier": "screen",
-   "until": ""
-  },
-  {
    "candidate": "mlx-community/Qwen3.6-27B-OBLITERATED-MLX-4bit",
    "decided_at": "2026-11-28T17:56:48Z",
    "detail": "retracted: cases:extract>1689 is met here",
@@ -3802,7 +3802,7 @@
   },
   {
    "candidate": "Cloudflare/clef-flash",
-   "decided_at": "2026-12-14T07:11:16Z",
+   "decided_at": "2026-12-14T20:15:25Z",
    "detail": "prefilter: family: 2 of the qwen3.5-9b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": {
     "about": "family Qwen/Qwen3.5-9B, 9B params, by Cloudflare",
@@ -3840,7 +3840,7 @@
   },
   {
    "candidate": "Cloudflare/clef-flash,temperature=0",
-   "decided_at": "2026-12-14T07:11:16Z",
+   "decided_at": "2026-12-14T20:15:25Z",
    "detail": "prefilter: family: 2 of the qwen3.5-9b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": {
     "about": "family Qwen/Qwen3.5-9B, 9B params, by Cloudflare",
@@ -4068,7 +4068,7 @@
   },
   {
    "candidate": "apple/LensVLM-9B",
-   "decided_at": "2026-12-14T07:11:17Z",
+   "decided_at": "2026-12-14T20:15:25Z",
    "detail": "prefilter: family: 2 of the qwen3.5-9b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": {
     "about": "family Qwen/Qwen3.5-9B, 9B params, by apple",
@@ -4106,7 +4106,7 @@
   },
   {
    "candidate": "apple/LensVLM-9B,temperature=0",
-   "decided_at": "2026-12-14T07:11:17Z",
+   "decided_at": "2026-12-14T20:15:25Z",
    "detail": "prefilter: family: 2 of the qwen3.5-9b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": {
     "about": "family Qwen/Qwen3.5-9B, 9B params, by apple",
@@ -4144,7 +4144,7 @@
   },
   {
    "candidate": "bartowski/FrogNano-4B-2609-GGUF",
-   "decided_at": "2026-12-14T07:11:16Z",
+   "decided_at": "2026-12-14T20:15:25Z",
    "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family microsoft/FrogNano-4B-2609, 4B params, by bartowski",
@@ -4182,7 +4182,7 @@
   },
   {
    "candidate": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
-   "decided_at": "2026-12-14T07:11:18Z",
+   "decided_at": "2026-12-14T20:15:27Z",
    "detail": "prefilter: prior: size: 9B is 0.26x the incumbent's 35B, and none of 9 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family SandyVeliz/acervo-extractor-qwen3.5-9b, 9B params, by daksh-neo",
@@ -4296,7 +4296,7 @@
   },
   {
    "candidate": "jackjusko/Qwen3.5-2B-RCOL",
-   "decided_at": "2026-12-14T07:11:16Z",
+   "decided_at": "2026-12-14T20:15:25Z",
    "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3.5-2B, 2B params, by jackjusko",
@@ -4334,7 +4334,7 @@
   },
   {
    "candidate": "jackjusko/Qwen3.5-2B-RCOL,temperature=0",
-   "decided_at": "2026-12-14T07:11:16Z",
+   "decided_at": "2026-12-14T20:15:25Z",
    "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3.5-2B, 2B params, by jackjusko",
@@ -4723,7 +4723,7 @@
   },
   {
    "candidate": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit",
-   "decided_at": "2026-12-14T07:11:17Z",
+   "decided_at": "2026-12-14T20:15:27Z",
    "detail": "prefilter: family: 2 of the qwen3.8-27b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": {
     "about": "family OBLITERATUS/Qwen3.8-27B-OBLITERATED, 27B params, 4bit, by mlx-community",
@@ -4761,7 +4761,7 @@
   },
   {
    "candidate": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit,temperature=0",
-   "decided_at": "2026-12-14T07:11:17Z",
+   "decided_at": "2026-12-14T20:15:27Z",
    "detail": "prefilter: family: 2 of the qwen3.8-27b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": {
     "about": "family OBLITERATUS/Qwen3.8-27B-OBLITERATED, 27B params, 4bit, by mlx-community",
@@ -4799,7 +4799,7 @@
   },
   {
    "candidate": "unsloth/Qwen3.5-4B-GGUF",
-   "decided_at": "2026-12-14T07:11:17Z",
+   "decided_at": "2026-12-14T20:15:26Z",
    "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3.5-4B, 4B params, by unsloth",
@@ -4837,7 +4837,7 @@
   },
   {
    "candidate": "unsloth/Qwen3.5-4B-GGUF,temperature=0",
-   "decided_at": "2026-12-14T07:11:17Z",
+   "decided_at": "2026-12-14T20:15:26Z",
    "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3.5-4B, 4B params, by unsloth",
@@ -4874,7 +4874,7 @@
    "until": ""
   }
  ],
- "cursor": 1797053315266169,
+ "cursor": 1797473961587766,
  "events": [
   {
    "at": "2026-09-18T20:46:27Z",
@@ -11910,6 +11910,36 @@
    "reason": "harness",
    "run_id": null,
    "tier": "measure"
+  },
+  {
+   "at": "2026-12-16T11:55:48Z",
+   "candidate": "llamacpp:apodex_Apodex-1.1-mini-Q4_K_M",
+   "chosen": null,
+   "detail": "code: futility: look 3 at 94/870 holdout cells: 15 gained, 16 lost, conditional power 0.09, alpha 0.0000 of 0.0250 spendable here, no adopt until 774 more case(s) have a cell; under the plan's +0.10 t",
+   "how": "",
+   "id": 1797422148845255,
+   "incumbent": "",
+   "kind": "verdict",
+   "knob": "",
+   "outcome": "declined",
+   "reason": "candidate",
+   "run_id": 2800,
+   "tier": "adopt"
+  },
+  {
+   "at": "2026-12-17T02:19:21Z",
+   "candidate": "mlx-community/Qwen3-8B-4bit",
+   "chosen": null,
+   "detail": "code: futility: look 5 at 61/870 holdout cells: 7 gained, 14 lost, conditional power 0.04, alpha 0.0000 of 0.0250 spendable here, no adopt until 809 more case(s) have a cell; under the plan's +0.10 th",
+   "how": "",
+   "id": 1797473961587766,
+   "incumbent": "",
+   "kind": "verdict",
+   "knob": "",
+   "outcome": "declined",
+   "reason": "candidate",
+   "run_id": 2825,
+   "tier": "adopt"
   }
  ],
  "exams": [
@@ -14081,7 +14111,7 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-12-14T07:17:11Z",
+ "generated_at": "2026-12-17T02:21:43Z",
  "knobs": [],
  "lane": {
   "cases": 2800,
