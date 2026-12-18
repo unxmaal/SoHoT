@@ -98,6 +98,23 @@ def read_fseventsd(now: float) -> dict:
     return {**got, "rows": [{"since": since, "pid": last["pid"], "rss_bytes": last["rss_bytes"], "rate": fseventsd.rate_per_hour(rows)}]}
 
 
+def read_watchdog(now: float) -> dict:
+    """The watchdog's beat as a line, and a row once its last completed run is STALE_S old: raised from here because the watchdog cannot raise its own hang. #2487."""
+    from harness import watchdog_beat
+    got = watchdog_beat.last()
+    since = watchdog_beat.stale_since(now, got)
+    rows = [] if since is None else [{"since": since, "age_s": now - since, "started": (got or {}).get("started"), "pid": (got or {}).get("pid")}]
+    return {"rows": rows, "line": watchdog_beat.line(now, got)}
+
+
+def _watchdog(r: dict) -> list[dict]:
+    rows = ((r.get("stops") or {}).get("watchdog") or {}).get("rows") or []
+    return [cond("watchdog-stale", "The watchdog has not completed a run", f"the last one finished {x['age_s'] / 60:.0f} min ago",
+                 since=x["since"], source="watchdog", facts={"pid": x.get("pid"), "started": x.get("started")},
+                 none="its log shows where a run stopped; a run past its deadline dumps every thread's stack there")
+            for x in rows]
+
+
 def _fseventsd(r: dict) -> list[dict]:
     rows = ((r.get("stops") or {}).get("fseventsd") or {}).get("rows") or []
     out = []
@@ -648,7 +665,7 @@ def _machine(r: dict) -> list[dict]:
 def conditions(r: dict) -> list[dict]:
     """Every condition that stops work in the gathered status `r`, oldest first; each from the source its CLI reads."""
     held = bool(_holds_of(r, "benchmarks"))
-    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _reverify_stalled(r) + _router(r) + _incumbent(r) + _runtimes(r) + _serving(r) + _capacity(r) + _fseventsd(r) + _gateway(r) + _gate(r) + _egress(r) + _canary(r) + _proposals(r) + _monit(r) + _picks(r))
+    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _reverify_stalled(r) + _router(r) + _incumbent(r) + _runtimes(r) + _serving(r) + _capacity(r) + _watchdog(r) + _fseventsd(r) + _gateway(r) + _gate(r) + _egress(r) + _canary(r) + _proposals(r) + _monit(r) + _picks(r))
     out += [cond(f"unread-{k}", f"{k.capitalize()} was not read", r[k]["error"], source=k, alert=False,
                  line=f"{k} not read: {r[k]['error']}") for k in ("store", "queue", "deploy", "discovery", "services", "ratio",
                                                                   "timeline") if (r.get(k) or {}).get("error")]
