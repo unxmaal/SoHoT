@@ -139,6 +139,7 @@ capabilities:
       - harness/commands/worktrees.py
       - harness/refetch.py
       - harness/egress.py
+      - harness/mirror.py
       - harness/wip.py
       - harness/prefilter.py
       - harness/public_prior.py

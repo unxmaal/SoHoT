@@ -1,4 +1,4 @@
-"""A rolling 24 h cap on what SoHoT downloads from Hugging Face, and the day's stop when HF warns or throttles (#2245)."""
+"""A rolling 24 h cap on what SoHoT downloads from Hugging Face, and the day's stop when HF warns or throttles (#2245); the mirror's own cap, and the per-day, per-candidate ledger (#2483)."""
 from __future__ import annotations
 
 import json
@@ -13,6 +13,11 @@ GIB = float(1 << 30)
 DAY_S = 86400.0
 #: The most any 24 h window may download: the owner's choice of 2026-12-01, with no 30 d cap. #2245.
 DAY_CAP_BYTES = 150 * (1 << 30)
+#: The most the mirror may download in 24 h, counted apart from Hugging Face's. #2483.
+MIRROR_DAY_CAP_BYTES = 300 * (1 << 30)
+#: downloads.source of a row fetched from the mirror; every other row is Hugging Face's.
+MIRROR = "modelscope"
+HF = ""
 #: A window this full raises a Needs-you line.
 ALERT_AT = 0.8
 FILE = "egress-stop.json"
@@ -84,25 +89,27 @@ def detect(text: str) -> str:
     return ""
 
 
-def spent(conn, window_s: float, now: float | None = None) -> int:
-    """Bytes downloaded in the last `window_s`, from the store's download rows of every machine."""
+def spent(conn, window_s: float, now: float | None = None, source: str = HF) -> int:
+    """Bytes downloaded in the last `window_s` from `source` (Hugging Face, or the mirror), from the store's download rows of every machine."""
     now = time.time() if now is None else now
-    row = conn.execute("SELECT COALESCE(SUM(bytes), 0) AS n FROM downloads WHERE bytes > 0 AND started_at >= ?",
-                       (now - window_s,)).fetchone()
+    row = conn.execute("SELECT COALESCE(SUM(bytes), 0) AS n FROM downloads WHERE bytes > 0 AND started_at >= ? "
+                       "AND (source = ?) = ?", (now - window_s, MIRROR, source == MIRROR)).fetchone()
     return int(row["n"] or 0)
 
 
-def windows(conn, now: float | None = None) -> list[dict]:
-    """The 24 h window: {"name", "limit", "used", "cap"} in bytes."""
+def windows(conn, now: float | None = None, source: str = HF) -> list[dict]:
+    """The 24 h window of `source`: {"name", "limit", "used", "cap"} in bytes."""
+    if source == MIRROR:
+        return [{"name": "24 h mirror", "limit": "mirror_day", "used": spent(conn, DAY_S, now, MIRROR), "cap": int(MIRROR_DAY_CAP_BYTES)}]
     return [{"name": "24 h", "limit": "egress_day", "used": spent(conn, DAY_S, now), "cap": int(DAY_CAP_BYTES)}]
 
 
-def refusal(conn, size: int = 0, now: float | None = None) -> Hold | None:
-    """Why `size` more bytes may not be downloaded now, None when they may: the day's stop, or a window they would overfill."""
-    why = stopped(now)
+def refusal(conn, size: int = 0, now: float | None = None, source: str = HF) -> Hold | None:
+    """Why `size` more bytes may not be downloaded now, None when they may: the day's stop (Hugging Face's only), or a window they would overfill."""
+    why = stopped(now) if source != MIRROR else ""
     if why:
         return Hold(why, "", 0.0)
-    for w in windows(conn, now):
+    for w in windows(conn, now, source):
         if w["used"] + max(size, 0) > w["cap"]:
             return Hold(f"{w['used'] / GIB:.0f} GiB of the {w['cap'] / GIB:.0f} GiB {w['name']} download cap used"
                         + (f", {size / GIB:.1f} GiB more would pass it" if size > 0 else "")
@@ -117,6 +124,50 @@ def status(conn, now: float | None = None) -> dict:
              "pct": round(100.0 * w["used"] / w["cap"]) if w["cap"] else 0, "alert": w["used"] >= ALERT_AT * w["cap"]}
             for w in windows(conn, now)]
     return {"windows": rows, "stopped": stopped(now), "alert": any(r["alert"] for r in rows)}
+
+
+def ledger(conn, days: int = 14, now: float | None = None) -> dict:
+    """What each of the last `days` downloaded from Hugging Face and from the mirror, and per repo its bytes, fetches and refetches. #2483."""
+    now = time.time() if now is None else now
+    since = now - days * DAY_S
+    rows = conn.execute("SELECT repo, source, bytes, started_at, removed_by FROM downloads WHERE bytes > 0 AND repo <> '' "
+                        "ORDER BY started_at").fetchall()
+    from harness import disk
+    per_day: dict[str, dict] = {}
+    per_repo: dict[str, dict] = {}
+    seen: dict[str, int] = {}
+    evicted = []
+    for r in rows:
+        seen[r["repo"]] = seen.get(r["repo"], 0) + 1
+        at = float(r["started_at"] or 0)
+        if at < since:
+            continue
+        side = "mirror" if r["source"] == MIRROR else "hf"
+        d = per_day.setdefault(_day(at), {"day": _day(at), "hf": 0, "mirror": 0, "n": 0})
+        d[side] += int(r["bytes"])
+        d["n"] += 1
+        c = per_repo.setdefault(r["repo"], {"repo": r["repo"], "hf": 0, "mirror": 0, "fetches": 0})
+        c[side] += int(r["bytes"])
+        c["fetches"] += 1
+        if r["removed_by"] == disk.EVICTED:
+            evicted.append({"repo": r["repo"], "bytes": int(r["bytes"]), "day": _day(at)})
+    for c in per_repo.values():
+        c["refetches"] = seen[c["repo"]] - 1
+    return {"days": days, "per_day": sorted(per_day.values(), key=lambda d: d["day"]),
+            "per_repo": sorted(per_repo.values(), key=lambda c: -(c["hf"] + c["mirror"])), "evicted": evicted}
+
+
+def table(got: dict, top: int = 15) -> str:
+    """`ledger` as the lines `soh disk` prints."""
+    gib = lambda n: f"{n / GIB:8.1f}"  # noqa: E731
+    lines = [f"downloads in the last {got['days']} d, GiB", f"  {'day':10} {'hf':>8} {'mirror':>8}  downloads"]
+    lines += [f"  {d['day']:10} {gib(d['hf'])} {gib(d['mirror'])}  {d['n']}" for d in got["per_day"]]
+    lines.append(f"by repo, the {top} largest, with refetches (a download of a repo already fetched)")
+    lines += [f"  {gib(c['hf'])} hf {gib(c['mirror'])} mirror  {c['fetches']} fetch(es), {c['refetches']} refetch(es)  {c['repo']}"
+              for c in got["per_repo"][:top]]
+    if got["evicted"]:
+        lines.append(f"evicted for room, lowest value first: {len(got['evicted'])}, {sum(e['bytes'] for e in got['evicted']) / GIB:.1f} GiB")
+    return "\n".join(lines)
 
 
 class _Heard(logging.Handler):
@@ -134,11 +185,14 @@ def _said(exc: BaseException) -> str:
 
 
 @contextmanager
-def watching(conn, repo: str, size: int = 0, now: float | None = None):
-    """Around one download: refuse it over a cap or in the day's stop, and stop the day on HF's warning or throttle in what it says or raises."""
-    hold = refusal(conn, size, now)
+def watching(conn, repo: str, size: int = 0, now: float | None = None, source: str = HF):
+    """Around one download: refuse it over a cap or in the day's stop, and stop the day on HF's warning or throttle in what it says or raises; a mirror download only the mirror's cap."""
+    hold = refusal(conn, size, now, source)
     if hold:
         raise Held(hold)
+    if source == MIRROR:
+        yield
+        return
     heard, log = _Heard(), logging.getLogger("huggingface_hub")
     log.addHandler(heard)
 

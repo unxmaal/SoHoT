@@ -24,8 +24,8 @@ GROUPS = (KEEP, QUEUED, REJECTED, UNKNOWN)
 UNOWNED_DEADLINE_S = 7 * 24 * 3600
 #: The removed_by of weights with no owner, verdict or dependent past UNOWNED_DEADLINE_S.
 UNOWNED = "discover: no owner past deadline"
-#: The removed_by of a candidate's weights once no test is about to run them; the next test fetches them again. #2015.
-TESTED = "test: no test is about to run them"
+#: The removed_by of queued weights evicted for room, lowest value first. #2483.
+EVICTED = "disk pressure: lowest-value queued weights evicted"
 
 REJECTIONS = ("broken", "declined")
 #: Tiers that run after weights are fetched; an inspect refusal never downloaded anything.
@@ -664,33 +664,49 @@ def _awaiting_confirm(conn) -> list[str]:
     return out
 
 
-def due(inv: Inventory, now: float, *, names=None, keep_states=(), keep=(), words=()) -> list[tuple[Entry, str, str]]:
-    """(entry, why, removed_by) of weights no test is about to run, and of unowned ones past the deadline. #2011, #2015.
+def due(inv: Inventory, now: float, *, names=None, keep=(), words=(), need: int = 0, ranks=None) -> list[tuple[Entry, str, str]]:
+    """(entry, why, removed_by) of unowned weights past the deadline, and of queued weights evicted to free `need` bytes. #2011, #2483.
 
-    A CANDIDATE'S WEIGHTS ARE KEPT ONLY FOR A TEST ABOUT TO RUN THEM: one a
-    running job names, a state in `keep_states` (screened, while the measure
-    step of the same sweep follows), a name in `keep`, or (in release) a
-    paused run the next measure step resumes. `names` limits the
-    candidates considered to those, so one test's end removes only its own.
+    A QUEUED CANDIDATE'S WEIGHTS STAY until it has a verdict or its queue
+    entry ends: a screen's end, or the gap before its measure, is no reason
+    to fetch them again. Only a disk that needs `need` bytes evicts them,
+    lowest value first by `ranks` (name -> 0 best; a name with no rank is
+    last), never one a running job or `keep` names. `names` limits the
+    unowned deadline to a test's own candidates.
     """
     names = None if names is None else {n.lower() for n in names}
     keep = {n.lower() for n in keep}
-    out = []
+    out, doomed = [], set()
     for e in inv.entries:
         if e.unrecorded or not e.fetched_at:
             continue
         if e.group == UNKNOWN and names is None and now - e.fetched_at > UNOWNED_DEADLINE_S:
             out.append((e, f"weights removed after {(now - e.fetched_at) / 86400:.0f} d with no owner, verdict "
                            f"or candidate that needs them", UNOWNED))
-            continue
-        if e.group != QUEUED:
-            continue
-        mine = _names(e)
-        if (names is not None and not mine & names) or mine & keep \
-                or any(state in keep_states for _, state in e.waits) or any(n in w for n in mine for w in words):
-            continue
-        out.append((e, "weights removed: no test is about to run them, and the next one fetches them again", TESTED))
+            doomed.add(id(e))
+    if need > 0:
+        ranks = ranks or {}
+        last = len(ranks)
+        held = [e for e in inv.entries if e.group == QUEUED and e.fetched_at and not e.unrecorded and id(e) not in doomed
+                and not _names(e) & keep and not any(n in w for n in _names(e) for w in words)]
+        held.sort(key=lambda e: (-min((ranks.get(n, last) for n in _names(e)), default=last), -e.size, e.name))
+        short = need - sum(e.size for e, _, _ in out)
+        for e in held:
+            if short <= 0:
+                break
+            out.append((e, "weights evicted: the disk needed the room, and this queued candidate ranks lowest", EVICTED))
+            short -= e.size
     return out
+
+
+def queue_ranks(inv: Inventory, conn) -> dict[str, int]:
+    """Each queued entry's names by rank, 0 the most valuable: the order the fetch queue ranks them in. #2483."""
+    from harness import fetching
+    names = sorted({n for e in inv.entries if e.group == QUEUED for n in _names(e)})
+    if not names:
+        return {}
+    got = fetching.in_rank_order([{"name": n} for n in names], conn)
+    return {r["name"]: i for i, r in enumerate(got)}
 
 
 def resumed(conn) -> set[str]:
@@ -700,13 +716,15 @@ def resumed(conn) -> set[str]:
 
 
 def release(inv: Inventory, now: float, conn=None, **which) -> list[dict]:
-    """Remove what due() names, each stamped with its removed_by, the router told of any GGUF. #780, #2015."""
+    """Remove what due() names, each stamped with its removed_by, the router told of any GGUF. #780, #2015, #2483."""
     if conn is None or not inv.complete:
         return []
     from harness import cuts
     hub, ggufs = Path(inv.hub), Path(inv.gguf)
     out = []
     which = {**which, "keep": {*which.get("keep", ()), *resumed(conn)}}
+    if which.get("need", 0) > 0 and "ranks" not in which:
+        which["ranks"] = queue_ranks(inv, conn)
     for e, why, by in due(inv, now, words=busy(conn), **which):
         hub_gguf = e.kind == "hub" and bool(e.repo) and any(Path(e.path).rglob("*.gguf"))
         try:
@@ -717,7 +735,7 @@ def release(inv: Inventory, now: float, conn=None, **which) -> list[dict]:
         out.append({"path": e.path, "repo": e.repo, "group": e.group, "bytes": e.size, "verdict_id": e.verdict_id,
                     "links": links, "at": time.time(), "why": why, "by": by, "hub_gguf": hub_gguf})
     gone = [r for r in out if "error" not in r]
-    for by in (TESTED, UNOWNED):
+    for by in (EVICTED, UNOWNED):
         record(conn, [r for r in gone if r["by"] == by], by)
     late = sum(1 for r in gone if r["by"] == UNOWNED)
     if late:
@@ -727,8 +745,17 @@ def release(inv: Inventory, now: float, conn=None, **which) -> list[dict]:
     return out
 
 
+def make_room(conn, need: int, keep=(), now: float | None = None) -> list[dict]:
+    """Evict queued weights, lowest value first, until `need` bytes are freed or none are left; what was removed. Never raises. #2483."""
+    try:
+        return release(inventory(conn), time.time() if now is None else now, conn, need=int(need), keep=keep)
+    except Exception as exc:  # noqa: BLE001
+        print(f"  no room made: {exc}", flush=True)
+        return []
+
+
 def clean(inv: Inventory, run_start: float, conn=None, **which) -> dict:
-    """Discovery's own cleanup: rejected weights, weights no test is about to run, unowned ones and partial downloads."""
+    """Discovery's own cleanup: rejected weights, unowned ones past their deadline, queued ones only for room, and partial downloads."""
     gone = delete(inv, run_start, REJECTED, conn, source="discover")
     late = release(inv, run_start, conn, **which)
     partial = clear_incomplete(inv, conn, now=run_start)
@@ -740,7 +767,7 @@ def clean(inv: Inventory, run_start: float, conn=None, **which) -> dict:
 
 
 def sweep(run_start: float | None = None, say=print, conn=None, **which) -> dict:
-    """The disk step and the end of every test: clean() with due()'s `names`, `keep_states` and `keep`. Never raises."""
+    """The disk step and the end of every test: clean() with due()'s `names` and `keep`. Never raises."""
     from harness import memory_store as ms
     run_start = time.time() if run_start is None else run_start
     mine = conn is None
@@ -757,8 +784,8 @@ def sweep(run_start: float | None = None, say=print, conn=None, **which) -> dict
     finally:
         if mine:
             conn.close()
-    say(f"  freed {gib(got['bytes'])} GiB: {len(got['rejected'])} rejected, {len(got['evicted'])} no test is about "
-        f"to run or with no owner, {len(got['incomplete'])} partial download(s)")
+    say(f"  freed {gib(got['bytes'])} GiB: {len(got['rejected'])} rejected, {len(got['evicted'])} evicted for room or "
+        f"with no owner, {len(got['incomplete'])} partial download(s)")
     for r in got["rejected"]:
         say(f"    {gib(r['bytes']):>7} GiB  {r['repo'] or r['path']}")
     for r in got["evicted"]:
