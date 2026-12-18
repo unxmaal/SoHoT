@@ -544,12 +544,14 @@ def lines(r: dict) -> dict[str, list[str]]:
         *mon.get("problems", []),
         f"last alert: {mon.get('last_alert') or 'none in ' + str(ALERT_DAYS) + ' days'}"]
     lane = sv.get("lane") or {}
+    fs = (r.get("stops") or {}).get("fseventsd") or {}
     gen = {True: "generating", False: "NOT generating", None: "unknown"}[lane.get("generating")] if lane else "unknown"
     out["Services"] = sv.get("error") and [sv["error"]] or [
         f"{lane.get('lane')} lane {lane.get('spec') or ''} at {lane.get('base') or '?'}: {gen}"
         + (f" ({lane['why']})" if lane.get("why") else ""),
         *[f"node {n['node']}: {'DOWN' if n['down_now'] else 'up'}, out {n['down_s'] / 60:.0f} min in 24 h"
-          for n in sv.get("nodes") or []]]
+          for n in sv.get("nodes") or []],
+        *[x for x in (fs.get("line"), fs.get("restart_line")) if x and not fs.get("error")]]
     out["Ratio"] = ra.get("error") and [ra["error"]] or [ra.get("line") or "", ra.get("terms") or ""]
     out["Store"] = [f"store {'up' if s.get('up') else 'DOWN'}"
                     + (f" at schema {s['schema']}" if s.get("schema") else "") + (f": {s['why']}" if s.get("why") else ""),

@@ -38,7 +38,8 @@ NEEDS_YOU_OUTAGE = {"deploy-failing": "deploys", "deploy-blocked": "deploys", "d
                     "monit-down": "monitoring", "discovery-stalled": "discovery",
                     "discovery-failed": "discovery", "serving-failing": "serving", "capacity-starved": "discovery", "discovery-off": "discovery",
                     "discovery-screens-nothing": "discovery", "egress-stopped": "fetching",
-                    "canary-failing": "verdicts unchecked", "fseventsd-runaway": "serving memory"}
+                    "canary-failing": "verdicts unchecked", "fseventsd-runaway": "serving memory",
+                    "fseventsd-restart-failed": "serving memory"}
 #: Alert kinds that only warn: the page and the digest carry them. `service`, `needs-you` and `recovered` go by name.
 DIGEST_KINDS = ("disk", "volume", "volume-low", "memory", "store-backup", "gpu-refused")
 #: `service` names that only warn: speech, the interactive window, a refused job, the GPU gate.
