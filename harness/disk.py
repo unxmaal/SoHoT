@@ -26,6 +26,8 @@ UNOWNED_DEADLINE_S = 7 * 24 * 3600
 UNOWNED = "discover: no owner past deadline"
 #: The removed_by of queued weights evicted for room, lowest value first. #2483.
 EVICTED = "disk pressure: lowest-value queued weights evicted"
+#: The removed_by of a queued candidate's weights no runner here loads, which no test will ever run. #2013, #2483.
+UNRUNNABLE = "no runner here loads these weights"
 
 REJECTIONS = ("broken", "declined")
 #: Tiers that run after weights are fetched; an inspect refusal never downloaded anything.
@@ -664,7 +666,8 @@ def _awaiting_confirm(conn) -> list[str]:
     return out
 
 
-def due(inv: Inventory, now: float, *, names=None, keep=(), words=(), need: int = 0, ranks=None) -> list[tuple[Entry, str, str]]:
+def due(inv: Inventory, now: float, *, names=None, keep=(), words=(), need: int = 0, ranks=None,
+        unrunnable=()) -> list[tuple[Entry, str, str]]:
     """(entry, why, removed_by) of unowned weights past the deadline, and of queued weights evicted to free `need` bytes. #2011, #2483.
 
     A QUEUED CANDIDATE'S WEIGHTS STAY until it has a verdict or its queue
@@ -672,7 +675,8 @@ def due(inv: Inventory, now: float, *, names=None, keep=(), words=(), need: int 
     to fetch them again. Only a disk that needs `need` bytes evicts them,
     lowest value first by `ranks` (name -> 0 best; a name with no rank is
     last), never one a running job or `keep` names. `names` limits the
-    unowned deadline to a test's own candidates.
+    unowned deadline to a test's own candidates. Queued weights of a
+    candidate named in `unrunnable` go at once: no test will ever run them.
     """
     names = None if names is None else {n.lower() for n in names}
     keep = {n.lower() for n in keep}
@@ -683,6 +687,9 @@ def due(inv: Inventory, now: float, *, names=None, keep=(), words=(), need: int 
         if e.group == UNKNOWN and names is None and now - e.fetched_at > UNOWNED_DEADLINE_S:
             out.append((e, f"weights removed after {(now - e.fetched_at) / 86400:.0f} d with no owner, verdict "
                            f"or candidate that needs them", UNOWNED))
+            doomed.add(id(e))
+        elif e.group == QUEUED and _names(e) & {n.lower() for n in unrunnable} and not _names(e) & keep:
+            out.append((e, "weights removed: no runner here loads them, so no test will run them", UNRUNNABLE))
             doomed.add(id(e))
     if need > 0:
         ranks = ranks or {}
@@ -697,6 +704,27 @@ def due(inv: Inventory, now: float, *, names=None, keep=(), words=(), need: int 
             out.append((e, "weights evicted: the disk needed the room, and this queued candidate ranks lowest", EVICTED))
             short -= e.size
     return out
+
+
+def unrunnable(inv: Inventory, conn) -> set[str]:
+    """The names of queued candidates no runner here loads, every one a candidate of an entry that waits on nothing else. #2013, #2483."""
+    out = set()
+    for e in inv.entries:
+        if e.group != QUEUED:
+            continue
+        names = {w for w, _ in e.waits} or set(e.needed_by)
+        if names and all(_refused(conn, n) for n in names):
+            out |= {n.lower() for n in names}
+    return out
+
+
+def _refused(conn, name: str) -> bool:
+    from harness import fetching
+    try:
+        card = fetching.card(conn, name)
+        return bool(card) and fetching.runnable_gap(conn, card) is not None
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def queue_ranks(inv: Inventory, conn) -> dict[str, int]:
@@ -723,6 +751,7 @@ def release(inv: Inventory, now: float, conn=None, **which) -> list[dict]:
     hub, ggufs = Path(inv.hub), Path(inv.gguf)
     out = []
     which = {**which, "keep": {*which.get("keep", ()), *resumed(conn)}}
+    which.setdefault("unrunnable", unrunnable(inv, conn))
     if which.get("need", 0) > 0 and "ranks" not in which:
         which["ranks"] = queue_ranks(inv, conn)
     for e, why, by in due(inv, now, words=busy(conn), **which):
@@ -735,7 +764,7 @@ def release(inv: Inventory, now: float, conn=None, **which) -> list[dict]:
         out.append({"path": e.path, "repo": e.repo, "group": e.group, "bytes": e.size, "verdict_id": e.verdict_id,
                     "links": links, "at": time.time(), "why": why, "by": by, "hub_gguf": hub_gguf})
     gone = [r for r in out if "error" not in r]
-    for by in (EVICTED, UNOWNED):
+    for by in (EVICTED, UNRUNNABLE, UNOWNED):
         record(conn, [r for r in gone if r["by"] == by], by)
     late = sum(1 for r in gone if r["by"] == UNOWNED)
     if late:

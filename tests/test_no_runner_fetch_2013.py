@@ -52,4 +52,4 @@ def test_weights_already_held_for_a_candidate_no_runner_loads_go_stamped(world):
     got = disk.clean(inv(world), NOW, world.conn)
     assert [r["repo"] for r in got["evicted"]] == [OCR] and not d.exists()
     row = world.conn.execute("SELECT state, removed_by FROM downloads WHERE repo = ?", (OCR,)).fetchone()
-    assert (row["state"], row["removed_by"]) == ("removed", disk.TESTED)
+    assert (row["state"], row["removed_by"]) == ("removed", disk.UNRUNNABLE)

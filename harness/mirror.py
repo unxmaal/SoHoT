@@ -17,7 +17,7 @@ FILES = API + "/repo/files?Revision={rev}&Recursive=true"
 RAW = API + "/repo?Revision={rev}&FilePath={path}"
 REVISION = "master"
 CHUNK = 1 << 20
-TIMEOUT_S = 60.0
+TIMEOUT_S = 20.0
 SUBDIR = "mirror"
 
 
