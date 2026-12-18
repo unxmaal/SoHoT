@@ -319,3 +319,63 @@ def test_soh_case_supply_status_prints_each_lane(capsys):
     assert cli.main(["case-supply", "status", "--json"]) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["lanes"]["extract"]["added"] == 1324
+
+
+# --- the record the owner reads ---
+
+def test_two_writers_of_the_record_never_drop_each_others_lane(monkeypatch):
+    import threading
+    import time as _t
+    real = case_supply.state
+
+    def state_(*a):
+        got = real(*a)
+        if threading.current_thread().name == "slow-writer":
+            _t.sleep(0.3)
+        return got
+    monkeypatch.setattr(case_supply, "state", state_)
+
+    t = threading.Thread(target=case_supply._remember, args=("code", {"added": 1}), name="slow-writer")
+    t.start()
+    _t.sleep(0.1)
+    case_supply._remember("extract", {"added": 2})
+    t.join()
+    got = real()
+    assert got["code"]["added"] == 1 and got["extract"]["added"] == 2
+
+
+def test_a_check_after_a_run_keeps_the_runs_facts_and_updates_the_power_read():
+    case_supply._remember("extract", {"ran_at": NOW, "added": 50, "power": 0.6, "action": "added 50 case(s) in 1 batch(es)"})
+    case_supply._remember("extract", {"checked_at": NOW + 99, "power": 0.9, "action": "at power with margin"})
+    got = case_supply.state()["extract"]
+    assert got["added"] == 50 and got["ran_at"] == NOW and got["power"] == 0.9 and got["action"] == "at power with margin"
+
+
+@pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/case_supply.py:state:except")
+def test_no_record_yet_and_an_unreadable_record_are_told_apart(monkeypatch):
+    from harness import paths
+    assert case_supply.state() == {}
+    (paths.home() / case_supply.STATE_FILE).write_text("{not json", encoding="utf-8")
+    with pytest.raises(ValueError, match="not JSON"):
+        case_supply.state()
+    with pytest.raises(ValueError):
+        case_supply.summary()
+    (paths.home() / case_supply.STATE_FILE).write_text("[1]", encoding="utf-8")
+    with pytest.raises(ValueError, match="table of lanes"):
+        case_supply.state()
+    (paths.home() / case_supply.STATE_FILE).unlink()
+    (paths.home() / case_supply.STATE_FILE).mkdir()
+    with pytest.raises(ValueError, match="cannot be read"):
+        case_supply.state()
+
+
+def test_an_unreadable_record_is_said_on_the_status_and_repaired_by_the_next_run(local, monkeypatch):
+    from harness import paths, status_view
+    (paths.home() / case_supply.STATE_FILE).write_text("{not json", encoding="utf-8")
+    monkeypatch.setattr(lane_gate, "gates", lambda conn, only="": {})
+    got = lane_gate.status(None, NOW)
+    assert got["supply"] == {} and "not JSON" in got["supply_error"]
+    assert "not read: " in status_view._case_supply({**got, "as_of": NOW}, NOW)
+    _need(monkeypatch, 0, power_=0.9)
+    assert case_supply.top_up(None, "extract", now=NOW, root=local)["action"] == "at power with margin"
+    assert case_supply.state()["extract"]["action"] == "at power with margin"

@@ -411,6 +411,10 @@ def status(conn, now: float | None = None) -> dict:
     down = [{"lane": k, "runner": v.get("runner", ""), "pair": v.get("pair", ""), "why": v.get("why", ""),
              "at": v.get("at", 0)} for k, v in sorted(incumbent_down.read().items()) if k != "?"]
     from harness import case_supply
+    try:
+        supply, supply_error = case_supply.summary(now), ""
+    except ValueError as exc:
+        supply, supply_error = {}, str(exc)
     return {"threshold": GATE_POWER, "closed": closed, "opened": opened, "down": down, "issue": GROWTH_ISSUE,
-            "supply": case_supply.summary(now),
+            "supply": supply, "supply_error": supply_error,
             "lacks": {lane: g.lacks if g else "none (open)" for lane, g in judged.items()}}

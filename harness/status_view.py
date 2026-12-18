@@ -499,6 +499,8 @@ def _case_supply(lg: dict, now: float) -> str:
     out = [f"<section class='panel' data-panel='case-supply'><h2>Case supply <span class='asof'>as of {_when(lg.get('as_of'), now)}</span></h2>"]
     if lg.get("error"):
         return "".join(out) + f"<p class='head'>{_badge(UNKNOWN)} not read</p></section>"
+    if lg.get("supply_error"):
+        return "".join(out) + f"<p class='head'>{_badge(UNKNOWN)} not read: {esc(lg['supply_error'])}</p></section>"
     out.append("<div class='ft'>")
     for lane, s in sorted((lg.get("supply") or {}).items()):
         short = s.get("power") is not None and (s.get("more_holdout") is None or s["more_holdout"] > 0)

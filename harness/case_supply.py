@@ -137,21 +137,35 @@ def _state_path():
 
 
 def state() -> dict:
+    """The last supply facts per lane; {} when none was ever written, ValueError when the file is there and cannot be read."""
     try:
-        got = json.loads(_state_path().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        text = _state_path().read_text(encoding="utf-8")
+    except FileNotFoundError:
         return {}
-    return got if isinstance(got, dict) else {}
+    except OSError as exc:
+        raise ValueError(f"{STATE_FILE} cannot be read: {exc}") from exc
+    try:
+        got = json.loads(text)
+    except ValueError as exc:
+        raise ValueError(f"{STATE_FILE} is not JSON: {exc}") from exc
+    if not isinstance(got, dict):
+        raise ValueError(f"{STATE_FILE} is not a table of lanes")
+    return got
 
 
 def _remember(lane: str, entry: dict) -> None:
-    got = state()
-    got[lane] = {**got.get(lane, {}), **entry}
+    """Merge `entry` into the lane's facts under a lock, so a sweep and a lane-closed hook never drop each other's lane."""
     to = _state_path()
     to.parent.mkdir(parents=True, exist_ok=True)
-    tmp = to.with_name(f"{to.name}.{time.monotonic_ns()}.tmp")
-    tmp.write_text(json.dumps(got, sort_keys=True), encoding="utf-8")
-    atomic_file.replace(tmp, to)
+    with atomic_file.lock(to.with_name(f"{to.name}.lock")):
+        try:
+            got = state()
+        except ValueError:
+            got = {}
+        got[lane] = {**got.get(lane, {}), **entry}
+        tmp = to.with_name(f"{to.name}.{time.monotonic_ns()}.tmp")
+        tmp.write_text(json.dumps(got, sort_keys=True), encoding="utf-8")
+        atomic_file.replace(tmp, to)
 
 
 def _batches(lane: str, synth: str, root) -> list:
@@ -228,7 +242,10 @@ def top_up(conn, lane: str, *, now: float | None = None, dry_run: bool = False, 
     if not synth:
         return {**out, "action": "no synthesizer"}
     root = root if root is not None else local_root()
-    last = state().get(lane, {}).get("ran_at") or 0
+    try:
+        last = state().get(lane, {}).get("ran_at") or 0
+    except ValueError:
+        last = 0
     if now - last < MIN_GAP_S and not dry_run:
         cuts.cut("case_supply_min_gap", f"{lane}: supplied {int(now - last)} s ago", kept=0, dropped=1, conn=conn)
         return {**out, "action": f"supplied {int(now - last)} s ago"}
@@ -307,7 +324,8 @@ def line(r: dict) -> str:
 def summary(now: float | None = None) -> dict:
     """lane -> power, cases needed, and when the supply step last ran and what it added, for `soh serving` and the status page."""
     now = time.time() if now is None else now
-    return {lane: {"lane": lane, **state().get(lane, {})} for lane in lanes_with_supply()}
+    got = state()
+    return {lane: {"lane": lane, **got.get(lane, {})} for lane in lanes_with_supply()}
 
 
 def status_line(s: dict) -> str:

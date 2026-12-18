@@ -56,7 +56,11 @@ def cmd_serving(a) -> int:
     for f, target in lanes.FOLLOWS.items():
         note(f"{f} follows {target}: it is probed and served with the {target} lane's model")
     from harness import case_supply
-    supply = case_supply.summary()
+    try:
+        supply = case_supply.summary()
+    except ValueError as exc:
+        supply = {}
+        note(f"case supply: the record cannot be read: {exc}")
     for s in supply.values():
         note(case_supply.status_line(s))
     from harness import fseventsd

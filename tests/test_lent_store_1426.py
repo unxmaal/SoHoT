@@ -21,6 +21,7 @@ RUNS = {
     "baseline": ([["baseline", "--store", S]], 0),
     "benchmarks": ([["benchmarks", "--calibrate", "--db", S]], 0),
     "blame": ([["blame", "sample", "--dir", "<tmp>", "--db", S]], 0),
+    "case-supply": ([["case-supply", "run", "--dry-run"]], 0),
     "climb": ([["climb", "code", "x/Model-9B", "--store", S]], 0),
     "coherence": ([["coherence", "--db", S]], 0),
     "degenerate": ([["degenerate", "redecide", "--db", S]], 0),

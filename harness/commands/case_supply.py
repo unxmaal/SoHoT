@@ -1,7 +1,7 @@
 """`soh case-supply status|run`: holdout cases written ahead of measurement so a lane under power is transient, not a resting state (#2482)."""
 from __future__ import annotations
 
-from harness.commands.common import emit, lent_store, note
+from harness.commands.common import emit, err, lent_store, note
 
 
 def add_parser(sub) -> None:
@@ -16,7 +16,10 @@ def add_parser(sub) -> None:
 def cmd_case_supply(a) -> int:
     from harness import case_supply
     if a.action == "status":
-        got = case_supply.summary()
+        try:
+            got = case_supply.summary()
+        except ValueError as exc:
+            return err(f"case supply: the record cannot be read: {exc}")
         for s in got.values():
             note(case_supply.status_line(s))
         emit(lanes=got)
