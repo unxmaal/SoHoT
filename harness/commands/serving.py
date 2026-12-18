@@ -1,4 +1,4 @@
-"""`soh serving`: per-lane uptime over 1 h, 24 h and 7 d from the probe's rows, with the last failure and its reason (#2320)."""
+"""`soh serving`: per-lane uptime over 1 h, 24 h and 7 d from the probe's rows, with the last failure and its reason (#2320), and the daemon fseventsd's recorded memory (#2477)."""
 from __future__ import annotations
 
 import time
@@ -55,11 +55,14 @@ def cmd_serving(a) -> int:
         note(parked)
     for f, target in lanes.FOLLOWS.items():
         note(f"{f} follows {target}: it is probed and served with the {target} lane's model")
+    from harness import fseventsd
+    fsev = fseventsd.readings(now - fseventsd.HISTORY_S)
+    note(fseventsd.line(fsev, now))
     behind = serving_probe.stale(rows, serving_probe.digest())
     if behind:
         note(behind)
     held = serving_hold.reloads(now - 7 * 86400)
     for ln in serving_hold.lines(held):
         note(ln)
-    emit(lanes=rep, reloads=held, stale_probe=behind, parked=[ln for ln in lanes.ALL if lanes.is_parked(ln)], follows=dict(lanes.FOLLOWS))
+    emit(lanes=rep, reloads=held, fseventsd={"readings": fsev[-48:], "level": fseventsd.grade(fsev[-1]["rss_bytes"]) if fsev else None}, stale_probe=behind, parked=[ln for ln in lanes.ALL if lanes.is_parked(ln)], follows=dict(lanes.FOLLOWS))
     return 0

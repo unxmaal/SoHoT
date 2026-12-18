@@ -90,7 +90,7 @@ MODULES = {
 # thread segfaults a forked worker). A new importer goes in one or the other (#840).
 LEFT_OUT = {
     "harness/screen_window.py": ("test_can_load_2202.py", "test_hold_hours_2322.py", "test_idle_window_2087.py", "test_image_window_2237.py", "test_memtest_2246.py", "test_never_fits_1926.py", "test_released_fits_2174.py", "test_reverify_window_2100.py", "test_screen_fetch_window_2127.py", "test_serving_hold_2322.py", "test_smoke_window_2399.py", "test_step_exit_cause_2272.py", "test_stop_close_2274.py", "test_window_autoload_2265.py",),
-    "harness/alert_policy.py": ("test_serving_probe_2320.py",),
+    "harness/alert_policy.py": ("test_serving_probe_2320.py", "test_fseventsd_2477.py",),
     "harness/memory_store/transitions.py": ("test_blame_audit.py", "test_live_audit.py", "test_lane_too_small_1049.py",
                                             "test_lane_until_1053.py", "test_loop_revisit_1055.py",
                                             "test_revisit_tier_1060.py", "test_revisitable_after_deploy_1361.py",
