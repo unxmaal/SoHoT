@@ -56,8 +56,12 @@ def cmd_serving(a) -> int:
     for f, target in lanes.FOLLOWS.items():
         note(f"{f} follows {target}: it is probed and served with the {target} lane's model")
     from harness import fseventsd
-    fsev = fseventsd.readings(now - fseventsd.HISTORY_S)
-    note(fseventsd.line(fsev, now))
+    try:
+        fsev = fseventsd.readings(now - fseventsd.HISTORY_S)
+        note(fseventsd.line(fsev, now))
+    except ValueError as exc:
+        fsev = []
+        note(f"fseventsd: the record cannot be read: {exc}")
     behind = serving_probe.stale(rows, serving_probe.digest())
     if behind:
         note(behind)

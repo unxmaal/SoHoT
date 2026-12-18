@@ -66,25 +66,30 @@ def measure(now: float | None = None) -> dict | None:
 
 
 def readings(since: float = 0.0, file: Path | None = None) -> list[dict]:
-    """The recorded readings since `since`, oldest first; a line that does not parse is skipped."""
+    """The recorded readings since `since`, oldest first; [] only when no file exists. A line that does not parse is skipped, but a file with lines and none readable raises, so a corrupt record never reads as a quiet history."""
     try:
         text = (file or path()).read_text(encoding="utf-8")
     except FileNotFoundError:
         return []
-    out = []
-    for ln in text.splitlines():
+    out, lines = [], [ln for ln in text.splitlines() if ln.strip()]
+    for ln in lines:
         try:
             r = json.loads(ln)
             out.append({"at": float(r["at"]), "pid": int(r["pid"]), "rss_bytes": int(r["rss_bytes"])})
         except (ValueError, KeyError, TypeError):
             continue
+    if lines and not out:
+        raise ValueError(f"{file or path()} holds {len(lines)} line(s) and none is a reading")
     return [r for r in out if r["at"] >= since]
 
 
 def record(reading: dict, file: Path | None = None) -> bool:
     """Append `reading` unless the last one is within MIN_GAP_S; the file keeps HISTORY_S. True when it was written."""
     file = file or path()
-    kept = readings(reading["at"] - HISTORY_S, file)
+    try:
+        kept = readings(reading["at"] - HISTORY_S, file)
+    except ValueError:
+        kept = []
     if kept and reading["at"] - kept[-1]["at"] < MIN_GAP_S:
         return False
     kept.append(reading)

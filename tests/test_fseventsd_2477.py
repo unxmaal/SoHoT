@@ -146,3 +146,27 @@ def test_soh_serving_prints_the_recorded_reading_and_json_carries_it(tmp_path, c
     got = capsys.readouterr()
     assert "fseventsd: RUNAWAY" in got.err + got.out
     assert json.loads(got.out)["fseventsd"]["level"] == fseventsd.RUNAWAY
+
+
+@pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/fseventsd.py:readings:except")
+def test_a_missing_record_is_empty_a_garbled_line_is_skipped_and_an_all_garbled_record_is_an_error(tmp_path):
+    assert fseventsd.readings() == []
+    file = tmp_path / "r.jsonl"
+    file.write_text('not json\n{"at": 1.0, "pid": 3, "rss_bytes": 9}\n{"at": "x"}\n', encoding="utf-8")
+    assert fseventsd.readings(file=file) == [{"at": 1.0, "pid": 3, "rss_bytes": 9}]
+    file.write_text("garbled\n{}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="none is a reading"):
+        fseventsd.readings(file=file)
+    assert fseventsd.record({"at": NOW, "pid": 3, "rss_bytes": 9}, file) and len(fseventsd.readings(file=file)) == 1
+
+
+def test_an_unreadable_record_is_an_unread_section_on_the_page_and_a_line_in_soh_serving(tmp_path, capsys):
+    fseventsd.path().parent.mkdir(parents=True, exist_ok=True)
+    fseventsd.path().write_text("garbled\n", encoding="utf-8")
+    r = gather(tmp_path)
+    assert "none is a reading" in r["stops"]["fseventsd"]["error"]
+    assert "fseventsd-runaway" not in [c["key"] for c in r["needs_you"]]
+    empty = tmp_path / "empty.jsonl"
+    empty.write_text("", encoding="utf-8")
+    assert cli.main(["serving", "--rows", str(empty)]) == 0
+    assert "fseventsd: the record cannot be read" in capsys.readouterr().out
