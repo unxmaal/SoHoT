@@ -5,7 +5,7 @@ import pytest
 
 from evals import run as R
 from evals.core import Case
-from harness import heartbeat, lanes, methods, repo_gate
+from harness import heartbeat, lanes, methods, queue_value, repo_gate
 from harness import memory_store as ms
 from harness.commands import loop
 from harness.commands import measure as measure_cmd
@@ -26,6 +26,7 @@ def _screened(conn, name, lane):
 def _queue(conn, monkeypatch, want, held):
     monkeypatch.setattr(repo_gate, "active", lambda: held)
     monkeypatch.setattr(heartbeat, "note", lambda k, v: None)
+    monkeypatch.setattr(queue_value, "MIN_KEY_PER_H", 0.0)
     return loop.measure_queue(conn, want, 0, room=lambda r: (True, None, ""), say=lambda s: None)
 
 
