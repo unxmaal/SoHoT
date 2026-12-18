@@ -86,10 +86,16 @@ def read_fseventsd(now: float) -> dict:
     from harness import fseventsd
     rows = fseventsd.readings(now - fseventsd.HISTORY_S)
     since, line = fseventsd.runaway_since(rows), fseventsd.line(rows, now)
+    got = {"rows": [], "line": line, "restart_line": "", "failed": None}
+    try:
+        acts = fseventsd.restarts(now - fseventsd.HISTORY_S)
+        got.update(restart_line=fseventsd.restart_line(acts, now), failed=fseventsd.restart_failure(acts, rows))
+    except ValueError as exc:
+        got["restart_line"] = f"fseventsd: the restart log cannot be read: {exc}"
     if since is None or now - rows[-1]["at"] > fseventsd.FRESH_S:
-        return {"rows": [], "line": line}
+        return got
     last = rows[-1]
-    return {"rows": [{"since": since, "pid": last["pid"], "rss_bytes": last["rss_bytes"], "rate": fseventsd.rate_per_hour(rows)}], "line": line}
+    return {**got, "rows": [{"since": since, "pid": last["pid"], "rss_bytes": last["rss_bytes"], "rate": fseventsd.rate_per_hour(rows)}]}
 
 
 def _fseventsd(r: dict) -> list[dict]:
@@ -101,6 +107,12 @@ def _fseventsd(r: dict) -> list[dict]:
         out.append(cond("fseventsd-runaway", f"fseventsd is holding {gib:.1f} GiB", f"pid {x['pid']}{grew}", since=x["since"],
                         source="fseventsd", facts={"pid": x["pid"], "gib": round(gib, 1)},
                         none="save evidence first, then sudo kill -TERM the pid; launchctl kickstart -k is refused by SIP"))
+    f = ((r.get("stops") or {}).get("fseventsd") or {}).get("failed")
+    if f:
+        gib = f["old_bytes"] / 1024 ** 3
+        out.append(cond("fseventsd-restart-failed", "The automatic fseventsd restart did not complete", f"pid {f['old_pid']} at {gib:.1f} GiB: {f.get('reason') or f['outcome']}",
+                        since=f["at"], source="fseventsd", facts={"pid": f["old_pid"], "gib": round(gib, 1), "evidence": f.get("evidence_dir") or ""},
+                        none="the daemon's log line says why; clear it by hand with sudo kill -TERM the pid"))
     return out
 
 

@@ -10,8 +10,9 @@ from harness import atomic_file
 from harness import heartbeat as hb
 
 REPO = Path(__file__).resolve().parents[1]
-#: Runs as a bare `python -I harness/lane_probe.py` and writes its result under its own flock.
-EXEMPT = {"harness/atomic_file.py", "harness/lane_probe.py"}
+#: lane_probe runs as a bare `python -I harness/lane_probe.py` and writes its result under its own flock;
+#: fseventsd_restart runs as root from a stdlib-only copy on macOS only, so it cannot import atomic_file (#2479).
+EXEMPT = {"harness/atomic_file.py", "harness/lane_probe.py", "harness/fseventsd_restart.py"}
 
 
 def _refusing(times: int, calls: list):

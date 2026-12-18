@@ -303,6 +303,7 @@ capabilities:
       - harness/commands/serving.py
       - harness/lane_served.py
       - harness/fseventsd.py
+      - harness/fseventsd_restart.py
 
   - name: lane-commands
     summary: The lane verbs and the engines behind them, resolving each lane's adopted model at call time.

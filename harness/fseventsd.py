@@ -8,7 +8,6 @@ import sys
 import time
 from pathlib import Path
 
-from harness import atomic_file, paths
 
 PS_TIMEOUT_S = 5.0
 
@@ -33,6 +32,7 @@ RATE_WINDOW_S = 6 * 3600.0
 
 
 def path() -> Path:
+    from harness import paths
     return paths.home() / "serving" / NAME
 
 
@@ -94,6 +94,7 @@ def record(reading: dict, file: Path | None = None) -> bool:
         return False
     kept.append(reading)
     file.parent.mkdir(parents=True, exist_ok=True)
+    from harness import atomic_file
     tmp = file.with_name(f".{NAME}.{os.getpid()}.tmp")
     tmp.write_text("".join(json.dumps(r, sort_keys=True) + "\n" for r in kept), encoding="utf-8")
     atomic_file.replace(tmp, file)
@@ -159,3 +160,55 @@ def tick(now: float | None = None, *, act: bool = True) -> list[str]:
     except Exception as exc:  # noqa: BLE001 - an unreadable daemon must not stop the wake
         return [f"fseventsd: failed ({exc})"]
     return [line(rows, now)] if grade(got["rss_bytes"]) != OK else []
+
+
+RESTARTS_NAME = "fseventsd-restarts.jsonl"
+RESTARTED, FAILED, REFUSED = "restarted", "failed", "refused"
+SESSIONS_NOTE = "running Claude Code sessions lose file watching until restarted (claude-code#98769)"
+
+
+def restarts_path() -> Path:
+    from harness import paths
+    return paths.home() / "serving" / RESTARTS_NAME
+
+
+def restarts(since: float = 0.0, file: Path | None = None) -> list[dict]:
+    """The restarter's action log since `since`, oldest first; [] only when no file exists. A line that is not an action is skipped, but a file with lines and none readable raises. #2479."""
+    try:
+        text = (file or restarts_path()).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return []
+    out, lines = [], [ln for ln in text.splitlines() if ln.strip()]
+    for ln in lines:
+        try:
+            r = json.loads(ln)
+            if r["outcome"] in (RESTARTED, FAILED, REFUSED):
+                out.append({**r, "at": float(r["at"]), "old_pid": int(r["old_pid"]), "old_bytes": int(r["old_bytes"])})
+        except (ValueError, KeyError, TypeError):
+            continue
+    if lines and not out:
+        raise ValueError(f"{file or restarts_path()} holds {len(lines)} line(s) and none is a restart action")
+    return [r for r in out if r["at"] >= since]
+
+
+def restart_failure(acts: list[dict], rows: list[dict]) -> dict | None:
+    """The newest action when it is a failed or refused restart no later reading below RUNAWAY has cleared; None otherwise."""
+    if not acts or acts[-1]["outcome"] == RESTARTED:
+        return None
+    last = acts[-1]
+    return None if any(r["at"] > last["at"] and grade(r["rss_bytes"]) != RUNAWAY for r in rows) else last
+
+
+def restart_line(acts: list[dict], now: float) -> str:
+    """One line for the newest restart action: when, from how much, which pids, where the evidence is, and the side effect."""
+    if not acts:
+        return ""
+    a = acts[-1]
+    when = time.strftime("%Y-%m-%d %H:%M", time.localtime(a["at"]))
+    ago = f"{max(now - a['at'], 0.0) / 60:.0f} min ago"
+    where = f"; evidence in {a['evidence_dir']}" if a.get("evidence_dir") else "; no evidence saved"
+    if a["outcome"] == RESTARTED:
+        return (f"fseventsd: restarted at {when} ({ago}) from {_gib(a['old_bytes'])}, pid {a['old_pid']} to {a.get('new_pid')}{where}; "
+                f"{SESSIONS_NOTE}")
+    verb = "refused to restart" if a["outcome"] == REFUSED else "restart FAILED"
+    return f"fseventsd: {verb} at {when} ({ago}) at {_gib(a['old_bytes'])}, pid {a['old_pid']}: {a.get('reason') or 'no reason recorded'}{where}"

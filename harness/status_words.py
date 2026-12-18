@@ -57,7 +57,17 @@ def _fseventsd(c: dict):
     return (f"The macOS file-event daemon (fseventsd, pid {pid}) is holding {f.get('gib', '?')} GiB of memory and has not stopped growing.",
             "It starves the machine of memory for serving, and a restart is the only recovery; the restart erases its event history.",
             f"Save the evidence first: sudo ls -laT /System/Volumes/Data/.fseventsd and sudo sample {pid} 5. "
-            f"Then run sudo kill -TERM {pid}. launchctl kickstart -k is refused by SIP.")
+            f"Then run sudo kill -TERM {pid}. launchctl kickstart -k is refused by SIP. "
+            "To have it restarted automatically from now on, run sudo scripts/fseventsd-restart-install.sh once.")
+
+
+def _fseventsd_restart_failed(c: dict):
+    f = c.get("facts") or {}
+    pid = f.get("pid") or "<pid>"
+    return (f"The automatic restart of the macOS file-event daemon (fseventsd, pid {pid}, {f.get('gib', '?')} GiB) did not complete: {c.get('why') or 'no reason recorded'}.",
+            "The daemon keeps growing and starves the machine of memory for serving.",
+            f"Read the last line of the restarter's action log and the evidence it saved{', in ' + f['evidence'] if f.get('evidence') else ''}. "
+            f"Then run sudo kill -TERM {pid}, and sudo kill -KILL {pid} if it is still there after 10 seconds.")
 
 
 def _incumbent(c: dict):
@@ -159,6 +169,7 @@ RULES = (
     ("capacity-starved", MACHINE, 1, lambda c: ("Model tests have no memory left over while serving.",
                                                "Measurements wait until serving frees memory.", "Nothing to do: it clears by itself.")),
     ("fseventsd-runaway", OWNER, 1, _fseventsd),
+    ("fseventsd-restart-failed", OWNER, 1, _fseventsd_restart_failed),
     ("unit-", None, 1, _unit),
     ("node-", OWNER, 1, lambda c: (f"The machine '{_tail(c, 'node-')}' is down.", "Work sent to it fails or waits.",
                                    "Check that machine's power and network.")),

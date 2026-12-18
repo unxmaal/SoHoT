@@ -19,6 +19,7 @@ PIN_FILE = HERE / "mutation_survivors.json"
 
 MODULES = {
     "harness/backlog_trim.py": ["tests/test_backlog_trim_2471.py"],
+    "harness/fseventsd_restart.py": ["tests/test_fseventsd_restart_2479.py"],
     "harness/alert_policy.py": ["tests/test_alert_policy_2310.py", "tests/test_alert_policy_2313.py", "tests/test_alert_policy_units_2312.py"],
     "harness/memory_store/transitions.py": [
         "tests/test_store_state.py", "tests/test_store_retest.py", "tests/test_harness_store_retraction.py",
@@ -90,7 +91,7 @@ MODULES = {
 # thread segfaults a forked worker). A new importer goes in one or the other (#840).
 LEFT_OUT = {
     "harness/screen_window.py": ("test_can_load_2202.py", "test_hold_hours_2322.py", "test_idle_window_2087.py", "test_image_window_2237.py", "test_memtest_2246.py", "test_never_fits_1926.py", "test_released_fits_2174.py", "test_reverify_window_2100.py", "test_screen_fetch_window_2127.py", "test_serving_hold_2322.py", "test_smoke_window_2399.py", "test_step_exit_cause_2272.py", "test_stop_close_2274.py", "test_window_autoload_2265.py",),
-    "harness/alert_policy.py": ("test_serving_probe_2320.py", "test_fseventsd_2477.py",),
+    "harness/alert_policy.py": ("test_serving_probe_2320.py", "test_fseventsd_2477.py", "test_fseventsd_restart_2479.py",),
     "harness/memory_store/transitions.py": ("test_blame_audit.py", "test_live_audit.py", "test_lane_too_small_1049.py",
                                             "test_lane_until_1053.py", "test_loop_revisit_1055.py",
                                             "test_revisit_tier_1060.py", "test_revisitable_after_deploy_1361.py",
@@ -169,6 +170,7 @@ READS_SOURCE = (
     "tests/test_harness_lanes.py::test_a_generated_lane_is_still_absent_from_the_tree",
     "tests/test_served_ctx_limit.py::test_the_inventory_sees_table_keys_with_hyphens",
     "tests/test_timeouts_classed.py::test_no_timeout_is_raised_without_its_class",
+    "tests/test_fseventsd_restart_2479.py::test_the_installed_pair_of_files_runs_alone_as_a_script_with_no_harness_package",
     "tests/test_slots_memory.py::test_the_router_is_started_with_the_models_max_its_plan_was_sized_for",
     "tests/test_context_store.py::test_the_router_reads_its_contexts_from_the_preset_not_one_ctx_size",
 )
