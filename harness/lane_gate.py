@@ -128,7 +128,7 @@ def profile(lane: str, receipts: dict, conn, scored: bool | None = None) -> tupl
     return key, spec or served, draws, median, settings, machines
 
 
-def calc(conn, lane: str, split, receipts: dict | None = None, effect: float | None = None) -> Calc:
+def calc(conn, lane: str, split, receipts: dict | None = None, effect: float | None = None, target: float | None = None) -> Calc:
     """The power plan over the lane's holdout at the incumbent's measured rates; `soh adopt --power` and the gate share it."""
     from evals.run import STOCHASTIC_MODALITIES
     from harness import adopt, continuous, power
@@ -142,7 +142,8 @@ def calc(conn, lane: str, split, receipts: dict | None = None, effect: float | N
     alpha = adopt.alpha_for()
     model = continuous.model_for(draws, split.holdout, metric) if metric else None
     plan = power.plan([rates[c] for c in split.holdout], effect, stochastic=lane in STOCHASTIC_MODALITIES,
-                      observed=seen, rho=rho, alpha=alpha, unmeasured=not any(draws.values()), model=model)
+                      observed=seen, rho=rho, alpha=alpha, unmeasured=not any(draws.values()), model=model,
+                      **({} if target is None else {"target": target}))
     sign = None
     if metric:
         bits, _ = profile(lane, receipts, conn, scored=False)[2:4]
@@ -317,6 +318,30 @@ def open_in(lane, closed) -> str:
     return next((w for w in lanes.testable_in(lane) if w != repo_gate.GATE and w not in closed), "")
 
 
+_closing = _Local()
+
+
+@contextlib.contextmanager
+def when_closed(fn):
+    """Within the block `fn(conn, lanes)` runs when `keep` closes lanes to challengers (a downed incumbent excepted); one hook at a time. #2482."""
+    held = getattr(_closing, "fn", None)
+    _closing.fn = fn
+    try:
+        yield
+    finally:
+        _closing.fn = held
+
+
+def _announce(conn, shutting: dict) -> None:
+    fn = getattr(_closing, "fn", None)
+    lanes = [lane for lane, g in shutting.items() if g.kind != DOWN]
+    if fn is not None and lanes:
+        try:
+            fn(conn, lanes)
+        except Exception as exc:  # noqa: BLE001 - a hook never decides what the gate holds back
+            print(f"  lane closed hook: {type(exc).__name__}: {exc}")
+
+
 def keep(conn, rows: list[dict], lane_of=None, now: float | None = None, say=None) -> tuple[list[dict], dict[str, Gate]]:
     """`rows` less those in a closed lane, and the gates that closed them; each cut is a recorded limit."""
     from harness import cuts, lanes
@@ -326,6 +351,7 @@ def keep(conn, rows: list[dict], lane_of=None, now: float | None = None, say=Non
     if not shutting:
         return rows, {}
     kept = [r for r in rows if lanes.canonical(lane_of(r)) not in shutting]
+    _announce(conn, shutting)
     for lane, g in shutting.items():
         n = sum(1 for r in rows if lanes.canonical(lane_of(r)) == lane)
         if g.kind != DOWN:
@@ -384,5 +410,7 @@ def status(conn, now: float | None = None) -> dict:
     from harness import incumbent_down
     down = [{"lane": k, "runner": v.get("runner", ""), "pair": v.get("pair", ""), "why": v.get("why", ""),
              "at": v.get("at", 0)} for k, v in sorted(incumbent_down.read().items()) if k != "?"]
+    from harness import case_supply
     return {"threshold": GATE_POWER, "closed": closed, "opened": opened, "down": down, "issue": GROWTH_ISSUE,
+            "supply": case_supply.summary(now),
             "lacks": {lane: g.lacks if g else "none (open)" for lane, g in judged.items()}}

@@ -573,8 +573,10 @@ def _loop_spend(a, rc: int, failed: list | None = None, sweep=None) -> int:
         _upkeep(tier)
     # `--top` is an override; unset, the sweep ceiling sizes the screen and measure. #1084.
     plan = _sized(int(getattr(a, "top", 0) or 0), sweep)
-    rc = _screen(a, sweep, plan, failed) or rc
-    return _measure(a, sweep, failed, rc)
+    from harness import case_supply, lane_gate
+    with lane_gate.when_closed(case_supply.on_close):
+        rc = _screen(a, sweep, plan, failed) or rc
+        return _measure(a, sweep, failed, rc)
 
 
 #: The spend's store upkeep, before the screen.
@@ -591,6 +593,7 @@ def _upkeep(tier: str) -> None:
         _reopen_missing_in_snapshot()
     elif tier == "reverify":
         _reverify()
+        _case_supply()
     elif tier == "knob sweeps":
         _sweeps()
     else:
@@ -901,6 +904,21 @@ def _reverify() -> dict:
         store.close()
     reverify_cmd.report(got)
     return got
+
+
+def _case_supply() -> list[dict]:
+    """Top up each lane's holdout from its synthesizer before the screen and measure steps; a failure never stops the sweep. #2482."""
+    from harness import case_supply
+    from harness import memory_store as ms
+    print("  case supply")
+    store = ms.connect()
+    try:
+        done = case_supply.run(store)
+    finally:
+        store.close()
+    for r in done:
+        print(f"    {case_supply.line(r)}")
+    return done
 
 
 def _reopen_retests(now: float | None = None) -> list[str]:

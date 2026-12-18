@@ -1443,8 +1443,13 @@ def load_case(path: Path, private: bool = False) -> Case:
                 context=context, audio=audio, params=params,
                 assertions=assertions, source=path, input_file=input_file,
                 language=raw.get("language") or "en",
-                methods=tuple(raw.get("methods") or ()), private=private,
+                methods=tuple(raw.get("methods") or ()), private=private and not _generated(raw),
                 preamble=_load_preamble(path, modality))
+
+
+def _generated(raw: dict) -> bool:
+    """A case a generator wrote from a seed carries no one's text, so a local copy of it is not private. #2482."""
+    return (raw.get("attribution") or {}).get("license") == "generated"
 
 
 def _load_preamble(path: Path, modality: str) -> str:

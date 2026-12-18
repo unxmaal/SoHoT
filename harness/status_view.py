@@ -494,6 +494,24 @@ def _closed_lanes(lg: dict, now: float, acts=None) -> str:
     return "".join(out) + "</div></section>"
 
 
+def _case_supply(lg: dict, now: float) -> str:
+    """Per lane with a synthesizer: its power against the supply target, the holdout it still needs, and when the supply step last ran and what it added. #2482."""
+    out = [f"<section class='panel' data-panel='case-supply'><h2>Case supply <span class='asof'>as of {_when(lg.get('as_of'), now)}</span></h2>"]
+    if lg.get("error"):
+        return "".join(out) + f"<p class='head'>{_badge(UNKNOWN)} not read</p></section>"
+    out.append("<div class='ft'>")
+    for lane, s in sorted((lg.get("supply") or {}).items()):
+        short = s.get("power") is not None and (s.get("more_holdout") is None or s["more_holdout"] > 0)
+        ran = (f"last ran <time title='{stamp(s['ran_at'])}'>{esc(ago(s['ran_at'], now))}</time>, added {s.get('added', 0)} case(s)"
+               if s.get("ran_at") else "never ran")
+        power = (f"power {s['power']:.2f} of {s['target']:.2f}, needs {s.get('more_holdout')} more holdout"
+                 if s.get("power") is not None else "not checked yet")
+        out.append(f"<div class='fr' data-lane='{esc(lane)}'><span class='fs {'warn' if short else 'ok'}'>{'short' if short else 'at power'}</span>"
+                   f"<span class='fn'>{esc(lane)}</span><span class='fb'>{power} · {ran}"
+                   f"{' · ' + esc(s['action']) if s.get('action') else ''}</span></div>")
+    return "".join(out) + "</div></section>"
+
+
 def _bottleneck(b: dict, now: float) -> str:
     """One row per lane: what stopped it, the rows that affects, what would relieve it, and where the relief is routed. #2248."""
     out = [f"<section class='panel' data-panel='bottlenecks'><h2>Lane bottlenecks <span class='asof'>as of {_when(b.get('as_of'), now)}</span></h2>"]
@@ -722,6 +740,7 @@ def page(r: dict, lines: dict[str, list[str]], now: float | None = None, extra: 
     out.append(_safe("Discovery yield", _yield, r.get("pipeline_yield") or {"error": "not gathered"}, now, pn))
     out.append(_safe("Features", _features, r.get("features") or {"error": "not gathered"}, now, _acts(r, token), pn))
     out.append(_safe("Closed lanes", _closed_lanes, r.get("lane_gate") or {"error": "not gathered"}, now, _gate_acts(r, token)))
+    out.append(_safe("Case supply", _case_supply, r.get("lane_gate") or {"error": "not gathered"}, now))
     out.append(_safe("Lane bottlenecks", _bottleneck, r.get("bottleneck") or {"error": "not gathered"}, now))
     out.append(_safe("Checks", _checks, r["monitor"]))
     out.append(extra)
