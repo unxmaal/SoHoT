@@ -38,6 +38,8 @@ SAMPLES = [
     c("capacity-starved", "Evals have no memory left over by serving", "0 GiB", since=NOW - 3600),
     c("fseventsd-runaway", "fseventsd is holding 4.7 GiB", "pid 81279, +0.63 GiB per hour", since=NOW - 3600, facts={"pid": 81279, "gib": 4.7},
       none="save evidence first, then sudo kill -TERM the pid"),
+    c("fseventsd-restart-failed", "The automatic fseventsd restart did not complete", "pid 81279 at 6.9 GiB: still alive after KILL", since=NOW - 1800,
+      facts={"pid": 81279, "gib": 6.9, "evidence": "/ev/set"}, none="the daemon's log line says why"),
     c("unit-mlx", "The mlx unit is down", "exit 1", since=NOW - 3600, fix=[("unit_restart", "mlx")]),
     c("node-styx", "Node styx is down", "out 30 min in the last 24 h", none="it is another machine"),
     c("deploy-failing", "Deploys are failing", "2 in a row, last smoke failed rc 1", since=NOW - 900),

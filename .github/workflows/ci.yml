@@ -709,6 +709,7 @@ jobs:
           - module: harness/alert_policy.py
           - module: harness/screen_window.py
           - module: harness/backlog_trim.py
+          - module: harness/fseventsd_restart.py
     timeout-minutes: 120
 
     steps:

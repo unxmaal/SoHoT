@@ -170,6 +170,7 @@ READS_SOURCE = (
     "tests/test_harness_lanes.py::test_a_generated_lane_is_still_absent_from_the_tree",
     "tests/test_served_ctx_limit.py::test_the_inventory_sees_table_keys_with_hyphens",
     "tests/test_timeouts_classed.py::test_no_timeout_is_raised_without_its_class",
+    "tests/test_fseventsd_restart_2479.py::test_the_installed_pair_of_files_runs_alone_as_a_script_with_no_harness_package",
     "tests/test_slots_memory.py::test_the_router_is_started_with_the_models_max_its_plan_was_sized_for",
     "tests/test_context_store.py::test_the_router_reads_its_contexts_from_the_preset_not_one_ctx_size",
 )
