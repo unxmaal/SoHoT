@@ -903,6 +903,9 @@ def wake(conn, probes: watchdog_observe.Probes | None = None, hands: watchdog_ha
         from harness import capacity
         for line in capacity.tick(now, act=act):
             say(f"{'' if act else '[dry-run] '}{line}")
+        from harness import fseventsd
+        for line in fseventsd.tick(now, act=act):
+            say(f"{'' if act else '[dry-run] '}{line}")
         for r in world.lanes or []:
             say(lane_probe.line(r))
         if "lanes" in world.gaps:

@@ -81,6 +81,29 @@ def read_capacity(now: float) -> dict:
     return {"rows": [{"since": since, "why": capacity.gate(now) or "no leftover"}]}
 
 
+def read_fseventsd(now: float) -> dict:
+    """The newest fseventsd reading as a line, and a row when it is RUNAWAY and fresh with when the run began and its growth. #2477."""
+    from harness import fseventsd
+    rows = fseventsd.readings(now - fseventsd.HISTORY_S)
+    since, line = fseventsd.runaway_since(rows), fseventsd.line(rows, now)
+    if since is None or now - rows[-1]["at"] > fseventsd.FRESH_S:
+        return {"rows": [], "line": line}
+    last = rows[-1]
+    return {"rows": [{"since": since, "pid": last["pid"], "rss_bytes": last["rss_bytes"], "rate": fseventsd.rate_per_hour(rows)}], "line": line}
+
+
+def _fseventsd(r: dict) -> list[dict]:
+    rows = ((r.get("stops") or {}).get("fseventsd") or {}).get("rows") or []
+    out = []
+    for x in rows:
+        gib = x["rss_bytes"] / 1024 ** 3
+        grew = "" if x.get("rate") is None else f", {x['rate'] / 1024 ** 3:+.2f} GiB per hour"
+        out.append(cond("fseventsd-runaway", f"fseventsd is holding {gib:.1f} GiB", f"pid {x['pid']}{grew}", since=x["since"],
+                        source="fseventsd", facts={"pid": x["pid"], "gib": round(gib, 1)},
+                        none="save evidence first, then sudo kill -TERM the pid; launchctl kickstart -k is refused by SIP"))
+    return out
+
+
 def _capacity(r: dict) -> list[dict]:
     rows = ((r.get("stops") or {}).get("capacity") or {}).get("rows") or []
     return [cond("capacity-starved", "Evals have no memory left over by serving", x["why"], since=x["since"], source="capacity",
@@ -613,7 +636,7 @@ def _machine(r: dict) -> list[dict]:
 def conditions(r: dict) -> list[dict]:
     """Every condition that stops work in the gathered status `r`, oldest first; each from the source its CLI reads."""
     held = bool(_holds_of(r, "benchmarks"))
-    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _reverify_stalled(r) + _router(r) + _incumbent(r) + _runtimes(r) + _serving(r) + _capacity(r) + _gateway(r) + _gate(r) + _egress(r) + _canary(r) + _proposals(r) + _monit(r) + _picks(r))
+    out = (_machine(r) + _holds(r) + _queue(r) + _discovery(r, held) + _jobs(r) + _deploy(r) + _paused_deploys(r) + _confirm_pile(r) + _reverify_stalled(r) + _router(r) + _incumbent(r) + _runtimes(r) + _serving(r) + _capacity(r) + _fseventsd(r) + _gateway(r) + _gate(r) + _egress(r) + _canary(r) + _proposals(r) + _monit(r) + _picks(r))
     out += [cond(f"unread-{k}", f"{k.capitalize()} was not read", r[k]["error"], source=k, alert=False,
                  line=f"{k} not read: {r[k]['error']}") for k in ("store", "queue", "deploy", "discovery", "services", "ratio",
                                                                   "timeline") if (r.get(k) or {}).get("error")]

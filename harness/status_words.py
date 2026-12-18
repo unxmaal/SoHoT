@@ -51,6 +51,15 @@ def _pin(c: dict):
     return what, why, act
 
 
+def _fseventsd(c: dict):
+    f = c.get("facts") or {}
+    pid = f.get("pid") or "<pid>"
+    return (f"The macOS file-event daemon (fseventsd, pid {pid}) is holding {f.get('gib', '?')} GiB of memory and has not stopped growing.",
+            "It starves the machine of memory for serving, and a restart is the only recovery; the restart erases its event history.",
+            f"Save the evidence first: sudo ls -laT /System/Volumes/Data/.fseventsd and sudo sample {pid} 5. "
+            f"Then run sudo kill -TERM {pid}. launchctl kickstart -k is refused by SIP.")
+
+
 def _incumbent(c: dict):
     lane = _tail(c, "incumbent-down-")
     return (f"The model currently serving the {lane} lane failed every test case it was given while a challenger was being measured.",
@@ -149,6 +158,7 @@ RULES = (
     ("hold-", None, 1, lambda c: (c["title"] + ".", "Work of that kind waits until the hold is lifted.", "")),
     ("capacity-starved", MACHINE, 1, lambda c: ("Model tests have no memory left over while serving.",
                                                "Measurements wait until serving frees memory.", "Nothing to do: it clears by itself.")),
+    ("fseventsd-runaway", OWNER, 1, _fseventsd),
     ("unit-", None, 1, _unit),
     ("node-", OWNER, 1, lambda c: (f"The machine '{_tail(c, 'node-')}' is down.", "Work sent to it fails or waits.",
                                    "Check that machine's power and network.")),
