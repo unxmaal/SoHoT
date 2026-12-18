@@ -547,8 +547,8 @@
   },
   {
    "candidate": "mflux:Boogu/Boogu-Image-0.1-Edit",
-   "decided_at": "2026-12-14T20:16:38Z",
-   "detail": "not screened: needs 35.8 GiB but at most 24.1 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them",
+   "decided_at": "2026-12-17T03:38:22Z",
+   "detail": "not screened: needs 35.8 GiB but at most 23.4 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them",
    "exam": null,
    "outcome": "queued",
    "proposal": "Boogu/Boogu-Image-0.1-Edit",
@@ -562,8 +562,8 @@
   },
   {
    "candidate": "mflux:Qwen/Qwen-Image-2.1",
-   "decided_at": "2026-12-14T20:16:31Z",
-   "detail": "not screened: needs 30.8 GiB but at most 24.1 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them",
+   "decided_at": "2026-12-17T03:38:14Z",
+   "detail": "not screened: needs 30.8 GiB but at most 23.4 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them",
    "exam": null,
    "outcome": "queued",
    "proposal": "Qwen/Qwen-Image-2.1",
@@ -591,7 +591,7 @@
    "until": ""
   }
  ],
- "cursor": 1797279398020079,
+ "cursor": 1797478702029442,
  "events": [
   {
    "at": "2026-09-18T22:18:09Z",
@@ -5017,6 +5017,36 @@
    "reason": "memory",
    "run_id": null,
    "tier": "screen"
+  },
+  {
+   "at": "2026-12-17T03:38:14Z",
+   "candidate": "Qwen/Qwen-Image-2.1",
+   "chosen": null,
+   "detail": "not screened: needs 30.8 GiB but at most 23.4 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them",
+   "how": "",
+   "id": 1797478694153593,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
+  },
+  {
+   "at": "2026-12-17T03:38:22Z",
+   "candidate": "Boogu/Boogu-Image-0.1-Edit",
+   "chosen": null,
+   "detail": "not screened: needs 35.8 GiB but at most 23.4 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them",
+   "how": "",
+   "id": 1797478702029442,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "queued",
+   "reason": "memory",
+   "run_id": null,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -5373,7 +5403,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-12-17T02:21:34Z",
+ "generated_at": "2026-12-18T15:08:18Z",
  "knobs": [],
  "lane": {
   "cases": 584,
