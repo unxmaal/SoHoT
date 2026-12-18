@@ -495,6 +495,82 @@
    "until": ""
   },
   {
+   "candidate": "deepen:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "decided_at": "2026-12-17T06:16:47Z",
+   "detail": "code: futility: look 9 at 64/870 holdout cells: 4 gained, 10 lost, conditional power 0.07, alpha 0.0000 of 0.0250 spendable here, no adopt until 805 more case(s) have a cell; under the plan's +0.10 th",
+   "exam": {
+    "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
+    "candidate": "deepen/llamacpp:Ornith-1.5-35B-Q4_K_M",
+    "cases": 152,
+    "first_s": 7.122,
+    "median_s": 4.596,
+    "metrics": {
+     "completion_tokens": 753.2105,
+     "method_calls": 2.0
+    },
+    "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
+    "not_run": "",
+    "pass_rate": 0.737,
+    "passed": 112,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-11-25T08:25:54Z",
+    "served_as": "",
+    "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+    "total": 152,
+    "ttft_median_s": null,
+    "ttft_p95_s": null
+   },
+   "outcome": "declined",
+   "proposal": "deepen:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "reason": "candidate",
+   "receipt_key": "deepen/llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "run_id": 2831,
+   "serves": false,
+   "status": "rejected",
+   "tier": "adopt",
+   "until": ""
+  },
+  {
+   "candidate": "deepen:llamacpp:Ornith-1.5-35B-Q4_K_M,temperature=0",
+   "decided_at": "2026-12-17T06:16:47Z",
+   "detail": "code: futility: look 9 at 64/870 holdout cells: 4 gained, 10 lost, conditional power 0.07, alpha 0.0000 of 0.0250 spendable here, no adopt until 805 more case(s) have a cell; under the plan's +0.10 th",
+   "exam": {
+    "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
+    "candidate": "deepen/llamacpp:Ornith-1.5-35B-Q4_K_M",
+    "cases": 152,
+    "first_s": 7.122,
+    "median_s": 4.596,
+    "metrics": {
+     "completion_tokens": 753.2105,
+     "method_calls": 2.0
+    },
+    "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
+    "not_run": "",
+    "pass_rate": 0.737,
+    "passed": 112,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-11-25T08:25:54Z",
+    "served_as": "",
+    "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+    "total": 152,
+    "ttft_median_s": null,
+    "ttft_p95_s": null
+   },
+   "outcome": "declined",
+   "proposal": "deepen:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "reason": "candidate",
+   "receipt_key": "deepen/llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "run_id": 2831,
+   "serves": false,
+   "status": "rejected",
+   "tier": "adopt",
+   "until": ""
+  },
+  {
    "candidate": "deepen:mlx-community/Qwen2.5-7B-Instruct-4bit",
    "decided_at": "2026-11-25T07:20:58Z",
    "detail": "code: does not beat the incumbent on the lane's metric; significantly worse: 77 lost against 1 gained, p=0.00; comparison 22 on this holdout, so alpha 0.05/22 = 0.0023; dev: not run, dev and holdout a",
@@ -2433,82 +2509,6 @@
    "until": ""
   },
   {
-   "candidate": "deepen:llamacpp:Ornith-1.5-35B-Q4_K_M",
-   "decided_at": "2026-11-28T17:56:49Z",
-   "detail": "retracted: cases:extract>2116 is met here",
-   "exam": {
-    "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
-    "candidate": "deepen/llamacpp:Ornith-1.5-35B-Q4_K_M",
-    "cases": 152,
-    "first_s": 7.122,
-    "median_s": 4.596,
-    "metrics": {
-     "completion_tokens": 753.2105,
-     "method_calls": 2.0
-    },
-    "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
-    "not_run": "",
-    "pass_rate": 0.737,
-    "passed": 112,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-25T08:25:54Z",
-    "served_as": "",
-    "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-    "total": 152,
-    "ttft_median_s": null,
-    "ttft_p95_s": null
-   },
-   "outcome": "screened",
-   "proposal": "deepen:llamacpp:Ornith-1.5-35B-Q4_K_M",
-   "reason": "reopened",
-   "receipt_key": "deepen/llamacpp:Ornith-1.5-35B-Q4_K_M",
-   "run_id": null,
-   "serves": false,
-   "status": "screened",
-   "tier": "screen",
-   "until": ""
-  },
-  {
-   "candidate": "deepen:llamacpp:Ornith-1.5-35B-Q4_K_M,temperature=0",
-   "decided_at": "2026-11-28T17:56:49Z",
-   "detail": "retracted: cases:extract>2116 is met here",
-   "exam": {
-    "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
-    "candidate": "deepen/llamacpp:Ornith-1.5-35B-Q4_K_M",
-    "cases": 152,
-    "first_s": 7.122,
-    "median_s": 4.596,
-    "metrics": {
-     "completion_tokens": 753.2105,
-     "method_calls": 2.0
-    },
-    "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
-    "not_run": "",
-    "pass_rate": 0.737,
-    "passed": 112,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-11-25T08:25:54Z",
-    "served_as": "",
-    "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-    "total": 152,
-    "ttft_median_s": null,
-    "ttft_p95_s": null
-   },
-   "outcome": "screened",
-   "proposal": "deepen:llamacpp:Ornith-1.5-35B-Q4_K_M",
-   "reason": "reopened",
-   "receipt_key": "deepen/llamacpp:Ornith-1.5-35B-Q4_K_M",
-   "run_id": null,
-   "serves": false,
-   "status": "screened",
-   "tier": "screen",
-   "until": ""
-  },
-  {
    "candidate": "google/gemma-4-12B-it",
    "decided_at": "2026-11-28T17:56:48Z",
    "detail": "retracted: cases:extract>1926 is met here",
@@ -3802,7 +3802,7 @@
   },
   {
    "candidate": "Cloudflare/clef-flash",
-   "decided_at": "2026-12-14T20:15:25Z",
+   "decided_at": "2026-12-17T03:37:17Z",
    "detail": "prefilter: family: 2 of the qwen3.5-9b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": {
     "about": "family Qwen/Qwen3.5-9B, 9B params, by Cloudflare",
@@ -3840,7 +3840,7 @@
   },
   {
    "candidate": "Cloudflare/clef-flash,temperature=0",
-   "decided_at": "2026-12-14T20:15:25Z",
+   "decided_at": "2026-12-17T03:37:17Z",
    "detail": "prefilter: family: 2 of the qwen3.5-9b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": {
     "about": "family Qwen/Qwen3.5-9B, 9B params, by Cloudflare",
@@ -4068,7 +4068,7 @@
   },
   {
    "candidate": "apple/LensVLM-9B",
-   "decided_at": "2026-12-14T20:15:25Z",
+   "decided_at": "2026-12-17T03:37:17Z",
    "detail": "prefilter: family: 2 of the qwen3.5-9b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": {
     "about": "family Qwen/Qwen3.5-9B, 9B params, by apple",
@@ -4106,7 +4106,7 @@
   },
   {
    "candidate": "apple/LensVLM-9B,temperature=0",
-   "decided_at": "2026-12-14T20:15:25Z",
+   "decided_at": "2026-12-17T03:37:17Z",
    "detail": "prefilter: family: 2 of the qwen3.5-9b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": {
     "about": "family Qwen/Qwen3.5-9B, 9B params, by apple",
@@ -4144,8 +4144,8 @@
   },
   {
    "candidate": "bartowski/FrogNano-4B-2609-GGUF",
-   "decided_at": "2026-12-14T20:15:25Z",
-   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "decided_at": "2026-12-17T03:37:17Z",
+   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 19 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family microsoft/FrogNano-4B-2609, 4B params, by bartowski",
     "candidate": "bartowski/FrogNano-4B-2609-GGUF",
@@ -4182,8 +4182,8 @@
   },
   {
    "candidate": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
-   "decided_at": "2026-12-14T20:15:27Z",
-   "detail": "prefilter: prior: size: 9B is 0.26x the incumbent's 35B, and none of 9 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "decided_at": "2026-12-17T03:37:18Z",
+   "detail": "prefilter: prior: size: 9B is 0.26x the incumbent's 35B, and none of 10 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family SandyVeliz/acervo-extractor-qwen3.5-9b, 9B params, by daksh-neo",
     "candidate": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
@@ -4296,7 +4296,7 @@
   },
   {
    "candidate": "jackjusko/Qwen3.5-2B-RCOL",
-   "decided_at": "2026-12-14T20:15:25Z",
+   "decided_at": "2026-12-17T03:37:17Z",
    "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3.5-2B, 2B params, by jackjusko",
@@ -4334,7 +4334,7 @@
   },
   {
    "candidate": "jackjusko/Qwen3.5-2B-RCOL,temperature=0",
-   "decided_at": "2026-12-14T20:15:25Z",
+   "decided_at": "2026-12-17T03:37:17Z",
    "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3.5-2B, 2B params, by jackjusko",
@@ -4723,7 +4723,7 @@
   },
   {
    "candidate": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit",
-   "decided_at": "2026-12-14T20:15:27Z",
+   "decided_at": "2026-12-17T03:37:18Z",
    "detail": "prefilter: family: 2 of the qwen3.8-27b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": {
     "about": "family OBLITERATUS/Qwen3.8-27B-OBLITERATED, 27B params, 4bit, by mlx-community",
@@ -4761,7 +4761,7 @@
   },
   {
    "candidate": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit,temperature=0",
-   "decided_at": "2026-12-14T20:15:27Z",
+   "decided_at": "2026-12-17T03:37:18Z",
    "detail": "prefilter: family: 2 of the qwen3.8-27b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": {
     "about": "family OBLITERATUS/Qwen3.8-27B-OBLITERATED, 27B params, 4bit, by mlx-community",
@@ -4799,8 +4799,8 @@
   },
   {
    "candidate": "unsloth/Qwen3.5-4B-GGUF",
-   "decided_at": "2026-12-14T20:15:26Z",
-   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "decided_at": "2026-12-17T03:37:17Z",
+   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 19 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3.5-4B, 4B params, by unsloth",
     "candidate": "unsloth/Qwen3.5-4B-GGUF",
@@ -4837,8 +4837,8 @@
   },
   {
    "candidate": "unsloth/Qwen3.5-4B-GGUF,temperature=0",
-   "decided_at": "2026-12-14T20:15:26Z",
-   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 18 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "decided_at": "2026-12-17T03:37:17Z",
+   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 19 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": {
     "about": "family Qwen/Qwen3.5-4B, 4B params, by unsloth",
     "candidate": "unsloth/Qwen3.5-4B-GGUF",
@@ -4874,7 +4874,7 @@
    "until": ""
   }
  ],
- "cursor": 1797473961587766,
+ "cursor": 1797488207753896,
  "events": [
   {
    "at": "2026-09-18T20:46:27Z",
@@ -11940,6 +11940,21 @@
    "reason": "candidate",
    "run_id": 2825,
    "tier": "adopt"
+  },
+  {
+   "at": "2026-12-17T06:16:47Z",
+   "candidate": "deepen:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "chosen": null,
+   "detail": "code: futility: look 9 at 64/870 holdout cells: 4 gained, 10 lost, conditional power 0.07, alpha 0.0000 of 0.0250 spendable here, no adopt until 805 more case(s) have a cell; under the plan's +0.10 th",
+   "how": "",
+   "id": 1797488207753896,
+   "incumbent": "",
+   "kind": "verdict",
+   "knob": "",
+   "outcome": "declined",
+   "reason": "candidate",
+   "run_id": 2831,
+   "tier": "adopt"
   }
  ],
  "exams": [
@@ -14111,7 +14126,7 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-12-17T02:21:43Z",
+ "generated_at": "2026-12-18T15:08:25Z",
  "knobs": [],
  "lane": {
   "cases": 2800,
