@@ -54,7 +54,7 @@
   },
   {
    "candidate": "diffusers-video:FastVideo/FastVideo-FastH3-8-Step-V2",
-   "decided_at": "2026-12-14T20:15:27Z",
+   "decided_at": "2026-12-17T03:37:18Z",
    "detail": "prefilter: window: FastVideo/FastVideo-FastH3-8-Step-V2 needs 137.7 GiB, more than the 56.0 GiB a load can get here with the interactive server's pinned models released",
    "exam": null,
    "outcome": "queued",
@@ -69,8 +69,8 @@
   },
   {
    "candidate": "diffusers-video:TenStrip/LTX2.3-10Eros",
-   "decided_at": "2026-12-14T19:23:47Z",
-   "detail": "fits the ceiling, not what stays held: needs 27.2 GiB but at most 24.1 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
+   "decided_at": "2026-12-17T02:41:05Z",
+   "detail": "fits the ceiling, not what stays held: needs 27.2 GiB but at most 23.4 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
    "exam": null,
    "outcome": "queued",
    "proposal": "TenStrip/LTX2.3-10Eros",
@@ -1849,7 +1849,7 @@
    "runs": 7
   }
  ],
- "generated_at": "2026-12-17T02:21:38Z",
+ "generated_at": "2026-12-18T15:08:21Z",
  "knobs": [],
  "lane": {
   "cases": 151,
