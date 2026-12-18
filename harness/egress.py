@@ -92,8 +92,10 @@ def detect(text: str) -> str:
 def spent(conn, window_s: float, now: float | None = None, source: str = HF) -> int:
     """Bytes downloaded in the last `window_s` from `source` (Hugging Face, or the mirror), from the store's download rows of every machine."""
     now = time.time() if now is None else now
+    # A row with no source is Hugging Face's: every download before the mirror existed.
+    test = "= ?" if source == MIRROR else "<> ?"
     row = conn.execute("SELECT COALESCE(SUM(bytes), 0) AS n FROM downloads WHERE bytes > 0 AND started_at >= ? "
-                       "AND (source = ?) = ?", (now - window_s, MIRROR, source == MIRROR)).fetchone()
+                       f"AND COALESCE(source, '') {test}", (now - window_s, MIRROR)).fetchone()
     return int(row["n"] or 0)
 
 
