@@ -253,3 +253,66 @@ def test_a_measure_fetch_that_needs_room_evicts_queued_weights_before_it_is_refu
     monkeypatch.setattr(fetching, "requires", lambda name, conn=None: [])
     assert fetching.ensure(world.conn, "org/new", free=3000, floor=0) == ""
     assert got == ["org/new"] and best.exists() and not worst.exists()
+
+
+# ---- gauntlet: a run that is not the live deploy never downloads from the mirror -----------------------------
+
+@pytest.mark.gauntlet("an-effect-reachable-from-a-run-that-is-not-the-live-deploy", site="harness/mirror.py:_get_json:urlopen")
+@pytest.mark.gauntlet("an-effect-reachable-from-a-run-that-is-not-the-live-deploy", site="harness/mirror.py:_chunks:urlopen")
+@pytest.mark.gauntlet("an-effect-reachable-from-a-run-that-is-not-the-live-deploy", site="harness/mirror.py:check:verify")
+def test_a_run_that_is_not_the_live_deploy_asks_the_mirror_for_nothing(world, monkeypatch):
+    import urllib.request
+
+    def refuse(*a, **k):
+        raise AssertionError(f"went to the network: {a}")
+    monkeypatch.setattr(urllib.request, "urlopen", refuse)
+    assert mirror.enabled() is False
+    with pytest.raises(mirror.Refused, match="not the live deploy"):
+        mirror._get_json("https://example.invalid/x")
+    with pytest.raises(mirror.Refused, match="not the live deploy"):
+        next(mirror._chunks("org/m", "model.safetensors"))
+    with pytest.raises(mirror.Refused, match="did not answer"):
+        mirror.check("org/m", ["model.safetensors"], _siblings(), world.conn)
+    assert fetching._mirrored(None, "org/m", ["model.safetensors"], _siblings(), world.conn) is False
+
+
+def test_only_the_deploy_checkout_on_the_live_home_is_live(monkeypatch):
+    from harness import paths
+    monkeypatch.setattr(paths, "is_live", lambda p: True)
+    monkeypatch.setattr(paths, "runs_elsewhere", lambda: None)
+    assert mirror.live() and mirror.enabled()
+    assert not mirror.enabled({mirror.ENV: "0"})
+    monkeypatch.setattr(paths, "runs_elsewhere", lambda: "/deploy")
+    assert not mirror.live()
+    monkeypatch.setattr(paths, "runs_elsewhere", lambda: None)
+    monkeypatch.setattr(paths, "is_live", lambda p: False)
+    assert not mirror.live()
+
+
+@pytest.mark.gauntlet("two-durable-writes-with-no-repair-for-the-gap", site="harness/fetching.py:_land_hub")
+def test_a_download_that_dies_between_its_row_and_its_files_is_incomplete_and_the_next_fetch_finishes_it(world, monkeypatch):
+    monkeypatch.setattr(downloads, "landing", lambda *a, **k: __import__("contextlib").nullcontext())
+
+    def dies():
+        raise KeyboardInterrupt
+    with pytest.raises(KeyboardInterrupt):
+        fetching._land_hub(world.conn, "org/m", 0, egress.HF, dies)
+    row = world.conn.execute("SELECT state FROM downloads WHERE repo = 'org/m'").fetchone()
+    assert row["state"] == "incomplete"
+    root = downloads.hub_dir("org/m")
+    where = fetching._land_hub(world.conn, "org/m", 0, egress.HF,
+                               lambda: mirror.land_hub("org/m", ["model.safetensors", "config.json"], _siblings(), root, _via()))
+    rows = world.conn.execute("SELECT state FROM downloads WHERE repo = 'org/m'").fetchall()
+    assert [r["state"] for r in rows] == ["complete"] and where.startswith(str(root))
+
+
+@pytest.mark.gauntlet("a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null", site="harness/egress.py:ledger:downloads")
+def test_the_ledger_counts_every_machines_downloads_because_the_quota_is_the_accounts(world):
+    world.conn.execute("INSERT INTO machines (id, fingerprint, first_seen, last_seen) VALUES (9001, 'another-machine', 1.0, 1.0)")
+    _row(world.conn, "org/here", "", GIB, NOW - 60)
+    _row(world.conn, "org/there", "", 2 * GIB, NOW - 60)
+    world.conn.execute("UPDATE downloads SET machine_id = 9001 WHERE repo = 'org/there'")
+    world.conn.commit()
+    got = egress.ledger(world.conn, 1, NOW)
+    assert got["per_day"][-1]["hf"] == 3 * GIB
+    assert egress.spent(world.conn, egress.DAY_S, NOW) == 3 * GIB

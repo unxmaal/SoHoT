@@ -10,6 +10,8 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
+from harness import atomic_file, paths
+
 #: "0" turns the mirror off.
 ENV = "SOH_MIRROR"
 API = "https://www.modelscope.cn/api/v1/models/{repo}"
@@ -33,11 +35,22 @@ class NotFound(RuntimeError):
     """The mirror answers that the repo is not there."""
 
 
+def live() -> bool:
+    """Whether this run is the live deploy: its home is the live store's and the code is the deploy checkout. A dev checkout, test or agent worktree is not."""
+    return paths.is_live(paths.home() / "discovery.db") and paths.runs_elsewhere() is None
+
+
 def enabled(environ=None) -> bool:
-    return (os.environ if environ is None else environ).get(ENV, "1") != "0"
+    return (os.environ if environ is None else environ).get(ENV, "1") != "0" and live()
+
+
+def _only_live() -> None:
+    if not live():
+        raise Refused("this run is not the live deploy, which alone downloads from the mirror")
 
 
 def _get_json(url: str) -> dict:
+    _only_live()
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "soh-mirror"}), timeout=TIMEOUT_S) as r:
             return json.loads(r.read().decode("utf-8"))
@@ -48,6 +61,7 @@ def _get_json(url: str) -> dict:
 
 
 def _chunks(repo: str, path: str):
+    _only_live()
     url = RAW.format(repo=urllib.parse.quote(repo, safe="/"), rev=REVISION, path=urllib.parse.quote(path, safe=""))
     with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "soh-mirror"}), timeout=TIMEOUT_S) as r:
         while block := r.read(CHUNK):
@@ -141,7 +155,7 @@ def land_hub(repo: str, names, siblings, root: Path, via: Via | None = None) -> 
             made.append(tmp)
             sums[name] = _stream(via, repo, name, tmp, hf.get(name))
             blob = blobs / (_digest(hf.get(name)) or sums[name])
-            os.replace(tmp, blob)
+            atomic_file.replace(tmp, blob)
             made.append(blob)
         commit = _commit(names, sums)
         snap = root / "snapshots" / commit
@@ -169,7 +183,7 @@ def land_file(repo: str, name: str, siblings, local_dir: Path, via: Via | None =
         _stream(via, repo, name, tmp, hf)
         to = Path(local_dir) / name
         to.parent.mkdir(parents=True, exist_ok=True)
-        os.replace(tmp, to)
+        atomic_file.replace(tmp, to)
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
