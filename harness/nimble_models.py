@@ -66,4 +66,5 @@ def checkpoints(where=None) -> list[tuple[Path, dict]]:
 
 
 if __name__ == "__main__":
+    env.guard()
     print(models_dir())
