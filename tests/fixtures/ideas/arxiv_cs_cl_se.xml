@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>arXiv Query: cat:cs.CL OR cat:cs.SE</title>
+  <entry>
+    <id>http://arxiv.org/abs/2612.01001v1</id>
+    <updated>2026-12-18T17:59:59Z</updated>
+    <title>Self-Debugging Loops for Repository-Level Code Generation</title>
+    <summary>  We study code generation agents that read compiler errors and repair a failing patch, and
+    show a test-feedback loop lifts pass rate on repository-level programming tasks.  </summary>
+    <link href="http://arxiv.org/abs/2612.01001v1" rel="alternate" type="text/html"/>
+    <link title="pdf" href="http://arxiv.org/pdf/2612.01001v1" rel="related" type="application/pdf"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2610.07384v2</id>
+    <updated>2026-12-18T16:00:00Z</updated>
+    <title>WildMatch: Weakly Supervised Image Matcher Adaptation for Wildlife Re-Identification</title>
+    <summary>An image matching method for wildlife re-identification.</summary>
+    <link href="http://arxiv.org/abs/2610.07384v2" rel="alternate" type="text/html"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.01003v1</id>
+    <updated>2026-12-18T15:00:00Z</updated>
+    <title>Speculative Decoding With Adaptive Draft Length for Faster LLM Inference</title>
+    <summary>An inference-serving method that raises throughput of speculative decoding on a quantized model.</summary>
+    <link href="http://arxiv.org/abs/2612.01003v1" rel="alternate" type="text/html"/>
+  </entry>
+  <entry>
+    <id>http://arxiv.org/abs/2612.01004v1</id>
+    <updated>2026-12-18T14:00:00Z</updated>
+    <title>A Corpus Study of Sanskrit Compound Morphology</title>
+    <summary>We annotate compounds in a classical corpus.</summary>
+    <link href="http://arxiv.org/abs/2612.01004v1" rel="alternate" type="text/html"/>
+  </entry>
+</feed>
