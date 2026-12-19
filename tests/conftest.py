@@ -230,10 +230,51 @@ def _no_reverse_dns(monkeypatch):
 GITHUB_REMOTE = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*://(?:[^/@]*@)?|[\w.-]+@)github\.com[:/]", re.I)
 
 
-def github_git_argv(args) -> bool:
-    """Whether a git argv names a github.com remote."""
+_GIT_VALUE_OPTS = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--super-prefix", "--config-env"}
+_GIT_NETWORK = {"clone", "fetch", "pull", "push", "ls-remote"}
+
+
+def _git_split(argv):
+    """(global options, subcommand, its arguments) of a git argv."""
+    i = 1
+    while i < len(argv) and argv[i].startswith("-"):
+        i += 2 if argv[i] in _GIT_VALUE_OPTS else 1
+    return argv[1:i], (argv[i] if i < len(argv) else ""), argv[i + 1:]
+
+
+def _on_github(url: str, rewrites) -> bool:
+    for base, prefix in rewrites:
+        if prefix and url.startswith(prefix):
+            url = base + url[len(prefix):]
+    return bool(GITHUB_REMOTE.match(url))
+
+
+def _remote_url(opts, name, cwd) -> str:
+    """What remote `name` resolves to in the repo the options and cwd select, insteadOf applied; empty when unknown."""
+    try:
+        got = subprocess.run(["git", *opts, "ls-remote", "--get-url", name], cwd=cwd, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return got.stdout.strip() if got.returncode == 0 else ""
+
+
+def github_git_argv(args, cwd=None) -> bool:
+    """Whether a git argv would contact github.com: a network subcommand whose remote resolves there. Config-only and local-path git never does."""
     argv = [str(a) for a in args] if isinstance(args, (list, tuple)) else []
-    return bool(argv) and os.path.basename(argv[0]) in ("git", "git.exe") and any(GITHUB_REMOTE.match(a) for a in argv[1:])
+    if not argv or os.path.basename(argv[0]) not in ("git", "git.exe"):
+        return False
+    opts, sub, rest = _git_split(argv)
+    if "--get-url" in rest or not (sub in _GIT_NETWORK or sub in ("remote", "submodule") and "update" in rest):
+        return False
+    confs = [o.split("=", 1) for i, o in enumerate(opts[1:], 1) if opts[i - 1] == "-c" and "=" in o]
+    rewrites = [(k[4:-10], v) for k, v in confs if k.lower().startswith("url.") and k.lower().endswith(".insteadof")]
+    words = [a for a in rest if not a.startswith("-") and a not in ("remote", "submodule", "update")]
+    if sub in ("clone", "submodule"):
+        return any(_on_github(w, rewrites) for w in (words[:1] if sub == "clone" else words))
+    for name in (words if sub == "remote" else words[:1]) or ["origin"]:
+        if _on_github(name, rewrites) or _on_github(_remote_url(opts, name, cwd), rewrites):
+            return True
+    return False
 
 
 @pytest.fixture(autouse=True)
@@ -244,7 +285,7 @@ def _no_github_git(request, monkeypatch):
     real = subprocess.Popen.__init__
 
     def guarded(self, args, *a, **kw):
-        if github_git_argv(args):
+        if github_git_argv(args, kw.get("cwd")):
             raise AssertionError(f"unit test ran git against github.com: {list(args)[:4]}; use a local repo, or mark it network")
         real(self, args, *a, **kw)
     monkeypatch.setattr(subprocess.Popen, "__init__", guarded)
