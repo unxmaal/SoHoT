@@ -933,12 +933,25 @@ def run(a) -> int:
     from harness import purpose
     purpose.set_process(purpose.WATCHDOG)
     act = (a.act or acting()) and not a.dry_run
-    conn = ms.connect()
-    try:
-        wake(conn, act=act)
-    finally:
-        conn.close()
+    from harness import watchdog_beat
+    with watchdog_beat.deadline():
+        conn = ms.connect()
+        try:
+            watchdog_beat.note_unfinished(conn)
+            _beat(watchdog_beat.start)
+            wake(conn, act=act)
+        finally:
+            conn.close()
+        _beat(watchdog_beat.finish)
     return 0
+
+
+def _beat(write) -> None:
+    """Record the run's start or finish; a beat that cannot be written must not stop the run it records."""
+    try:
+        write(time.time())
+    except OSError as exc:
+        print(f"watchdog beat not written: {exc}")
 
 
 if __name__ == "__main__":

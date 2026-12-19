@@ -77,11 +77,19 @@ def cmd_serving(a) -> int:
     except ValueError as exc:
         acts = []
         note(f"fseventsd: the restart log cannot be read: {exc}")
+    from harness import watchdog_beat
+    try:
+        beat = watchdog_beat.last()
+        note(watchdog_beat.line(now, beat))
+        stale = watchdog_beat.stale_since(now, beat) is not None
+    except ValueError as exc:
+        beat, stale = None, None
+        note(f"watchdog: {exc}")
     behind = serving_probe.stale(rows, serving_probe.digest())
     if behind:
         note(behind)
     held = serving_hold.reloads(now - 7 * 86400)
     for ln in serving_hold.lines(held):
         note(ln)
-    emit(lanes=rep, case_supply=supply, reloads=held, fseventsd={"readings": fsev[-48:], "restarts": acts[-10:], "level": fseventsd.grade(fsev[-1]["rss_bytes"]) if fsev else None}, stale_probe=behind, parked=[ln for ln in lanes.ALL if lanes.is_parked(ln)], follows=dict(lanes.FOLLOWS))
+    emit(lanes=rep, case_supply=supply, reloads=held, watchdog={"beat": beat, "stale": stale}, fseventsd={"readings": fsev[-48:], "restarts": acts[-10:], "level": fseventsd.grade(fsev[-1]["rss_bytes"]) if fsev else None}, stale_probe=behind, parked=[ln for ln in lanes.ALL if lanes.is_parked(ln)], follows=dict(lanes.FOLLOWS))
     return 0

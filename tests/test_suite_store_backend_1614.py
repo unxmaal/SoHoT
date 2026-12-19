@@ -6,6 +6,8 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 from harness import paths, store
 from tests import conftest
 
@@ -36,9 +38,10 @@ def _session(tmp_path):
                            "-p", "no:cacheprovider", "-o", "addopts=", str(tmp_path / "test_inner.py")],
                           capture_output=True, text=True, cwd=Path(__file__).parents[1],
                           env={**clean, "HOME": str(user), "USERPROFILE": str(user)},
-                          timeout=conftest.HANG_DUMP_S)
+                          timeout=conftest.NESTED_RUN_S)
 
 
+@pytest.mark.nested_run
 def test_a_postgres_store_json_in_the_real_home_still_runs_the_suite_on_sqlite(tmp_path):
     got = _session(tmp_path)
     assert got.returncode == 0, got.stdout[-2000:]

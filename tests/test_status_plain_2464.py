@@ -36,6 +36,8 @@ SAMPLES = [
     c("queue-paused", "The queue is paused: no job starts", "benchmarks, by the owner", since=NOW - 3 * 3600, fix=[("queue_resume", "")]),
     c("hold-benchmarks", "Benchmarks held: no sweep, reverify or measurement job starts", "owner said so", since=NOW - 3600),
     c("capacity-starved", "Evals have no memory left over by serving", "0 GiB", since=NOW - 3600),
+    c("watchdog-stale", "The watchdog has not completed a run", "the last one finished 50 min ago", since=NOW - 3000,
+      facts={"pid": 4242, "started": NOW - 2000}, none="its log shows where a run stopped"),
     c("fseventsd-runaway", "fseventsd is holding 4.7 GiB", "pid 81279, +0.63 GiB per hour", since=NOW - 3600, facts={"pid": 81279, "gib": 4.7},
       none="save evidence first, then sudo kill -TERM the pid"),
     c("fseventsd-restart-failed", "The automatic fseventsd restart did not complete", "pid 81279 at 6.9 GiB: still alive after KILL", since=NOW - 1800,

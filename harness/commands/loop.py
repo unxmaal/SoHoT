@@ -671,10 +671,11 @@ def _pinned_incumbents(lanes) -> set[str]:
 
 
 def _measure_queued(a, sweep, failed: list, rc: int, want: str, top: int) -> int:
-    from harness import backlog_trim, memory_store as ms
+    from harness import backlog_trim, memory_store as ms, queue_value
     store = ms.connect()
     try:
         backlog_trim.record(store)
+        queue_value.record(store)
         fresh = measure_queue(store, want, top, sweep)
     finally:
         store.close()
@@ -718,8 +719,12 @@ def measure_queue(store, want: str, top: int, sweep=None, room=None, slots=None,
 
 def _by_gain(store, rows: list[dict], want: str, say=print, gated=None) -> list[dict]:
     """Rows by screen posterior, then expected gain per GPU-minute, each key said; ties and unpriced rows keep the survivors order. #1315, #2166."""
-    from harness import measure_gain
+    from harness import measure_gain, queue_value
     ordered, gains = measure_gain.order(store, rows, want, gated=gated)
+    ordered, gains, dropped = queue_value.floor(ordered, gains)
+    queue_value.record_floor(store, dropped)
+    for g in dropped:
+        say(f"  gain: dropped, {queue_value.BELOW_FLOOR} of {queue_value.MIN_KEY_PER_H:g}/h: {g.line()}")
     for i, g in enumerate(gains):
         say(f"  gain: {i + 1}. {g.line()}")
     return ordered

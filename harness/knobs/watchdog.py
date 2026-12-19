@@ -21,6 +21,8 @@ KNOBS = [
             "that loads its model, at most once per this span; store 2026-11-02: svg's incident opened 10-24 08:35 "
             "on 56 refused residency queries, then 1642 not-resident and 789 machine-held skips over 9 days with no "
             "judged row, while the shared :8081 server answered extract's probes (#1499)"),
+    _k("read_probe", ["harness/env.py:READ_PROBE_S"], [5.0, 15.0, 30.0], unit="s",
+       note="seconds listing the weights location may take before it counts as unreadable (#2487)"),
     _k("tts_footprint_gb", ["harness/audio_models.py:FOOTPRINT_MAX_GB"], [8.0, 16.0, 32.0], limit="tts_footprint_gb",
        unit="GiB",
        note="tts server physical footprint past which the watchdog restarts it when no request is in flight and no "
@@ -68,12 +70,16 @@ KNOBS = [
        note="cases a run must finish before its observed rate is judged"),
     _k("watchdog_overrun_min_pairs", [f"{W}:OVERRUN_MIN_PAIRS"], [3, 5, 10],
        note="cases both candidates of a paired run must finish before the challenger is judged against the incumbent (#864)"),
+    _k("watchdog_stale", ["harness/watchdog_beat.py:STALE_S"], [900.0, 1200.0, 1800.0], unit="s",
+       note="seconds since the watchdog's last completed run from which Needs-you raises watchdog-stale (#2487)"),
     _k("watchdog_stall", [f"{W}:STALL_S"], [600.0, 1800.0, 3600.0],
        note="seconds with no case finished that read as a wedged run"),
     _k("watchdog_stall_cases", [f"{W}:STALL_CASES"], [5, 10, 20],
        note="planned cases' worth of time with no case finished that reads as wedged, when longer than watchdog_stall"),
     _k("watchdog_swapout_max", [f"{W}:SWAPOUT_MAX_PER_MIN"], [500.0, 2000.0, 10000.0],
        note="swapouts per minute while a job runs that read as memory trouble"),
+    _k("watchdog_wake_deadline", ["harness/watchdog_beat.py:WAKE_DEADLINE_S"], [300.0, 600.0, 1200.0], unit="s",
+       note="seconds one watchdog run may take before it dumps every thread's stack to its log and exits; a hung probe cannot stop monitoring (#2487)"),
     _k("watchdog_warn_sustained", [f"{W}:WARN_SUSTAINED"], [2, 3, 6, 12], limit="watchdog_warn_sustained",
        unit="samples",
        note="consecutive wakes at memory warn with nothing idle before served models no eval uses are given back, "
@@ -112,6 +118,7 @@ NOT_GATING = {
 }
 
 NEVER_CUTS = {
+    "harness/watchdog_beat.py:STALE_S": "ages a beat into a Needs-you item; it drops no work (#2487)",
     "harness/availability.py:TARGET": "the share a lane's availability is flagged under in the report; it drops no probe",
     "scripts/launchd.sh:WATCHDOG_EVERY_MIN": "how often the watchdog wakes; a late wake still sees every criterion, "
                                              "pacing (#1087)",

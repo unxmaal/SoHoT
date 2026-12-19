@@ -8,6 +8,7 @@ import pytest
 from gauntlet import mutation
 
 from harness import ci_history
+from tests import conftest
 from tests.gauntlet import scope
 
 REPO = Path(__file__).resolve().parent.parent
@@ -119,6 +120,7 @@ def test_collection_skips_only_repo_test_files_the_listing_leaves_out(tmp_path):
 
 
 @pytest.mark.parametrize("workers", ["0", "2"])
+@pytest.mark.nested_run
 def test_a_listing_in_the_environment_reaches_every_xdist_worker_and_skips_unlisted_files(tmp_path, workers):
     env = {k: v for k, v in os.environ.items() if k not in ("PYTEST_ADDOPTS", "SOHOT_CATCHES", "SOHOT_TEST_LOG")}
     argv = [sys.executable, "-m", "pytest", "-v", "-p", "no:randomly", "-n", workers, "-k",
@@ -128,7 +130,7 @@ def test_a_listing_in_the_environment_reaches_every_xdist_worker_and_skips_unlis
         listing = tmp_path / f"selected-{len(files)}.txt"
         listing.write_text("".join(f + "\n" for f in files), encoding="utf-8")
         got = subprocess.run(argv, cwd=REPO, env={**env, "SOHOT_SELECTED": str(listing)}, capture_output=True,
-                             text=True, timeout=300)
+                             text=True, timeout=conftest.NESTED_RUN_S)
         return got.stdout[-800:]
     one = run("tests/test_ci_history_1520.py")
     assert "1 passed" in one, one

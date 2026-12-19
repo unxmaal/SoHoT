@@ -29,6 +29,8 @@ import os
 import shutil
 from pathlib import Path
 
+READ_PROBE_S = 15.0
+
 #: Enough to pull a normal model without filling the disk. NOT enough for
 #: MiniMax-H3's 134 GiB checkpoint, and deliberately so: this used to be 160
 #: for that one model, which made every location on every ordinary machine
@@ -161,7 +163,31 @@ def problem(path: str, min_free_gb: int, record: bool = True) -> str:
 
 
 def refusal(path: str, min_free_gb: int, record: bool = True) -> tuple[str, str]:
-    """(kind, problem()'s words), ('', '') when weights may be written here. #2011."""
+    """(kind, problem()'s words), ('', '') when weights may be written here; a volume that does not answer in READ_PROBE_S is unreadable. #2011, #2487."""
+    import threading
+    got: list = []
+
+    def work():
+        try:
+            got.append((True, _refusal(path, min_free_gb, record)))
+        except BaseException as exc:  # noqa: BLE001 - re-raised below, in the caller's thread
+            got.append((False, exc))
+
+    t = threading.Thread(target=work, daemon=True, name="env-refusal")
+    t.start()
+    t.join(READ_PROBE_S)
+    if got:
+        ok, val = got[0]
+        if ok:
+            return val
+        raise val
+    if record:
+        from harness import cuts
+        cuts.cut("read_probe", "weights location refused: the volume did not answer", value=READ_PROBE_S, kept=0, dropped=1)
+    return UNREADABLE, f"{path} did not answer within {READ_PROBE_S:g}s"
+
+
+def _refusal(path: str, min_free_gb: int, record: bool) -> tuple[str, str]:
     vol = unmounted(path)
     if vol:
         return UNMOUNTED, f"{vol} {NOT_MOUNTED}"

@@ -6,6 +6,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from harness import inventory_weight as iw, local_catches, paths
 from tests import conftest
 
@@ -38,7 +40,7 @@ def _child(tmp_path, **env):
     run_env.update({paths.ENV_VAR: str(home), **env})
     got = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:randomly", "-p", "no:cacheprovider",
                           "-o", "addopts=", "--rootdir", str(tmp_path), str(tmp_path / "test_planted.py")],
-                         capture_output=True, text=True, cwd=REPO, env=run_env, timeout=conftest.HANG_DUMP_S)
+                         capture_output=True, text=True, cwd=REPO, env=run_env, timeout=conftest.NESTED_RUN_S)
     assert got.returncode == 1, got.stdout[-2000:]
     return home / local_catches.FILE
 
@@ -47,6 +49,7 @@ def _lines(path):
     return [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines()] if path.exists() else []
 
 
+@pytest.mark.nested_run
 def test_a_test_that_fails_in_a_make_check_run_is_recorded_with_its_commit(tmp_path):
     head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, cwd=REPO).stdout.strip()
     got = _lines(_child(tmp_path, **{local_catches.ENV: "1"}))
@@ -57,10 +60,12 @@ def test_a_test_that_fails_in_a_make_check_run_is_recorded_with_its_commit(tmp_p
     assert line["tests"] == 3 and line["exit"] == 1 and abs(line["at"] - __import__("time").time()) < 600
 
 
+@pytest.mark.nested_run
 def test_a_run_under_ci_records_nothing_locally(tmp_path):
     assert _lines(_child(tmp_path, **{local_catches.ENV: "1", "CI": "true"})) == []
 
 
+@pytest.mark.nested_run
 def test_a_run_outside_make_check_records_nothing(tmp_path):
     assert _lines(_child(tmp_path)) == []
 
