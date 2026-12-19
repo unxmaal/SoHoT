@@ -478,13 +478,15 @@ def report(rows: list, now: float, jobs_during=None) -> dict:
     return out
 
 
-def lines(rep: dict, now: float) -> list:
+def lines(rep: dict, now: float, paused: str = "", queued: tuple = ()) -> list:
+    """One line per lane; a failing lane in `queued` names `paused`, the queue pause that may be what holds it. #2494."""
     out = []
     for lane, v in rep.items():
         share = "  ".join("%s %s" % (n, "-" if not t else "%.0f%% of %d" % (100.0 * p / t, t)) for n, (p, t) in v["windows"].items())
         last = v["last_failure"]
         why = "" if not last else "  last failure %s ago: %s%s%s" % (_ago(now - last["at"]), last["reason"], _quoted(last), _during(last))
-        out.append("%-8s %s%s%s" % (lane, share, why, "  FAILING OVER AN HOUR" if v["outage"] else ""))
+        held = "; queue %s" % paused if paused and lane in queued and last else ""
+        out.append("%-8s %s%s%s%s" % (lane, share, why, held, "  FAILING OVER AN HOUR" if v["outage"] else ""))
     return out
 
 

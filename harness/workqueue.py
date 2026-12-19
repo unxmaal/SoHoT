@@ -535,15 +535,25 @@ def _deploy_first(now: float | None) -> bool:
     return bool(head) and head[0]["kind"] == DEPLOY
 
 
+def _ready_now(now: float | None) -> list[dict]:
+    try:
+        return ready(now=now)
+    except RuntimeError:
+        return []
+
+
 def gate(sample=None, now: float | None = None) -> tuple[bool, str]:
     """(open, why): may the next job start now? A running job always finishes. #573."""
-    from harness import env, pressure
+    from harness import disk_clients, env, pressure
     lifted = queue_hold.lift([queue_pause._held_flag(), queue_pause._pause_flag()])
     if queue_pause.paused():
         why = queue_hold.why_paused(queue_pause._pause_flag())
         if queue_hold.disk_of(queue_pause.body() or "") is not None and _deploy_first(now):
             # A deploy takes little space, and the release that frees the disk has to get through. #2066.
             return True, f"{why}; only the deploy starts"
+        if disk_clients.waiting(_ready_now(now)):
+            # A client's image writes a few MB; the pause is for the multi-GB fetches and measurements. #2494.
+            return True, f"{why}; only a client's job starts"
         return False, why
     if lifted:
         ok, why = gate(sample, now)
@@ -904,9 +914,9 @@ def _affine(job: dict, rest: list[dict], blocked) -> dict:
 
 def _startable(live: dict, now: float) -> tuple[dict, str] | None:
     """The first ready job, in run order, whose lock class is free; a GPU job or deploy only past the contention gate. #1153, #1509."""
-    from harness import contention
+    from harness import contention, disk_clients
     started, held, deploy_held = {i for _, i in live.values()}, [], False
-    jobs = [j for j in ready(now=now) if j["id"] not in started]
+    jobs = [j for j in ready(now=now) if j["id"] not in started and disk_clients.passes(j)]
 
     def blocked(job) -> bool:
         if not contention.batch(job):
@@ -1062,13 +1072,14 @@ def import_json(conn) -> dict:
 def serve(poll: float = 30.0, sleep=time.sleep, popen=None,
           gate_fn=None, forever=True, clock=time.time) -> None:
     """The worker service: check the gate every `poll` seconds, run what waits."""
-    from harness import canary, paused_jobs
+    from harness import canary, disk_clients, paused_jobs
     from harness.commands import loop_steps
     gate_fn = gate_fn or gate
     said = ""
     while True:
         queue_pause.settle_deploys()
         queue_pause.deploy_turn(clock())
+        disk_clients.refuse_below_floor(clock())
         paused_jobs.turn(clock())
         loop_steps.turn()
         canary.turn(clock())
