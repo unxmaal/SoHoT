@@ -54,7 +54,7 @@
   },
   {
    "candidate": "diffusers-video:FastVideo/FastVideo-FastH3-8-Step-V2",
-   "decided_at": "2026-12-18T16:14:31Z",
+   "decided_at": "2026-12-19T16:44:01Z",
    "detail": "prefilter: window: FastVideo/FastVideo-FastH3-8-Step-V2 needs 137.7 GiB, more than the 56.0 GiB a load can get here with the interactive server's pinned models released",
    "exam": null,
    "outcome": "queued",
@@ -1849,7 +1849,7 @@
    "runs": 7
   }
  ],
- "generated_at": "2026-12-19T07:58:46Z",
+ "generated_at": "2026-12-19T19:11:05Z",
  "knobs": [],
  "lane": {
   "cases": 151,
