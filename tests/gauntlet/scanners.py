@@ -457,6 +457,51 @@ def wall_bounds(text, rel, waivers=None):
                   for line in sorted(found - waived)]
 
 
+def _runs_pytest(node):
+    return any(isinstance(n, (ast.List, ast.Tuple)) and any(
+        isinstance(a, ast.Constant) and a.value == "-m" and isinstance(b, ast.Constant) and b.value == "pytest"
+        for a, b in zip(n.elts, n.elts[1:])) for n in ast.walk(node))
+
+
+def _is_nested_run_mark(node):
+    return any(isinstance(n, ast.Attribute) and n.attr == "nested_run" for n in ast.walk(node))
+
+
+def _is_fixture(node):
+    return any(isinstance(n, ast.Attribute) and n.attr == "fixture" for n in ast.walk(node))
+
+
+def nested_pytest(text, rel):
+    """A test that starts a pytest bounds each run by NESTED_RUN_S and carries the nested_run mark (#2490)."""
+    tree, out = _parse(text, rel)
+    if tree is None:
+        return out
+    funcs = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    file_marked = any(isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "pytestmark" for t in n.targets)
+                      and _is_nested_run_mark(n.value) for n in tree.body)
+    marked = lambda fn: file_marked or any(_is_nested_run_mark(d) for d in fn.decorator_list)
+    starters = {fn.name for fn in funcs if _runs_pytest(fn)}
+    calls = {fn.name: {n.func.id for n in ast.walk(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+             for fn in funcs}
+    while any(name not in starters and used & starters for name, used in calls.items()):
+        starters |= {name for name, used in calls.items() if used & starters}
+    for fn in funcs:
+        if _runs_pytest(fn):
+            bounds = [k for n in ast.walk(fn) if isinstance(n, ast.Call) for k in n.keywords if k.arg == "timeout"]
+            for k in bounds or [fn]:
+                v = getattr(k, "value", None)
+                if getattr(v, "attr", getattr(v, "id", "")) != "NESTED_RUN_S":
+                    out.append(f"{rel}:{k.lineno}: a nested pytest in {fn.name} needs timeout=conftest.NESTED_RUN_S, "
+                               f"sized for a loaded machine")
+        if any(_is_fixture(d) for d in fn.decorator_list) and fn.name in starters and not file_marked:
+            out.append(f"{rel}:{fn.lineno}: fixture {fn.name} starts a nested pytest, so the file needs "
+                       f"pytestmark = pytest.mark.nested_run")
+        if fn.name.startswith("test_") and fn.name in starters and not marked(fn):
+            out.append(f"{rel}:{fn.lineno}: {fn.name} starts a nested pytest, so it needs @pytest.mark.nested_run: "
+                       f"the hang-watch would end its worker at the plain limit")
+    return out
+
+
 # An option or subcommand that runs an eval or a probe; each is homed (calls paths.eval_home) or waived with a reason.
 _EVAL_NAME = re.compile(r"^(?:--)?(?:[a-z]+-)*(?:evals?|probes?|redo|controls?|calibrate|self-?test|sensitivity|canary|chaos)$")
 #: "<file> <parser variable> <option or subcommand>" -> the handler file that calls paths.eval_home. #1346

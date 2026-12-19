@@ -72,9 +72,10 @@ def _run_planted(tmp_path, body):
     env.pop("PYTEST_XDIST_WORKER", None)
     return subprocess.run([sys.executable, "-m", "pytest", str(tmp_path), "-p", "tests.conftest", "-p", "no:cacheprovider",
                            "-p", "no:xdist", "-m", "", "-q", "--rootdir", str(tmp_path)],
-                          cwd=REPO, env=env, capture_output=True, text=True, encoding="utf-8", timeout=180)
+                          cwd=REPO, env=env, capture_output=True, text=True, encoding="utf-8", timeout=conftest.NESTED_RUN_S)
 
 
+@pytest.mark.nested_run
 def test_a_planted_leaking_test_fails_by_name_and_its_clean_twin_passes(admin, tmp_path):
     ran = _run_planted(tmp_path, '''
         from harness import memory_store as ms

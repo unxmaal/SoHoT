@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tests import tree_cache
+from tests import conftest, tree_cache
 
 REPO = Path(__file__).resolve().parents[1]
 MCP_ONLY = ("mcp", "harness.mcp_server")
@@ -67,9 +67,10 @@ def _collect(tmp_path, body):
     env["PYTHONPATH"] = os.pathsep.join([str(tmp_path / "fake"), str(REPO)])
     return subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "addopts=",
                            "-p", "no:randomly", "test_planted.py"],
-                          cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120)
+                          cwd=tmp_path, env=env, capture_output=True, text=True, timeout=conftest.NESTED_RUN_S)
 
 
+@pytest.mark.nested_run
 def test_under_mcp_1_a_guarded_file_skips_and_an_unguarded_one_fails_collection(tmp_path):
     guarded = _collect(tmp_path, "import pytest\nmcp_server = pytest.importorskip('harness.mcp_server')\n\n"
                                  "def test_x():\n    pass\n")

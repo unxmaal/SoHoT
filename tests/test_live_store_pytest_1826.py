@@ -160,6 +160,7 @@ def test_expects(monkeypatch):
 '''
 
 
+@pytest.mark.nested_run
 def test_a_test_that_swallows_the_refusal_still_fails_and_the_live_home_is_untouched(tmp_path):
     real = Path(conftest.__file__)
     (tmp_path / "conftest.py").write_text(
@@ -172,7 +173,7 @@ def test_a_test_that_swallows_the_refusal_still_fails_and_the_live_home_is_untou
     got = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:xdist", "-p", "no:randomly",
                           "-p", "no:cacheprovider", "-o", "addopts=", str(tmp_path / "test_inner.py")],
                          capture_output=True, text=True, cwd=paths.REPO,
-                         env={**clean, "HOME": str(user), "USERPROFILE": str(user)}, timeout=conftest.HANG_DUMP_S)
+                         env={**clean, "HOME": str(user), "USERPROFILE": str(user)}, timeout=conftest.NESTED_RUN_S)
     assert "2 passed, 1 error" in got.stdout, got.stdout[-3000:]
     assert "ERROR at teardown of test_swallows" in got.stdout and "reached the live store" in got.stdout
     assert list((user / "localharness").iterdir()) == []

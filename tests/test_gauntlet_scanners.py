@@ -237,6 +237,46 @@ def test_no_test_bounds_measured_wall_time_from_above():
                "assert order, a count, a lower bound or a structural fact, or inject the clock (#1423)")
 
 
+_NESTED = ("import subprocess\nimport sys\n\nimport pytest\n\n\n@pytest.mark.nested_run\ndef test_x(tmp_path):\n"
+           "    subprocess.run([sys.executable, \"-m\", \"pytest\", \"t.py\"], timeout=conftest.NESTED_RUN_S)\n")
+
+
+def test_a_nested_pytest_without_the_shared_bound_or_the_mark_is_found():
+    for bad in (_NESTED.replace("conftest.NESTED_RUN_S", "120"),
+                _NESTED.replace("conftest.NESTED_RUN_S", "conftest.HANG_DUMP_S"),
+                _NESTED.replace("conftest.NESTED_RUN_S", "SOME_S"),
+                _NESTED.replace(", timeout=conftest.NESTED_RUN_S", ""),
+                _NESTED.replace("@pytest.mark.nested_run\n", ""),
+                _NESTED.replace("def test_x(tmp_path):\n    subprocess.run(", "def _run():\n    return subprocess.run(")
+                + "\n\n@pytest.mark.slow\ndef test_y():\n    _run()\n"):
+        assert scanners.nested_pytest(bad, "tests/test_t.py") != [], bad
+
+
+def test_a_bounded_and_marked_nested_pytest_is_left_alone():
+    assert scanners.nested_pytest(_NESTED, "tests/test_t.py") == []
+    assert scanners.nested_pytest(_NESTED.replace("@pytest.mark.nested_run\n", "")
+                                  .replace("import pytest\n", "import pytest\n\npytestmark = pytest.mark.nested_run\n"),
+                                  "tests/test_t.py") == []
+    helper = _NESTED.replace("@pytest.mark.nested_run\ndef test_x(tmp_path):\n    subprocess.run(",
+                             "def _run():\n    return subprocess.run(")
+    assert scanners.nested_pytest(helper + "\n\n@pytest.mark.nested_run\ndef test_y():\n    _run()\n", "tests/t.py") == []
+    assert scanners.nested_pytest("def test_x():\n    run(['git', 'status'], timeout=5)\n", "tests/t.py") == []
+
+
+def test_a_fixture_that_starts_a_pytest_needs_the_whole_file_marked():
+    src = _NESTED.replace("@pytest.mark.nested_run\ndef test_x(tmp_path):", "@pytest.fixture\ndef planted(tmp_path):")
+    assert scanners.nested_pytest(src, "tests/test_t.py") != []
+    assert scanners.nested_pytest(src.replace("import pytest\n", "import pytest\n\npytestmark = pytest.mark.nested_run\n"),
+                                  "tests/test_t.py") == []
+
+
+def test_every_nested_pytest_is_bounded_by_the_shared_constant_and_marked():
+    _fail_with(tree_cache.scan_tree(REPO, scanners.nested_pytest, gscanners.is_python,
+                                  lambda rel: _tests_only(rel) and Path(rel).name.startswith("test_")),
+               "a pytest a test starts outlives its own bound or the hang-watch on a loaded machine; use "
+               "timeout=conftest.NESTED_RUN_S and @pytest.mark.nested_run (#2490)")
+
+
 def test_production_code_that_tells_a_stand_in_from_the_real_function_is_found():
     for bad in ("if getattr(ms.this_machine, \"__module__\", \"\") != __name__:\n    pass\n",
                 "if ms.this_machine.__module__ == __name__:\n    pass\n",

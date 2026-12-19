@@ -174,6 +174,7 @@ def test_b_starts_from_this_machine():
 '''
 
 
+@pytest.mark.nested_run
 def test_an_identity_one_test_leaves_behind_is_not_the_next_tests(tmp_path):
     """The live-audit flake hypothesis: identity depended on earlier tests on the same worker."""
     import sys
@@ -184,7 +185,7 @@ def test_an_identity_one_test_leaves_behind_is_not_the_next_tests(tmp_path):
     (tmp_path / "test_order.py").write_text(POISONED, encoding="utf-8")
     got = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:xdist", "-p", "no:randomly",
                           "-p", "no:cacheprovider", "-o", "addopts=", str(tmp_path / "test_order.py")],
-                         capture_output=True, text=True, cwd=Path(__file__).parents[1], timeout=conftest.HANG_DUMP_S)
+                         capture_output=True, text=True, cwd=Path(__file__).parents[1], timeout=conftest.NESTED_RUN_S)
     assert got.returncode == 0, got.stdout[-2000:]
 
 
