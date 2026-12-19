@@ -5,7 +5,7 @@ import re
 import time
 from datetime import datetime, timedelta
 
-from harness import measure_gain, power
+from harness import measure_gain, power, queue_value
 from harness import memory_store as ms
 
 DAY = 86400.0
@@ -130,6 +130,7 @@ def replay(conn, days: int, *, now: float | None = None, want: str = "", hour: i
         def gated(r, at=at):
             return bool(gate) and repo_gate.needs(conn, r, want, before=at)
         by_gain, gains = measure_gain.order(conn, rows, want, ctx=ctx, gated=gated)
+        by_gain, gains, _ = queue_value.floor(by_gain, gains)
         held = [r for r in held_at(conn, at) if measure_cmd.takes(r, want)]
 
         def price(r, ctx=ctx):
@@ -181,5 +182,7 @@ def today(conn, want: str = "", head: int = 0) -> list[str]:
     """Lines for `soh measure-order`: today's survivors by gain per GPU-minute, each key and its evidence."""
     from harness.commands import measure as measure_cmd
     rows = [r for r in survivors_at(conn, time.time()) if measure_cmd.takes(r, want)]
-    _, gains = measure_gain.order(conn, rows, want)
-    return [f"{i + 1:>3}. {g.line()}" for i, g in enumerate(gains[:head or None])]
+    ordered, gains = measure_gain.order(conn, rows, want)
+    _, gains, dropped = queue_value.floor(ordered, gains)
+    out = [f"{i + 1:>3}. {g.line()}" for i, g in enumerate(gains[:head or None])]
+    return out + [f"dropped, {queue_value.BELOW_FLOOR} of {queue_value.MIN_KEY_PER_H:g}/h: {g.line()}" for g in dropped]

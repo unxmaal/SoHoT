@@ -711,6 +711,7 @@ jobs:
           - module: harness/backlog_trim.py
           - module: harness/fseventsd_restart.py
           - module: harness/mirror.py
+          - module: harness/queue_value.py
     timeout-minutes: 120
 
     steps:

@@ -91,6 +91,7 @@ capabilities:
       - harness/lane_bottleneck.py
       - harness/commands/lane_bottleneck.py
       - harness/backlog_trim.py
+      - harness/queue_value.py
 
   - name: screen
     summary: The rung between a ranked queue and a measurement, and the queue's ranking by what is worth learning.
@@ -305,6 +306,7 @@ capabilities:
       - harness/lane_served.py
       - harness/fseventsd.py
       - harness/fseventsd_restart.py
+      - harness/watchdog_beat.py
 
   - name: lane-commands
     summary: The lane verbs and the engines behind them, resolving each lane's adopted model at call time.

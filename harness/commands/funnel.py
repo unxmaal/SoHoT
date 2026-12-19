@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import time
 
+from harness import queue_value
 from harness.commands.common import emit, note
 
 
@@ -16,6 +17,9 @@ def render(r: dict, head: int) -> list[str]:
         names = ", ".join(f"{o['name']} {_d(o['in_state_days'])}" for o in s["oldest"][:3])
         out.append(f"{s['stage']:<10} {s['count']:>5} {_d(s['median_days']):>7} {_d(s['p90_days']):>7} "
                    f"{_d(s['oldest_days']):>7}  {names}")
+    gone = [f"{s['expired']} {s['stage']}" for s in r["stages"] if s["expired"]]
+    if gone:
+        out.append(f"\nwaiting past the {queue_value.MAX_AGE_D:g} d age limit: {', '.join(gone)} (a screened one leaves the measure queue as a cut, never a verdict)")
     out.append(f"\n{r['untried']} queued with a lane have no fetch verdict or download of any kind")
     for f in r.get("families") or []:
         out.append(f"family {f['family']} demoted in {f['lane']}: {f['losses']} member(s) lost at the paired gate "

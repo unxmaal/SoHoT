@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 import time
 
-from harness import fetching, lanes as L
+from harness import fetching, lanes as L, queue_value
 from harness.memory_store.schema import TERMINAL
 
 STAGES = ("seen", "inspected", "ranked", "fetched", "screened", "measured", "adopted", "declined")
@@ -143,6 +143,7 @@ def proposals(conn, *, lane: str = "", since: float | None = None, now: float | 
                "downloaded": downloaded, "download_rows": dl.get("rows", 0),
                "fetch_verdicts": sum(v["tier"] == "fetch" for v in histories.get(p["id"], [])),
                "raw_lane": p["lane"] or "", "reason": "", "why": "", "fetch_said": _said(history, start)}
+        row["expired"] = stage in queue_value.STAGES and row["in_state_days"] > queue_value.MAX_AGE_D
         if state == "queued" and not downloaded:
             got = fetchable.get(p["name"])
             row["reason"], row["why"] = _reason(got, top=top, position=position.get(p["name"]),
@@ -162,7 +163,7 @@ def _pct(xs: list[float], q: float) -> float | None:
 def _summary(rows: list[dict]) -> dict:
     days = sorted(r["in_state_days"] for r in rows)
     oldest = sorted(rows, key=lambda r: -r["in_state_days"])[:OLDEST]
-    return {"count": len(rows), "median_days": _pct(days, 0.5), "p90_days": _pct(days, 0.9),
+    return {"count": len(rows), "expired": sum(bool(r.get("expired")) for r in rows), "median_days": _pct(days, 0.5), "p90_days": _pct(days, 0.9),
             "oldest_days": days[-1] if days else None,
             "oldest": [{"name": r["name"], "lane": r["lane"], "in_state_days": r["in_state_days"],
                         "reason": r["reason"]} for r in oldest]}

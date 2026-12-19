@@ -4,12 +4,14 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
 
 from tests import conftest
 
 ROOT = Path(__file__).resolve().parents[1]
 # Only "did not hang": each child waits on the watch's own flags, never on a sleep it races. #1379.
-CHILD_TIMEOUT_S = conftest.HANG_DUMP_S
 
 
 def _check(now, running):
@@ -38,6 +40,33 @@ def test_past_the_exit_limit_the_process_leaves_naming_the_test():
     assert "t::hung ran" in text and left == [70]
 
 
+def test_a_nested_run_test_gets_the_scaled_limits_and_a_plain_test_the_plain_ones():
+    plain = {"test": {"nodeid": "t::plain", "began": 0.0, "dumped": False}}
+    nested = {"test": {"nodeid": "t::nested", "began": 0.0, "dumped": False, "scale": conftest.NESTED_SCALE}}
+    assert _check(conftest.HANG_EXIT_S, plain)[1] == [70]
+    text, left = _check(conftest.HANG_EXIT_S, nested)
+    assert left == [] and "t::nested ran" not in text
+    assert _check(conftest.HANG_EXIT_S * conftest.NESTED_SCALE, nested)[1] == [70]
+
+
+def test_only_a_test_marked_nested_run_is_given_the_scaled_limits(monkeypatch):
+    monkeypatch.setitem(conftest._running, "clock", lambda: 0.0)
+    seen = {}
+    for name, mark in (("plain", None), ("nested", object())):
+        item = SimpleNamespace(nodeid=f"t::{name}", get_closest_marker=lambda n, mark=mark: mark if n == "nested_run" else None)
+        gen = conftest.pytest_runtest_protocol(item, None)
+        next(gen)
+        seen[name] = conftest._running["test"]["scale"]
+        next(gen, None)
+    assert seen == {"plain": 1.0, "nested": conftest.NESTED_SCALE}
+
+
+def test_a_nested_run_is_bounded_below_the_scaled_exit_and_leaves_room_for_three_runs():
+    assert conftest.HANG_DUMP_S < conftest.NESTED_RUN_S
+    assert 3 * conftest.NESTED_RUN_S <= conftest.HANG_EXIT_S * conftest.NESTED_SCALE
+
+
+@pytest.mark.nested_run
 def test_the_dump_reaches_the_terminal_past_pytests_own_capture(tmp_path):
     (tmp_path / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
     (tmp_path / "test_slow.py").write_text(
@@ -50,11 +79,12 @@ def test_the_dump_reaches_the_terminal_past_pytests_own_capture(tmp_path):
     env["PYTHONPATH"] = str(ROOT)
     got = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "tests.conftest", "-p", "no:xdist",
                           "-p", "no:randomly", "-p", "no:cacheprovider", "test_slow.py"],
-                         cwd=tmp_path, env=env, capture_output=True, text=True, timeout=CHILD_TIMEOUT_S)
+                         cwd=tmp_path, env=env, capture_output=True, text=True, timeout=conftest.NESTED_RUN_S)
     assert got.returncode == 0, got.stdout + got.stderr
     assert "test_slow.py::test_slow has run" in got.stdout + got.stderr and "the stacks" in got.stdout + got.stderr
 
 
+@pytest.mark.nested_run
 def test_a_hung_test_is_dumped_and_ended_even_when_it_freezes_the_clock():
     code = (
         "import time\n"
@@ -69,7 +99,7 @@ def test_a_hung_test_is_dumped_and_ended_even_when_it_freezes_the_clock():
         "while True:\n"
         "    time.sleep(1)\n")
     got = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True,
-                         timeout=CHILD_TIMEOUT_S)
+                         timeout=conftest.NESTED_RUN_S)
     assert got.returncode == 70, got.stderr
     assert "x::hangs has run" in got.stderr and "x::hangs ran" in got.stderr
     assert 'File "<string>", line 8, in <module>' in got.stderr or 'File "<string>", line 7, in <module>' in got.stderr
