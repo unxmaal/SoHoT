@@ -55,6 +55,14 @@ def cmd_serving(a) -> int:
         note(parked)
     for f, target in lanes.FOLLOWS.items():
         note(f"{f} follows {target}: it is probed and served with the {target} lane's model")
+    from harness import case_supply
+    try:
+        supply = case_supply.summary()
+    except ValueError as exc:
+        supply = {}
+        note(f"case supply: the record cannot be read: {exc}")
+    for s in supply.values():
+        note(case_supply.status_line(s))
     from harness import fseventsd
     try:
         fsev = fseventsd.readings(now - fseventsd.HISTORY_S)
@@ -83,5 +91,5 @@ def cmd_serving(a) -> int:
     held = serving_hold.reloads(now - 7 * 86400)
     for ln in serving_hold.lines(held):
         note(ln)
-    emit(lanes=rep, reloads=held, watchdog={"beat": beat, "stale": stale}, fseventsd={"readings": fsev[-48:], "restarts": acts[-10:], "level": fseventsd.grade(fsev[-1]["rss_bytes"]) if fsev else None}, stale_probe=behind, parked=[ln for ln in lanes.ALL if lanes.is_parked(ln)], follows=dict(lanes.FOLLOWS))
+    emit(lanes=rep, case_supply=supply, reloads=held, watchdog={"beat": beat, "stale": stale}, fseventsd={"readings": fsev[-48:], "restarts": acts[-10:], "level": fseventsd.grade(fsev[-1]["rss_bytes"]) if fsev else None}, stale_probe=behind, parked=[ln for ln in lanes.ALL if lanes.is_parked(ln)], follows=dict(lanes.FOLLOWS))
     return 0

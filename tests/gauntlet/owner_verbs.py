@@ -16,6 +16,7 @@ UNIT = "run by its own launchd unit, not by hand"
 
 # A verb is a leaf path ("deploy now"); every owner verb with no Action is here, with why.
 OWNER_EXEMPT = {
+    "case-supply run": "the sweep's reverify upkeep and the lane-closed hook run it (#2482); the verb is for a dry run or a forced pass by hand",
     "jobs add": "takes an arbitrary command; not one tap",
     "jobs cancel-parked": "the reverify step cancels these by itself on every pass (#2465); the verb is for a dry run by hand",
     "deploy poll": "follows the nodes over ssh in the foreground; the page's 120 s action timeout would kill it mid-install",
@@ -56,7 +57,7 @@ NOT_OWNER = {
                      "specs", "votes", "gate status", "hold status", "jobs list", "deploy status",
                      "monitor render", "monitor status", "monitor replay", "volume status", "store pg-status",
                      "store pg-check", "store dry-run", "interactive", "ci-times", "burndown", "fetch",
-                     "kb-filter", "review stats", "blame", "gauntlet", "yield-stop", "climb", "lane-gate status", "lane-gate replay", "lane-bottleneck", "owner-picks list", "prior-replay", "demand", "drill report"], READ),
+                     "kb-filter", "review stats", "blame", "gauntlet", "yield-stop", "climb", "lane-gate status", "lane-gate replay", "case-supply status", "lane-bottleneck", "owner-picks list", "prior-replay", "demand", "drill report"], READ),
     **dict.fromkeys(["label-score", "label-select", "rubric", "vision", "craft", "judge", "repo-screen", "code-anchor",
                      "staging", "degenerate", "floors", "coherence", "load-log", "cases", "weedout-replay",
                      "reuse-replay", "residency-sim", "route-trial", "canary", "verify", "sensitivity",
