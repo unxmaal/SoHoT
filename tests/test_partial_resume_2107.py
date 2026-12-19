@@ -39,8 +39,10 @@ def test_a_changed_run_identity_keeps_no_row(monkeypatch, tmp_path, quiet, clock
     out, first = _paused(monkeypatch, tmp_path, clock)
     _identity(monkeypatch, "d2", set())
     again = Ticking(clock)
+    stored = []
+    monkeypatch.setattr(R, "store_run", lambda *a, **k: stored.append(a))
     assert _run(monkeypatch, again, _args(out, resume=True)) == watch.STALE
-    assert again.ran == []
+    assert again.ran == [] and stored == []
 
 
 def test_an_empty_identity_keeps_nothing(monkeypatch, tmp_path, quiet, clock):
