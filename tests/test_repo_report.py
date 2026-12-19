@@ -254,6 +254,24 @@ def test_cases_edited_since_the_run_are_read_back_from_its_commit(tmp_path):
     assert R.cases_for(runs, local) == (local, "local case files")
 
 
+def _local_source(root, fixes):
+    """A local git repo: a base commit and one commit per name in `fixes`, each changing source and a test file. #2492."""
+    import subprocess
+    src = root / "source"
+    src.mkdir()
+    run = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-C", str(src), *a],
+                                    check=True, capture_output=True, text=True).stdout.strip()
+    run("init", "-q")
+    out = {}
+    for n, name in enumerate(["base", *fixes]):
+        (src / "mod.py").write_text("x = 1\n" * (n % 7 + 1), encoding="utf-8")
+        (src / "test_mod.py").write_text(f"t = {n}\n", encoding="utf-8")
+        run("add", "mod.py", "test_mod.py")
+        run("commit", "-q", "-m", name)
+        out[name] = run("rev-parse", "HEAD")
+    return str(src), out
+
+
 def test_soh_repo_report_reads_the_store(store_run, tmp_path, capsys):
     import json
 
@@ -265,8 +283,13 @@ def test_soh_repo_report_reads_the_store(store_run, tmp_path, capsys):
     from harness import memory_store as ms
     pilot = tmp_path / "pilot"
     pilot.mkdir()
-    for c in _repo_cases():
-        raw = {"id": c.id, "modality": c.modality, "prompt": c.prompt, "params": c.params}
+    pilot_cases = _repo_cases()
+    source, shas = _local_source(tmp_path, sorted({str(c.params["fix"]) for c in pilot_cases if (c.params or {}).get("fix")}))
+    for c in pilot_cases:
+        params = dict(c.params or {})
+        if params.get("fix"):
+            params.update(source_repo=source, base=shas["base"], fix=shas[str(params["fix"])])
+        raw = {"id": c.id, "modality": c.modality, "prompt": c.prompt, "params": params}
         (pilot / f"{c.id}.yaml").write_text(yaml.safe_dump(raw), encoding="utf-8")
     cases = load_cases(pilot)
     receipt = {"case_ids": [c.id for c in cases], "repeat": 1, "max_tokens": 32768}
@@ -281,6 +304,7 @@ def test_soh_repo_report_reads_the_store(store_run, tmp_path, capsys):
                      "--cases", str(pilot), "--resamples", "200"]) == 0
     got = json.loads(capsys.readouterr().out)
     assert got["ok"] and got["views"]["limits as losses"]["p"] == 0.0625
+    assert got["fix_quartiles"]
     assert cli.main(["repo-report", str(ids[0]), "--store", str(ms.db_path()), "--cases", str(pilot)]) == 1
 
 

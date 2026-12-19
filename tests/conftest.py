@@ -6,7 +6,10 @@ on the one machine nobody re-clones. Issue #188 found two such keys, `s` and
 `blocked`, sitting in a real discovery-state.json for ten days.
 """
 import contextlib
+import os
+import re
 import socket
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -222,6 +225,29 @@ def _no_reverse_dns(monkeypatch):
     def refuse(name=""):
         raise AssertionError(f"reverse DNS lookup of {name!r}; use harness.loopback")
     monkeypatch.setattr(socket, "getfqdn", refuse)
+
+
+GITHUB_REMOTE = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*://(?:[^/@]*@)?|[\w.-]+@)github\.com[:/]", re.I)
+
+
+def github_git_argv(args) -> bool:
+    """Whether a git argv names a github.com remote."""
+    argv = [str(a) for a in args] if isinstance(args, (list, tuple)) else []
+    return bool(argv) and os.path.basename(argv[0]) in ("git", "git.exe") and any(GITHUB_REMOTE.match(a) for a in argv[1:])
+
+
+@pytest.fixture(autouse=True)
+def _no_github_git(request, monkeypatch):
+    """A unit test never runs git against github.com; a stalled GitHub hung the gate twice. #2492."""
+    if request.node.get_closest_marker("network"):
+        return
+    real = subprocess.Popen.__init__
+
+    def guarded(self, args, *a, **kw):
+        if github_git_argv(args):
+            raise AssertionError(f"unit test ran git against github.com: {list(args)[:4]}; use a local repo, or mark it network")
+        real(self, args, *a, **kw)
+    monkeypatch.setattr(subprocess.Popen, "__init__", guarded)
 
 
 @pytest.fixture(autouse=True)
