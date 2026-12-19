@@ -82,6 +82,20 @@ def test_a_download_with_no_path_or_kind_fails(head):
     assert failing(head) == {"downloads_sane"}
 
 
+def test_a_removed_merged_checkpoint_download_passes(head):
+    from harness import downloads, nimble_models
+    downloads.removed(head, "/models/nimble-models/a-main", by="disk",
+                      kind=nimble_models.KIND, bytes_=5, at=5.0)
+    assert head.execute("SELECT kind, repo FROM downloads").fetchone()[:] == ("merged", "")
+    assert failing(head) == set()
+
+
+def test_a_download_of_an_unknown_kind_still_fails(head):
+    from harness import downloads
+    downloads.removed(head, "/models/x", by="disk", kind="tarball", at=5.0)
+    assert failing(head) == {"downloads_sane"}
+
+
 def test_a_removed_download_that_says_complete_fails(head):
     head.execute("INSERT INTO downloads (repo, kind, path, origin, complete, "
                  "removed_at) VALUES ('org/a', 'hub', '/HF/x', 'fetch', 1, 5)")
