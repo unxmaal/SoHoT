@@ -69,6 +69,68 @@ def test_pick_follows_the_shares_and_a_family_out_of_rows_hands_its_count_on():
     assert case_supply.pick(rows, 5, {"b": 1.0}) == rows[30:]
 
 
+def _rows(**counts):
+    return [{"item": f"{f}{i}", "family": f} for f, c in counts.items() for i in range(c)]
+
+
+def _families(got):
+    return sorted(r["family"] for r in got)
+
+
+def test_pick_serves_the_heaviest_family_first_when_the_count_runs_out():
+    got = case_supply.pick(_rows(a=5, b=5, c=5), 3, {"a": 1.0, "b": 1.0, "c": 2.0})
+    assert _families(got) == ["a", "c", "c"]
+
+
+def test_pick_serves_equal_shares_in_family_name_order_whatever_the_row_order():
+    got = case_supply.pick(_rows(b=5, a=5), 1, {"b": 1.0, "a": 1.0})
+    assert _families(got) == ["a"]
+
+
+def test_pick_gives_every_family_with_a_share_a_row_before_a_second_to_any():
+    assert _families(case_supply.pick(_rows(a=5, b=5, c=5), 3, {"a": 1.0, "b": 1.0, "c": 1.0})) == ["a", "b", "c"]
+
+
+def test_pick_counts_follow_the_shares_over_several_passes():
+    assert _families(case_supply.pick(_rows(a=20, b=20), 4, {"a": 1.0, "b": 3.0})) == ["a", "b", "b", "b"]
+    assert _families(case_supply.pick(_rows(a=20, b=20), 8, {"a": 1.0, "b": 3.0})) == ["a"] * 2 + ["b"] * 6
+
+
+def test_a_family_out_of_rows_hands_its_count_to_the_others_in_proportion_to_what_is_left():
+    got = case_supply.pick(_rows(a=20, b=2, c=20), 12, {"a": 1.0, "b": 1.0, "c": 1.0})
+    assert [sum(1 for r in got if r["family"] == f) for f in "abc"] == [5, 2, 5]
+
+
+def test_pick_is_bounded_by_the_count_asked_for():
+    assert case_supply.pick(_rows(a=5), 0, {"a": 1.0}) == []
+    assert len(case_supply.pick(_rows(a=50, b=50), 7, {"a": 1.0, "b": 1.0})) == 7
+
+
+def test_a_family_with_exactly_the_draws_a_rate_needs_takes_its_own_rate():
+    n = case_supply.MIN_DRAWS
+    rates = {"a": [n // 2, n], "b": [0, 100]}
+    assert case_supply.weights(rates, ["a", "b"])["a"] == pytest.approx(0.5)
+    assert case_supply.weights({"a": [n - 1, n - 1], "b": [0, 20]}, ["a", "b"])["a"] == pytest.approx((n - 1) / (n - 1 + 20))
+
+
+def test_a_family_failing_at_exactly_the_floor_is_kept():
+    floor = case_supply.FAIL_FLOOR
+    n = 100
+    rates = {"a": [round(floor * n), n], "b": [round(floor * n) * 5, n]}
+    assert set(case_supply.weights(rates, ["a", "b"])) == {"a", "b"}
+
+
+def test_families_under_the_floor_are_recorded_as_a_cut_and_none_dropped_records_none(monkeypatch):
+    seen = []
+    monkeypatch.setattr(cuts, "cut", lambda knob, what, **kw: seen.append((knob, what, kw)))
+    rates = {"a": [40, 50], "b": [0, 50], "c": [0, 50]}
+    case_supply.weights(rates, ["a", "b", "c"])
+    assert seen == [("case_supply_fail_floor", "2 of 3 generator families under the floor", {"kept": 1, "dropped": 2})]
+    seen.clear()
+    case_supply.weights({"a": [40, 50], "b": [30, 50]}, ["a", "b"])
+    assert seen == []
+
+
 # --- a planted lane under power gets a run that raises its plan to the bar ---
 
 @pytest.fixture

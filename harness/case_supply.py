@@ -112,11 +112,11 @@ def pick(rows: list[dict], n: int, share: dict[str, float]) -> list[dict]:
         if family_of_row(r) in share:
             by.setdefault(family_of_row(r), []).append(r)
     out: list[dict] = []
-    while len(out) < n and any(by.values()):
+    for _ in range(n):  # a pass takes at least one row while any is left, so n passes bound it
         live = {f: share[f] for f in by if by[f]}
         total, left = sum(live.values()), n - len(out)
         for f, w in sorted(live.items(), key=lambda kv: (-kv[1], kv[0])):
-            for r in by[f][:min(len(by[f]), n - len(out), max(1, round(left * w / total)))]:
+            for r in by[f][:min(n - len(out), max(1, round(left * w / total)))]:
                 out.append(r)
                 by[f].remove(r)
     return sorted(out, key=lambda r: r["item"])
