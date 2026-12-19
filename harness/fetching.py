@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from harness import cuts, download_state, downloads, knobs, store
+from harness import cuts, download_state, downloads, knobs, queue_value, store
 from harness import memory_store as ms
 from harness import rank
 from harness import egress, lanes, mirror, reasons, refetch, screen, variants
@@ -369,6 +369,8 @@ def queued(conn, tiers=FETCHABLE_TIERS, kind: str = FETCHABLE_KIND,
            and not have(r["resolved"] or r["name"], conn)]
     if name:
         return out
+    # A row that waited past the age limit is not fetched; it leaves as a cut, never a prefilter verdict. #2481.
+    out = queue_value.unexpired(conn, out)
     if lane:
         # A LANE-SCOPED LOOP MUST SCOPE THE STEP THAT SPENDS THE DISK. The loop
         # printed "(spending only on the image lane)" and then considered
@@ -386,7 +388,7 @@ def queued(conn, tiers=FETCHABLE_TIERS, kind: str = FETCHABLE_KIND,
 def row(conn, name: str) -> dict | None:
     """The fetch queue's row for `name` when a screen may fetch it now, else None. #2015."""
     from harness import lane_gate
-    got = next(iter(queued(conn, name=name)), None)
+    got = next(iter(queue_value.unexpired(conn, queued(conn, name=name))), None)
     return got if got is None or not lane_gate.keep(conn, [got])[1] else None
 
 
@@ -826,6 +828,8 @@ def for_test(conn, row: dict, *, snapshot=None, listing=None, hf_download=None, 
     refused = _refusal(conn, row)
     if refused:
         return refused
+    if not queue_value.unexpired(conn, [row]):
+        return {"repo": row["resolved"] or row["name"], "ok": False, "why": f"waited past {queue_value.MAX_AGE_D:g} d: expired, not fetched"}
     name = row["resolved"] or row["name"]
     floor = disk_floor() if floor is None else floor
     size = int(row.get("size_bytes") or 0)
