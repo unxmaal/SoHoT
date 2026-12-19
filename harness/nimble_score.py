@@ -26,6 +26,8 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--temperature", type=float, default=None)
     p.add_argument("--models", default=os.environ.get("NIMBLE_MODELS", ""),
                    help="where merged checkpoints live")
+    p.add_argument("--legacy-models", default=os.environ.get("NIMBLE_MODELS_LEGACY", ""),
+                   help="older directories, os.pathsep apart, whose finished checkpoints are used as they are")
     return p.parse_args(argv)
 
 
@@ -33,7 +35,7 @@ def merged_dir(models: str, repo: str, revision: str) -> Path:
     return Path(models) / f"{repo.rsplit('/', 1)[-1]}-{revision}"
 
 
-def prepare(repo: str, revision: str | None, models: str) -> dict:
+def prepare(repo: str, revision: str | None, models: str, legacy=()) -> dict:
     """The scorer's settings for `repo`, merging an adapter onto its base first."""
     from huggingface_hub import snapshot_download
 
@@ -46,7 +48,11 @@ def prepare(repo: str, revision: str | None, models: str) -> dict:
             raise SystemExit(f"{repo}: an adapter with no schema_config.json base to merge onto")
         path = merged_dir(models, repo, snapshot.name)
         if not (path / "READY.json").exists():
-            merge(snapshot, contract, path, repo)
+            old = [d for d in (merged_dir(o, repo, snapshot.name) for o in legacy if o) if (d / "READY.json").exists()]
+            if old:
+                path = old[0]
+            else:
+                merge(snapshot, contract, path, repo)
     return {"model_path": str(path), "model_id": repo, "revision": snapshot.name,
             "max_input_tokens": int(contract.get("max_length") or 2048)}
 
@@ -90,7 +96,8 @@ def peak_gib() -> float:
 def run(args, scorer_factory=default_scorer, settings: dict | None = None) -> dict:
     """Score one case and write the canonical artifact the decide checker reads."""
     schema = json.loads(args.schema)
-    settings = settings or prepare(args.model, args.revision, args.models)
+    legacy = [p for p in (getattr(args, "legacy_models", "") or "").split(os.pathsep) if p]
+    settings = settings or prepare(args.model, args.revision, args.models, legacy)
     scorer = scorer_factory(settings, args.temperature)
     result = scorer.score(args.context, schema)
     fields = result.get("fields") or {}

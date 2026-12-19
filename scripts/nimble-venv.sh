@@ -7,7 +7,7 @@
 NIMBLE_HOME="${NIMBLE_HOME:-${LOCALHARNESS_HOME:-$HOME/localharness}/nimble}"
 NIMBLE_ROOT="${NIMBLE_ROOT:-$NIMBLE_HOME/checkout}"
 NIMBLE_VENV="${NIMBLE_VENV:-$NIMBLE_HOME/venv}"
-export NIMBLE_MODELS="${NIMBLE_MODELS:-$NIMBLE_HOME/models}"
+export NIMBLE_MODELS_LEGACY="$NIMBLE_HOME/models"
 
 if [ "$(uname -s)" != "Darwin" ] || [ "$(uname -m)" != "arm64" ]; then
   echo "nimble: the MLX scorer needs Apple Silicon; this is $(uname -s) $(uname -m)" >&2
@@ -46,6 +46,12 @@ if [ ! -x "$PY" ]; then
   echo "FATAL: no interpreter in $NIMBLE_VENV after building it" >&2
   exit 1
 fi
+
+# Merged checkpoints go where harness/nimble_models.py says: beside the weights root. #2499.
+if [ -z "${NIMBLE_MODELS:-}" ]; then
+  NIMBLE_MODELS="$(PYTHONPATH="$PWD" "$PY" -m harness.nimble_models)" || exit 1
+fi
+export NIMBLE_MODELS
 
 # nimble is imported from its checkout; harness/nimble_score.py from this one.
 export PYTHONPATH="$NIMBLE_ROOT:$PWD${PYTHONPATH:+:$PYTHONPATH}"
