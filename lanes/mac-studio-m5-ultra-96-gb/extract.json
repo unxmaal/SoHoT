@@ -14126,11 +14126,11 @@
    "runs": 3
   }
  ],
- "generated_at": "2026-12-19T07:58:50Z",
+ "generated_at": "2026-12-19T15:48:58Z",
  "knobs": [],
  "lane": {
-  "cases": 2800,
-  "cases_digest": "681fd79d036b7030",
+  "cases": 4124,
+  "cases_digest": "9d82136fa876b636",
   "name": "extract",
   "params": {},
   "wanted": false
