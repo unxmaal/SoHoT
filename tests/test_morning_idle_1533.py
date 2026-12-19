@@ -1,6 +1,7 @@
 """`soh morning` says why a wanted lane got no measure run: no challenger waiting, no reverify queued, or what was. #1533."""
 from __future__ import annotations
 
+import time
 from datetime import datetime
 
 import pytest
@@ -24,7 +25,7 @@ def _store():
     cur = conn.execute("INSERT INTO proposals (name, lane, first_seen, last_seen, state) "
                        "VALUES ('org/Decider-4B','decide',?,?,'screened')", (NIGHT, NIGHT))
     v = conn.execute("INSERT INTO verdicts (proposal_id, outcome, tier, detail, decided_at) VALUES (?,'screened','screen','',?)",
-                     (cur.lastrowid, NIGHT + 60)).lastrowid
+                     (cur.lastrowid, time.time() - 3600)).lastrowid
     conn.execute("UPDATE proposals SET state_verdict_id = ? WHERE id = ?", (v, cur.lastrowid))
     conn.execute("INSERT INTO jobs (id, created_at) VALUES (230, ?)", (NIGHT + 900,))
     conn.execute("INSERT INTO reverifications (machine_id, lane, spec, job_id, queued_at) VALUES (?, 'music','m',230,?)",
