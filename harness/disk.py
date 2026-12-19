@@ -14,7 +14,7 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from harness import downloads, lanes
+from harness import downloads, lanes, nimble_models
 from harness.memory_store.schema import WAYPOINTS
 
 KEEP, QUEUED, REJECTED, UNKNOWN = "keep", "queued", "rejected", "unknown"
@@ -28,6 +28,8 @@ UNOWNED = "discover: no owner past deadline"
 EVICTED = "disk pressure: lowest-value queued weights evicted"
 #: The removed_by of a queued candidate's weights no runner here loads, which no test will ever run. #2013, #2483.
 UNRUNNABLE = "no runner here loads these weights"
+#: The removed_by of a merged checkpoint whose candidate is not queued, evicted for room. #2499.
+MERGED_EVICTED = "disk pressure: merged checkpoint of a candidate no longer queued evicted"
 
 REJECTIONS = ("broken", "declined")
 #: Tiers that run after weights are fetched; an inspect refusal never downloaded anything.
@@ -133,6 +135,8 @@ class Inventory:
     incomplete: list
     problems: list
     gone: list = field(default_factory=list)
+    #: Where merged nimble checkpoints are looked for. #2499.
+    merged: list = field(default_factory=list)
 
     @property
     def complete(self) -> bool:
@@ -397,6 +401,20 @@ def _scan(hub: Path, ggufs: Path, rows: dict) -> tuple[list, list]:
     return entries, incomplete
 
 
+def _scan_merged(roots, verdicts: dict) -> list:
+    """One Entry per finished merged checkpoint under `roots`, owned by the candidate its READY.json names. #2499."""
+    out = []
+    for d, ready in nimble_models.checkpoints(roots):
+        size, mtime = _du(d)
+        repo = str(ready.get("model") or "")
+        e = Entry(nimble_models.KIND, str(d), d.name, repo, size, mtime, fetched_at=mtime)
+        mine = verdicts.get(repo.lower())
+        if mine:
+            e.proposal_ids.append(mine["pid"])
+        out.append(e)
+    return out
+
+
 def _proposal_ids(e: Entry) -> set:
     """The proposals this entry's download rows name. #411, #429."""
     return set(e.proposal_ids)
@@ -440,6 +458,10 @@ def _classify(e: Entry, k: Keepers, verdicts: dict, conn=None) -> None:
         or _lane_kept(e, k, by_pid)
     if why:
         e.group, e.why = KEEP, why
+    elif e.kind == nimble_models.KIND:
+        # Derived from the adapter in the hub: kept while its candidate waits, else the first to go for room. #2499.
+        e.group, e.why = (QUEUED, f"{waiting['outcome']} at {waiting['tier']}") if waiting \
+            else (UNKNOWN, "merged checkpoint whose candidate is not queued; the merge is rebuilt on use")
     elif e.unrecorded:
         e.group, e.why = UNKNOWN, UNRECORDED
     elif last and last["outcome"] == "measured":
@@ -457,7 +479,7 @@ def _classify(e: Entry, k: Keepers, verdicts: dict, conn=None) -> None:
 
 
 def inventory(conn=None, hub: Path | None = None, ggufs: Path | None = None,
-              keep: Keepers | None = None) -> Inventory:
+              keep: Keepers | None = None, merged=None) -> Inventory:
     hub = Path(hub) if hub is not None else hub_root()
     ggufs = Path(ggufs) if ggufs is not None else gguf_root()
     problems = []
@@ -469,11 +491,13 @@ def inventory(conn=None, hub: Path | None = None, ggufs: Path | None = None,
     keep = keep if keep is not None else keepers(conn)
     problems += keep.problems
     entries, incomplete = _scan(hub, ggufs, _rows(conn))
+    merged = [Path(p) for p in (nimble_models.roots() if merged is None else merged)]
+    entries += _scan_merged(merged, verdicts)
     for e in entries:
         _classify(e, keep, verdicts, conn)
     _needed(entries, conn)
     gone = downloads.drift(conn, hub, ggufs)["gone"] if conn is not None else []
-    return Inventory(str(hub), str(ggufs), entries, incomplete, problems, gone)
+    return Inventory(str(hub), str(ggufs), entries, incomplete, problems, gone, [str(p) for p in merged])
 
 
 def _needed(entries: list, conn=None) -> None:
@@ -481,12 +505,12 @@ def _needed(entries: list, conn=None) -> None:
     from harness import fetching
     users: dict = {}
     for e in entries:
-        if e.group == UNKNOWN or not e.repo:
+        if e.group == UNKNOWN or not e.repo or e.kind == nimble_models.KIND:
             continue
         for dep in {*e.needs, *fetching.runner_bases(e.repo, conn)}:
             users.setdefault(dep.lower(), []).append(e)
     for e in entries:
-        if e.group != UNKNOWN or e.unrecorded:
+        if e.group != UNKNOWN or e.unrecorded or e.kind == nimble_models.KIND:
             continue
         mine = users.get((e.repo or _dir_repo(e)).lower(), [])
         by = next(([u for u in mine if u.group == g] for g in (KEEP, QUEUED, REJECTED)
@@ -529,17 +553,23 @@ def record(conn, rows: list[dict], source: str) -> None:
         return
     for r in rows:
         for p in [r["path"]] + list(r.get("links") or []):
+            merged = r.get("kind") == nimble_models.KIND
             downloads.removed(conn, p, by=source,
                               verdict_id=r.get("verdict_id"),
-                              repo=r.get("repo", ""),
+                              repo="" if merged else r.get("repo", ""), kind=r.get("kind", ""),
                               bytes_=int(r["bytes"]) if p == r["path"] else 0,
                               at=r["at"], origin=r.get("origin", ""))
 
 
-def _remove(e: Entry, hub: Path, ggufs: Path) -> list[str]:
+def _remove(e: Entry, hub: Path, ggufs: Path, merged=()) -> list[str]:
     """Delete one entry; returns the symlinks that went with it."""
     path = Path(e.path)
     gone = []
+    if e.kind == nimble_models.KIND:
+        if path.is_symlink() or not any(_inside(path, Path(r)) for r in merged):
+            raise OSError(f"refused: {path}")
+        shutil.rmtree(path)
+        return gone
     if e.kind == "hub":
         if path.is_symlink() or not _inside(path, hub):
             raise OSError(f"refused: {path}")
@@ -694,6 +724,17 @@ def due(inv: Inventory, now: float, *, names=None, keep=(), words=(), need: int 
             out.append((e, "weights removed: no runner here loads them, so no test will run them", UNRUNNABLE))
             doomed.add(id(e))
     if need > 0:
+        # Merged checkpoints of candidates no longer queued go first, oldest first: nothing waits on them. #2499.
+        spare = sorted((e for e in inv.entries if e.kind == nimble_models.KIND and e.group == UNKNOWN and id(e) not in doomed
+                        and not _names(e) & keep and not any(n in w for n in _names(e) for w in words)),
+                       key=lambda e: (e.fetched_at, e.name))
+        short = need - sum(e.size for e, _, _ in out)
+        for e in spare:
+            if short <= 0:
+                break
+            out.append((e, "merged checkpoint evicted: the disk needed the room and its candidate is not queued", MERGED_EVICTED))
+            doomed.add(id(e))
+            short -= e.size
         ranks = ranks or {}
         last = len(ranks)
         held = [e for e in inv.entries if e.group == QUEUED and e.fetched_at and not e.unrecorded and id(e) not in doomed
@@ -763,14 +804,14 @@ def release(inv: Inventory, now: float, conn=None, **which) -> list[dict]:
     for e, why, by in due(inv, now, words=busy(conn), **which):
         hub_gguf = e.kind == "hub" and bool(e.repo) and any(Path(e.path).rglob("*.gguf"))
         try:
-            links = _remove(e, hub, ggufs)
+            links = _remove(e, hub, ggufs, inv.merged)
         except OSError as exc:
             out.append({"path": e.path, "error": str(exc)})
             continue
         out.append({"path": e.path, "repo": e.repo, "group": e.group, "bytes": e.size, "verdict_id": e.verdict_id,
-                    "links": links, "at": time.time(), "why": why, "by": by, "hub_gguf": hub_gguf})
+                    "links": links, "at": time.time(), "why": why, "by": by, "hub_gguf": hub_gguf, "kind": e.kind})
     gone = [r for r in out if "error" not in r]
-    for by in (EVICTED, UNRUNNABLE, UNOWNED):
+    for by in (EVICTED, MERGED_EVICTED, UNRUNNABLE, UNOWNED):
         record(conn, [r for r in gone if r["by"] == by], by)
     late = sum(1 for r in gone if r["by"] == UNOWNED)
     if late:

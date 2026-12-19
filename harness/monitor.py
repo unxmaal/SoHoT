@@ -486,14 +486,14 @@ def post(text: str, url: str, opener=None) -> str:
 def growers(home: Path | None = None) -> list[tuple[str, Path]]:
     """What has filled the Data volume before: runs, the repo lane's worktrees and mirrors, the queue, runtime trials."""
     from evals import repo
-    from harness import runtime_trials
+    from harness import nimble_models, runtime_trials
     home = Path(home or paths.home())
     cache = repo.cache_root()
     checkout = Path(paths.REPO)
     agents = [*sorted(checkout.parent.glob(f"{checkout.name}-*")), checkout / ".claude" / "worktrees"]
     return [("runs", home / "runs"), ("repo worktrees", cache / "work"), ("repo cache", cache),
             ("queue", home / "queue"), ("runtime trials", home / runtime_trials.TRIALS_DIR),
-            ("nimble models", home / "nimble" / "models"), ("test postgres", home / "test-pg"),
+            ("nimble models", nimble_models.roots()), ("test postgres", home / "test-pg"),
             ("uv cache", Path.home() / ".cache" / "uv"), ("repo tmp", checkout / "tmp"),
             ("agent worktrees", [p for p in agents if p.is_dir()])]
 

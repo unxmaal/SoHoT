@@ -326,6 +326,7 @@ capabilities:
       - harness/methods.py
       - harness/proc.py
       - harness/decider_score.py
+      - harness/nimble_models.py
       - harness/nimble_score.py
       - harness/needle.py
       - harness/lexical_rank.py
