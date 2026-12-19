@@ -794,6 +794,8 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
             def stop(why: str) -> int:
                 if held and not held[0]:
                     queue_pause.resume()
+                elif held:
+                    deploy_switch.return_pause(rec)
                 if not finish(c, deploy_id, FAILED, why, now(), leaves=at[0], writer=ds.JOB):
                     log.write(f"--- deploy {deploy_id} left {at[0]} under the job: {stage_of(c, deploy_id)}\n")
                 if rec:
@@ -943,9 +945,7 @@ def _lift(rec: dict) -> str:
     except OSError:
         text = ""
     if rec.get("queue_was_paused"):
-        if rec.get("queue_body") and note and note in text:
-            # The pause it found goes back as it was, so a disk pause still lifts itself. #2066.
-            flag.write_text(rec["queue_body"], encoding="utf-8")
+        deploy_switch.return_pause(rec)
         return "the queue stays paused, as its owner had it"
     if note and note not in text:
         return "the queue stays paused: its owner paused it after the deploy did"

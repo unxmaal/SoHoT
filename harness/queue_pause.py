@@ -304,6 +304,24 @@ def settle_deploys(alert=None) -> list | None:
     return got
 
 
+def lift_settled_deploy(now: float | None = None) -> str:
+    """Lift a pause that names a deploy whose record has settled: nothing is left to lift it. A gone pid with no outcome stays for needs-you. #2496."""
+    from harness import deploy
+    got = body()
+    mark = queue_hold.deploy_hold(got) if got else None
+    if not mark or mark.get("id") is None:
+        return ""
+    act = deploy.activity(time.time() if now is None else now, mark["id"])
+    if act is None or act["running"] or act["finished_at"] is None:
+        return ""
+    if body() != got:
+        return ""
+    resume()
+    said = f"queue pause lifted: deploy {mark['id']} settled and left it behind ({got.splitlines()[0]})"
+    print(f"{time.strftime('%H:%M:%S')} {said}", flush=True)
+    return said
+
+
 def watch_deploys(now: float | None = None) -> dict | None:
     """deploy.watch_wait, logged rather than raised: a pending deploy waiting too long alerts once. #1672."""
     from harness import deploy
@@ -331,6 +349,10 @@ def deploy_turn(now: float) -> None:
     for line in said:
         print(f"{time.strftime('%H:%M:%S')} {line}", flush=True)
     watch_deploys(now)
+    try:
+        lift_settled_deploy(now)
+    except Exception as exc:  # noqa: BLE001 - lifting a stale pause must not stop the worker
+        print(f"{time.strftime('%H:%M:%S')} stale deploy pause check failed: {exc}", flush=True)
     try:
         from harness import monitor
         monitor.disk_held(now)
