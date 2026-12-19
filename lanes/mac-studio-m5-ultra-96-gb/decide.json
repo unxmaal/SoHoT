@@ -351,33 +351,33 @@
   },
   {
    "candidate": "akhilaaa3/Jev-Omni",
-   "decided_at": "2026-12-18T16:15:45Z",
-   "detail": "not screened: needs 23.1 GB but only -10.9 GB is safely available (7.0 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 32.5 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "decided_at": "2026-12-19T16:12:34Z",
+   "detail": "fits: smallest variant model.safetensors: 22.3 GiB of 1 weight file",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "memory",
+   "reason": "candidate",
    "receipt_key": "akhilaaa3/Jev-Omni",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>23.1"
+   "tier": "inspect",
+   "until": ""
   },
   {
    "candidate": "akhilaaa3/Jev-Omni,temperature=0",
-   "decided_at": "2026-12-18T16:15:45Z",
-   "detail": "not screened: needs 23.1 GB but only -10.9 GB is safely available (7.0 GB free, 77.8 GB GPU ceiling, 18.0 GB reserved for the system, 32.5 GB held by the interactive server's pinned models, 3.8 GB given to the Docker VM)",
+   "decided_at": "2026-12-19T16:12:34Z",
+   "detail": "fits: smallest variant model.safetensors: 22.3 GiB of 1 weight file",
    "exam": null,
    "outcome": "queued",
    "proposal": "akhilaaa3/Jev-Omni",
-   "reason": "memory",
+   "reason": "candidate",
    "receipt_key": "akhilaaa3/Jev-Omni",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>23.1"
+   "tier": "inspect",
+   "until": ""
   },
   {
    "candidate": "apus-ailab/APUS-OpenJev-v1-4B-GGUF",
@@ -3376,7 +3376,7 @@
    "runs": 4
   }
  ],
- "generated_at": "2026-12-19T07:58:46Z",
+ "generated_at": "2026-12-19T19:11:05Z",
  "knobs": [],
  "lane": {
   "cases": 721,
