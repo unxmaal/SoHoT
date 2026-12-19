@@ -5,7 +5,10 @@ import contextlib
 import faulthandler
 import json
 import os
+import sys
 from pathlib import Path
+
+from harness import atomic_file
 
 NAME = "watchdog-beat.json"
 
@@ -21,10 +24,11 @@ def path() -> Path:
 
 def last(file: Path | None = None) -> dict | None:
     """{"at": last completed run or None, "started": a run begun and not finished or None, "pid"}; None when never recorded; ValueError when unreadable."""
-    try:
-        text = (file or path()).read_text(encoding="utf-8")
-    except FileNotFoundError:
+    p = file or path()
+    if not p.exists():
         return None
+    try:
+        text = p.read_text(encoding="utf-8")
     except OSError as exc:
         raise ValueError(f"the watchdog beat cannot be read: {exc}") from exc
     try:
@@ -41,7 +45,7 @@ def _write(row: dict) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_name(f"{p.name}.{os.getpid()}.tmp")
     tmp.write_text(json.dumps(row), encoding="utf-8")
-    os.replace(tmp, p)
+    atomic_file.replace(tmp, p)
 
 
 def start(now: float) -> None:
@@ -98,8 +102,15 @@ def line(now: float, got: dict | None = None) -> str:
 @contextlib.contextmanager
 def deadline():
     """Bound the run: at WAKE_DEADLINE_S every thread's stack goes to stderr and the process exits, whatever syscall holds it."""
-    faulthandler.dump_traceback_later(WAKE_DEADLINE_S, exit=True)
+    out = sys.__stderr__
+    try:
+        out.fileno()
+    except (AttributeError, ValueError, OSError):
+        out = None  # no real stderr to dump to: the run goes unbounded rather than fail to start
+    if out is not None:
+        faulthandler.dump_traceback_later(WAKE_DEADLINE_S, exit=True, file=out)
     try:
         yield
     finally:
-        faulthandler.cancel_dump_traceback_later()
+        if out is not None:
+            faulthandler.cancel_dump_traceback_later()

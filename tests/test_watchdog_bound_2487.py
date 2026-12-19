@@ -179,3 +179,21 @@ def test_a_run_found_unfinished_by_the_next_is_a_cut_of_the_deadline_knob(monkey
 def test_the_knobs_are_registered():
     from harness import knobs
     assert {"read_probe", "watchdog_stale", "watchdog_wake_deadline"} <= set(knobs.KNOBS)
+
+
+def test_a_run_under_a_captured_stderr_without_a_file_descriptor_still_starts(monkeypatch):
+    import io
+    monkeypatch.setattr(sys, "stderr", io.StringIO())
+    with watchdog_beat.deadline():
+        pass
+
+
+def test_no_beat_and_an_unreadable_beat_are_different_answers(tmp_path):
+    assert watchdog_beat.last(tmp_path / "none.json") is None
+    bad = tmp_path / "bad.json"
+    bad.write_text("[1]", encoding="utf-8")
+    with pytest.raises(ValueError, match="cannot be read"):
+        watchdog_beat.last(bad)
+    bad.write_text("garbled", encoding="utf-8")
+    with pytest.raises(ValueError, match="cannot be read"):
+        watchdog_beat.last(bad)
