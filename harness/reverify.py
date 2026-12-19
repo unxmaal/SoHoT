@@ -634,11 +634,11 @@ def judge(conn, rv: dict, job: dict | None) -> tuple[str, str, str, str, int | N
 
 
 def _stale_continuation(conn, job: dict | None) -> bool:
-    """A continuation (--resume) that exited watch.STALE: its exam changed and it stored no run. #2458."""
+    """A continuation (--resume) that exited watch.STALE: its exam changed and nothing was resumed; a run attached from its earlier slices does not change that. #2458, #2502."""
     from evals import watch
-    from harness import job_state as js, runs
+    from harness import job_state as js
     return (job is not None and job["state"] == js.FAILED and job["rc"] == watch.STALE
-            and "--resume" in [str(a) for a in job["argv"]] and runs.for_job(conn, int(job["id"])) is None)
+            and "--resume" in [str(a) for a in job["argv"]])
 
 
 def _fresh_argv(argv: list) -> list[str]:

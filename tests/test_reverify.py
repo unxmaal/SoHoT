@@ -460,6 +460,19 @@ def test_a_stale_continuation_queues_a_fresh_rerun_not_a_seven_day_hold(upgraded
     assert reverify.flags(conn) == {}
 
 
+def test_a_stale_continuation_with_a_run_from_its_earlier_slices_still_gets_a_fresh_rerun(upgraded):
+    """Job 6530: earlier slices stored run 2879, then the exam changed and the last slice exited rc 77. #2502."""
+    conn = upgraded
+    job, cont = _stale_continuation(conn)
+    rid = record_run(conn, "code", cases("q3-4b", 1), at=NOW + 200, job_id=cont["id"])
+    assert runs.for_job(conn, int(cont["id"]))["id"] == rid
+    got = check(conn, now=NOW + 300)
+    fresh = _continuation(conn, {job["id"], cont["id"]})
+    assert got["settled"] == [] and _latest(conn)["outcome"] == "" and _latest(conn)["job_id"] == int(fresh["id"])
+    assert "--resume" not in fresh["argv"] and "--out" not in fresh["argv"]
+    assert got["resumed"][0]["fresh"] and got["resumed"][0]["out"] is None
+
+
 def test_a_stale_fresh_rerun_that_fails_settles_unrun_as_any_failure(upgraded):
     conn = upgraded
     job, cont = _stale_continuation(conn)
