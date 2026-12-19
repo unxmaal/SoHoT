@@ -17,6 +17,7 @@ from pathlib import Path
 
 from harness import download_state as ds
 from harness import machine_scope
+from harness.nimble_models import KIND as MERGED
 
 try:
     import fcntl
@@ -25,7 +26,7 @@ except ImportError:  # Windows
     import msvcrt
 
 HUB, GGUF = "hub", "gguf"
-KINDS = (HUB, GGUF)
+KINDS = (HUB, GGUF, MERGED)
 #: How a row arrived.
 FETCH, LINK, SCRIPT, SCAN, BACKFILL, PARTIAL = (
     "fetch", "hub-link", "script", "scan", "backfill", "partial")
