@@ -64,7 +64,7 @@ PROCESS_ENGINES = tuple(sorted(engine_names()))
 #: `trace:<engine spec>` so the engine underneath stays the ordinary spec.
 TRACE_PREFIX = "trace"
 #: Every method, trace among them, lives in harness/methods.py. #576.
-from harness import methods, models  # noqa: E402
+from harness import harnesses, methods, models  # noqa: E402
 # candidate prefix -> vector.TRACE_PRESETS key
 TRACE_PREFIXES = methods.TRACE_PRESETS
 #: Generate, check, repair. A WORKFLOW rather than a model: `<model>` and
@@ -563,7 +563,10 @@ def climb(runner, case: Case, rungs: tuple[int, ...]) -> core.Result:
 def build_runner(candidate: str, gateway: str, outdir: Path | None,
                  adherence: str | None = None, modality: str = "",
                  max_tokens: int = 0, harness: str = "patch"):
-    if modality in AGENT_MODALITIES:
+    if modality in AGENT_MODALITIES | REPO_MODALITIES and harnesses.of(candidate):
+        # A harness wraps the lane's own runner for its base, built the lane's way, so the exam and its isolation are the lane's.
+        runner = methods.build(candidate, lambda spec: build_runner(spec, gateway, outdir, adherence, modality, max_tokens, harness), outdir)
+    elif modality in AGENT_MODALITIES:
         runner = _agent_runner(candidate, gateway, max_tokens)
     elif modality in CRAFT_MODALITIES:
         runner = _craft_runner(candidate, gateway, max_tokens)
