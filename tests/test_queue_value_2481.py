@@ -111,7 +111,7 @@ def test_the_measure_step_leaves_an_expired_candidate_out(conn):
     assert [r["name"] for r in measure_cmd.measurable(conn, 100, "code")] == ["young/Model-27B"]
 
 
-@pytest.mark.gauntlet("a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null", site="harness/queue_value.py:screened_waits:verdicts")
+@pytest.mark.gauntlet("a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null", site="harness/queue_value.py:waiting:verdicts")
 def test_a_wait_counts_verdicts_of_another_machine_and_of_an_unset_one(conn):
     _screened(conn, "old/Model-27B", 15)
     other = conn.execute("INSERT INTO machines (fingerprint, first_seen, last_seen) VALUES ('other-box', 1, 1)").lastrowid

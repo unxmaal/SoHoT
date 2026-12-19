@@ -374,9 +374,10 @@ def screen_detail(why: str, stderr: str, summary) -> str:
 
 def _todo(full: list[dict], store) -> list[dict]:
     """Ready rows and the ones a screen fetches as it starts them, lanes in turns; `fetch` says how. #1084, #2015."""
-    from harness import fetching, methods, screen, wip
+    from harness import fetching, methods, queue_value, screen, wip
+    queue_value.record(store)
     out = []
-    for r in full:
+    for r in queue_value.unexpired(store, full, undownloaded=False):
         if r["state"] == screen.READY:
             out.append(r)
             continue

@@ -22,6 +22,12 @@ def entered(history: list[dict], state: str) -> float | None:
     return next((v["decided_at"] for v in history[start:] if v["outcome"] == state), None)
 
 
+def began(history: list[dict], state: str, state_at, first_seen, landed=None) -> float | None:
+    """When the proposal's wait in `state` began on the funnel's clock: its entry, or the landing of the weights that followed it."""
+    start = (entered(history, state) if state else None) or state_at or first_seen
+    return max(start, landed) if start and landed else start
+
+
 def stage_of(state: str, tier: str, *, downloaded: bool, ranked: bool) -> str:
     if not state:
         return "seen"
@@ -132,9 +138,7 @@ def proposals(conn, *, lane: str = "", since: float | None = None, now: float | 
         dl = dls.get(p["id"], {})
         downloaded = bool(state == "queued" and downloads.have(p["resolved"] or p["name"], conn))
         stage = stage_of(state, p["tier"] or "", downloaded=downloaded, ranked=p["name"] in lane_rank)
-        start = (entered(history, state) if state else None) or p["state_at"] or p["first_seen"]
-        if stage == "fetched" and dl.get("landed"):
-            start = max(start, dl["landed"])
+        start = began(history, state, p["state_at"], p["first_seen"], dl.get("landed") if stage == "fetched" else None)
         row = {"id": p["id"], "name": p["name"], "lane": L.canonical(p["lane"]), "state": state,
                "tier": p["tier"] or "", "stage": stage, "entered": start,
                "in_state_days": round((now - start) / DAY, 2), "first_seen": p["first_seen"],
@@ -143,7 +147,7 @@ def proposals(conn, *, lane: str = "", since: float | None = None, now: float | 
                "downloaded": downloaded, "download_rows": dl.get("rows", 0),
                "fetch_verdicts": sum(v["tier"] == "fetch" for v in histories.get(p["id"], [])),
                "raw_lane": p["lane"] or "", "reason": "", "why": "", "fetch_said": _said(history, start)}
-        row["expired"] = stage in queue_value.STAGES and row["in_state_days"] > queue_value.MAX_AGE_D
+        row["expired"] = queue_value.is_expired(state, row["in_state_days"])
         if state == "queued" and not downloaded:
             got = fetchable.get(p["name"])
             row["reason"], row["why"] = _reason(got, top=top, position=position.get(p["name"]),
@@ -151,6 +155,8 @@ def proposals(conn, *, lane: str = "", since: float | None = None, now: float | 
             # A gate's silent word stands; else the prefilter says why no ranked list holds it. #2165.
             if p["name"] in left_out and row["reason"] not in fetching.SILENT:
                 row["reason"], row["why"] = "prefilter", prefilter.said(left_out[p["name"]])
+            if row["expired"]:
+                row["reason"], row["why"] = queue_value.EXPIRED, f"waited {row['in_state_days']:g} d, past {queue_value.MAX_AGE_D:g}; fetch leaves it out, as a cut and no verdict"
         out.append(row)
     return out
 

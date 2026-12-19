@@ -667,7 +667,7 @@ def _awaiting_confirm(conn) -> list[str]:
 
 
 def due(inv: Inventory, now: float, *, names=None, keep=(), words=(), need: int = 0, ranks=None,
-        unrunnable=()) -> list[tuple[Entry, str, str]]:
+        unrunnable=(), stale=()) -> list[tuple[Entry, str, str]]:
     """(entry, why, removed_by) of unowned weights past the deadline, and of queued weights evicted to free `need` bytes. #2011, #2483.
 
     A QUEUED CANDIDATE'S WEIGHTS STAY until it has a verdict or its queue
@@ -677,6 +677,8 @@ def due(inv: Inventory, now: float, *, names=None, keep=(), words=(), need: int 
     last), never one a running job or `keep` names. `names` limits the
     unowned deadline to a test's own candidates. Queued weights of a
     candidate named in `unrunnable` go at once: no test will ever run them.
+    A candidate named in `stale` waited past the age limit (#2481): its
+    weights go before any other queued ones, whatever they rank.
     """
     names = None if names is None else {n.lower() for n in names}
     keep = {n.lower() for n in keep}
@@ -696,7 +698,8 @@ def due(inv: Inventory, now: float, *, names=None, keep=(), words=(), need: int 
         last = len(ranks)
         held = [e for e in inv.entries if e.group == QUEUED and e.fetched_at and not e.unrecorded and id(e) not in doomed
                 and not _names(e) & keep and not any(n in w for n in _names(e) for w in words)]
-        held.sort(key=lambda e: (-min((ranks.get(n, last) for n in _names(e)), default=last), -e.size, e.name))
+        stale = {n.lower() for n in stale}
+        held.sort(key=lambda e: (not _names(e) & stale, -min((ranks.get(n, last) for n in _names(e)), default=last), -e.size, e.name))
         short = need - sum(e.size for e, _, _ in out)
         for e in held:
             if short <= 0:
@@ -754,6 +757,9 @@ def release(inv: Inventory, now: float, conn=None, **which) -> list[dict]:
     which.setdefault("unrunnable", unrunnable(inv, conn))
     if which.get("need", 0) > 0 and "ranks" not in which:
         which["ranks"] = queue_ranks(inv, conn)
+    if which.get("need", 0) > 0 and "stale" not in which:
+        from harness import queue_value
+        which["stale"] = queue_value.keys(conn, now)
     for e, why, by in due(inv, now, words=busy(conn), **which):
         hub_gguf = e.kind == "hub" and bool(e.repo) and any(Path(e.path).rglob("*.gguf"))
         try:

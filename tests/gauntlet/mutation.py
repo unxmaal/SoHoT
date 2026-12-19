@@ -20,7 +20,7 @@ PIN_FILE = HERE / "mutation_survivors.json"
 MODULES = {
     "harness/mirror.py": ["tests/test_keep_queued_2483.py"],
     "harness/backlog_trim.py": ["tests/test_backlog_trim_2471.py"],
-    "harness/queue_value.py": ["tests/test_queue_value_2481.py", "tests/test_method_lanes_1134.py"],
+    "harness/queue_value.py": ["tests/test_queue_value_2481.py", "tests/test_queue_expiry_2481.py", "tests/test_method_lanes_1134.py"],
     "harness/fseventsd_restart.py": ["tests/test_fseventsd_restart_2479.py"],
     "harness/alert_policy.py": ["tests/test_alert_policy_2310.py", "tests/test_alert_policy_2313.py", "tests/test_alert_policy_units_2312.py"],
     "harness/memory_store/transitions.py": [
@@ -121,7 +121,7 @@ LEFT_OUT = {
         "test_engine_trials_1475.py", "test_screen_server_killer_1544.py", "test_mflux_second_repo_1546.py", "test_interactive_1561.py",
         "test_slot_plan_refusal_1651.py", "test_incumbent_silent_1656.py", "test_machine_scope_1769.py",
         "test_download_event_1878.py", "test_verdict_event_1942.py", "test_detail_prefix_1998.py"),
-    "harness/screen.py": ("test_code_anchor_2288.py", "test_gather_cold_2305.py", "test_status_bottleneck_2280.py", "test_status_gate_2284.py", "test_idle_window_2087.py", "test_screen_window_2045.py", "test_screen_fetch_window_2127.py", "test_image_window_2237.py", "test_test_weights_2015.py", "test_harness_error_streak_2012.py", "test_screen_lockout_2275.py", "test_screen_passed_over_2020.py", 
+    "harness/screen.py": ("test_queue_expiry_2481.py", "test_code_anchor_2288.py", "test_gather_cold_2305.py", "test_status_bottleneck_2280.py", "test_status_gate_2284.py", "test_idle_window_2087.py", "test_screen_window_2045.py", "test_screen_fetch_window_2127.py", "test_image_window_2237.py", "test_test_weights_2015.py", "test_harness_error_streak_2012.py", "test_screen_lockout_2275.py", "test_screen_passed_over_2020.py", 
         "test_measure_gateway_1660.py", "test_attachment_tags_949.py", "test_lane_too_small_1049.py", "test_vision_engines_1282.py",
         "test_variants_947.py", "test_chaos.py", "test_claims_balanced_metric.py", "test_harness_engines_repo_id.py",
         "test_harness_report.py", "test_incumbent_lookup.py", "test_lane_metric_validity.py", "test_loop_backpressure.py",

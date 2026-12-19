@@ -20,32 +20,79 @@ EXPIRED, BELOW_FLOOR = "expired", "below value floor"
 EXPIRY_KNOB, FLOOR_KNOB = "queue_max_age_days", "measure_min_key"
 
 
-def screened_waits(conn, now: float | None = None) -> dict[str, float]:
-    """{name: days in the screened state} for each proposal waiting for a measurement, by the funnel's own clock."""
-    from harness import funnel
+def is_expired(state: str, days: float) -> bool:
+    """Whether a proposal in `state` that has waited `days` on the funnel's clock is past the limit: queued (ranked, fetched) or screened."""
+    return state in ("queued", "screened") and days > MAX_AGE_D
+
+
+def waiting(conn, now: float | None = None, names=None, undownloaded: bool = False) -> list[dict]:
+    """{name, resolved, stage, days} per queued or screened proposal, days by the funnel's own clock, which a reopen resets.
+
+    `names` limits it to those proposals; `undownloaded` says the queued ones hold no weights, so none is looked for on disk.
+    """
+    from harness import downloads, funnel
     now = time.time() if now is None else now
-    out = {}
-    for p in conn.execute("SELECT p.id, p.name, p.first_seen, p.state_verdict_id, st.decided_at AS state_at FROM proposals p "
-                          "JOIN verdicts st ON st.id = p.state_verdict_id WHERE p.state = 'screened'").fetchall():
+    where, args = "", []
+    if names is not None:
+        names = sorted({n for n in names if n})
+        if not names:
+            return []
+        marks = ",".join("?" * len(names))
+        where, args = f" AND (p.name IN ({marks}) OR p.resolved IN ({marks}))", names + names
+    out = []
+    for p in conn.execute("SELECT p.id, p.name, p.resolved, p.state, p.first_seen, p.state_verdict_id, st.decided_at AS state_at "
+                          "FROM proposals p JOIN verdicts st ON st.id = p.state_verdict_id "
+                          "WHERE p.state IN ('queued', 'screened')" + where, args).fetchall():
         history = [dict(v) for v in conn.execute(
             "SELECT outcome, reopen_kind, decided_at FROM verdicts WHERE proposal_id = ? AND id <= ? ORDER BY id",
             (p["id"], p["state_verdict_id"]))]
         for v in history:
             v["reopen_kind"] = v["reopen_kind"] or ""
-        start = funnel.entered(history, "screened") or p["state_at"] or p["first_seen"] or now
-        out[p["name"]] = (now - start) / funnel.DAY
+        stage, landed = "screened", None
+        if p["state"] == "queued":
+            held = not undownloaded and downloads.have(p["resolved"] or p["name"], conn)
+            stage = "fetched" if held else "ranked"
+            if held:
+                landed = conn.execute("SELECT MAX(finished_at) FROM downloads WHERE proposal_id = ? AND state = 'complete'",
+                                      (p["id"],)).fetchone()[0]
+        start = funnel.began(history, p["state"], p["state_at"], p["first_seen"], landed) or now
+        out.append({"name": p["name"], "resolved": p["resolved"] or "", "stage": stage, "days": (now - start) / funnel.DAY})
     return out
 
 
-def expired(conn, now: float | None = None) -> dict[str, float]:
-    """{name: days} of the screened proposals that have waited past MAX_AGE_D."""
-    return {n: d for n, d in screened_waits(conn, now).items() if d > MAX_AGE_D}
+def screened_waits(conn, now: float | None = None) -> dict[str, float]:
+    """{name: days in the screened state} for each proposal waiting for a measurement, by the funnel's own clock."""
+    return {w["name"]: w["days"] for w in waiting(conn, now) if w["stage"] == "screened"}
+
+
+def expired(conn, now: float | None = None, stages=("screened",), names=None, undownloaded: bool = False) -> dict[str, float]:
+    """{name: days} of the proposals past MAX_AGE_D in `stages`."""
+    return {w["name"]: w["days"] for w in waiting(conn, now, names, undownloaded)
+            if w["stage"] in stages and w["days"] > MAX_AGE_D}
+
+
+def keys(conn, now: float | None = None) -> set[str]:
+    """The lowercased names and resolved ids of everything expired at any stage, as the disk names a candidate's weights."""
+    try:
+        gone = [w for w in waiting(conn, now) if w["days"] > MAX_AGE_D]
+    except _STORE_ERRORS:
+        return set()
+    return {n.lower() for w in gone for n in (w["name"], w["resolved"]) if n}
 
 
 def fresh(conn, rows: list[dict], now: float | None = None) -> list[dict]:
-    """`rows` without the proposals expired; a row for a name this store does not hold stays."""
+    """`rows` without the screened proposals expired; a row for a name this store does not hold stays."""
     try:
         gone = expired(conn, now)
+    except _STORE_ERRORS:
+        return rows
+    return [r for r in rows if r["name"] not in gone] if gone else rows
+
+
+def unexpired(conn, rows: list[dict], now: float | None = None, undownloaded: bool = True) -> list[dict]:
+    """`rows` (by name, queued; `undownloaded` when the fetch queue holds them) without those waiting past MAX_AGE_D; no verdict is written."""
+    try:
+        gone = expired(conn, now, STAGES, names=[r["name"] for r in rows], undownloaded=undownloaded)
     except _STORE_ERRORS:
         return rows
     return [r for r in rows if r["name"] not in gone] if gone else rows
@@ -54,14 +101,14 @@ def fresh(conn, rows: list[dict], now: float | None = None) -> list[dict]:
 def record(conn, now: float | None = None) -> dict[str, float]:
     """Say each expiry once as a cut, leaving the proposal's state and verdicts alone; what expired."""
     try:
-        gone = expired(conn, now)
+        gone = {w["name"]: w for w in waiting(conn, now) if w["days"] > MAX_AGE_D}
     except _STORE_ERRORS:
         return {}
-    for name in gone:
-        what = f"{name}: {EXPIRED}: waited past {MAX_AGE_D:g} d for a measurement"
+    for name, w in gone.items():
+        what = f"{name}: {EXPIRED}: waited past {MAX_AGE_D:g} d " + ("for a measurement" if w["stage"] == "screened" else f"at {w['stage']}")
         if not _said(conn, what):
             cuts.cut("queue_max_age_days", what, dropped=1, conn=conn)
-    return gone
+    return {n: w["days"] for n, w in gone.items()}
 
 
 def key_per_h(gain) -> float | None:
