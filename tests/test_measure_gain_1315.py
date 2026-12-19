@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from harness import measure_gain, measure_replay
+from harness import measure_gain, measure_replay, nonmodel_share
 from harness import memory_store as ms
 from harness.commands import loop
 
@@ -123,7 +123,8 @@ def test_evidence_after_the_replayed_night_is_not_read(conn, price):
     price.update({"fresh/Model-27B": 200.0, "plan:" + INC: 200.0})
     rows = [r("fresh/Model-27B"), r("plan:" + INC)]
     assert names(conn, rows) == ["plan:" + INC, "fresh/Model-27B"]
-    assert names(conn, rows, before=NOW - 2 * DAY) == ["fresh/Model-27B", "plan:" + INC]
+    before = {g.name: g for g in measure_gain.order(conn, rows, before=NOW - 2 * DAY)[1]}
+    assert not before["plan:" + INC].evidence and before["plan:" + INC].prior == "method neutral"
     assert measure_gain.comparisons(conn, before=NOW - 2 * DAY) == []
     screen(conn, "fresh/Model-27B", [1, 1, 1, 1, 1], at=NOW - DAY)
     assert measure_gain.screen_rows(conn, "fresh/Model-27B", "code", before=NOW - 2 * DAY) == []
@@ -211,7 +212,8 @@ def test_a_row_priced_at_zero_minutes_is_charged_a_slice_like_an_unpriced_one():
 def _night(names):
     rows = [{"name": n, "lane": "code", "spend_s": 600.0} for n in names]
     return {"start": NOW, "measure_at": NOW, "window_s": 3600.0, "queued": len(names), "held": [], "began": [],
-            "gains": [], "survivors": {"taken": rows, "cut": rows}, "gain": {"taken": rows, "cut": rows}}
+            "gains": [], "plan": nonmodel_share.Plan(rows, 3600.0, 0.25), "survivors": {"taken": rows, "cut": rows},
+            "gain": {"taken": rows, "cut": rows}, "share": {"taken": rows, "cut": rows}}
 
 
 @pytest.mark.parametrize("head, shown", [(0, 7), (2, 2)])
@@ -219,8 +221,8 @@ def test_the_replay_lists_every_row_at_head_0_and_head_rows_otherwise(monkeypatc
     names_ = [f"m/Model-{i}" for i in range(7)]
     monkeypatch.setattr(measure_replay, "replay", lambda conn, days, **kw: [_night(names_)])
     lines = measure_replay.report(None, 1, head=head)
-    orders = [x for x in lines if x.lstrip().startswith(("survivors order:", "gain order:", "cut:"))]
-    assert len(orders) == 4
+    orders = [x for x in lines if x.lstrip().startswith(("survivors order:", "gain order:", "share order:", "cut:"))]
+    assert len(orders) == 6
     for line in orders:
         assert sum(n in line for n in names_) == shown, line
 

@@ -1,7 +1,7 @@
 """#1323: the repo gate orders a code row's repo comparison by gain per GPU-minute instead of ahead of every lane."""
 import pytest
 
-from harness import measure_gain, measure_replay, repo_gate
+from harness import measure_gain, measure_replay, nonmodel_share, repo_gate
 from harness import memory_store as ms
 from harness.commands import loop
 from harness.commands import measure as measure_cmd
@@ -81,6 +81,7 @@ def test_a_repo_winner_owed_its_code_comparison_is_ordered_by_its_key(conn, pric
 
 def test_the_replay_says_the_minutes_each_lane_takes(conn, monkeypatch):
     night = {"start": NOW - DAY, "measure_at": NOW - DAY, "window_s": 3600.0, "queued": 2, "held": [], "began": [],
+             "plan": nonmodel_share.Plan([], 3600.0, 0.25), "share": {"taken": [], "cut": []},
              "survivors": {"taken": [{"name": "a", "lane": "repo", "spend_s": 3000.0},
                                      {"name": "b", "lane": "pii", "spend_s": 600.0}], "cut": []},
              "gain": {"taken": [{"name": "b", "lane": "pii", "spend_s": 780.0},

@@ -93,6 +93,7 @@ capabilities:
       - harness/commands/lane_bottleneck.py
       - harness/backlog_trim.py
       - harness/queue_value.py
+      - harness/nonmodel_share.py
 
   - name: screen
     summary: The rung between a ranked queue and a measurement, and the queue's ranking by what is worth learning.

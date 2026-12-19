@@ -13,6 +13,8 @@ PRIOR_MEAN = -0.05
 PRIOR_SD = 0.3
 #: Cells of evidence the prior is worth: per-cell variance over PRIOR_SD squared.
 PRIOR_CELLS = 2.0
+#: Prior mean of a method's net gain per cell where its lane holds no other method's paired run: it composes over the incumbent, so none is expected.
+METHOD_PRIOR_MEAN = 0.0
 #: Cells one paired comparison of a relative (same method head, or same family) tends to as its run grows.
 RELATED_CELLS = 4.0
 
@@ -53,6 +55,8 @@ class Gain:
     first: Gain | None = None
     #: P(it beats the incumbent by the adopt effect) from its screen race (#2166); None where it has no paired screen.
     posterior: float | None = None
+    #: Where a method's prior mean came from, "" for the model prior.
+    prior: str = ""
 
     @property
     def key(self) -> float | None:
@@ -72,6 +76,7 @@ class Gain:
             after = (f", after its {f.lane} comparison (gain {f.expected:.4f}/cell over "
                      f"{f'{f.minutes:.0f} min' if f.minutes else 'unpriced'})")
         screen = f", screen posterior {self.posterior:.3f}" if self.posterior is not None else ""
+        screen += f", prior {self.prior}" if self.prior else ""
         return (f"{self.name} ({self.lane}): gain {self.expected:.4f}/cell above +{self.effect:.2f} "
                 f"(mean {self.mean:+.3f}, sd {self.sd:.3f}) over {cost}{after}, key {key}{screen}; {seen}")
 
@@ -86,6 +91,7 @@ class Context:
     rates: dict = field(default_factory=dict)
     costs: dict = field(default_factory=dict)
     screens: dict = field(default_factory=dict)
+    pools: dict = field(default_factory=dict)
 
 
 def _cutoff(before: float | None) -> float:
@@ -234,10 +240,23 @@ def screen_posterior(ctx: Context, name: str, lane: str, effect: float) -> float
     return race.p if race.cases else None
 
 
-def posterior(evs) -> tuple[float, float]:
-    """Mean and sd of the per-cell net gain: prior PRIOR_MEAN worth PRIOR_CELLS cells, sd PRIOR_SD."""
+def method_prior(ctx: Context, name: str, lane: str) -> tuple[float, str]:
+    """(mean, source) of a method's prior: the net gain per cell of every other method head's paired runs in `lane`, not the model prior."""
+    head = _head(name)
+    if not head:
+        return PRIOR_MEAN, ""
+    if (head, lane) not in ctx.pools:
+        mine = [c for c in ctx.comparisons if c.lane == lane and _head(c.name) not in ("", head)]
+        net, cells = sum(c.gained - c.lost for c in mine), sum(c.cells for c in mine)
+        ctx.pools[(head, lane)] = ((net / cells, f"method pool {len(mine)} run(s), {cells} cell(s)") if cells
+                                   else (METHOD_PRIOR_MEAN, "method neutral"))
+    return ctx.pools[(head, lane)]
+
+
+def posterior(evs, prior: float = PRIOR_MEAN) -> tuple[float, float]:
+    """Mean and sd of the per-cell net gain: `prior` (PRIOR_MEAN) worth PRIOR_CELLS cells, sd PRIOR_SD."""
     n = sum(e.cells for e in evs)
-    mean = (PRIOR_MEAN * PRIOR_CELLS + sum(e.net for e in evs)) / (PRIOR_CELLS + n)
+    mean = (prior * PRIOR_CELLS + sum(e.net for e in evs)) / (PRIOR_CELLS + n)
     return mean, PRIOR_SD * math.sqrt(PRIOR_CELLS / (PRIOR_CELLS + n))
 
 
@@ -285,7 +304,8 @@ def score(ctx: Context, row: dict, want: str = "", gated: bool = False) -> Gain:
     name = row.get("name", "")
     lane = measure_cmd.lane_for(row, want)
     evs = evidence(ctx, name, lane)
-    mean, sd = posterior(evs)
+    prior, source = method_prior(ctx, name, lane)
+    mean, sd = posterior(evs, prior)
     effect = power.effect_for(lane)
     key = (name, lane)
     if key not in ctx.costs:
@@ -295,7 +315,7 @@ def score(ctx: Context, row: dict, want: str = "", gated: bool = False) -> Gain:
             ctx.costs[key] = (None, f"pricing failed: {exc}")
     mins, why = ctx.costs[key]
     return Gain(name, lane, mean, sd, effect, expected_gain(mean, sd, effect), mins, tuple(evs), why,
-                posterior=screen_posterior(ctx, name, lane, effect))
+                posterior=screen_posterior(ctx, name, lane, effect), prior=source)
 
 
 def order(conn, rows, want: str = "", before: float | None = None, ctx: Context | None = None,

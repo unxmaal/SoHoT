@@ -714,7 +714,8 @@ def measure_queue(store, want: str, top: int, sweep=None, room=None, slots=None,
     rows = repo_gate.join(measure_cmd.measurable(store, top or EVERY, want), store, want, on=on)
     gained = _by_gain(store, rows, want, say, gated=(lambda r: repo_gate.needs(store, r, want)) if on else None)
     queue = _by_family(store, gained, sweep, room, slots, say)
-    return repo_gate.order(measure_cmd.resume_first(store, queue, want), store, want, on=on)
+    queue = _by_share(store, measure_cmd.resume_first(store, queue, want), want, sweep, say)
+    return repo_gate.order(queue, store, want, on=on)
 
 
 def _by_gain(store, rows: list[dict], want: str, say=print, gated=None) -> list[dict]:
@@ -754,6 +755,21 @@ def _by_family(store, rows: list[dict], sweep, room=None, slots=None, say=print)
             sweep.lines.append(line)
     heartbeat.note(heartbeat.DIVERSITY, {"picks": picks, "lines": lines})
     return queue
+
+
+def _by_share(store, queue: list[dict], want: str, sweep, say=print) -> list[dict]:
+    """The non-model rows, paused ones first, take their reserved share of the measure window at the head; each slot, and each row passed over, said. #2511."""
+    from harness import ceiling, measure_gain, nonmodel_share, power
+    if not queue:
+        return queue
+    left = sweep.remaining() if sweep is not None else power.SWEEP_CEILING_H * 3600 * (1 - ceiling.SCREEN_FRACTION)
+    ctx = measure_gain.context(store)
+    plan = nonmodel_share.reserve(queue, left, lambda r: measure_gain.score(ctx, r, want).minutes, conn=store)
+    for line in plan.lines():
+        say(f"  {line}")
+        if sweep is not None:
+            sweep.lines.append(line)
+    return plan.queue
 
 
 def _sized(top: int, sweep) -> dict:
