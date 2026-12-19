@@ -412,7 +412,7 @@ def loop_steps() -> tuple[tuple[str, str], ...]:
         ("inspect", "Reads each candidate's source or model card, without downloading weights "
                     "or running anything, and drops what cannot run on this machine."),
         ("screen", "Downloads one candidate right before one minimal run that answers one question: did it run "
-                   "and emit anything. Weights no test is about to use are removed."),
+                   "and emit anything. Queued weights stay until a verdict or the room is needed."),
         ("measure", "The lane's cases, paired against the model it would replace. When dev and "
                     "held-out cases will not both fit the time budget, it runs the held-out ones."),
         ("adopt", "Replaces the incumbent on a significant paired win on held-out cases, or by "

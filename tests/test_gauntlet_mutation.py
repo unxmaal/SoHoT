@@ -22,6 +22,7 @@ def test_every_module_and_its_selected_tests_exist():
         "harness/memory_store/transitions.py", "harness/screen.py", "harness/adopt.py",
         "harness/reasons.py", "harness/serving.py", "harness/router.py", "harness/alert_policy.py",
         "harness/screen_window.py", "harness/backlog_trim.py", "harness/fseventsd_restart.py",
+        "harness/mirror.py",
         "harness/queue_value.py"}
     for module, tests in mutation.MODULES.items():
         assert (REPO / module).is_file(), module

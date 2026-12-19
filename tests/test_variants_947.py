@@ -184,14 +184,16 @@ def test_fetch_takes_one_gguf_from_a_listing_whose_smallest_variant_is_a_quant(m
     assert got == ["Qwen3.8-27B-OBLITERATED-Q4_K_M.gguf"]
 
 
-def test_a_single_variant_listing_downloads_as_before(monkeypatch, tmp_path):
+def test_a_single_variant_listing_downloads_every_weight_and_config_but_no_docs(monkeypatch, tmp_path):
     _pin_fetch(monkeypatch)
     monkeypatch.setattr(egress, "DAY_CAP_BYTES", 1 << 40)
     card = fakes.card("CohereLabs/command-a-plus-05-2026-bf16")
     asked = []
     fetching.download(card["id"], snapshot=lambda repo_id, **kw: asked.append(kw) or str(tmp_path),
                       listing=lambda r: card["siblings"], text=False, require_weights=True)
-    assert asked == [{}]
+    allow = asked[0]["allow_patterns"]
+    names = [s["rfilename"] for s in card["siblings"]]
+    assert [n for n in names if n not in allow] == ["README.md"]
 
 
 @pytest.fixture

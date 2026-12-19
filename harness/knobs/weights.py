@@ -20,6 +20,8 @@ KNOBS = [
        [8 * GIB, 16 * GIB, 22 * GIB, 32 * GIB, 96 * GIB], limit="ceiling_gb", unit="GiB", predicate=MACHINE,
        scale=GIB, probe="memory_ceiling",
        note="the largest weight this machine can hold; measured on 32 GB and scaled by RAM (#96)"),
+    _k("mirror_day", ["harness/egress.py:MIRROR_DAY_CAP_BYTES"], [150 * GIB, 300 * GIB, 600 * GIB], limit="mirror_day_gib",
+       unit="GiB", scale=GIB, note="the most any 24 h window may download from the ModelScope mirror, counted apart from Hugging Face (#2483)"),
     _k("quants_tries", ["harness/quants.py:TRIES"], [2, 4, 8],
        note="quantized descendants inspected per too-big or unloadable base before giving up; each is one registry call (#882)"),
     _k("refetch_window", ["harness/refetch.py:REFETCH_WINDOW_S"], [43200.0, 86400.0, 172800.0], unit="s",
@@ -35,6 +37,8 @@ KNOBS = [
 ]
 
 NOT_GATING = {
+    "harness/egress.py:ledger(days)": "how many days of downloads a report lists; it drops and refuses nothing (#2483)",
+    "harness/mirror.py:TIMEOUT_S": "seconds one mirror request waits; a timeout falls back to Hugging Face and drops no candidate (#2483)",
     "harness/egress.py:ALERT_AT": "the fill at which a Needs-you line is raised; it raises a line and refuses no download (#2245)",
     "harness/egress.py:DAY_S": "the 24 h the day cap counts over, as the issue names it; the cap egress_day is the knob (#2245)",
     "harness/inspect.py:Fit.ceiling": "the ceiling decide() judged against, recorded on the verdict; its default 0 means none (#880)",

@@ -25,7 +25,7 @@ def cmd_fetch(a) -> int:
     testable = [r for r in rows if r.get("lane")]
     orphans = [r for r in rows if not r.get("lane")]
     note(f"{len(testable)} queued, {fetching.free_bytes() / fetching.GIB:.0f} GiB free. Each screen fetches its "
-         f"candidate as it starts and removes it when no test is about to run it.")
+         f"candidate as it starts and keeps it while it is queued.")
     for r in testable[:20]:
         size = int(r.get("size_bytes") or 0)
         gib = f"{size / fetching.GIB:5.1f} GiB" if size else "  no size"
@@ -465,8 +465,8 @@ def _report_screen(a) -> int:
             print(f"    {r['why_not']}")
             if r["state"] == screen.READY:
                 print(f"    {' '.join(screen.argv(r))}")
-        print("\n  --run to screen them; each screen fetches its candidate as it starts and removes it "
-              "when no test is about to run it")
+        print("\n  --run to screen them; each screen fetches its candidate as it starts and keeps it "
+              "while it is queued")
         return 0
     store = ms.connect()
     try:

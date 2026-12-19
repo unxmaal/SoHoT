@@ -34,10 +34,11 @@ def test_a_paused_measurement_keeps_its_weights_through_the_pre_screen_and_after
     assert "org/paused" in first and "org/paused" in after
 
 
-def test_a_settled_measurements_weights_still_go(world, monkeypatch):
+def test_a_settled_measurements_weights_go_for_room_while_a_paused_ones_stay(world):
+    _paused(world, "org/paused")
     for state in ("done", "stale"):
-        name = f"org/{state}"
-        paused.settle(world.conn, _paused(world, name), state, "finished")
-    assert disk.resumed(world.conn) == set()
-    first, _ = _steps(world, monkeypatch)
-    assert not first & {"org/done", "org/stale"}
+        paused.settle(world.conn, _paused(world, f"org/{state}"), state, "finished")
+    world.conn.execute("UPDATE downloads SET finished_at = ?", (NOW - 3600,))
+    world.conn.commit()
+    got = disk.release(inv(world), NOW, world.conn, need=1 << 40, ranks={})
+    assert {r["repo"] for r in got} == {"org/done", "org/stale"}

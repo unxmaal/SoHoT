@@ -212,7 +212,7 @@ def cmd_disk(a) -> int:
         return cmd_disk_speed(a)
     import time as _time
 
-    from harness import disk, memory_store as ms
+    from harness import disk, egress, memory_store as ms
     now = _time.time()
     try:
         conn = ms.connect()
@@ -233,7 +233,10 @@ def cmd_disk(a) -> int:
             held = quarantine.sizes()
             note(disk.table(inv, now))
             note(quarantine.line(held))
-            emit(**disk.as_json(inv, now), quarantine=held)
+            egress_rows = egress.ledger(conn, now=now) if conn is not None else {}
+            if egress_rows:
+                note("\n" + egress.table(egress_rows))
+            emit(**disk.as_json(inv, now), quarantine=held, egress=egress_rows)
             return 0
         doomed = disk.plan(inv, now, a.delete)
         size = sum(e.size for e in doomed)
