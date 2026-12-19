@@ -6,6 +6,7 @@ import pytest
 
 from evals import repo
 from evals.importers import history
+from tests import conftest
 from tests.test_history_sources_889 import FIXED, ISSUE, MERGES, _commit, _git, _merged
 from tests.test_history_sources_889 import ADD_TEST, DARWIN, _here
 from tests.test_repo_lane import BASE_FILES, _two_commits
@@ -21,6 +22,7 @@ TREE = {"pytest.ini": "[pytest]\npythonpath = .\n", "pkg/__init__.py": "", "pkg/
         "tests/sub/test_c.py": "def test_y():\n    pass\n"}
 
 
+@pytest.mark.nested_run
 def test_each_collection_error_pytest_writes_is_judged_against_the_reference_checkout(tmp_path):
     for rel, text in TREE.items():
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -28,7 +30,7 @@ def test_each_collection_error_pytest_writes_is_judged_against_the_reference_che
     xml = tmp_path / "r.xml"
     subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "addopts=",
                     "--continue-on-collection-errors", f"--junitxml={xml}", "tests"], cwd=tmp_path,
-                   capture_output=True, timeout=120)
+                   capture_output=True, timeout=conftest.NESTED_RUN_S)
     broken = repo.collect_errors(xml)
     assert {k: repo.collect_cause(e, tmp_path) for k, e in broken.items()} == {
         "tests/test_name": "repo_symbol", "tests/test_attr": "repo_symbol",

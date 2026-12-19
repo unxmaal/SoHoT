@@ -217,6 +217,7 @@ def test_precheck_only_runs_the_ratchets_it_names(capsys):
         precheck.main(["--only", "no_such_ratchet"])
 
 
+@pytest.mark.nested_run
 def test_code_the_scaffold_writes_passes_every_registration_ratchet_unchanged(tmp_path):
     root = _copy(tmp_path / "repo")
     from harness import cli

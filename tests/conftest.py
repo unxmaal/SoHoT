@@ -272,6 +272,8 @@ def _for_children(addopts: str, cov: bool = True) -> str:
 
 #: Past HANG_DUMP_S a test prints every thread's stack; past HANG_EXIT_S its process exits so xdist names it (#1351).
 HANG_DUMP_S, HANG_EXIT_S = 180.0, 450.0
+#: A test marked nested_run gets NESTED_SCALE times those limits; each pytest it starts is bounded by NESTED_RUN_S. #2490.
+NESTED_SCALE, NESTED_RUN_S = 5.0, 600.0
 _running: dict = {}
 
 
@@ -288,7 +290,8 @@ def _hang_check(running: dict, now: float, write, leave) -> None:
     test = running.get("test")
     if test is None:
         return
-    spent, dump_s, exit_s = now - test["began"], HANG_DUMP_S, HANG_EXIT_S
+    scale = test.get("scale", 1.0)
+    spent, dump_s, exit_s = now - test["began"], HANG_DUMP_S * scale, HANG_EXIT_S * scale
     if spent >= exit_s:
         write(f"\n{test['nodeid']} ran {spent:.0f} s, past {exit_s:.0f} s: exiting this test process\n")
         leave(70)
@@ -322,7 +325,8 @@ def _hang_watch() -> None:
 def pytest_runtest_protocol(item, nextitem):
     clock = _running.get("clock")
     if clock is not None:
-        _running["test"] = {"nodeid": item.nodeid, "began": clock(), "dumped": False}
+        scale = NESTED_SCALE if item.get_closest_marker("nested_run") else 1.0
+        _running["test"] = {"nodeid": item.nodeid, "began": clock(), "dumped": False, "scale": scale}
     try:
         yield
     finally:

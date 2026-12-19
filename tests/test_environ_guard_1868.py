@@ -5,6 +5,8 @@ import sys
 import threading
 from pathlib import Path
 
+import pytest
+
 from harness import paths, store
 from harness import workqueue as wq
 from tests import conftest, inproc
@@ -35,6 +37,7 @@ def test_monkeypatched(monkeypatch):
 '''
 
 
+@pytest.mark.nested_run
 def test_a_test_that_changes_os_environ_errors_at_teardown_and_the_next_test_starts_clean(tmp_path):
     real = Path(conftest.__file__)
     (tmp_path / "conftest.py").write_text(
@@ -45,7 +48,7 @@ def test_a_test_that_changes_os_environ_errors_at_teardown_and_the_next_test_sta
     got = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:xdist", "-p", "no:randomly",
                           "-p", "no:cacheprovider", "-o", "addopts=", str(tmp_path / "test_inner.py")],
                          capture_output=True, text=True, cwd=paths.REPO,
-                         env={**clean, "SOHOT_KEEP_1868": "k"}, timeout=conftest.HANG_DUMP_S)
+                         env={**clean, "SOHOT_KEEP_1868": "k"}, timeout=conftest.NESTED_RUN_S)
     assert "5 passed, 2 errors" in got.stdout, got.stdout[-3000:]
     assert "ERROR at teardown of test_leaks" in got.stdout and "SOHOT_LEAK_1868: None -> 'x'" in got.stdout
     assert "ERROR at teardown of test_drops" in got.stdout and "SOHOT_KEEP_1868: 'k' -> None" in got.stdout

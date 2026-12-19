@@ -58,6 +58,7 @@ def test_a_pytest_a_test_starts_does_not_inherit_the_junit_path(monkeypatch):
     assert os.environ["PYTEST_ADDOPTS"] == "--durations=60 -x"
 
 
+@pytest.mark.nested_run
 def test_a_pytest_a_test_starts_on_another_tree_does_not_meet_the_nightly_hypothesis_profile(monkeypatch, tmp_path):
     """The nightly passes --hypothesis-profile=deep, which only this conftest registers. #1633."""
     monkeypatch.setattr(conftest, "_test_log", {})
@@ -66,10 +67,11 @@ def test_a_pytest_a_test_starts_on_another_tree_does_not_meet_the_nightly_hypoth
     assert os.environ["PYTEST_ADDOPTS"] == "--durations=60 -x"
     (tmp_path / "test_other.py").write_text("def test_x():\n    pass\n", encoding="utf-8")
     got = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--junitxml={tmp_path / 'r.xml'}",
-                          "test_other.py"], cwd=tmp_path, capture_output=True, text=True, timeout=120)
+                          "test_other.py"], cwd=tmp_path, capture_output=True, text=True, timeout=conftest.NESTED_RUN_S)
     assert got.returncode == 0 and (tmp_path / "r.xml").is_file(), got.stdout + got.stderr
 
 
+@pytest.mark.nested_run
 def test_a_pytest_a_test_starts_writes_no_coverage_into_its_tree(monkeypatch, tmp_path):
     """check-linux rides --cov on PYTEST_ADDOPTS; a child's .coverage was an unplanned file to soh fix's scope gate. #2058."""
     monkeypatch.setattr(conftest, "_test_log", {})
@@ -79,7 +81,7 @@ def test_a_pytest_a_test_starts_writes_no_coverage_into_its_tree(monkeypatch, tm
     assert os.environ["PYTEST_ADDOPTS"] == "--durations=30 -x"
     (tmp_path / "test_other.py").write_text("def test_x():\n    pass\n", encoding="utf-8")
     got = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "test_other.py"],
-                         cwd=tmp_path, capture_output=True, text=True, timeout=120)
+                         cwd=tmp_path, capture_output=True, text=True, timeout=conftest.NESTED_RUN_S)
     assert got.returncode == 0, got.stdout + got.stderr
     assert sorted(p.name for p in tmp_path.iterdir() if p.name != "__pycache__") == ["test_other.py"]
 

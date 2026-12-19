@@ -49,6 +49,8 @@ MAP = {"version": covmap.VERSION, "commit": "abc",
                  "harness/runs.py": {"f": {"go": [4]}, "import": []},
                  "harness/__init__.py": {"f": {}, "import": []}}}
 
+pytestmark = pytest.mark.nested_run
+
 
 def _edit(text, old, new):
     after = text.replace(old, new)
@@ -194,7 +196,7 @@ def planted(tmp_path_factory):
     env["COVERAGE_FILE"] = str(root / ".coverage")
     got = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:randomly", "-p", "no:cacheprovider",
                           "--cov=app", "--cov=tests", "--cov-context=test", "--cov-report=", "tests"],
-                         cwd=root, env=env, capture_output=True, text=True, timeout=conftest.HANG_DUMP_S)
+                         cwd=root, env=env, capture_output=True, text=True, timeout=conftest.NESTED_RUN_S)
     assert "2 passed" in got.stdout, got.stdout[-2000:] + got.stderr[-2000:]
     return root, covmap.build(root / ".coverage", root, "planted")
 
