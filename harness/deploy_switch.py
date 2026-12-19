@@ -77,6 +77,21 @@ def save(path: Path, rec: dict) -> None:
     atomic_file.replace(tmp, path)
 
 
+def return_pause(rec: dict) -> bool:
+    """Put back the pause the deploy found, over its own note; not one its owner set after it. #2496."""
+    note, body = rec.get("pause_note"), rec.get("queue_body")
+    if not (rec.get("queue_was_paused") and note and body and rec.get("queue_flag")):
+        return False
+    flag = Path(rec["queue_flag"])
+    try:
+        if note not in flag.read_text(encoding="utf-8"):
+            return False
+    except OSError:
+        return False
+    flag.write_text(body, encoding="utf-8")
+    return True
+
+
 #: scripts/launchd.sh stops a running sweep or eval for the install and resumes it after, instead of refusing. #2322.
 SWEEP_OVERRIDE = "LH_DEPLOY_DURING_SWEEP"
 
@@ -378,6 +393,8 @@ def switch(path: Path) -> dict:
             alert(rec, f"{head}deploy of {rec['sha'][:12]} {got}: {rec['detail']}{retry}", log)
         if not rec.get("queue_was_paused"):
             Path(rec["queue_flag"]).unlink(missing_ok=True)
+        else:
+            return_pause(rec)
         _end(rec)
         save(path, rec)
         log.write(f"--- {rec['outcome']}: {rec['detail']}\n")
