@@ -60,6 +60,8 @@ class BaseRunner:
     spec: str = ""
     #: False for a runner whose case is a child process: a cut request cannot stop it, so a delegation waits it out.
     cuttable: bool = True
+    #: True for a runner whose model is not served on this machine; a harness counts its tokens as cloud. #2509.
+    cloud: bool = False
     #: A screen asks whether it runs at all, so a runner may warm and retry. #406.
     screening: bool = False
 
