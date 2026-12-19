@@ -547,33 +547,33 @@
   },
   {
    "candidate": "mflux:Boogu/Boogu-Image-0.1-Edit",
-   "decided_at": "2026-12-18T16:16:24Z",
-   "detail": "not screened: needs 35.8 GiB but at most 23.5 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them",
+   "decided_at": "2026-12-19T16:13:03Z",
+   "detail": "fits the ceiling, not what stays held: needs 35.8 GiB but at most 23.5 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
    "exam": null,
    "outcome": "queued",
    "proposal": "Boogu/Boogu-Image-0.1-Edit",
-   "reason": "memory",
+   "reason": "limit",
    "receipt_key": "mflux/Boogu/Boogu-Image-0.1-Edit-q8",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>35.8"
+   "tier": "inspect",
+   "until": ""
   },
   {
    "candidate": "mflux:Qwen/Qwen-Image-2.1",
-   "decided_at": "2026-12-18T16:15:52Z",
-   "detail": "not screened: needs 30.8 GiB but at most 23.5 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM); a screen window can release them",
+   "decided_at": "2026-12-19T16:12:34Z",
+   "detail": "fits the ceiling, not what stays held: needs 30.8 GiB but at most 23.5 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
    "exam": null,
    "outcome": "queued",
    "proposal": "Qwen/Qwen-Image-2.1",
-   "reason": "memory",
+   "reason": "limit",
    "receipt_key": "mflux/Qwen/Qwen-Image-2.1-q8",
    "run_id": null,
    "serves": false,
    "status": "pending",
-   "tier": "screen",
-   "until": "room_gb:>30.8"
+   "tier": "inspect",
+   "until": ""
   },
   {
    "candidate": "mflux:Qwen/Qwen-Image-Bench",
@@ -5433,7 +5433,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-12-19T07:58:42Z",
+ "generated_at": "2026-12-19T19:11:01Z",
  "knobs": [],
  "lane": {
   "cases": 584,
