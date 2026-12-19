@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from harness import lane_served, lanes, serving_hold, serving_probe, workqueue
+from harness import disk_clients, lane_served, lanes, serving_hold, serving_probe, workqueue
 from harness.commands.common import emit, err, lent_store, note
 
 
@@ -48,7 +48,7 @@ def cmd_serving(a) -> int:
     if not rows:
         note(f"no probe rows in {path}: the probe has not run, or has not shipped here")
     rep = _report(rows, now)
-    for ln in serving_probe.lines(rep, now):
+    for ln in serving_probe.lines(rep, now, disk_clients.note(), disk_clients.queued_lanes()):
         note(ln)
     parked = lanes.parked_line()
     if parked:

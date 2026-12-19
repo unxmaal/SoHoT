@@ -22,8 +22,10 @@ from harness import paths
 DISK_ALERT_GIB = 50
 #: Free GiB at which the queue and the running evals pause, then monit alerts.
 DISK_PAUSE_GIB = 25
-#: Free GiB above DISK_PAUSE_GIB the Data volume must reach before a disk pause lifts itself. #2066.
-DISK_RESUME_GIB = 15
+#: Free GiB above DISK_PAUSE_GIB the Data volume must reach before a disk pause lifts itself. #2066, #2494.
+DISK_RESUME_GIB = 8
+#: Free GiB under which a disk pause refuses a client's image or video job, which writes a few MB, instead of running it. #2494.
+DISK_CLIENT_FLOOR_GIB = 5
 #: Seconds between monit's checks.
 CYCLE_S = 300
 #: Seconds memory pressure stays at warn or worse before monit alerts.
