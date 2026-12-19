@@ -4,7 +4,7 @@ from __future__ import annotations
 from harness import store
 
 
-SCHEMA_VERSION = 110
+SCHEMA_VERSION = 111
 
 
 #: Outcomes a proposal can reach. TERMINAL ones suppress re-proposal.
@@ -338,7 +338,9 @@ CREATE TABLE IF NOT EXISTS technique_triage (
     -- A drafted template's row as JSON, which methods.REGISTRY resolves by its name; '' otherwise.
     template     TEXT NOT NULL DEFAULT '',
     drafted_by   TEXT NOT NULL DEFAULT '',
-    triaged_at   REAL NOT NULL
+    triaged_at   REAL NOT NULL,
+    -- technique_triage.DRAFT_VERSION when drafted; an older row refused or naming a method unchecked is drafted again.
+    draft_version INTEGER NOT NULL DEFAULT 0
 );
 
 -- A tooling repo the loop classified and trialed as an engine, or filed when it could not. #1475.

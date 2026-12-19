@@ -155,7 +155,7 @@ def test_a_run_holding_more_than_one_other_candidate_is_not_read_as_a_pair(conn)
     assert tt.stored_loss(conn, "deepen", "extract") == ""
 
 
-def test_a_known_useful_technique_survives(conn):
+def test_a_known_useful_technique_survives(conn, monkeypatch):
     stored = _stored("plan")
     rows = _rows(stored)
     assert adopt._worse(rows, stored["base"], f"plan/{stored['base']}", "code") == ""
@@ -164,7 +164,8 @@ def test_a_known_useful_technique_survives(conn):
     _store_run(conn, stored)
     assert tt.stored_loss(conn, "plan", "code") == ""
     _technique(conn, "arxiv:2305.04091", "Plan-and-Solve prompting improves zero-shot reasoning in LLMs")
-    (got,) = _triage(conn, _drafter({**EDGE_CASES, "same_as": "plan", "lanes": ["code"]}))
+    monkeypatch.setitem(methods.REGISTRY["plan"].extra, "source", "arxiv:2305.04091")
+    (got,) = _triage(conn, _drafter(AssertionError("no call")))
     assert (got.outcome, got.method) == (tt.PROMPT, "plan")
     assert _state(conn, "plan:inc-code")["state"] == "queued"
 
@@ -218,6 +219,64 @@ def test_a_draft_equal_to_a_registered_template_is_that_template(conn):
     assert (got.outcome, got.method) == (tt.PROMPT, "neutral")
     assert got.crossings == [] and "negative control" in got.why
     assert conn.execute("SELECT COUNT(*) FROM proposals WHERE kind = ?", (methods.CROSSING_KIND,)).fetchone()[0] == 0
+
+
+def test_a_draft_claiming_a_registered_method_without_its_steps_gets_a_template_of_its_own(conn):
+    _technique(conn, "arxiv:2610.00020", "A pre-prompt that names edge cases for LLM replies")
+    (got,) = _triage(conn, _drafter({**EDGE_CASES, "same_as": "plan"}))
+    assert got.method == "t-edge-cases-first"
+    assert _state(conn, "t-edge-cases-first:inc-code")["state"] == "queued"
+    assert _state(conn, "plan:inc-code") is None
+
+
+def _claim(conn, name, method, outcome="prompt", version=0):
+    _technique(conn, name, "A pre-prompt for LLM replies")
+    pid = conn.execute("SELECT id FROM proposals WHERE name = ?", (name,)).fetchone()[0]
+    conn.execute("INSERT INTO technique_triage (proposal_id, outcome, method, why, template, drafted_by, triaged_at, "
+                 "draft_version) VALUES (?, ?, ?, 'it changes the pre-prompt', '', 'm', 0, ?)",
+                 (pid, outcome, method, version))
+    conn.commit()
+
+
+def test_a_row_that_named_a_registered_method_on_a_models_claim_is_drafted_again(conn):
+    _claim(conn, "arxiv:2610.00021", "plan")
+    _claim(conn, "arxiv:2610.00022", "plan", version=tt.DRAFT_VERSION)
+    _claim(conn, "arxiv:2610.00023", "neutral")
+    assert [r["name"] for r in tt.pending(conn)] == ["arxiv:2610.00021"]
+    (got,) = _triage(conn, _drafter(EDGE_CASES))
+    assert got.method == "t-edge-cases-first"
+    rows = conn.execute("SELECT method, draft_version FROM technique_triage t JOIN proposals p ON p.id = t.proposal_id "
+                        "WHERE p.name = 'arxiv:2610.00021'").fetchall()
+    assert [tuple(r) for r in rows] == [("t-edge-cases-first", tt.DRAFT_VERSION)] and tt.pending(conn) == []
+
+
+UNREAD = {**EDGE_CASES, "steps": [{"as": "cases", "prompt": "List the edge cases of this task.\n\n{task}"},
+                                  {"prompt": "{task}"}]}
+
+
+def test_a_refusal_from_before_the_prompt_said_a_reply_must_be_read_is_drafted_again_once(conn):
+    _claim(conn, "arxiv:2610.00024", "", outcome=tt.REFUSED)
+    _claim(conn, "arxiv:2610.00025", "", outcome=tt.REFUSED, version=tt.DRAFT_VERSION)
+    assert [r["name"] for r in tt.pending(conn)] == ["arxiv:2610.00024"]
+    (got,) = _triage(conn, _drafter(UNREAD))
+    assert got.outcome == tt.REFUSED and "no later step reads" in got.why
+    assert tt.pending(conn) == []
+    assert conn.execute("SELECT COUNT(*) FROM technique_triage").fetchone()[0] == 2
+    assert "that some later step reads" in tt.DRAFT_PROMPT
+
+
+def test_the_funnel_counts_each_stage_and_names_what_is_out_of_reach(conn):
+    _technique(conn, "arxiv:2610.00030", "Edge cases first for LLM prompting")
+    _technique(conn, "arxiv:2610.00031", "A fused kernel for LLM decoding")
+    _technique(conn, "arxiv:2610.00032", "Prompting a text-to-image diffusion model with an image caption")
+    _triage(conn, _drafter(EDGE_CASES, KERNEL), limit=2)
+    _claim(conn, "arxiv:2610.00033", "plan")
+    f = tt.funnel(conn)
+    assert (f["sighted"], f["drafted"], f["crossed"], f["redraft"], f["waiting"]) == (4, 1, 1, 1, 1)
+    assert f["out_of_reach"] == {"image": 1} and f["crossings"]["waiting"] == 2
+    text = "\n".join(tt.lines(conn, None))
+    assert "sighted 4" in text and "1 image" in text and "named a hand-written method" in text
+    assert "drafted 1 template(s)" in text
 
 
 def test_two_drafts_with_one_name_get_two_templates(conn):
