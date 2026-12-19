@@ -682,6 +682,8 @@ def stored_templates(rows) -> dict:
     return out
 
 
+from harness import harnesses  # noqa: E402 - harnesses reads no names from here at import
+
 REGISTRY: _Registry = _registry((
     Method("trace", "trace:<image engine>", ("svg",), "trace",
            "draw a raster with an image engine, then vectorize it", _trace,
@@ -696,7 +698,7 @@ REGISTRY: _Registry = _registry((
     Method("plan", "plan:<base>", TEXT_LANES, "",
            "ask for a plan, then answer with it: two calls", _plan,
            serve=_serve_plan, per_attempt=lambda p: 2),
-), load_templates())
+), [*load_templates(), *harnesses.methods_of(harnesses.load())])
 
 
 #: candidate prefix -> vector.TRACE_PRESETS key, read by evals.run.

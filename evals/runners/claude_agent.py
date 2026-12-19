@@ -92,6 +92,8 @@ def parse_steps(line_times, log: list[dict]) -> list[dict]:
 
 
 class ClaudeAgentRunner(BaseRunner):
+    cloud = True
+
     def __init__(self, model: str, timeout: float | None = None,
                  execute=stream_run, binary=("claude",)):
         self.model = model

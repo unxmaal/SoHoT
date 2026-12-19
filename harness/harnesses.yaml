@@ -1,0 +1,10 @@
+# Loop-level candidates `<name>:<base>` (#2509): a harness or workflow run over a lane's own runner.
+version: 1
+harnesses:
+  - name: current
+    note: the negative control; the lane's own tool loop, unchanged, which should come out no different from itself
+    control: true
+    source: in-repo
+    pin: in-repo
+    lanes: [agent, repo]
+    runner: identity
