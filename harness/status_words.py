@@ -51,6 +51,16 @@ def _pin(c: dict):
     return what, why, act
 
 
+def _watchdog_stale(c: dict):
+    f = c.get("facts") or {}
+    began = f.get("started")
+    return ("The watchdog has not completed a run for a while.",
+            "Nothing is watching the machine: hung jobs, lane outages and memory growth go unnoticed until it runs again.",
+            (f"A run is stuck (pid {f.get('pid')}); the log under logs/watchdog.log shows where once it passes its deadline. "
+             if began and f.get("pid") else "")
+            + "If no run is stuck, check that the watchdog unit is loaded with scripts/launchd.sh status.")
+
+
 def _fseventsd(c: dict):
     f = c.get("facts") or {}
     pid = f.get("pid") or "<pid>"
@@ -168,6 +178,7 @@ RULES = (
     ("hold-", None, 1, lambda c: (c["title"] + ".", "Work of that kind waits until the hold is lifted.", "")),
     ("capacity-starved", MACHINE, 1, lambda c: ("Model tests have no memory left over while serving.",
                                                "Measurements wait until serving frees memory.", "Nothing to do: it clears by itself.")),
+    ("watchdog-stale", OWNER, 1, _watchdog_stale),
     ("fseventsd-runaway", OWNER, 1, _fseventsd),
     ("fseventsd-restart-failed", OWNER, 1, _fseventsd_restart_failed),
     ("unit-", None, 1, _unit),
