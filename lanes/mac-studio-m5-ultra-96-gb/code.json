@@ -69,27 +69,27 @@
     "candidate": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "cases": 870,
     "first_s": 4.294,
-    "median_s": 23.734,
+    "median_s": 23.093,
     "metrics": {
-     "co_tenancy": 1.9586,
+     "co_tenancy": 1.9548,
      "co_tenant": 1.0,
-     "code_pass": 0.9854,
-     "completion_tokens": 3989.1773,
-     "tokens_per_s": 140.9355
+     "code_pass": 0.9851,
+     "completion_tokens": 3917.2763,
+     "tokens_per_s": 140.0292
     },
     "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "not_run": "",
-    "pass_rate": 0.842,
-    "passed": 681,
+    "pass_rate": 0.845,
+    "passed": 735,
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-17T23:31:04Z",
+    "run_at": "2026-12-18T18:50:24Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-    "total": 809,
-    "ttft_median_s": 16.71,
-    "ttft_p95_s": 84.802
+    "total": 870,
+    "ttft_median_s": 15.995,
+    "ttft_p95_s": 85.032
    },
    "outcome": "measured",
    "proposal": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
@@ -110,27 +110,27 @@
     "candidate": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "cases": 870,
     "first_s": 4.294,
-    "median_s": 23.734,
+    "median_s": 23.093,
     "metrics": {
-     "co_tenancy": 1.9586,
+     "co_tenancy": 1.9548,
      "co_tenant": 1.0,
-     "code_pass": 0.9854,
-     "completion_tokens": 3989.1773,
-     "tokens_per_s": 140.9355
+     "code_pass": 0.9851,
+     "completion_tokens": 3917.2763,
+     "tokens_per_s": 140.0292
     },
     "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "not_run": "",
-    "pass_rate": 0.842,
-    "passed": 681,
+    "pass_rate": 0.845,
+    "passed": 735,
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-17T23:31:04Z",
+    "run_at": "2026-12-18T18:50:24Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-    "total": 809,
-    "ttft_median_s": 16.71,
-    "ttft_p95_s": 84.802
+    "total": 870,
+    "ttft_median_s": 15.995,
+    "ttft_p95_s": 85.032
    },
    "outcome": "measured",
    "proposal": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
@@ -151,27 +151,27 @@
     "candidate": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "cases": 870,
     "first_s": 4.294,
-    "median_s": 23.734,
+    "median_s": 23.093,
     "metrics": {
-     "co_tenancy": 1.9586,
+     "co_tenancy": 1.9548,
      "co_tenant": 1.0,
-     "code_pass": 0.9854,
-     "completion_tokens": 3989.1773,
-     "tokens_per_s": 140.9355
+     "code_pass": 0.9851,
+     "completion_tokens": 3917.2763,
+     "tokens_per_s": 140.0292
     },
     "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "not_run": "",
-    "pass_rate": 0.842,
-    "passed": 681,
+    "pass_rate": 0.845,
+    "passed": 735,
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-17T23:31:04Z",
+    "run_at": "2026-12-18T18:50:24Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-    "total": 809,
-    "ttft_median_s": 16.71,
-    "ttft_p95_s": 84.802
+    "total": 870,
+    "ttft_median_s": 15.995,
+    "ttft_p95_s": 85.032
    },
    "outcome": "measured",
    "proposal": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
@@ -192,27 +192,27 @@
     "candidate": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "cases": 870,
     "first_s": 4.294,
-    "median_s": 23.734,
+    "median_s": 23.093,
     "metrics": {
-     "co_tenancy": 1.9586,
+     "co_tenancy": 1.9548,
      "co_tenant": 1.0,
-     "code_pass": 0.9854,
-     "completion_tokens": 3989.1773,
-     "tokens_per_s": 140.9355
+     "code_pass": 0.9851,
+     "completion_tokens": 3917.2763,
+     "tokens_per_s": 140.0292
     },
     "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "not_run": "",
-    "pass_rate": 0.842,
-    "passed": 681,
+    "pass_rate": 0.845,
+    "passed": 735,
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-17T23:31:04Z",
+    "run_at": "2026-12-18T18:50:24Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-    "total": 809,
-    "ttft_median_s": 16.71,
-    "ttft_p95_s": 84.802
+    "total": 870,
+    "ttft_median_s": 15.995,
+    "ttft_p95_s": 85.032
    },
    "outcome": "measured",
    "proposal": "ornith-ai/Ornith-1.5-35B-A3B-GGUF",
@@ -4041,6 +4041,88 @@
    "until": ""
   },
   {
+   "candidate": "t-kl-regularized-control:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "decided_at": "2026-12-18T18:50:27Z",
+   "detail": "code: underpowered: power 0.69 < 0.8 to detect +0.10 per cell at alpha 0.025 over 870 effective cells, so this null is not evidence of no difference (better on the metric, but 60 lost against 73 gaine",
+   "exam": {
+    "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
+    "candidate": "t-kl-regularized-control/llamacpp:Ornith-1.5-35B-Q4_K_M",
+    "cases": 870,
+    "first_s": 4.719,
+    "median_s": 22.503,
+    "metrics": {
+     "co_tenancy": 1.9796,
+     "co_tenant": 1.0,
+     "code_pass": 0.9794,
+     "completion_tokens": 3985.8383,
+     "method_calls": 1.0
+    },
+    "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
+    "not_run": "",
+    "pass_rate": 0.864,
+    "passed": 752,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-12-18T18:50:24Z",
+    "served_as": "",
+    "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+    "total": 870,
+    "ttft_median_s": null,
+    "ttft_p95_s": null
+   },
+   "outcome": "declined",
+   "proposal": "t-kl-regularized-control:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "reason": "limit",
+   "receipt_key": "t-kl-regularized-control/llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "run_id": 2725,
+   "serves": false,
+   "status": "rejected",
+   "tier": "adopt",
+   "until": "cases:code>2851"
+  },
+  {
+   "candidate": "t-kl-regularized-control:llamacpp:Ornith-1.5-35B-Q4_K_M,temperature=0",
+   "decided_at": "2026-12-18T18:50:27Z",
+   "detail": "code: underpowered: power 0.69 < 0.8 to detect +0.10 per cell at alpha 0.025 over 870 effective cells, so this null is not evidence of no difference (better on the metric, but 60 lost against 73 gaine",
+   "exam": {
+    "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
+    "candidate": "t-kl-regularized-control/llamacpp:Ornith-1.5-35B-Q4_K_M",
+    "cases": 870,
+    "first_s": 4.719,
+    "median_s": 22.503,
+    "metrics": {
+     "co_tenancy": 1.9796,
+     "co_tenant": 1.0,
+     "code_pass": 0.9794,
+     "completion_tokens": 3985.8383,
+     "method_calls": 1.0
+    },
+    "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
+    "not_run": "",
+    "pass_rate": 0.864,
+    "passed": 752,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-12-18T18:50:24Z",
+    "served_as": "",
+    "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
+    "total": 870,
+    "ttft_median_s": null,
+    "ttft_p95_s": null
+   },
+   "outcome": "declined",
+   "proposal": "t-kl-regularized-control:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "reason": "limit",
+   "receipt_key": "t-kl-regularized-control/llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "run_id": 2725,
+   "serves": false,
+   "status": "rejected",
+   "tier": "adopt",
+   "until": "cases:code>2851"
+  },
+  {
    "candidate": "t-locate-beep-context:llamacpp:Ornith-1.5-35B-Q4_K_M",
    "decided_at": "2026-12-08T09:27:54Z",
    "detail": "code: futility: look 3 at 65/870 holdout cells: 3 gained, 16 lost, conditional power 0.00, alpha 0.0000 of 0.0250 spendable here, no adopt until 804 more case(s) have a cell; under the plan's +0.10 th",
@@ -5105,29 +5187,29 @@
     "candidate": "best-of-3/llamacpp:Ornith-1.5-35B-Q4_K_M",
     "cases": 870,
     "first_s": 9.438,
-    "median_s": 27.416,
+    "median_s": 46.322,
     "metrics": {
-     "busy_wait_s": 284.662,
-     "co_tenancy": 2.2609,
+     "busy_wait_s": 298.6542,
+     "co_tenancy": 2.3404,
      "co_tenant": 1.0,
-     "code_pass": 0.9451,
-     "completion_tokens": 5485.6818,
-     "method_calls": 1.6591,
-     "method_chosen": 1.3523,
+     "code_pass": 0.96,
+     "completion_tokens": 7040.0137,
+     "method_calls": 1.6164,
+     "method_chosen": 1.3425,
      "method_samples": 3.0,
-     "pool_full_wait_s": 284.662
+     "pool_full_wait_s": 298.6542
     },
     "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "not_run": "",
-    "pass_rate": 0.932,
-    "passed": 82,
+    "pass_rate": 0.939,
+    "passed": 139,
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-16T17:36:07Z",
+    "run_at": "2026-12-19T07:58:17Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-    "total": 88,
+    "total": 148,
     "ttft_median_s": null,
     "ttft_p95_s": null
    },
@@ -5150,29 +5232,29 @@
     "candidate": "best-of-3/llamacpp:Ornith-1.5-35B-Q4_K_M",
     "cases": 870,
     "first_s": 9.438,
-    "median_s": 27.416,
+    "median_s": 46.322,
     "metrics": {
-     "busy_wait_s": 284.662,
-     "co_tenancy": 2.2609,
+     "busy_wait_s": 298.6542,
+     "co_tenancy": 2.3404,
      "co_tenant": 1.0,
-     "code_pass": 0.9451,
-     "completion_tokens": 5485.6818,
-     "method_calls": 1.6591,
-     "method_chosen": 1.3523,
+     "code_pass": 0.96,
+     "completion_tokens": 7040.0137,
+     "method_calls": 1.6164,
+     "method_chosen": 1.3425,
      "method_samples": 3.0,
-     "pool_full_wait_s": 284.662
+     "pool_full_wait_s": 298.6542
     },
     "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
     "not_run": "",
-    "pass_rate": 0.932,
-    "passed": 82,
+    "pass_rate": 0.939,
+    "passed": 139,
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-16T17:36:07Z",
+    "run_at": "2026-12-19T07:58:17Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-    "total": 88,
+    "total": 148,
     "ttft_median_s": null,
     "ttft_p95_s": null
    },
@@ -6754,7 +6836,31 @@
    "candidate": "llamacpp:Qwen3.8-27B-UD-Q4_K_M",
    "decided_at": "2026-11-28T17:56:49Z",
    "detail": "retracted: cases:extract>2116 is met here",
-   "exam": null,
+   "exam": {
+    "about": "family Qwen/Qwen3.8-27B, 27B params, Q4_K_M, by unsloth",
+    "candidate": "llamacpp:Qwen3.8-27B-UD-Q4_K_M",
+    "cases": 870,
+    "first_s": 18.479,
+    "median_s": 20.774,
+    "metrics": {
+     "code_pass": 0.8349,
+     "completion_tokens": 1568.1818,
+     "tokens_per_s": 41.0182
+    },
+    "model": "llamacpp:Qwen3.8-27B-UD-Q4_K_M",
+    "not_run": "",
+    "pass_rate": 0.41,
+    "passed": 16,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-12-18T21:27:31Z",
+    "served_as": "",
+    "source": "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF",
+    "total": 39,
+    "ttft_median_s": 15.662,
+    "ttft_p95_s": 157.979
+   },
    "outcome": "screened",
    "proposal": "unsloth/Qwen3.8-27B-GGUF",
    "reason": "reopened",
@@ -6769,7 +6875,31 @@
    "candidate": "llamacpp:Qwen3.8-27B-UD-Q4_K_M,temperature=0",
    "decided_at": "2026-11-28T17:56:49Z",
    "detail": "retracted: cases:extract>2116 is met here",
-   "exam": null,
+   "exam": {
+    "about": "family Qwen/Qwen3.8-27B, 27B params, Q4_K_M, by unsloth",
+    "candidate": "llamacpp:Qwen3.8-27B-UD-Q4_K_M",
+    "cases": 870,
+    "first_s": 18.479,
+    "median_s": 20.774,
+    "metrics": {
+     "code_pass": 0.8349,
+     "completion_tokens": 1568.1818,
+     "tokens_per_s": 41.0182
+    },
+    "model": "llamacpp:Qwen3.8-27B-UD-Q4_K_M",
+    "not_run": "",
+    "pass_rate": 0.41,
+    "passed": 16,
+    "peak_gb": 0.0,
+    "reference": false,
+    "repeat": 1,
+    "run_at": "2026-12-18T21:27:31Z",
+    "served_as": "",
+    "source": "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF",
+    "total": 39,
+    "ttft_median_s": 15.662,
+    "ttft_p95_s": 157.979
+   },
    "outcome": "screened",
    "proposal": "unsloth/Qwen3.8-27B-GGUF",
    "reason": "reopened",
@@ -6986,12 +7116,12 @@
     "about": "family Qwen/Qwen3.6-27B, 27B params, Q4_K_M, by Jackrong",
     "candidate": "llamacpp:Qwopus3.6-27B-v2-MTP-Q4_K_M",
     "cases": 870,
-    "first_s": 78.302,
-    "median_s": 51.53,
+    "first_s": 66.816,
+    "median_s": 43.975,
     "metrics": {
      "code_pass": 0.8542,
-     "completion_tokens": 2618.125,
-     "tokens_per_s": 43.325
+     "completion_tokens": 2701.4375,
+     "tokens_per_s": 43.1313
     },
     "model": "llamacpp:Qwopus3.6-27B-v2-MTP-Q4_K_M",
     "not_run": "",
@@ -7000,12 +7130,12 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-15T22:40:14Z",
+    "run_at": "2026-12-19T00:15:47Z",
     "served_as": "",
     "source": "https://huggingface.co/Jackrong/Qwopus3.6-27B-v2-MTP-GGUF",
     "total": 16,
-    "ttft_median_s": 49.025,
-    "ttft_p95_s": 160.729
+    "ttft_median_s": 39.002,
+    "ttft_p95_s": 137.008
    },
    "outcome": "screened",
    "proposal": "Jackrong/Qwopus3.6-27B-v2-MTP-GGUF",
@@ -7025,12 +7155,12 @@
     "about": "family Qwen/Qwen3.6-27B, 27B params, Q4_K_M, by Jackrong",
     "candidate": "llamacpp:Qwopus3.6-27B-v2-MTP-Q4_K_M",
     "cases": 870,
-    "first_s": 78.302,
-    "median_s": 51.53,
+    "first_s": 66.816,
+    "median_s": 43.975,
     "metrics": {
      "code_pass": 0.8542,
-     "completion_tokens": 2618.125,
-     "tokens_per_s": 43.325
+     "completion_tokens": 2701.4375,
+     "tokens_per_s": 43.1313
     },
     "model": "llamacpp:Qwopus3.6-27B-v2-MTP-Q4_K_M",
     "not_run": "",
@@ -7039,12 +7169,12 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-15T22:40:14Z",
+    "run_at": "2026-12-19T00:15:47Z",
     "served_as": "",
     "source": "https://huggingface.co/Jackrong/Qwopus3.6-27B-v2-MTP-GGUF",
     "total": 16,
-    "ttft_median_s": 49.025,
-    "ttft_p95_s": 160.729
+    "ttft_median_s": 39.002,
+    "ttft_p95_s": 137.008
    },
    "outcome": "screened",
    "proposal": "Jackrong/Qwopus3.6-27B-v2-MTP-GGUF",
@@ -7780,88 +7910,6 @@
    "until": ""
   },
   {
-   "candidate": "t-kl-regularized-control:llamacpp:Ornith-1.5-35B-Q4_K_M",
-   "decided_at": "2026-11-28T17:56:48Z",
-   "detail": "retracted: cases:code>1240 is met here",
-   "exam": {
-    "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
-    "candidate": "t-kl-regularized-control/llamacpp:Ornith-1.5-35B-Q4_K_M",
-    "cases": 870,
-    "first_s": 4.719,
-    "median_s": 22.857,
-    "metrics": {
-     "co_tenancy": 1.9784,
-     "co_tenant": 1.0,
-     "code_pass": 0.9778,
-     "completion_tokens": 3993.1068,
-     "method_calls": 1.0
-    },
-    "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
-    "not_run": "",
-    "pass_rate": 0.859,
-    "passed": 694,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-12-17T23:31:04Z",
-    "served_as": "",
-    "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-    "total": 808,
-    "ttft_median_s": null,
-    "ttft_p95_s": null
-   },
-   "outcome": "screened",
-   "proposal": "t-kl-regularized-control:llamacpp:Ornith-1.5-35B-Q4_K_M",
-   "reason": "reopened",
-   "receipt_key": "t-kl-regularized-control/llamacpp:Ornith-1.5-35B-Q4_K_M",
-   "run_id": null,
-   "serves": false,
-   "status": "screened",
-   "tier": "screen",
-   "until": ""
-  },
-  {
-   "candidate": "t-kl-regularized-control:llamacpp:Ornith-1.5-35B-Q4_K_M,temperature=0",
-   "decided_at": "2026-11-28T17:56:48Z",
-   "detail": "retracted: cases:code>1240 is met here",
-   "exam": {
-    "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
-    "candidate": "t-kl-regularized-control/llamacpp:Ornith-1.5-35B-Q4_K_M",
-    "cases": 870,
-    "first_s": 4.719,
-    "median_s": 22.857,
-    "metrics": {
-     "co_tenancy": 1.9784,
-     "co_tenant": 1.0,
-     "code_pass": 0.9778,
-     "completion_tokens": 3993.1068,
-     "method_calls": 1.0
-    },
-    "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
-    "not_run": "",
-    "pass_rate": 0.859,
-    "passed": 694,
-    "peak_gb": 0.0,
-    "reference": false,
-    "repeat": 1,
-    "run_at": "2026-12-17T23:31:04Z",
-    "served_as": "",
-    "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-    "total": 808,
-    "ttft_median_s": null,
-    "ttft_p95_s": null
-   },
-   "outcome": "screened",
-   "proposal": "t-kl-regularized-control:llamacpp:Ornith-1.5-35B-Q4_K_M",
-   "reason": "reopened",
-   "receipt_key": "t-kl-regularized-control/llamacpp:Ornith-1.5-35B-Q4_K_M",
-   "run_id": null,
-   "serves": false,
-   "status": "screened",
-   "tier": "screen",
-   "until": ""
-  },
-  {
    "candidate": "unsloth/LFM2.5-VL-3B-GGUF",
    "decided_at": "2026-11-28T17:56:49Z",
    "detail": "retracted: cases:code>1190 is met here",
@@ -8031,7 +8079,7 @@
   },
   {
    "candidate": "Cloudflare/clef-flash",
-   "decided_at": "2026-12-17T03:37:17Z",
+   "decided_at": "2026-12-18T16:14:26Z",
    "detail": "prefilter: family: 2 of the qwen3.5-9b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -8046,7 +8094,7 @@
   },
   {
    "candidate": "Cloudflare/clef-flash,temperature=0",
-   "decided_at": "2026-12-17T03:37:17Z",
+   "decided_at": "2026-12-18T16:14:26Z",
    "detail": "prefilter: family: 2 of the qwen3.5-9b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -8061,7 +8109,7 @@
   },
   {
    "candidate": "CohereLabs/North-Micro-Vision-Instruct",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:CohereLabs/North-Micro-Vision-Instruct",
    "exam": null,
    "outcome": "queued",
@@ -8076,7 +8124,7 @@
   },
   {
    "candidate": "ConwayResearch/Underdog-Saluki-27B-1.0",
-   "decided_at": "2026-12-17T03:37:17Z",
+   "decided_at": "2026-12-18T16:14:26Z",
    "detail": "prefilter: family: 2 of the qwen3.8-27b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -8091,7 +8139,7 @@
   },
   {
    "candidate": "ConwayResearch/Underdog-Saluki-27B-1.0,temperature=0",
-   "decided_at": "2026-12-17T03:37:17Z",
+   "decided_at": "2026-12-18T16:14:26Z",
    "detail": "prefilter: family: 2 of the qwen3.8-27b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -8106,7 +8154,7 @@
   },
   {
    "candidate": "Hcompany/Holo-3.1-0.8B",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:30Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:Hcompany/Holo-3.1-0.8B",
    "exam": null,
    "outcome": "queued",
@@ -8121,7 +8169,7 @@
   },
   {
    "candidate": "Hcompany/Holo-3.1-0.8B,temperature=0",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:30Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:Hcompany/Holo-3.1-0.8B",
    "exam": null,
    "outcome": "queued",
@@ -8136,8 +8184,8 @@
   },
   {
    "candidate": "HuggingFaceBio/Carbon-X",
-   "decided_at": "2026-12-17T02:39:46Z",
-   "detail": "fits the ceiling, not what stays held: needs 27.6 GiB but at most 23.4 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
+   "decided_at": "2026-12-18T16:05:24Z",
+   "detail": "fits the ceiling, not what stays held: needs 27.6 GiB but at most 23.5 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
    "exam": null,
    "outcome": "queued",
    "proposal": "HuggingFaceBio/Carbon-X",
@@ -8226,8 +8274,8 @@
   },
   {
    "candidate": "LessThanThreeAI/Qwen3.8-27B-Humanlike-Chat-2.0-FP8",
-   "decided_at": "2026-12-17T02:39:35Z",
-   "detail": "fits the ceiling, not what stays held: needs 28.7 GiB but at most 23.4 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
+   "decided_at": "2026-12-18T16:05:14Z",
+   "detail": "fits the ceiling, not what stays held: needs 28.7 GiB but at most 23.5 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
    "exam": null,
    "outcome": "queued",
    "proposal": "LessThanThreeAI/Qwen3.8-27B-Humanlike-Chat-2.0-FP8",
@@ -8241,7 +8289,7 @@
   },
   {
    "candidate": "LiquidAI/LFM2.5-VL-3B",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:LiquidAI/LFM2.5-VL-3B",
    "exam": null,
    "outcome": "queued",
@@ -8256,7 +8304,7 @@
   },
   {
    "candidate": "LiquidAI/LFM2.5-VL-3B,temperature=0",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:LiquidAI/LFM2.5-VL-3B",
    "exam": null,
    "outcome": "queued",
@@ -8271,7 +8319,7 @@
   },
   {
    "candidate": "LiquidAI/LFM2.5-VL-450M",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:31Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:LiquidAI/LFM2.5-VL-450M",
    "exam": null,
    "outcome": "queued",
@@ -8286,7 +8334,7 @@
   },
   {
    "candidate": "LiquidAI/LFM2.5-VL-450M,temperature=0",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:31Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:LiquidAI/LFM2.5-VL-450M",
    "exam": null,
    "outcome": "queued",
@@ -8301,8 +8349,8 @@
   },
   {
    "candidate": "NemoStation/Marlin-2B",
-   "decided_at": "2026-12-17T03:37:18Z",
-   "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "decided_at": "2026-12-18T16:14:30Z",
+   "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 15 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
    "proposal": "NemoStation/Marlin-2B",
@@ -8316,8 +8364,8 @@
   },
   {
    "candidate": "NemoStation/Marlin-2B,temperature=0",
-   "decided_at": "2026-12-17T03:37:18Z",
-   "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "decided_at": "2026-12-18T16:14:30Z",
+   "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 15 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
    "proposal": "NemoStation/Marlin-2B",
@@ -8331,7 +8379,7 @@
   },
   {
    "candidate": "Qwen/Qwen-Drive-1.0-4B",
-   "decided_at": "2026-12-17T03:37:17Z",
+   "decided_at": "2026-12-18T16:14:27Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:Qwen/Qwen-Drive-1.0-4B",
    "exam": null,
    "outcome": "queued",
@@ -8346,7 +8394,7 @@
   },
   {
    "candidate": "Qwen/Qwen-Drive-1.0-4B,temperature=0",
-   "decided_at": "2026-12-17T03:37:17Z",
+   "decided_at": "2026-12-18T16:14:27Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:Qwen/Qwen-Drive-1.0-4B",
    "exam": null,
    "outcome": "queued",
@@ -8361,8 +8409,8 @@
   },
   {
    "candidate": "Qwen/Qwen-Image-Bench",
-   "decided_at": "2026-12-17T02:39:59Z",
-   "detail": "fits the ceiling, not what stays held: needs 51.0 GiB but at most 23.4 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
+   "decided_at": "2026-12-18T16:05:38Z",
+   "detail": "fits the ceiling, not what stays held: needs 51.0 GiB but at most 23.5 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
    "exam": null,
    "outcome": "queued",
    "proposal": "Qwen/Qwen-Image-Bench",
@@ -8376,8 +8424,8 @@
   },
   {
    "candidate": "Qwen/Qwen-Image-Bench,temperature=0",
-   "decided_at": "2026-12-17T02:39:59Z",
-   "detail": "fits the ceiling, not what stays held: needs 51.0 GiB but at most 23.4 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
+   "decided_at": "2026-12-18T16:05:38Z",
+   "detail": "fits the ceiling, not what stays held: needs 51.0 GiB but at most 23.5 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
    "exam": null,
    "outcome": "queued",
    "proposal": "Qwen/Qwen-Image-Bench",
@@ -8481,7 +8529,7 @@
   },
   {
    "candidate": "apple/LensVLM-9B",
-   "decided_at": "2026-12-17T03:37:17Z",
+   "decided_at": "2026-12-18T16:14:27Z",
    "detail": "prefilter: family: 2 of the qwen3.5-9b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -8496,7 +8544,7 @@
   },
   {
    "candidate": "apple/LensVLM-9B,temperature=0",
-   "decided_at": "2026-12-17T03:37:17Z",
+   "decided_at": "2026-12-18T16:14:27Z",
    "detail": "prefilter: family: 2 of the qwen3.5-9b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -8511,8 +8559,8 @@
   },
   {
    "candidate": "bartowski/FrogNano-4B-2609-GGUF",
-   "decided_at": "2026-12-17T03:37:17Z",
-   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 19 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "decided_at": "2026-12-18T16:14:26Z",
+   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 20 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
    "proposal": "bartowski/FrogNano-4B-2609-GGUF",
@@ -8526,7 +8574,7 @@
   },
   {
    "candidate": "bartowski/endless-frontier_BigBang-v1-GGUF",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:28Z",
    "detail": "prefilter: family: 2 of the qwen3.6-35b-a3b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -8541,7 +8589,7 @@
   },
   {
    "candidate": "bartowski/endless-frontier_BigBang-v1-GGUF,temperature=0",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:28Z",
    "detail": "prefilter: family: 2 of the qwen3.6-35b-a3b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -8556,7 +8604,7 @@
   },
   {
    "candidate": "daksh-neo/acervo-extractor-qwen3.5-9b-GGUF",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:31Z",
    "detail": "prefilter: prior: size: 9B is 0.26x the incumbent's 35B, and none of 10 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8601,7 +8649,7 @@
   },
   {
    "candidate": "google/gemma-4-31B-it-qat-w4a16-ct",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:30Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:google/gemma-4-31B-it-qat-w4a16-ct",
    "exam": null,
    "outcome": "queued",
@@ -8616,7 +8664,7 @@
   },
   {
    "candidate": "google/gemma-4-31B-it-qat-w4a16-ct,temperature=0",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:30Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:google/gemma-4-31B-it-qat-w4a16-ct",
    "exam": null,
    "outcome": "queued",
@@ -8631,7 +8679,7 @@
   },
   {
    "candidate": "inclusionAI/VISTA-9B",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:30Z",
    "detail": "prefilter: prior: size: 9B is 0.26x the incumbent's 35B, and none of 10 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8646,7 +8694,7 @@
   },
   {
    "candidate": "inclusionAI/VISTA-9B,temperature=0",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:30Z",
    "detail": "prefilter: prior: size: 9B is 0.26x the incumbent's 35B, and none of 10 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8661,8 +8709,8 @@
   },
   {
    "candidate": "jackjusko/Qwen3.5-2B-RCOL",
-   "decided_at": "2026-12-17T03:37:17Z",
-   "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "decided_at": "2026-12-18T16:14:26Z",
+   "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 15 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
    "proposal": "jackjusko/Qwen3.5-2B-RCOL",
@@ -8676,8 +8724,8 @@
   },
   {
    "candidate": "jackjusko/Qwen3.5-2B-RCOL,temperature=0",
-   "decided_at": "2026-12-17T03:37:17Z",
-   "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "decided_at": "2026-12-18T16:14:26Z",
+   "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 15 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
    "proposal": "jackjusko/Qwen3.5-2B-RCOL",
@@ -8691,8 +8739,8 @@
   },
   {
    "candidate": "kishida/Q3-8B-KVA-Projector",
-   "decided_at": "2026-12-17T03:37:18Z",
-   "detail": "prefilter: prior: size: 8B is 0.23x the incumbent's 35B, and none of 12 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "decided_at": "2026-12-18T16:14:31Z",
+   "detail": "prefilter: prior: size: 8B is 0.23x the incumbent's 35B, and none of 13 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
    "proposal": "kishida/Q3-8B-KVA-Projector",
@@ -8706,8 +8754,8 @@
   },
   {
    "candidate": "kishida/Q3-8B-KVA-Projector,temperature=0",
-   "decided_at": "2026-12-17T03:37:18Z",
-   "detail": "prefilter: prior: size: 8B is 0.23x the incumbent's 35B, and none of 12 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "decided_at": "2026-12-18T16:14:31Z",
+   "detail": "prefilter: prior: size: 8B is 0.23x the incumbent's 35B, and none of 13 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
    "proposal": "kishida/Q3-8B-KVA-Projector",
@@ -8721,8 +8769,8 @@
   },
   {
    "candidate": "llamacpp:FrogNano-4B-2609-Q4_K_M",
-   "decided_at": "2026-12-17T03:37:17Z",
-   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 19 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "decided_at": "2026-12-18T16:14:26Z",
+   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 20 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
    "proposal": "bartowski/FrogNano-4B-2609-GGUF",
@@ -8736,8 +8784,8 @@
   },
   {
    "candidate": "llamacpp:FrogNano-4B-2609-Q4_K_M,temperature=0",
-   "decided_at": "2026-12-17T03:37:17Z",
-   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 19 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "decided_at": "2026-12-18T16:14:26Z",
+   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 20 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
    "proposal": "bartowski/FrogNano-4B-2609-GGUF",
@@ -8751,8 +8799,8 @@
   },
   {
    "candidate": "llamacpp:IQ3_M",
-   "decided_at": "2026-12-17T03:37:17Z",
-   "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "decided_at": "2026-12-18T16:14:26Z",
+   "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 15 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
    "proposal": "jackjusko/Qwen3.5-2B-RCOL",
@@ -8766,8 +8814,8 @@
   },
   {
    "candidate": "llamacpp:IQ3_M,temperature=0",
-   "decided_at": "2026-12-17T03:37:17Z",
-   "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 14 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "decided_at": "2026-12-18T16:14:26Z",
+   "detail": "prefilter: prior: size: 2B is 0.06x the incumbent's 35B, and none of 15 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
    "proposal": "jackjusko/Qwen3.5-2B-RCOL",
@@ -8796,8 +8844,8 @@
   },
   {
    "candidate": "llamacpp:Qwen3.5-4B-Q4_K_M",
-   "decided_at": "2026-12-17T03:37:17Z",
-   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 19 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "decided_at": "2026-12-18T16:14:28Z",
+   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 20 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
    "proposal": "unsloth/Qwen3.5-4B-GGUF",
@@ -8881,7 +8929,7 @@
   },
   {
    "candidate": "llamacpp:acervo-extractor-qwen3.5-9b-Q4_K_M",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:31Z",
    "detail": "prefilter: prior: size: 9B is 0.26x the incumbent's 35B, and none of 10 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8896,7 +8944,7 @@
   },
   {
    "candidate": "llamacpp:acervo-extractor-qwen3.5-9b-Q4_K_M,temperature=0",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:31Z",
    "detail": "prefilter: prior: size: 9B is 0.26x the incumbent's 35B, and none of 10 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
@@ -8911,8 +8959,8 @@
   },
   {
    "candidate": "llamacpp:command-a-plus-05-2026-IQ1_S",
-   "decided_at": "2026-12-17T02:40:01Z",
-   "detail": "fits the ceiling, not what stays held: needs 45.9 GiB but at most 23.4 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
+   "decided_at": "2026-12-18T16:05:40Z",
+   "detail": "fits the ceiling, not what stays held: needs 45.9 GiB but at most 23.5 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
    "exam": {
     "about": "family CohereLabs/command-a-plus-05-2026-bf16, IQ1_S, by bartowski",
     "candidate": "llamacpp:command-a-plus-05-2026-IQ1_S",
@@ -8950,8 +8998,8 @@
   },
   {
    "candidate": "llamacpp:command-a-plus-05-2026-IQ1_S,temperature=0",
-   "decided_at": "2026-12-17T02:40:01Z",
-   "detail": "fits the ceiling, not what stays held: needs 45.9 GiB but at most 23.4 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
+   "decided_at": "2026-12-18T16:05:40Z",
+   "detail": "fits the ceiling, not what stays held: needs 45.9 GiB but at most 23.5 GiB is free for a load here while the interactive server's pinned models stay held (beside the system reserve and the Docker VM);",
    "exam": {
     "about": "family CohereLabs/command-a-plus-05-2026-bf16, IQ1_S, by bartowski",
     "candidate": "llamacpp:command-a-plus-05-2026-IQ1_S",
@@ -9157,7 +9205,7 @@
   },
   {
    "candidate": "microsoft/Fara-7B",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:30Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:microsoft/Fara-7B",
    "exam": null,
    "outcome": "queued",
@@ -9172,7 +9220,7 @@
   },
   {
    "candidate": "microsoft/Fara-7B,temperature=0",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:30Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:microsoft/Fara-7B",
    "exam": null,
    "outcome": "queued",
@@ -9187,7 +9235,7 @@
   },
   {
    "candidate": "microsoft/Mage-VL",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate mlx-vlm:microsoft/Mage-VL",
    "exam": null,
    "outcome": "queued",
@@ -9202,7 +9250,7 @@
   },
   {
    "candidate": "microsoft/Mage-VL,temperature=0",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:29Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate mlx-vlm:microsoft/Mage-VL",
    "exam": null,
    "outcome": "queued",
@@ -9292,7 +9340,7 @@
   },
   {
    "candidate": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:29Z",
    "detail": "prefilter: family: 2 of the qwen3.8-27b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -9307,7 +9355,7 @@
   },
   {
    "candidate": "mlx-community/Qwen3.8-27B-OBLITERATED-OptiQ-4bit,temperature=0",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:29Z",
    "detail": "prefilter: family: 2 of the qwen3.8-27b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -9322,7 +9370,7 @@
   },
   {
    "candidate": "nvidia/LocateAnything-3B",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:30Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate mlx-vlm:nvidia/LocateAnything-3B",
    "exam": null,
    "outcome": "queued",
@@ -9337,7 +9385,7 @@
   },
   {
    "candidate": "nvidia/LocateAnything-3B,temperature=0",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:30Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate mlx-vlm:nvidia/LocateAnything-3B",
    "exam": null,
    "outcome": "queued",
@@ -9352,7 +9400,7 @@
   },
   {
    "candidate": "openbmb/MiniCPM-V-4.6",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:30Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:openbmb/MiniCPM-V-4.6",
    "exam": null,
    "outcome": "queued",
@@ -9367,7 +9415,7 @@
   },
   {
    "candidate": "openbmb/MiniCPM-V-4.6,temperature=0",
-   "decided_at": "2026-12-17T03:37:18Z",
+   "decided_at": "2026-12-18T16:14:30Z",
    "detail": "prefilter: runner: the vision lane runs by hand: soh vision run --candidate hf-vlm:openbmb/MiniCPM-V-4.6",
    "exam": null,
    "outcome": "queued",
@@ -9451,8 +9499,8 @@
   },
   {
    "candidate": "unsloth/Qwen3.5-4B-GGUF",
-   "decided_at": "2026-12-17T03:37:17Z",
-   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 19 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "decided_at": "2026-12-18T16:14:28Z",
+   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 20 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
    "proposal": "unsloth/Qwen3.5-4B-GGUF",
@@ -9466,8 +9514,8 @@
   },
   {
    "candidate": "unsloth/Qwen3.5-4B-GGUF,temperature=0",
-   "decided_at": "2026-12-17T03:37:17Z",
-   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 19 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
+   "decided_at": "2026-12-18T16:14:28Z",
+   "detail": "prefilter: prior: size: 4B is 0.11x the incumbent's 35B, and none of 20 stored paired losses within a factor of 2 of that size, nor any smaller, ever won in code",
    "exam": null,
    "outcome": "queued",
    "proposal": "unsloth/Qwen3.5-4B-GGUF",
@@ -9481,7 +9529,7 @@
   },
   {
    "candidate": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
-   "decided_at": "2026-12-17T03:37:17Z",
+   "decided_at": "2026-12-18T16:14:28Z",
    "detail": "prefilter: family: 2 of the qwen3.6-35b-a3b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -9496,7 +9544,7 @@
   },
   {
    "candidate": "unsloth/Qwen3.6-35B-A3B-MTP-GGUF,temperature=0",
-   "decided_at": "2026-12-17T03:37:17Z",
+   "decided_at": "2026-12-18T16:14:28Z",
    "detail": "prefilter: family: 2 of the qwen3.6-35b-a3b family lost at the paired gate in code since its last win, so the rest rank lower",
    "exam": null,
    "outcome": "queued",
@@ -9510,7 +9558,7 @@
    "until": ""
   }
  ],
- "cursor": 1797488840549801,
+ "cursor": 1797619827852577,
  "events": [
   {
    "at": "2026-09-18T20:46:27Z",
@@ -25636,6 +25684,21 @@
    "reason": "candidate",
    "run_id": 2838,
    "tier": "adopt"
+  },
+  {
+   "at": "2026-12-18T18:50:27Z",
+   "candidate": "t-kl-regularized-control:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "chosen": null,
+   "detail": "code: underpowered: power 0.69 < 0.8 to detect +0.10 per cell at alpha 0.025 over 870 effective cells, so this null is not evidence of no difference (better on the metric, but 60 lost against 73 gaine",
+   "how": "",
+   "id": 1797619827852577,
+   "incumbent": "",
+   "kind": "verdict",
+   "knob": "",
+   "outcome": "declined",
+   "reason": "limit",
+   "run_id": 2725,
+   "tier": "adopt"
   }
  ],
  "exams": [
@@ -25649,6 +25712,10 @@
     [
      "llamacpp:Ornith-1.5-35B-Q4_K_M slots",
      "4"
+    ],
+    [
+     "llamacpp:Qwopus3.6-27B-v2-MTP-Q4_K_M ctx",
+     "188416"
     ],
     [
      "llamacpp:Qwen3.6-27B-MTP-4.5bpw-pure ctx",
@@ -25708,28 +25775,28 @@
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
      "candidate": "best-of-3/llamacpp:Ornith-1.5-35B-Q4_K_M",
      "first_s": 9.438,
-     "median_s": 27.416,
+     "median_s": 46.322,
      "metrics": {
-      "busy_wait_s": 284.662,
-      "co_tenancy": 2.2609,
+      "busy_wait_s": 298.6542,
+      "co_tenancy": 2.3404,
       "co_tenant": 1.0,
-      "code_pass": 0.9451,
-      "completion_tokens": 5485.6818,
-      "method_calls": 1.6591,
-      "method_chosen": 1.3523,
+      "code_pass": 0.96,
+      "completion_tokens": 7040.0137,
+      "method_calls": 1.6164,
+      "method_chosen": 1.3425,
       "method_samples": 3.0,
-      "pool_full_wait_s": 284.662
+      "pool_full_wait_s": 298.6542
      },
      "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
      "not_run": "",
-     "pass_rate": 0.932,
-     "passed": 82,
+     "pass_rate": 0.939,
+     "passed": 139,
      "peak_gb": 0.0,
      "reference": false,
-     "run_at": "2026-12-16T17:36:07Z",
+     "run_at": "2026-12-19T07:58:17Z",
      "served_as": "",
      "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-     "total": 88,
+     "total": 148,
      "ttft_median_s": null,
      "ttft_p95_s": null
     },
@@ -25737,24 +25804,24 @@
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
      "candidate": "t-kl-regularized-control/llamacpp:Ornith-1.5-35B-Q4_K_M",
      "first_s": 4.719,
-     "median_s": 22.857,
+     "median_s": 22.503,
      "metrics": {
-      "co_tenancy": 1.9784,
+      "co_tenancy": 1.9796,
       "co_tenant": 1.0,
-      "code_pass": 0.9778,
-      "completion_tokens": 3993.1068,
+      "code_pass": 0.9794,
+      "completion_tokens": 3985.8383,
       "method_calls": 1.0
      },
      "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
      "not_run": "",
-     "pass_rate": 0.859,
-     "passed": 694,
+     "pass_rate": 0.864,
+     "passed": 752,
      "peak_gb": 0.0,
      "reference": false,
-     "run_at": "2026-12-17T23:31:04Z",
+     "run_at": "2026-12-18T18:50:24Z",
      "served_as": "",
      "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-     "total": 808,
+     "total": 870,
      "ttft_median_s": null,
      "ttft_p95_s": null
     },
@@ -25785,36 +25852,36 @@
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
      "candidate": "llamacpp:Ornith-1.5-35B-Q4_K_M",
      "first_s": 4.294,
-     "median_s": 23.734,
+     "median_s": 23.093,
      "metrics": {
-      "co_tenancy": 1.9586,
+      "co_tenancy": 1.9548,
       "co_tenant": 1.0,
-      "code_pass": 0.9854,
-      "completion_tokens": 3989.1773,
-      "tokens_per_s": 140.9355
+      "code_pass": 0.9851,
+      "completion_tokens": 3917.2763,
+      "tokens_per_s": 140.0292
      },
      "model": "llamacpp:Ornith-1.5-35B-Q4_K_M",
      "not_run": "",
-     "pass_rate": 0.842,
-     "passed": 681,
+     "pass_rate": 0.845,
+     "passed": 735,
      "peak_gb": 0.0,
      "reference": false,
-     "run_at": "2026-12-17T23:31:04Z",
+     "run_at": "2026-12-18T18:50:24Z",
      "served_as": "",
      "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
-     "total": 809,
-     "ttft_median_s": 16.71,
-     "ttft_p95_s": 84.802
+     "total": 870,
+     "ttft_median_s": 15.995,
+     "ttft_p95_s": 85.032
     },
     {
      "about": "family Qwen/Qwen3.6-27B, 27B params, Q4_K_M, by Jackrong",
      "candidate": "llamacpp:Qwopus3.6-27B-v2-MTP-Q4_K_M",
-     "first_s": 78.302,
-     "median_s": 51.53,
+     "first_s": 66.816,
+     "median_s": 43.975,
      "metrics": {
       "code_pass": 0.8542,
-      "completion_tokens": 2618.125,
-      "tokens_per_s": 43.325
+      "completion_tokens": 2701.4375,
+      "tokens_per_s": 43.1313
      },
      "model": "llamacpp:Qwopus3.6-27B-v2-MTP-Q4_K_M",
      "not_run": "",
@@ -25822,12 +25889,12 @@
      "passed": 13,
      "peak_gb": 0.0,
      "reference": false,
-     "run_at": "2026-12-15T22:40:14Z",
+     "run_at": "2026-12-19T00:15:47Z",
      "served_as": "",
      "source": "https://huggingface.co/Jackrong/Qwopus3.6-27B-v2-MTP-GGUF",
      "total": 16,
-     "ttft_median_s": 49.025,
-     "ttft_p95_s": 160.729
+     "ttft_median_s": 39.002,
+     "ttft_p95_s": 137.008
     },
     {
      "about": "35B (3B active) params, Q4_K_M, by ornith-ai",
@@ -26023,10 +26090,83 @@
      "total": 48,
      "ttft_median_s": 0.144,
      "ttft_p95_s": 0.259
+    },
+    {
+     "about": "family Qwen/Qwen3.8-27B, 27B params, Q4_K_M, by unsloth",
+     "candidate": "llamacpp:Qwen3.8-27B-UD-Q4_K_M",
+     "first_s": 18.479,
+     "median_s": 20.774,
+     "metrics": {
+      "code_pass": 0.8349,
+      "completion_tokens": 1568.1818,
+      "tokens_per_s": 41.0182
+     },
+     "model": "llamacpp:Qwen3.8-27B-UD-Q4_K_M",
+     "not_run": "",
+     "pass_rate": 0.41,
+     "passed": 16,
+     "peak_gb": 0.0,
+     "reference": false,
+     "run_at": "2026-12-18T21:27:31Z",
+     "served_as": "",
+     "source": "https://huggingface.co/unsloth/Qwen3.8-27B-GGUF",
+     "total": 39,
+     "ttft_median_s": 15.662,
+     "ttft_p95_s": 157.979
     }
    ],
-   "run_at": "2026-12-17T23:31:04Z",
-   "runs": 14
+   "run_at": "2026-12-19T07:58:17Z",
+   "runs": 15
+  },
+  {
+   "cases": 870,
+   "differs": [
+    [
+     "llamacpp:Ornith-1.5-35B-Q4_K_M ctx",
+     "32768"
+    ],
+    [
+     "llamacpp:Ornith-1.5-35B-Q4_K_M slots",
+     "4"
+    ],
+    [
+     "llamacpp:Qwopus3.6-27B-v2-MTP-Q4_K_M ctx",
+     "102400"
+    ],
+    [
+     "llamacpp:Qwen3.6-27B-MTP-4.5bpw-pure ctx",
+     "not recorded"
+    ]
+   ],
+   "first_run_at": "2026-12-15T22:40:14Z",
+   "repeat": 1,
+   "rows": [
+    {
+     "about": "family Qwen/Qwen3.6-27B, 27B params, Q4_K_M, by Jackrong",
+     "candidate": "llamacpp:Qwopus3.6-27B-v2-MTP-Q4_K_M",
+     "first_s": 78.302,
+     "median_s": 51.53,
+     "metrics": {
+      "code_pass": 0.8542,
+      "completion_tokens": 2618.125,
+      "tokens_per_s": 43.325
+     },
+     "model": "llamacpp:Qwopus3.6-27B-v2-MTP-Q4_K_M",
+     "not_run": "",
+     "pass_rate": 0.812,
+     "passed": 13,
+     "peak_gb": 0.0,
+     "reference": false,
+     "run_at": "2026-12-15T22:40:14Z",
+     "served_as": "",
+     "source": "https://huggingface.co/Jackrong/Qwopus3.6-27B-v2-MTP-GGUF",
+     "total": 16,
+     "ttft_median_s": 49.025,
+     "ttft_p95_s": 160.729
+    }
+   ],
+   "run_at": "2026-12-15T22:40:14Z",
+   "runs": 1
   },
   {
    "cases": 870,
@@ -26038,6 +26178,10 @@
     [
      "llamacpp:Ornith-1.5-35B-Q4_K_M slots",
      "2"
+    ],
+    [
+     "llamacpp:Qwopus3.6-27B-v2-MTP-Q4_K_M ctx",
+     "not recorded"
     ],
     [
      "llamacpp:Qwen3.6-27B-MTP-4.5bpw-pure ctx",
@@ -26464,6 +26608,10 @@
      "2"
     ],
     [
+     "llamacpp:Qwopus3.6-27B-v2-MTP-Q4_K_M ctx",
+     "not recorded"
+    ],
+    [
      "llamacpp:Qwen3.6-27B-MTP-4.5bpw-pure ctx",
      "not recorded"
     ]
@@ -26675,6 +26823,10 @@
     [
      "llamacpp:Ornith-1.5-35B-Q4_K_M slots",
      "2"
+    ],
+    [
+     "llamacpp:Qwopus3.6-27B-v2-MTP-Q4_K_M ctx",
+     "not recorded"
     ],
     [
      "llamacpp:Qwen3.6-27B-MTP-4.5bpw-pure ctx",
@@ -29325,7 +29477,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-18T15:08:18Z",
+ "generated_at": "2026-12-19T07:58:42Z",
  "knobs": [],
  "lane": {
   "cases": 2851,
@@ -29344,19 +29496,19 @@
   "adopted_at": "2026-10-06T01:35:47Z",
   "adopted_how": "measured",
   "incumbent": "",
-  "measured_at": "2026-12-17T23:31:04Z",
-  "median_s": 23.734,
+  "measured_at": "2026-12-18T18:50:24Z",
+  "median_s": 23.093,
   "metrics": {
-   "co_tenancy": 1.9586,
+   "co_tenancy": 1.9548,
    "co_tenant": 1.0,
-   "code_pass": 0.9854,
-   "completion_tokens": 3989.1773,
-   "tokens_per_s": 140.9355
+   "code_pass": 0.9851,
+   "completion_tokens": 3917.2763,
+   "tokens_per_s": 140.0292
   },
   "not_run": "",
   "parked": "",
   "parked_until": "",
-  "pass_rate": 0.842,
+  "pass_rate": 0.845,
   "serves": "llamacpp:Ornith-1.5-35B-Q4_K_M",
   "serves_model": "llamacpp:Ornith-1.5-35B-Q4_K_M; 35B (3B active) params, Q4_K_M, by ornith-ai",
   "stale": false
