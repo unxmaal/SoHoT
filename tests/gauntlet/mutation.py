@@ -18,6 +18,7 @@ REPO = HERE.parent.parent
 PIN_FILE = HERE / "mutation_survivors.json"
 
 MODULES = {
+    "harness/mirror.py": ["tests/test_keep_queued_2483.py"],
     "harness/backlog_trim.py": ["tests/test_backlog_trim_2471.py"],
     "harness/queue_value.py": ["tests/test_queue_value_2481.py", "tests/test_method_lanes_1134.py"],
     "harness/fseventsd_restart.py": ["tests/test_fseventsd_restart_2479.py"],

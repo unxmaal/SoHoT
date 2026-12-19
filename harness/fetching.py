@@ -1,9 +1,10 @@
-"""Weights for the test about to run them, fetched as it starts and removed when it ends. #62, #2015."""
+"""Weights for the test about to run them, fetched as it starts and kept while the candidate is queued. #62, #2015, #2483."""
 from __future__ import annotations
 
 import json
 import re
 import shutil
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,7 +12,7 @@ from pathlib import Path
 from harness import cuts, download_state, downloads, knobs, store
 from harness import memory_store as ms
 from harness import rank
-from harness import egress, lanes, reasons, refetch, screen, variants
+from harness import egress, lanes, mirror, reasons, refetch, screen, variants
 
 GIB = 1024 ** 3
 #: Room a download leaves above the deploy's own floor (env.HF_MIN_FREE_GB), so discovery never blocks a deploy. #2011.
@@ -460,8 +461,8 @@ def in_rank_order(rows: list[dict], conn=None) -> list[dict]:
 def download(repo: str, snapshot=None, listing=None, hf_download=None,
              text: bool = True, conn=None, require_weights: bool = False,
              model_type: str = "", lane: str = "", card=None, refresh: bool = True,
-             free: int | None = None, floor: int | None = None) -> str:
-    """Weights into the shared cache. Returns the path.
+             free: int | None = None, floor: int | None = None, via=None) -> str:
+    """Weights into the shared cache. Returns the path; `via` is a mirror.Via, False for no mirror, None for the real one when this is a real fetch.
 
     HF_HUB_OFFLINE is 1 everywhere else in this project on purpose: an eval
     that silently re-downloads a model turns a network hiccup into a model
@@ -469,9 +470,11 @@ def download(repo: str, snapshot=None, listing=None, hf_download=None,
     online, so it lifts the guard for the length of the call and puts it back.
     """
     from harness import env
+    if via is None and snapshot is None and hf_download is None and mirror.enabled():
+        via = mirror.Via()
     with env.online():
         return _download(repo, snapshot, listing, hf_download, text, conn, require_weights,
-                         model_type, lane, card, refresh, free, floor)
+                         model_type, lane, card, refresh, free, floor, via or None)
 
 
 def _taken(siblings, allow) -> int:
@@ -479,63 +482,121 @@ def _taken(siblings, allow) -> int:
     return variants.files_bytes(siblings, allow)
 
 
-def _room_for(repo: str, size: int, free, floor) -> None:
+def make_room(conn, what: str, size: int, *, free: int | None = None, floor: int | None = None) -> int | None:
+    """Evict queued weights, lowest value first, until `size` more bytes fit above the floor; `free` as it is after, None staying None. #2483."""
+    if conn is None or size <= 0:
+        return free
+    floor_ = disk_floor() if floor is None else floor
+    have = free_bytes() if free is None else free
+    short = int(size + floor_ - have)
+    if short <= 0:
+        return free
+    from harness import disk
+    gone = [r for r in disk.make_room(conn, short, keep=(what,)) if "error" not in r]
+    for r in gone:
+        print(f"  evicted {r['repo'] or r['path']} ({r['bytes'] / GIB:.1f} GiB, lowest-value queued): {what} needs the room", flush=True)
+    return free if free is None else free + sum(int(r["bytes"]) for r in gone)
+
+
+def _room_for(repo: str, size: int, free, floor, conn=None) -> None:
+    free = make_room(conn, repo, size, free=free, floor=floor)
     why = no_room(repo, size, free=free, floor=floor)
     if why:
         raise NoRoom(f"its download would take {why}")
 
 
 def _download(repo, snapshot, listing, hf_download, text, conn, require_weights,
-              model_type="", lane="", card=None, refresh=True, free=None, floor=None) -> str:
+              model_type="", lane="", card=None, refresh=True, free=None, floor=None, via=None) -> str:
     try:
         allow, taken = None, None
-        if require_weights and (listing is not None or snapshot is None):
-            siblings = _siblings(repo, listing or _listing)
+        siblings = _siblings(repo, listing or _listing) if (listing is not None or snapshot is None) else None
+        if siblings is not None:
+            listing = lambda _repo, s=siblings: s  # noqa: E731
+        if require_weights and siblings is not None:
             # The files the lane's runner opens, not a variant some other runner loads. #1040.
             patterns = _patterns(repo, lane, card)
             gap = weights_gap(siblings, lane, patterns)
             if gap:
                 raise Unloadable(gap, foreign_formats(siblings, lane, patterns))
-            listing = lambda _repo, s=siblings: s  # noqa: E731
             chosen = _chosen(siblings, model_type, lane, patterns)
             allow = variants.download_files(siblings, chosen, patterns) if chosen else None
+        elif siblings is not None:
+            # What a candidate loads beside itself is cut the same way: one variant, no docs or media. #2483.
+            chosen = _chosen(siblings, model_type, lane, ())
+            allow = variants.download_files(siblings, chosen) if chosen else None
+        if siblings is not None:
             taken = _taken(siblings, allow)
         single = _gguf_pick(repo, listing, snapshot, model_type, conn) if text else None
         if single == ():
             raise FetchError("no single GGUF file fits the ceiling")
         # The bytes the download really takes, not the variant inspect sized. #2011.
-        if not single and taken is not None:
-            _room_for(repo, taken, free, floor)
+        if not single and taken is not None and require_weights:
+            _room_for(repo, taken, free, floor, conn)
         if single:
-            _room_for(repo, int(single[1] or 0), free, floor)
-            from harness import gguf
-            try:
-                # A fetch told to hold the router leaves it alone; the next screen restarts it once. #1084.
-                return gguf.download(repo, single[0], hf_download=hf_download, conn=conn,
-                                     refresh=None if refresh else (lambda: gguf.note_unlisted((Path(single[0]).stem,))))
-            except gguf.Auxiliary as exc:
-                # The file that fits is a drafter, MTP head or shard; fetching it again would land the same one. #1674.
-                raise Unloadable(str(exc)) from exc
+            _room_for(repo, int(single[1] or 0), free, floor, conn)
+            return _gguf(repo, single, siblings, hf_download, conn, refresh, via)
         if snapshot is None:
             from huggingface_hub import snapshot_download as snapshot
-        with downloads.store(conn) as c, egress.watching(c, repo, taken or 0):
-            rid = downloads.start(c, repo, downloads.HUB, downloads.hub_dir(repo), reason=download_state.REFETCH)
+        wanted = allow or [str(f.get("rfilename", "")) for f in siblings or []]
+        if _mirrored(via, repo, wanted, siblings, conn):
             try:
-                # Only the variant inspect sized, not every copy the repo holds. #947.
-                with downloads.landing(downloads.hub_dir(repo), what=repo):
-                    where = str(snapshot(repo_id=repo, allow_patterns=allow) if allow
-                                else snapshot(repo_id=repo))
-            except BaseException:
-                downloads.finish(c, rid, failed=True)
-                raise
-            downloads.finish(c, rid, downloads.snapshot_dir(Path(where)))
-        return where
+                return _land_hub(conn, repo, taken, egress.MIRROR,
+                                 lambda: mirror.land_hub(repo, wanted, siblings, downloads.hub_dir(repo), via))
+            except (mirror.Refused, egress.Held) as exc:
+                print(f"  mirror: {repo}: not used: {exc}; fetching from Hugging Face", file=sys.stderr)
+        # Only the variant inspect sized, not every copy the repo holds. #947.
+        return _land_hub(conn, repo, taken, egress.HF,
+                         lambda: str(snapshot(repo_id=repo, allow_patterns=allow) if allow else snapshot(repo_id=repo)))
     except FetchError:
         raise
     except egress.Held as exc:
         raise Capped(exc.hold) from exc
     except Exception as exc:  # noqa: BLE001
         raise FetchError(str(exc)[:200]) from exc
+
+
+def _mirrored(via, repo: str, wanted, siblings, conn) -> bool:
+    """Whether the mirror holds `wanted` at Hugging Face's size and digests and has budget; why not goes to stderr. #2483."""
+    if via is None or siblings is None:
+        return False
+    try:
+        mirror.check(repo, wanted, siblings, conn, via)
+    except mirror.Refused as exc:
+        print(f"  mirror: {repo}: not used: {exc}", file=sys.stderr)
+        return False
+    return True
+
+
+def _land_hub(conn, repo: str, taken, source: str, get) -> str:
+    """One repo's files into the hub cache by `get`, in a download row of `source`; the snapshot path."""
+    with downloads.store(conn) as c, egress.watching(c, repo, taken or 0, source=source):
+        rid = downloads.start(c, repo, downloads.HUB, downloads.hub_dir(repo), reason=download_state.REFETCH, source=source)
+        try:
+            with downloads.landing(downloads.hub_dir(repo), what=repo):
+                where = get()
+        except BaseException:
+            downloads.finish(c, rid, failed=True)
+            raise
+        downloads.finish(c, rid, downloads.snapshot_dir(Path(where)))
+    return where
+
+
+def _gguf(repo: str, single, siblings, hf_download, conn, refresh, via) -> str:
+    """The one GGUF file, from the mirror when it holds it as Hugging Face lists it, else from Hugging Face. #1084, #1674, #2483."""
+    from harness import gguf
+    after = None if refresh else (lambda: gguf.note_unlisted((Path(single[0]).stem,)))
+    try:
+        if _mirrored(via, repo, [single[0]], siblings, conn):
+            try:
+                return gguf.download(repo, single[0], conn=conn, refresh=after, source=egress.MIRROR,
+                                     hf_download=lambda r, f, d: mirror.land_file(r, f, siblings, Path(d), via))
+            except (mirror.Refused, egress.Held) as exc:
+                print(f"  mirror: {repo}: not used: {exc}; fetching from Hugging Face", file=sys.stderr)
+        # A fetch told to hold the router leaves it alone; the next screen restarts it once. #1084.
+        return gguf.download(repo, single[0], hf_download=hf_download, conn=conn, refresh=after)
+    except gguf.Auxiliary as exc:
+        # The file that fits is a drafter, MTP head or shard; fetching it again would land the same one. #1674.
+        raise Unloadable(str(exc)) from exc
 
 
 def _listing(repo: str) -> list:
@@ -758,8 +819,9 @@ def for_test(conn, row: dict, *, snapshot=None, listing=None, hf_download=None, 
     """Fetch one candidate the screen is about to run, a refusal recorded at the fetch tier; what happened. #2015.
 
     THE TEST FETCHES WHAT IT RUNS. Nothing downloads a candidate ahead of the
-    screen that runs it, and the screen removes it again when it is done
-    unless the measure step that follows in the same sweep takes it.
+    screen that runs it, and its weights stay while it is queued: the measure
+    step takes them from disk, and only a full disk evicts them, lowest
+    value first. #2483.
     """
     refused = _refusal(conn, row)
     if refused:
@@ -767,6 +829,7 @@ def for_test(conn, row: dict, *, snapshot=None, listing=None, hf_download=None, 
     name = row["resolved"] or row["name"]
     floor = disk_floor() if floor is None else floor
     size = int(row.get("size_bytes") or 0)
+    free = make_room(conn, name, size, free=free, floor=floor)
     p = plan(name, size, free=free, floor=floor)
     if not p.ok:
         # Our own gap, or a disk that will be freed, is not an answer about the candidate. #211, #408, #528.
@@ -842,6 +905,7 @@ def ensure(conn, name: str, *, snapshot=None, listing=None, hf_download=None, fr
         return gap[1]
     if not have(target, conn):
         facts = card(conn, target)
+        free = make_room(conn, target, int(facts.get("size_bytes") or 0), free=free, floor=floor)
         p = plan(target, int(facts.get("size_bytes") or 0), free=free, floor=floor)
         if not p.ok:
             return f"{target}: {p.why}"

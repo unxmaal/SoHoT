@@ -259,13 +259,15 @@ def needs(found: list[Variant]) -> str:
     return runtimes.pop() if len(runtimes) == 1 else ""
 
 
+#: Files no runner opens: documentation and the media a model card shows. #2483.
+UNUSED_SUFFIXES = (".md", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".mp4", ".mov")
+
+
 def download_files(siblings, chosen: Variant, patterns=()) -> list[str] | None:
-    """The files fetch takes for `chosen`: what the runner's patterns match, else its weights and every non-weight file; None for all."""
+    """The files fetch takes for `chosen`: what the runner's patterns match, else its weights and the non-weight files a runner opens (config, tokenizer); None for all."""
     from harness import downloads
     names = [str(s.get("rfilename", "")) for s in siblings or []]
     if patterns:
         return [n for n in names if matches(n, patterns)]
-    weights = [n for n in names if n.lower().endswith(downloads.WEIGHT_SUFFIXES)]
-    if set(weights) <= set(chosen.files):
-        return None
-    return [n for n in names if n in chosen.files or not n.lower().endswith(downloads.WEIGHT_SUFFIXES)]
+    keep = [n for n in names if n in chosen.files or not n.lower().endswith(downloads.WEIGHT_SUFFIXES + UNUSED_SUFFIXES)]
+    return None if len(keep) == len(names) else keep

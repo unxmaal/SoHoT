@@ -17,7 +17,7 @@ CARRIES = {
     "harness/fetching.py": {
         "attachment": "", "floor": "harness/fetching.py:FLOOR_MARGIN",
         "copy": "", "dep": "", "exc": "", "gap": "", "h.cap_gib": "harness/egress.py:DAY_CAP_BYTES", "h.limit": "harness/egress.py:DAY_CAP_BYTES",
-        "have": "", "held": "", "lane": "", "name": "", "names": "", "needs": "", "other": "", "p.why": "", "pick": "",
+        "have": "", "held": "", "lane": "", "r": "", "name": "", "names": "", "needs": "", "other": "", "p.why": "", "pick": "",
         "repo": "", "row": "", "size": "",
         "status": "", "target": "", "until": "", "what": "", "when": "", "whose": "", "why": ""},
 }

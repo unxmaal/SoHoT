@@ -28,7 +28,7 @@ def refused(name: str, sweep) -> int | None:
 
 
 def release(name: str) -> None:
-    """The weights of `name` go once its test ends, unless it is adopted, served, pinned or still screened to be measured again. #2015, #2157."""
+    """The end of a test for `name`: rejected weights go, queued ones stay for the next step unless a disk needs the room. #2015, #2157, #2483."""
     from harness import disk, owner_picks
     from harness import memory_store as ms
     store = ms.connect()
@@ -37,7 +37,7 @@ def release(name: str) -> None:
             return
     finally:
         store.close()
-    disk.sweep(names=[name], keep_states=("screened",), say=lambda line: print(f"  {line.strip()}", flush=True))
+    disk.sweep(names=[name], say=lambda line: print(f"  {line.strip()}", flush=True))
 
 
 def release_verdict(vid: int) -> None:

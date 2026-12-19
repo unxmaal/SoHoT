@@ -604,7 +604,6 @@ two-durable-writes-with-no-repair-for-the-gap harness/cuts.py:flush
 two-durable-writes-with-no-repair-for-the-gap harness/downloads.py:record
 two-durable-writes-with-no-repair-for-the-gap harness/ds4.py:fetch
 two-durable-writes-with-no-repair-for-the-gap harness/exclusive.py:_node
-two-durable-writes-with-no-repair-for-the-gap harness/fetching.py:_download
 two-durable-writes-with-no-repair-for-the-gap harness/gguf.py:download
 two-durable-writes-with-no-repair-for-the-gap harness/lane_probe.py:wake
 two-durable-writes-with-no-repair-for-the-gap harness/memory_store/migrations/identity.py:backfill_candidates

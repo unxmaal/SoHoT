@@ -132,7 +132,9 @@ def test_weights_a_candidate_needs_beside_itself_follow_that_candidate(world):
     assert "Qwen/Qwen2.5-VL-3B-Instruct" in [r["repo"] for r in got["rejected"]] and not base.exists()
     assert tok.exists(), "a test about to run the 8-bit keeps the tokenizer it loads"
     disk.clean(inv(world), NOW, world.conn)
-    assert not tok.exists(), "with no test about to run it, what it needs goes with it (#2015)"
+    assert tok.exists(), "what a queued candidate needs stays while it is queued (#2483)"
+    disk.clean(inv(world), NOW, world.conn, need=1 << 40, ranks={})
+    assert not tok.exists(), "a disk that needs the room evicts it with its user"
 
 
 def test_weights_with_no_owner_go_past_the_deadline_stamped_and_young_ones_stay(world):

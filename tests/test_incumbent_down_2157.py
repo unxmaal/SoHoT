@@ -92,11 +92,11 @@ def test_the_sweep_stops_asking_after_one_incumbent_stop_or_three_other_failures
     assert steps._worn(["disk", "measure a", "measure b"]) == ""
 
 
-def test_a_screened_pair_keeps_its_weights_when_its_test_ends_without_a_verdict(monkeypatch):
+def test_a_tests_end_sweeps_its_own_name_and_asks_for_no_room(monkeypatch):
     seen = {}
     monkeypatch.setattr("harness.disk.sweep", lambda **kw: seen.update(kw))
     measure_cmd.test_weights.release("x/y")
-    assert "screened" in seen["keep_states"]
+    assert seen["names"] == ["x/y"] and "need" not in seen
 
 
 @pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/incumbent_down.py:read:except")

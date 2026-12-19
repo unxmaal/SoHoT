@@ -880,7 +880,7 @@ def build_parser() -> argparse.ArgumentParser:
                      help="hours before a call with no evidence is unknown (default: knob delegation_expiry)")
     dlg.add_argument("--root", default="", help="transcripts root (default $SOH_CLAUDE_PROJECTS or ~/.claude/projects)")
     dlg.set_defaults(func=delegated_cmd.cmd_delegated)
-    dsk = sub.add_parser("disk", help="what the weights cache holds, what "
+    dsk = sub.add_parser("disk", help="what the weights cache holds, what it downloaded, what "
                          "uses it, and what is safe to delete")
     dsk.add_argument("--delete", choices=("rejected", "unknown"), default="",
                      help="remove this group, only what is safe to delete")

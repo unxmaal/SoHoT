@@ -618,8 +618,8 @@ def _screen(a, sweep, plan: dict, failed: list) -> int:
                            "limit": top or EVERY, "limit_knob": "discover_top",
                            "screen_until": until, "screen_s": plan["per_s"]})
     rc = _step("screen", discover_cmd.cmd_discover(sub), failed)
-    # The measure step of this sweep takes what passed, so its weights stay until that step ends. #2015.
-    _after_verdicts("screen", keep_states=("screened",))
+    # What passed stays on disk for the measure step; queued weights go only for room. #2483.
+    _after_verdicts("screen")
     return rc
 
 
@@ -698,7 +698,7 @@ def _measure_queued(a, sweep, failed: list, rc: int, want: str, top: int) -> int
 
 
 def _after_verdicts(step: str, **which) -> None:
-    """The weights no test of this sweep is about to run go now, not at the next sweep's disk step. #2011, #2015."""
+    """Rejected weights go now, not at the next sweep's disk step; queued ones stay until a verdict or the room is needed. #2011, #2483."""
     from harness import disk
     print(f"\n=== disk after {step} ===")
     disk.sweep(**which)
