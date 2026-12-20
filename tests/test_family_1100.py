@@ -193,7 +193,7 @@ def test_a_demoted_family_never_takes_a_diversity_slot(conn):
 
 
 def test_the_measure_step_puts_a_demoted_family_last_and_the_pick_first(conn, monkeypatch):
-    from harness import heartbeat
+    from harness import heartbeat, measure_gain
     from harness.commands import loop
     from harness.commands import measure as measure_cmd
     for i in range(family.LOSSES_TO_DEMOTE):
@@ -203,6 +203,7 @@ def test_the_measure_step_puts_a_demoted_family_last_and_the_pick_first(conn, mo
     rows.insert(0, {"name": "b/Gemma-4-27B-ft", "lane": "code"})
     monkeypatch.setattr(measure_cmd, "measurable", lambda store, top, want="": list(rows))
     monkeypatch.setattr(family.time, "time", lambda: NOW)
+    monkeypatch.setattr(measure_gain, "minutes", lambda conn, row, lane: (30.0, ""))  # a fixed price: the machine's own estimate can fall under the value floor
     noted, said = {}, []
     monkeypatch.setattr(heartbeat, "note", lambda k, v: noted.__setitem__(k, v))
     got = loop.measure_queue(conn, "", 0, room=lambda r: (True, None, ""), say=said.append)

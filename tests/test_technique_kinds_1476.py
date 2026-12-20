@@ -81,7 +81,7 @@ def _technique(conn, name, title):
 def _drafter(*answers):
     calls = []
 
-    def draft(row, known=()):
+    def draft(row, known=(), refused=""):
         calls.append(row["name"])
         return answers[min(len(calls), len(answers)) - 1]
     draft.calls = calls
