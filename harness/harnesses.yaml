@@ -29,4 +29,5 @@ harnesses:
         MSWEA_GLOBAL_CONFIG_DIR: "{work}/cfg"
         MSWEA_COST_TRACKING: ignore_errors
         LITELLM_LOCAL_MODEL_COST_MAP: "True"
+        LITELLM_MODE: PRODUCTION
         OPENAI_API_KEY: none
