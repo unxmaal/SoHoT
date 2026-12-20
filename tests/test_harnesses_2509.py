@@ -93,10 +93,11 @@ def test_a_harness_without_a_fixed_pin_is_refused(change):
 
 
 def test_the_declared_harnesses_are_registered_as_methods():
-    assert [d.name for d in harnesses.load()] == ["current", "mini-swe-agent"]
+    assert [d.name for d in harnesses.load()] == ["current", "mini-swe-agent", "plan-edit-test"]
     got = methods.parse("current:fake")
     assert got.base == "fake" and methods.is_control("current:fake")
-    assert not [s for s in methods.crossings("agent", lambda lane: "fake")]
+    assert methods.crossings("agent", lambda lane: "fake") == ["current:fake", "mini-swe-agent:fake", "plan-edit-test:fake"]
+    assert methods.crossings("repo", lambda lane: "fake") == ["current:fake"]
 
 
 def test_a_harness_spec_runs_only_agent_and_repo_cases():

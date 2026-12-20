@@ -534,6 +534,7 @@ METRIC_DIRECTION = {
     "turns": "neutral",
     # methods (#576): what a method paid for its row; cost is reported, never ranked on.
     "method_calls": "neutral",
+    "workflow_plan_tokens": "neutral",
     "method_samples": "neutral",
     "method_chosen": "neutral",
     # repair (#879): the attempt a repair loop passed on, or its cap; fewer is the same artifact for less.
