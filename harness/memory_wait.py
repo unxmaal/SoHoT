@@ -14,13 +14,14 @@ def since(job: dict) -> float | None:
 
 def pinned() -> list[tuple[str, float]]:
     """(stem, GiB) of each model the interactive server pins here, once per stem, largest first; [] when it holds none here."""
-    from harness import interactive
-    if not interactive.reserved_bytes():
+    from harness import capacity, interactive
+    if not capacity.held_bytes():
         return []
+    freed = capacity.freed_stems()
     seen: dict[str, float] = {}
     for entry in interactive.pinned().values():
         stem = str(entry.get("stem") or "")
-        if stem:
+        if stem and stem not in freed:
             seen[stem] = round(float(entry.get("bytes") or 0) / 1024 ** 3, 1)
     return sorted(seen.items(), key=lambda kv: (-kv[1], kv[0]))
 

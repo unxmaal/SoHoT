@@ -136,3 +136,14 @@ def test_the_cases_bound_survives_rewording_the_sentence(conn, tmp_path):
     assert context._bound(meta, weights, 200 * GIB, 200 * GIB, None, 4, "f16", 200 * GIB, said, need=1000) == "cases"
     unsaid = got._replace(why="cases: looks like it", by_cases=False)
     assert context._bound(meta, weights, 200 * GIB, 200 * GIB, None, 4, "f16", 200 * GIB, unsaid, need=1000) != "cases"
+
+
+def test_a_released_pinned_stem_leaves_its_room_to_the_router_plan(conn, tmp_path, monkeypatch):
+    from harness import interactive, serving_hold
+    from tests.test_context import ORNITH
+    plan = {"url": "http://127.0.0.1:18083", "bytes": 10 * GIB, "lanes": {"decide": {"stem": "Decide-4B", "bytes": 10 * GIB}}}
+    monkeypatch.setattr(interactive, "read", lambda: plan)
+    monkeypatch.setattr(serving_hold, "released_at", lambda: {"Decide-4B": 1.0})
+    monkeypatch.setattr(context, "_weights", lambda p: int(20.2 * GIB))
+    _gguf(conn, tmp_path, context.ORNITH_STEM, "code", ORNITH)
+    assert context.plan(conn, budget=int(30 * GIB), slots=4, kv_cap=100 * GIB)[0]["ctx"]
