@@ -401,6 +401,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="read HuggingFace daily papers; each is a technique for a lane (#576)")
     d.add_argument("--posts", action="store_true",
                    help="read the `techniques` feeds, practitioners' posts; each entry is a technique (#993)")
+    d.add_argument("--ideas", action="store_true",
+                   help="read arXiv cs.CL/cs.SE and the pinned runtimes' release notes; each new entry is a technique (#2510)")
     d.add_argument("--triage", action="store_true",
                    help="triage technique proposals into method crossings; --run drafts with the extract "
                         "lane's model, up to --top (#993)")

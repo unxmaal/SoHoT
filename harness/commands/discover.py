@@ -71,6 +71,8 @@ def cmd_discover(a) -> int:
         return _report_labs(a)
     if getattr(a, "posts", False):
         return _report_posts(a)
+    if getattr(a, "ideas", False):
+        return _report_ideas(a)
     if getattr(a, "triage", False):
         return _report_triage(a)
     if a.external:
@@ -875,7 +877,7 @@ def _report_sources(a) -> int:
 #: Every source family, in the order a sweep reads them. Each entry is the
 #: attribute cmd_discover dispatches on, so adding a source family here is the
 #: only edit needed to put it in the sweep.
-SOURCE_TIERS = ("feeds", "neighbors", "benchmarks", "papers", "posts", "quants", "labs")
+SOURCE_TIERS = ("feeds", "neighbors", "benchmarks", "papers", "posts", "ideas", "quants", "labs")
 
 
 def _report_benchmarks(a) -> int:
@@ -960,6 +962,23 @@ def _report_posts(a) -> int:
     print(f"  {len(found)} post(s) read as techniques" if found else "  no techniques feed had an entry")
     for name in failed:
         err(f"{name}: could not be read")
+    return 1 if failed else 0
+
+
+def _report_ideas(a) -> int:
+    """The idea tier of a sweep: arXiv listings and runtime release notes, one line per source. #2510."""
+    from harness import idea_sources
+    from harness import memory_store as ms
+    conn = ms.connect()
+    try:
+        tallies = idea_sources.sweep(conn)
+    finally:
+        conn.close()
+    for t in tallies:
+        print(idea_sources.line(t))
+    failed = [t for t in tallies if t.error and not t.deferred]
+    for t in failed:
+        err(f"{t.source}: {t.error}")
     return 1 if failed else 0
 
 
