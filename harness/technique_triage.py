@@ -19,6 +19,8 @@ UNMEASURABLE = {ENGINE: "an engine or serving change, handed to the engine path 
                 REFUSED: "the draft or its canary failed"}
 #: What #993 wrote for every technique that was not a prompt one; such a row is triaged again.
 LEGACY_OTHER = "other"
+#: A row drafted under an older version is drafted again if it was refused or named a hand-written method unchecked. #2508.
+DRAFT_VERSION = 1
 #: Drafts one triage run makes at most; a technique a registered method's source names costs none.
 PER_RUN = 80
 DRAFT_TOKENS = 1500
@@ -43,18 +45,19 @@ DRAFT_PROMPT = """A technique was proposed for a local language model. Classify 
 - "training": it needs training, fine-tuning or new weights
 - "other": none of these (a benchmark, a dataset, a survey, an architecture study)
 
-Registered methods: {known}
+Registered methods, each already measured: {known}
+Draft this technique's own steps; never answer with one of them or its name.
 
 Reply with one JSON object:
 {{"mechanism": one of the seven words above,
  "why": "one sentence",
- "same_as": "" or the registered method it is,
  "name": "two to four words naming it",
  "note": "one line on what the steps do",
  "lanes": the subset of {lanes} it would help,
  "steps": [{{"as": "a name a later step reads", "prompt": "...", "samples": 1, "sampling": {{}}, "context": "before"}}, {{"prompt": "the last call, whose reply is the answer"}}]}}
 
 Each step is one model call. Write {{task}} where the task goes; a later step reads an earlier step's reply as {{<its as>}}.
+Every step but the last needs an "as" (not "task") that some later step reads as {{<its as>}}; a reply nothing reads is refused.
 "samples" (1 to {samples}) draws that many replies of a step, and a later step reads them numbered; the last step answers once.
 "sampling" sets any of {sampling} for that step.
 "context" puts the material: {shapes}.
@@ -112,18 +115,34 @@ def lanes_for(row: dict) -> tuple:
     return () if got in lanes.ALL else DEFAULT_LANES
 
 
-def _triaged(conn) -> set:
+def _redo(conn, rows=None) -> set:
+    """Names drafted under an older DRAFT_VERSION that were refused, or that named a hand-written method no source or digest backs."""
+    from harness import memory_store as ms
+    by = {r["name"]: r for r in (ms.techniques(conn) if rows is None else rows)}
+    out = set()
+    for name, kind, method in conn.execute(
+            "SELECT p.name, t.outcome, t.method FROM technique_triage t JOIN proposals p ON p.id = t.proposal_id "
+            "WHERE t.draft_version < ? AND t.template = ''", (DRAFT_VERSION,)):
+        m = dict.get(methods.REGISTRY, method)
+        if name in by and (kind == REFUSED or (m is not None and not m.extra.get("control")
+                                               and known_method(by[name]) != method)):
+            out.add(name)
+    return out
+
+
+def _triaged(conn, rows=None) -> set:
+    again = _redo(conn, rows)
     return {r[0] for r in conn.execute(
         "SELECT p.name FROM technique_triage t JOIN proposals p ON p.id = t.proposal_id WHERE t.outcome <> ?",
-        (LEGACY_OTHER,))}
+        (LEGACY_OTHER,)) if r[0] not in again}
 
 
 def pending(conn) -> list[dict]:
-    """Unsettled techniques not yet triaged (or triaged before #1476 as other) a template could serve."""
+    """Unsettled techniques not yet triaged (or triaged as other, or to be drafted again) a template could serve."""
     from harness import memory_store as ms
-    done = _triaged(conn)
-    return [r for r in ms.techniques(conn)
-            if r["name"] not in done and (known_method(r) or lanes_for(r))]
+    rows = ms.techniques(conn)
+    done = _triaged(conn, rows)
+    return [r for r in rows if r["name"] not in done and (known_method(r) or lanes_for(r))]
 
 
 def parse_draft(text: str) -> dict:
@@ -214,9 +233,6 @@ def _resolve(conn, row: dict, d: dict, taken: set):
         return mech, None, why or UNMEASURABLE[mech], None
     if mech not in MEASURABLE:
         return REFUSED, None, f"the draft's mechanism is {mech!r}, not one of the seven", None
-    same = str(d.get("same_as") or "")
-    if same and dict.__contains__(methods.REGISTRY, same):
-        return mech, methods.REGISTRY[same], why or f"the registered method {same}", None
     route = lanes_for(row)
     asked = [x for x in d.get("lanes") or () if isinstance(x, str)] if isinstance(d.get("lanes"), list) else []
     want = [x for x in (asked or route) if x in methods.TEXT_LANES and (not route or x in route)]
@@ -301,11 +317,11 @@ def _final(conn, row: dict, why: str) -> None:
 
 def _record(conn, row: dict, got: Triaged, template, drafted_by: str, now: float) -> None:
     pid = conn.execute("SELECT id FROM proposals WHERE name = ?", (row["name"],)).fetchone()[0]
-    conn.execute("DELETE FROM technique_triage WHERE proposal_id = ? AND outcome = ?", (pid, LEGACY_OTHER))
+    conn.execute("DELETE FROM technique_triage WHERE proposal_id = ?", (pid,))
     conn.execute("INSERT INTO technique_triage (proposal_id, outcome, method, why, template, drafted_by, "
-                 "triaged_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                 "triaged_at, draft_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                  (pid, got.outcome, got.method, got.why[:500], json.dumps(template) if template else "",
-                  drafted_by, now))
+                  drafted_by, now, DRAFT_VERSION))
     conn.commit()
     if template:
         methods.forget_drafted()
@@ -399,12 +415,14 @@ def counts(conn, since: float | None = None) -> dict:
     return got
 
 
-def crossings(conn) -> dict:
-    """Every crossing of a triaged method by where it stands: measured (won, lost), declined unmeasured, waiting."""
+def crossings(conn, drafted: bool = False) -> dict:
+    """Every crossing of a triaged method by where it stands: measured (won, lost), declined unmeasured, waiting;
+    only those of a method drafted from a technique when `drafted`."""
     got = {"measured": 0, "won": 0, "lost": 0, "declined": 0, "waiting": 0}
     rows = conn.execute(
         "SELECT p.id, p.name, p.state FROM proposals p WHERE p.kind = ? AND EXISTS (SELECT 1 FROM technique_triage t "
-        "WHERE t.method <> '' AND p.name LIKE t.method || ':%')", (methods.CROSSING_KIND,)).fetchall()
+        "WHERE t.method <> '' AND (? = 0 OR t.template <> '') AND p.name LIKE t.method || ':%')",
+        (methods.CROSSING_KIND, int(drafted))).fetchall()
     from harness import adoption_state as st
     adopted = {r["spec"] for r in st.history(conn) if r["move"] == st.ADOPT}
     for pid, name, state in rows:
@@ -428,6 +446,60 @@ def nights(waiting: int, per_run: int) -> int:
     return 0 if waiting <= 0 else -(-waiting // max(1, per_run))
 
 
+def funnel(conn) -> dict:
+    """Techniques by the stage each one has reached, read-only: sighted, out of reach, triaged by outcome,
+    drafted, canaried, crossed, measured; each count a different set of rows. #2508."""
+    from harness import memory_store as ms
+    from harness import rank
+    def one(q, *a):
+        return int(conn.execute(q, a).fetchone()[0])
+    rows = ms.techniques(conn)
+    waiting = {r["name"] for r in pending(conn)}
+    settled = _triaged(conn, rows)
+    away: dict = {}
+    for r in rows:
+        if r["name"] not in settled and r["name"] not in waiting:
+            lane = rank.technique_route(r)
+            away[lane] = away.get(lane, 0) + 1
+    templated = "FROM technique_triage WHERE template <> ''"
+    return {"sighted": one("SELECT COUNT(*) FROM proposals WHERE category = ?", ms.TECHNIQUE),
+            "settled": one(f"SELECT COUNT(*) FROM proposals WHERE category = ? AND state IN ({','.join('?' * len(ms.TERMINAL))})",
+                           ms.TECHNIQUE, *ms.TERMINAL),
+            "waiting": len(waiting), "redraft": len(_redo(conn)), "out_of_reach": away,
+            "triaged": counts(conn),
+            "drafted": one(f"SELECT COUNT(*) {templated}"),
+            "crossed": one(f"SELECT COUNT(*) {templated} AND EXISTS (SELECT 1 FROM proposals p WHERE p.kind = ? "
+                           "AND p.name LIKE method || ':%')", methods.CROSSING_KIND),
+            "crossings": crossings(conn, drafted=True)}
+
+
+def funnel_lines(f: dict) -> list[str]:
+    """The funnel as the triage report prints it, each empty or narrow stage with the cause the store shows."""
+    t, c = f["triaged"], f["crossings"]
+    away = sum(f["out_of_reach"].values())
+    out = ["  funnel:",
+           f"    sighted {f['sighted']}: {f['settled']} settled, {f['waiting']} waiting for a draft, {away} out of reach, "
+           f"{f['sighted'] - f['settled'] - f['waiting'] - away} triaged and unsettled",
+           f"    triaged {sum(t.values())}: {_tally(t, OUTCOMES)}",
+           f"    drafted {f['drafted']} template(s), each past its canary; {f['crossed']} crossed",
+           f"    crossings of drafted templates: {c['waiting']} waiting, {c['declined']} declined unmeasured, "
+           f"{c['measured']} measured ({c['won']} won, {c['lost']} lost)"]
+    if away:
+        lanes_ = ", ".join(f"{n} {k or 'unrouted'}" for k, n in sorted(f["out_of_reach"].items(), key=lambda kv: -kv[1]))
+        out.append(f"    out of reach: routed to {lanes_}; methods are measured in {', '.join(methods.TEXT_LANES)} only")
+    if f["redraft"]:
+        out.append(f"    {f['redraft']} refused, or named a hand-written method no source or steps back, before draft "
+                   f"version {DRAFT_VERSION}; waiting to be drafted again")
+    measurable = sum(t[k] for k in MEASURABLE)
+    if measurable > f["drafted"] and not f["redraft"]:
+        out.append(f"    {measurable - f['drafted']} measurable outcome(s) crossed a registered method, not a template of their own")
+    if f["drafted"] > f["crossed"]:
+        out.append(f"    {f['drafted'] - f['crossed']} template(s) never crossed: every lane it names is closed or has no incumbent")
+    if not f["waiting"]:
+        out.append("    nothing waiting: the next triage drafts none")
+    return out
+
+
 def _tally(by: dict, keys) -> str:
     return ", ".join(f"{by.get(k, 0)} {k}" for k in keys)
 
@@ -443,7 +515,7 @@ def lines(conn, got: list | None, per_run: int | None = None) -> list[str]:
     if got is None:
         out.append(f"  {waiting} technique(s) to triage{drain}; --run drafts up to {per_run} with the "
                    f"{DRAFT_LANE} lane's model")
-        return out
+        return [*out, *funnel_lines(funnel(conn))]
     by = {k: sum(1 for g in got if g.outcome == k) for k in OUTCOMES}
     out.append(f"  {len(got)} triaged this run: {_tally(by, OUTCOMES)}; {waiting} still to triage{drain}")
     if getattr(got, "stopped", ""):
@@ -454,7 +526,7 @@ def lines(conn, got: list | None, per_run: int | None = None) -> list[str]:
                    f"{f'  ({g.why[:120]})' if g.why and not g.crossings else ''}")
         for lane, spec, what in g.crossings:
             out.append(f"    {what:8} {lane:8} {spec}")
-    return out
+    return [*out, *funnel_lines(funnel(conn))]
 
 
 def morning(conn, since: float) -> dict:
