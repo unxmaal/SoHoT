@@ -169,3 +169,78 @@ def test_a_crossed_harness_reaches_the_screen_as_ready_and_in_the_reserved_share
     assert plan["plan-edit-test:q3-4b"]["state"] == screen.READY
     shared = nonmodel_share.reserve([r for r in rows if r["name"].endswith(":q3-4b")], 180 * 60.0, lambda row: 30.0)
     assert {kind for _, kind, _ in shared.reserved} == {"harness"}
+
+
+# --- record(): what it passes on, pinned for the mutation gate --------------------------------------------------
+
+SPEC = "q3-4b"
+
+
+def _verdict(**kw):
+    return adopt.Verdict(**{"lane": "agent", "incumbent": "q3-8b", "challenger": "q3-4b", "adopt": True,
+                            "why": "w", "how": adopt.BY_HAND, **kw})
+
+
+def test_a_recorded_candidate_carries_the_verdicts_lane():
+    from harness import candidates
+    conn = ms.connect()
+    try:
+        adopt.record(conn, _verdict(), spec=SPEC)
+        assert candidates.get(conn, SPEC)["lane"] == "agent"
+    finally:
+        conn.close()
+
+
+def test_a_verdict_naming_no_candidate_is_refused_with_why():
+    conn = ms.connect()
+    try:
+        with pytest.raises(ValueError, match="is not a spec any runner takes, so an adoption of it could never be served"):
+            adopt.record(conn, _verdict(challenger="", adopt=False), spec="")
+    finally:
+        conn.close()
+
+
+def test_only_a_by_hand_adoption_is_fitted_to_the_machine(monkeypatch):
+    fitted = []
+    monkeypatch.setattr(adopt, "fit", lambda conn, cid, machine: fitted.append(cid) or (True, ""))
+    conn = ms.connect()
+    try:
+        adopt.record(conn, _verdict(adopt=True, how=adopt.BY_HAND), spec=SPEC)
+        assert len(fitted) == 1
+        adopt.record(conn, _verdict(adopt=False, how=adopt.BY_HAND), spec=SPEC)
+        assert len(fitted) == 1
+    finally:
+        conn.close()
+
+
+def test_the_incumbent_is_looked_up_in_the_verdicts_lane(monkeypatch):
+    asked = []
+    monkeypatch.setattr(adopt, "_incumbent_id", lambda conn, lane, name: asked.append((lane, name)))
+    conn = ms.connect()
+    try:
+        adopt.record(conn, _verdict(), spec=SPEC)
+    finally:
+        conn.close()
+    assert asked == [("agent", "q3-8b")]
+
+
+def test_a_reference_challenger_keeps_the_incumbent_through_the_guards(monkeypatch):
+    seen = []
+    real = adopt._control_guard
+    monkeypatch.setattr(adopt, "_control_guard", lambda v, spec: seen.append(v) or real(v, spec))
+    monkeypatch.setattr(adopt, "is_reference", lambda candidate: candidate == "q3-4b")
+    conn = ms.connect()
+    try:
+        adopt.record(conn, _verdict(), spec=SPEC)
+    finally:
+        conn.close()
+    assert [(v.incumbent, v.adopt) for v in seen] == [("q3-8b", False)]
+
+
+def test_a_winning_harness_keeps_everything_but_its_win():
+    v = adopt.Verdict("agent", "q3-4b", "plan-edit-test/q3-4b", True, "beats q3-4b", adopt.BY_HAND,
+                      reasons.UNDERPOWERED, {"power": {"cases": 3}})
+    got = adopt._harness_guard(v, "plan-edit-test:q3-4b")
+    assert got == dataclasses.replace(v, adopt=False, why=got.why)
+    assert got.why == ("a harness is a loop the lane runs, not a model the gateway serves; its win is recorded "
+                       "and never a lane default (beats q3-4b)")

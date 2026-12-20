@@ -61,7 +61,7 @@ MODULES = {
         "tests/test_stt_screen_power_1007.py", "tests/test_staging_torch_1358.py",
         "tests/test_presence_960.py", "tests/test_limit_cuts_1087_harness_ps.py"],
     "harness/adopt.py": [
-        "tests/test_follow_lanes_2463.py", "tests/test_follower_exams_2472.py", "tests/test_confirm_held_2201.py", "tests/test_adopt_retest_1001.py", "tests/test_harness_adopt.py", "tests/test_harness_adopt_receipt.py", "tests/test_adopt_by_spec.py",
+        "tests/test_harness_workflow_2509.py", "tests/test_follow_lanes_2463.py", "tests/test_follower_exams_2472.py", "tests/test_confirm_held_2201.py", "tests/test_adopt_retest_1001.py", "tests/test_harness_adopt.py", "tests/test_harness_adopt_receipt.py", "tests/test_adopt_by_spec.py",
         "tests/test_adoptions.py", "tests/test_adopt_cmd.py", "tests/test_human_verdicts.py",
         "tests/test_schema_lanes.py", "tests/test_holdout_power.py", "tests/test_power_budget.py",
         "tests/test_methods.py", "tests/test_adopt_scope.py", "tests/test_method_serving.py",
@@ -134,7 +134,7 @@ LEFT_OUT = {
         "test_confirm_resume_1357.py", "test_store_errors_1432.py", "test_canary_stt_1531.py",
         "test_mflux_second_repo_1546.py", "test_incumbent_silent_1656.py", "test_adoption_state_1735.py",
         "test_ca_inventory_1776.py", "test_download_event_1878.py", "test_detail_prefix_1998.py"),
-    "harness/adopt.py": ("test_harness_workflow_2509.py", "test_svg_serving_2401.py", "test_incumbent_fill_2229.py", "test_lane_gate_power_2199.py", "test_lane_gate_2164.py", "test_lane_holdouts_2182.py", "test_code_extract_cases_603.py", "test_retrieval_agent_cases_2182.py", "test_incumbent_down_2157.py", "test_gateway_degraded_2132.py", "test_adapter_measure_2086.py", "test_idle_window_2087.py", "test_test_weights_2015.py", 
+    "harness/adopt.py": ("test_svg_serving_2401.py", "test_incumbent_fill_2229.py", "test_lane_gate_power_2199.py", "test_lane_gate_2164.py", "test_lane_holdouts_2182.py", "test_code_extract_cases_603.py", "test_retrieval_agent_cases_2182.py", "test_incumbent_down_2157.py", "test_gateway_degraded_2132.py", "test_adapter_measure_2086.py", "test_idle_window_2087.py", "test_test_weights_2015.py", 
         "test_detail_prefix_1998.py", "test_measure_gateway_1660.py","test_canary_stt_1531.py", "test_technique_triage_993.py", "test_harness_paired.py", "test_reverify_case_sets_1496.py", "test_reverify_power_1504.py", "test_harness_report.py", "test_loop_circuit.py", "test_measure_budget.py",
         "test_over_budget_796.py", "test_planted_919.py", "test_projection_696.py", "test_rank_893.py", "test_router_unload.py",
         "test_store_state.py", "test_stt_screen_power_1007.py", "test_sweep_ceiling_806.py", "test_loop_revisit_1055.py",
