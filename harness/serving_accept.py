@@ -51,14 +51,13 @@ def _lane_rows(rows: list, lane: str, start: float, end: float) -> list:
 
 
 def _served(rows: list, lanes: list, start: float, end: float) -> tuple[list, list]:
-    """(lanes with no row in the window, 'lane: reason' per down row)."""
+    """(lanes with no row in the window, 'lane at time' per down row)."""
     silent, down = [], []
     for lane in lanes:
         got = _lane_rows(rows, lane, start, end)
         if not got:
             silent.append(lane)
-        down += [f"{lane} at {time.strftime('%H:%M:%S', time.localtime(float(r['at'])))} ({str(r.get('reason') or '')[:60]})"
-                 for r in got if not r.get("ok")]
+        down += [f"{lane} at {time.strftime('%H:%M:%S', time.localtime(float(r['at'])))}" for r in got if not r.get("ok")]
     return silent, down
 
 
@@ -156,12 +155,13 @@ def parse_units(text: str) -> dict:
 
 def live_homes(run=subprocess.run, eval_home: Path | None = None) -> dict:
     """Each home's wanted and loaded units from launchd.sh, which asks launchctl only to print."""
-    from harness import paths
+    from harness import paths, store
     script = Path(__file__).resolve().parents[1] / "scripts" / "launchd.sh"
     home = Path(eval_home) if eval_home else paths.home()
     base = {k: v for k, v in os.environ.items() if not k.startswith(("LH_", "LOCALHARNESS"))}
-    envs = {"serving": {**base, "LH_ROLE": "serving", "LOCALHARNESS_HOME": f"{home}-serving", "LH_EVAL_HOME": str(home)},
-            "eval": {**base, "LOCALHARNESS_HOME": str(home), "LH_EVAL_SPLIT": "1"}}
+    envs = {"serving": {**base, "LH_ROLE": "serving", "LOCALHARNESS_HOME": f"{home}-serving", "LH_EVAL_HOME": str(home),
+                       store.BACKEND_ENV: store.SQLITE},
+            "eval": {**base, "LOCALHARNESS_HOME": str(home), "LH_EVAL_SPLIT": "1", store.BACKEND_ENV: store.SQLITE}}
     out = {}
     for name, env in envs.items():
         proc = run(["bash", str(script), "units"], capture_output=True, text=True, env=env, timeout=60)
