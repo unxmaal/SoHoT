@@ -5,13 +5,16 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import re
+import time
 
 import pytest
 
 from harness import deploy, features, gguf, review, router, store, store_service as svc
 from harness import owner_actions as oa
 from harness import status_page as sp
+import tests.test_status_buttons_2135 as base_status
 from tests.test_status_buttons_2135 import HOST, NOW, UNITS, audit_lines, gather as base_gather
 
 WHO = {"name": "p", "id": "p"}
@@ -119,10 +122,15 @@ def test_the_router_is_relisted_once_for_what_the_page_says_is_stale(tmp_path, c
 @pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/status_page.py:store:chooser")
 def test_the_store_dumps_once_a_day_and_the_button_goes_with_the_dump(tmp_path, client, monkeypatch, in_process):
     made = []
+    last_second = time.mktime((2026, 12, 19, 23, 59, 59, 0, 0, -1))
+    monkeypatch.setattr(base_status, "NOW", last_second)
+    real_daily_dump = svc.daily_dump
+    monkeypatch.setattr(svc, "daily_dump", lambda *a, **k: real_daily_dump(*a, **{**k, "clock": lambda: last_second}))
 
     def dump(dest, *, run=None):
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(svc.DUMP_MAGIC + b"fake")
+        os.utime(dest, (last_second, last_second))
         made.append(dest)
         return dest
     monkeypatch.setattr(svc, "dump", dump)
@@ -137,7 +145,7 @@ def test_the_store_dumps_once_a_day_and_the_button_goes_with_the_dump(tmp_path, 
     on(store.POSTGRES)
     assert in_row(page(client), store_row) == ["pg_backup"]
     tap(client, "pg_backup")
-    assert len(made) == 1 and svc.backups() == made
+    assert len(made) == 1 and svc.backups() == made and "20261219-235959" in made[0].name
     assert in_row(page(client), store_row) == []
     tap(client, "pg_backup")
     assert len(made) == 1, "a second press the same day must not dump or rotate again"

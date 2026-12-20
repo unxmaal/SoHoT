@@ -1,5 +1,6 @@
 """#2020: the screen's bound, not a download budget, is what passes a fetchable row over, and rank ages it for that."""
 import argparse
+import calendar
 import time
 
 import pytest
@@ -50,6 +51,9 @@ def passed(store):
 
 
 def test_the_rows_a_screen_count_leaves_are_passed_over_and_rise_in_rank(store, monkeypatch):
+    last_second = calendar.timegm((2026, 12, 19, 23, 59, 59))
+    real_gmtime = time.gmtime
+    monkeypatch.setattr(time, "gmtime", lambda t=None: real_gmtime(last_second if t is None else t))
     for name in ("org/a", "org/b", "org/c"):
         seed(store, name)
     seed(store, "org/laneless", lane="")
@@ -59,8 +63,7 @@ def test_the_rows_a_screen_count_leaves_are_passed_over_and_rise_in_rank(store, 
     assert rank.passed_over(store) == {"org/b": 1, "org/c": 1}
     got = store.execute("SELECT v.tier, v.reason, v.until, v.detail FROM verdicts v JOIN proposals p "
                         "ON p.id = v.proposal_id WHERE p.name = 'org/b' ORDER BY v.id DESC LIMIT 1").fetchone()
-    day = time.strftime("%Y-%m-%d", time.gmtime())
-    assert tuple(got) == ("fetch", reasons.LIMIT, "", f"not fetched {day}: the screen count is reached")
+    assert tuple(got) == ("fetch", reasons.LIMIT, "", "not fetched 2026-12-19: the screen count is reached")
 
 
 def test_a_screen_on_the_next_day_ages_the_row_again_and_a_second_the_same_day_does_not(store, monkeypatch):
