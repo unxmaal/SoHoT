@@ -79,6 +79,10 @@ class Tally:
     deferred: bool = False
     proposal: str = ""
     seen: list = field(default_factory=list)
+    #: Why the source is retired and was not read, "" while it is read.
+    retired: str = ""
+    #: The source's yield over the window, as the report prints it.
+    yielded: str = ""
 
 
 def normal_title(title: str) -> str:
@@ -312,23 +316,35 @@ def sweep(conn, listings=None, fetch=None, cache_dir: Path | None = None, pacer:
     from harness import feeds
     from harness import memory_store as ms
     now = time.time() if now is None else float(now)
+    from harness import idea_yield
     known = Known(conn)
     out = []
-    for src in (sources() if listings is None else listings):
+    listings = sources() if listings is None else listings
+    retired = idea_yield.settle(conn, listings, now)
+    yields = idea_yield.measure(conn, now)
+    for src in listings:
+        shown = idea_yield.line(yields.get(src.name))
+        if src.name in retired:
+            out.append(Tally(src.name, retired=retired[src.name], yielded=shown))
+            continue
         try:
             ideas = read_listing(src, fetch=fetch, cache_dir=cache_dir, pacer=pacer, now=now)
         except Exception as exc:  # noqa: BLE001 - one source's failure is its row
             limited = isinstance(exc, feeds.RateLimitedFeed)
             ms.record_source(conn, src.name, kind=KIND, url=src.url, ok=False, error=str(exc)[:300], at=now, deferred=limited)
-            out.append(Tally(src.name, error=str(exc)[:200], deferred=limited))
+            out.append(Tally(src.name, error=str(exc)[:200], deferred=limited, yielded=shown))
             continue
-        out.append(read_source(conn, src, known, ideas, now))
+        got = read_source(conn, src, known, ideas, now)
+        got.yielded = shown
+        out.append(got)
         ms.record_source(conn, src.name, kind=KIND, url=src.url, at=now)
     return out
 
 
 def line(t: Tally) -> str:
     """The source's line of the discovery report."""
+    if t.retired:
+        return f"  {t.source}: retired, not read: {t.retired}"
     if t.error:
         return f"  {t.source}: {'deferred' if t.deferred else 'failed'}: {t.error}"
     return (f"  {t.source}: {t.read} read, {t.new} new, {t.duplicate} duplicate, {t.routed} routed to a lane"
