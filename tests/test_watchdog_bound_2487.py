@@ -88,8 +88,12 @@ def test_a_hung_wake_inside_soh_watchdog_ends_at_the_deadline_and_leaves_the_run
     code = (
         "import time\n"
         "from harness import watchdog, watchdog_beat, cli\n"
-        "watchdog_beat.WAKE_DEADLINE_S = 1.0\n"
-        "watchdog.wake = lambda *a, **k: time.sleep(60)\n"
+        "import faulthandler, sys\n"
+        "watchdog_beat.WAKE_DEADLINE_S = 60.0\n"
+        "def hung(*a, **k):\n"
+        "    faulthandler.dump_traceback_later(1.0, exit=True, file=sys.__stderr__)\n"
+        "    time.sleep(60)\n"
+        "watchdog.wake = hung\n"
         "raise SystemExit(cli.main(['watchdog', '--dry-run']))\n")
     env_ = {**os.environ, "LOCALHARNESS_HOME": str(tmp_path / "home"), "LH_MACHINE_HOME": str(tmp_path / "home")}
     got = subprocess.run([sys.executable, "-c", code], cwd=REPO, env=env_, capture_output=True, text=True, timeout=60)
@@ -113,6 +117,30 @@ def test_a_completed_run_records_its_finish_and_a_failed_one_does_not(monkeypatc
         watchdog.run(args())
     after = watchdog_beat.last()
     assert after["at"] == done["at"] and after["started"], "the failed run began and did not finish"
+
+
+def test_the_started_beat_is_on_disk_before_the_store_is_opened_so_a_deadline_in_the_connect_still_leaves_it(monkeypatch):
+    from harness import memory_store as ms
+    seen = []
+
+    def connect(*a, **k):
+        seen.append(watchdog_beat.last())
+        raise RuntimeError("stop before wake")
+    monkeypatch.setattr(ms, "connect", connect)
+    with pytest.raises(RuntimeError):
+        watchdog.run(args())
+    assert seen[0] and seen[0]["started"], "the deadline is armed before the connect, so the beat must precede it"
+
+
+def test_a_run_found_unfinished_is_still_a_cut_when_the_beat_is_written_before_the_connect(monkeypatch):
+    from harness import cuts
+    seen = []
+    monkeypatch.setattr(cuts, "cut", lambda knob, what, **kw: seen.append(knob))
+    monkeypatch.setattr(watchdog, "wake", lambda conn, **k: {})
+    watchdog_beat.start(NOW)
+    assert watchdog.run(args()) == 0 and seen == ["watchdog_wake_deadline"]
+    seen.clear()
+    assert watchdog.run(args()) == 0 and not seen
 
 
 def test_the_beat_is_stale_only_after_the_limit_and_says_when_a_run_began():

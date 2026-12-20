@@ -935,10 +935,12 @@ def run(a) -> int:
     act = (a.act or acting()) and not a.dry_run
     from harness import watchdog_beat
     with watchdog_beat.deadline():
+        left = watchdog_beat.unfinished()
+        _beat(watchdog_beat.start)
         conn = ms.connect()
         try:
-            watchdog_beat.note_unfinished(conn)
-            _beat(watchdog_beat.start)
+            if left:
+                watchdog_beat.cut_unfinished(conn)
             wake(conn, act=act)
         finally:
             conn.close()
