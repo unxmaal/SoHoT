@@ -67,9 +67,8 @@ def test_the_scheduler_stops_a_batch_job_running_here_before_it_starts_a_deploy_
     other, proc = _old_job()
     job = _deploy_job()
     try:
-        assert queue_pause.claim_for_deploy(job, {}, 1000.0) is False, "it holds the machine until the stop is seen"
+        assert queue_pause.claim_for_deploy(job, {}, 1000.0) is True, "a batch job sent the stop never holds the deploy"
         assert proc.wait(timeout=30) is not None, "the batch job was stopped, not waited for"
-        assert queue_pause.claim_for_deploy(job, {}, 1001.0) is True, "nothing else holds the machine now"
     finally:
         if proc.poll() is None:
             _end(proc)
@@ -115,12 +114,11 @@ def test_the_scheduler_starts_a_pending_deploy_only_once_nothing_else_holds_the_
             c.commit()
     job = _deploy_job()
     try:
-        assert wq._startable({}, time.time()) is None, "the deploy waits while another job holds the machine"
+        got = wq._startable({}, time.time())
+        assert (got is None) == client, "a client's job holds the deploy; a batch job does not"
         assert (proc.poll() is None) == client, "a batch job is stopped for it, a client's job is waited on"
         if not client:
-            proc.wait(timeout=30)
-            got = wq._startable({}, time.time())
-            assert got is not None and got[0]["id"] == job["id"] and got[1] == wq.DEPLOY
+            assert got[0]["id"] == job["id"] and got[1] == wq.DEPLOY
     finally:
         if proc.poll() is None:
             _end(proc)

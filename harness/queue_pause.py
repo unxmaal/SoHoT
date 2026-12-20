@@ -396,18 +396,19 @@ def _holders(job: dict, live: dict) -> list[dict]:
 def claim_for_deploy(job: dict, live: dict, now: float, alert=None) -> bool:
     """A deploy first in the queue's order takes the whole machine, and this is the only place that waits for it to be free. #2455.
 
-    Batch jobs running here are stopped to resume after it, not waited for (#2322); a job a client waits on holds it until it ends. Past
-    deploy_quiesce_timeout the deploy fails not quiesced with the store untouched (#1795). True once nothing else holds the machine.
+    Batch jobs running here are sent the stop to resume after it and never held for, even one that ignores it (#2322, RULE #1476); a job a client waits on holds it until it ends. Past
+    deploy_quiesce_timeout the deploy fails not quiesced with the store untouched (#1795). True once no client's job holds the machine.
     """
     from harness import contention, cuts, deploy, workqueue as wq
     holders = _holders(job, live)
+    batch = {j["id"] for j in holders if contention.batch(j)}
+    said = stop_running(only=batch) if batch else []
+    holders = [j for j in holders if j["id"] not in batch]
     if not holders:
         _claim_flag().unlink(missing_ok=True)
+        for line in said:
+            print(f"{time.strftime('%H:%M:%S')} {line}", flush=True)
         return True
-    said = []
-    batch = {j["id"] for j in holders if contention.batch(j)}
-    if batch:
-        said += stop_running(only=batch)
     since = _claimed_at(wq._key(job["id"]), now)
     if now - since >= deploy.QUIESCE_TIMEOUT_S:
         who = ", ".join(wq.label(j["id"]) for j in holders)

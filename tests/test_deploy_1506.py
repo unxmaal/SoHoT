@@ -222,9 +222,9 @@ def test_a_ready_deploy_never_interrupts_a_running_job_and_runs_before_the_rest(
     job = _pending_deploy()
     assert wq.needs(job) == wq.DEPLOY
     assert wq.needs(measure) == wq.GPU
-    # The deploy takes the whole machine: a batch job still live is stopped for it and waited out, a client's own job is waited on. #2455.
+    # Batch work running does not hold a ready deploy: it stops that work. A client's own job does hold it.
     assert wq._startable({object(): (wq.CLOUD, "0099")}, _local(10))[1] == wq.DEPLOY
-    assert wq._startable({object(): (wq.GPU, measure["id"])}, _local(10)) is None
+    assert wq._startable({object(): (wq.GPU, measure["id"])}, _local(10))[1] == wq.DEPLOY
     client = wq.add(["true"], title="image", cwd=str(paths.home()), requested_by="mcp")
     assert wq._startable({object(): (wq.GPU, client["id"])}, _local(10)) is None
     first, cls = wq._startable({}, _local(10))
