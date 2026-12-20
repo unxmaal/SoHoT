@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>tag:github.com,2008:https://github.com/Aider-AI/aider/releases</id>
+  <title>Release notes from aider</title>
+  <entry>
+    <id>tag:github.com,2008:Repository/2/v0.91.0</id>
+    <link rel="alternate" type="text/html" href="https://github.com/Aider-AI/aider/releases/tag/v0.91.0"/>
+    <title>v0.91.0</title>
+    <content type="html">&lt;p&gt;Watch mode&lt;/p&gt;</content>
+  </entry>
+</feed>

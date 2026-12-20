@@ -1,0 +1,6 @@
+{"total_count": 4, "items": [
+ {"full_name": "OpenHands/OpenHands", "html_url": "https://github.com/OpenHands/OpenHands", "description": "An open platform for AI software developers as generalist agents", "topics": ["coding-agent", "llm"], "fork": false, "archived": false},
+ {"full_name": "SWE-agent/mini-swe-agent", "html_url": "https://github.com/SWE-agent/mini-swe-agent", "description": "The 100 line AI agent that solves GitHub issues", "topics": ["coding-agent"], "fork": false, "archived": false},
+ {"full_name": "someone/openhands-fork", "html_url": "https://github.com/someone/openhands-fork", "description": "A fork", "topics": [], "fork": true, "archived": false},
+ {"full_name": "old/dead-agent", "html_url": "https://github.com/old/dead-agent", "description": "Archived agent", "topics": [], "fork": false, "archived": true}
+]}
