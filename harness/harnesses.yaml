@@ -8,3 +8,25 @@ harnesses:
     pin: in-repo
     lanes: [agent, repo]
     runner: identity
+  - name: mini-swe-agent
+    note: "mini-SWE-agent: one bash tool, its own system prompt and loop, on the lane's model; paired against current:<base> on the agent lane"
+    source: https://github.com/SWE-agent/mini-swe-agent
+    pin: 3.1.0
+    lanes: [agent]
+    runner: external
+    external:
+      package: mini-swe-agent
+      entry: mini
+      resolved_by: "2026-12-19"
+      format: mini-swe-agent
+      argv: ["-y", "--exit-immediately", "-c", "mini.yaml", "-c", "agent.step_limit={steps}", "-c", "agent.cost_limit=0",
+             "-c", "model.context_window={context}", "-c", "model.model_kwargs.api_base={api_base}",
+             "-c", "model.model_kwargs.temperature={temperature}", "-c", "model.model_kwargs.max_tokens={max_tokens}",
+             "-m", "openai/{model}", "-t", "{task}", "-o", "{trajectory}"]
+      env:
+        MSWEA_CONFIGURED: "true"
+        MSWEA_SILENT_STARTUP: "1"
+        MSWEA_GLOBAL_CONFIG_DIR: "{work}/cfg"
+        MSWEA_COST_TRACKING: ignore_errors
+        LITELLM_LOCAL_MODEL_COST_MAP: "True"
+        OPENAI_API_KEY: none

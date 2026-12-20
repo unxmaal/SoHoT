@@ -30,6 +30,7 @@ class HarnessRunner(BaseRunner):
 
     def warm(self) -> None:
         self.base.warm()
+        self.implementation.prepare()
 
     def cut_off(self) -> str:
         return self.base.cut_off()
