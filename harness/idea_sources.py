@@ -102,10 +102,15 @@ def _labelled(ideas: list, src: IdeaSource) -> list:
     return ideas
 
 
+def _fetch(url: str) -> str:
+    from harness import feeds
+    return feeds.fetch(url)
+
+
 def read_listing(src: IdeaSource, fetch=None, cache_dir: Path | None = None, pacer: Pacer | None = None,
                  now: float | None = None) -> list[Idea]:
     """The source's entries from a cached copy younger than CACHE_TTL_S, else one paced fetch; a page that does not parse is never cached."""
-    from harness import feeds, paths
+    from harness import paths
     cache_dir = Path(cache_dir or (paths.home() / "cache" / "ideas"))
     cache_dir.mkdir(parents=True, exist_ok=True)
     cached = cache_dir / f"{re.sub(r'[^A-Za-z0-9_-]', '_', src.name)}.xml"
@@ -113,7 +118,7 @@ def read_listing(src: IdeaSource, fetch=None, cache_dir: Path | None = None, pac
     if cached.exists() and now - cached.stat().st_mtime < CACHE_TTL_S:
         return _labelled(parse(cached.read_text(encoding="utf-8")), src)
     (pacer or PACER).wait(src.url)
-    text = (fetch or feeds.fetch)(src.url)
+    text = (fetch or _fetch)(src.url)
     ideas = _labelled(parse(text), src)
     cached.write_text(text, encoding="utf-8")
     return ideas
