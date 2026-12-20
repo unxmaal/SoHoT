@@ -21,8 +21,8 @@ from harness.job_release import stale_schema
 
 from harness.job_procs import alive, item_ended, item_s, job_venv, spawn_group, stop_group  # noqa: F401 - #1902
 from harness.job_settle import confirms, resume_argv  # noqa: F401 - #1902
-from harness.queue_pause import (deploy_turn, hold_for_deploy, pause, paused, paused_for_deploy,  # noqa: F401
-                                 preempt_for_deploy, release_for_deploy, resume, settle_deploys, watch_deploys)
+from harness.queue_pause import (hold_for_deploy, pause, paused, paused_for_deploy, preempt_for_deploy,  # noqa: F401
+                                 release_for_deploy, resume, settle_deploys, watch_deploys)
 
 PENDING, RUNNING, DONE, FAILED = js.PENDING, js.RUNNING, js.DONE, js.FAILED
 CANCELLED, PAUSED = js.CANCELLED, js.PAUSED
@@ -798,10 +798,6 @@ def _free(cls: str, live: dict) -> bool:
     """Whether a job of this class may start beside the jobs in `live` (thread -> (class, id)). #1153, #1508."""
     if any(c == DEPLOY for c, _ in live.values()):
         return False
-    if cls == DEPLOY:
-        from harness import contention
-        # Batch work is stopped by the deploy, not waited for; only a job a client waits on holds it. #2322.
-        return not any(not contention.batch(get(i) or {}) for _, i in live.values())
     mine = sum(1 for c, _ in live.values() if c == cls)
     if resources.node_of(cls):
         # A run started by hand holds the node's lease too. #1689.
@@ -915,6 +911,7 @@ def _affine(job: dict, rest: list[dict], blocked) -> dict:
 def _startable(live: dict, now: float) -> tuple[dict, str] | None:
     """The first ready job, in run order, whose lock class is free; a GPU job or deploy only past the contention gate. #1153, #1509."""
     from harness import contention, disk_clients
+    queue_pause.preempt_turn(now)
     started, held, deploy_held = {i for _, i in live.values()}, [], False
     jobs = [j for j in ready(now=now) if j["id"] not in started and disk_clients.passes(j)]
 
@@ -939,13 +936,14 @@ def _startable(live: dict, now: float) -> tuple[dict, str] | None:
             # A deploy held for idle lanes waits on client traffic; a job a client waits on is that traffic. #2339.
             deploy_held = deploy_held or cls == DEPLOY
             continue
+        if cls == DEPLOY:
+            # A ready deploy takes the whole machine, or waits for it and nothing new starts ahead of it. #1506, #2455.
+            return (job, cls) if queue_pause.claim_for_deploy(job, live, now) else None
         if cls == GPU and _free(cls, live) and (pick := _affine(job, jobs[at + 1:], blocked)) is not job \
                 and _admitted(pick):
             return pick, cls
         if _free(cls, live) and (cls != GPU or _admitted(job)):
             return job, cls
-        if cls == DEPLOY:
-            return None  # a ready deploy waits for the running jobs, and nothing new starts ahead of it. #1506
     return None
 
 
@@ -987,7 +985,7 @@ def run_pending(popen=None, gate=lambda: (True, ""), clock=time.time, watch: flo
             # Nothing starts beside a deploy, and once it migrates this release's store reads are refused. #1795.
             deploying = any(c == DEPLOY for c, _ in live.values())
             if not deploying:
-                queue_pause.deploy_turn(clock())
+                queue_pause.upkeep(clock())
             nxt = None if errors or handed.is_set() or deploying else _startable(live, clock())
             if nxt is not None and gate()[0]:
                 t = threading.Thread(target=work, args=(nxt[0],), name=f"job-{nxt[0]['id']}")
@@ -1078,7 +1076,8 @@ def serve(poll: float = 30.0, sleep=time.sleep, popen=None,
     said = ""
     while True:
         queue_pause.settle_deploys()
-        queue_pause.deploy_turn(clock())
+        queue_pause.preempt_turn(clock())
+        queue_pause.upkeep(clock())
         disk_clients.refuse_below_floor(clock())
         paused_jobs.turn(clock())
         loop_steps.turn()

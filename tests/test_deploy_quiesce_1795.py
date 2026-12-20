@@ -1,4 +1,4 @@
-"""A deploy pauses the queue and waits for the jobs running here before it migrates the store, within a bound. #1795, #1787."""
+"""The queue scheduler gives a deploy the whole machine before it starts, within a bound; the runner reads no store while one runs. #1795, #1787, #2455."""
 from __future__ import annotations
 
 import dataclasses
@@ -16,7 +16,7 @@ from test_deploy_1506 import (_claim, _deploys, _Done, _git, _inline, _queue, _s
 from harness import deploy, deploy_switch, paths
 from harness import memory_store as ms
 from harness import workqueue as wq
-from harness import job_procs, queue_pause
+from harness import job_procs, job_state as js, queue_pause
 
 MIGRATE = """import os, sqlite3, sys
 with open(os.environ["DEPLOY_LOG"], "a") as log:
@@ -55,56 +55,93 @@ def _run(job, world, sleep):
     return wq.run_one(job, popen=popen)
 
 
+def _deploy_job(sha="d" * 40) -> dict:
+    return wq.add(["soh", "deploy", "run", sha], title="deploy", cwd=str(paths.home()), kind=deploy.KIND, output=sha,
+                  priority=deploy.PRIORITY)
+
+
 @pytest.mark.gauntlet("a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates", site="harness/queue_pause.py:stop_running")
 @pytest.mark.sqlite_store
 @posix
-def test_a_deploy_stops_the_old_release_job_running_here_before_it_migrates_and_the_job_waits_to_resume(world):
-    job = _queue(world, NEXT)
+def test_the_scheduler_stops_a_batch_job_running_here_before_it_starts_a_deploy_and_the_job_waits_to_resume(alerts):
     other, proc = _old_job()
-    handed = []
-    _claim(job)
+    job = _deploy_job()
     try:
-        # This test's own code speaks the old schema, as the old worker does, so the switch is not run here.
-        rc = deploy.run(job["output"], job["id"], link=world["link"], steps=_steps(world),
-                        spawn=lambda path, release: handed.append(path) or "planted",
-                        sleep=lambda s: pytest.fail("a deploy waited for a job it stops"))
-        assert proc.wait(timeout=30) is not None, "the old release's job was stopped, not waited for"
+        assert queue_pause.claim_for_deploy(job, {}, 1000.0) is False, "it holds the machine until the stop is seen"
+        assert proc.wait(timeout=30) is not None, "the batch job was stopped, not waited for"
+        assert queue_pause.claim_for_deploy(job, {}, 1001.0) is True, "nothing else holds the machine now"
     finally:
         if proc.poll() is None:
             _end(proc)
-    assert rc == deploy.HANDED_OFF
     assert "argv" in json.loads(job_procs._stop_flag(other["id"]).read_text(encoding="utf-8")), "stopped to resume after"
-    assert _schema() == ms.SCHEMA_VERSION + 1 and "planted_by_migration" in _tables()
-    assert "migrate paused=True" in world["log"].read_text(encoding="utf-8")
-    rec = deploy_switch.load(handed[0])
-    assert rec["migrated"] and rec["queue_was_paused"] is False, "the switch lifts the pause the deploy set"
+    assert wq.get(other["id"])["state"] == wq.PENDING and wq.get(job["id"])["state"] == wq.PENDING and not alerts
 
 
 @pytest.mark.sqlite_store
 @posix
 @pytest.mark.parametrize("owner_paused", [False, True])
-def test_a_job_that_never_ends_fails_the_deploy_not_quiesced_with_the_store_unmigrated(world, monkeypatch, alerts,
-                                                                                      owner_paused):
-    monkeypatch.setattr(deploy, "QUIESCE_TIMEOUT_S", 0.3)
-    monkeypatch.setattr(queue_pause, "stop_running", lambda *a, **k: [])
-    job = _queue(world, NEXT)
+def test_a_client_job_that_never_ends_fails_the_deploy_not_quiesced_before_it_starts(monkeypatch, alerts, owner_paused):
+    monkeypatch.setattr(deploy, "QUIESCE_TIMEOUT_S", 100.0)
     if owner_paused:
         wq.pause("owner")
     other, proc = _old_job()
+    with wq._store() as c:
+        c.execute("UPDATE jobs SET requested_by = 'mcp' WHERE id = ?", (int(other["id"]),))
+        c.commit()
+    job = _deploy_job()
     try:
-        ran = _run(job, world, lambda s: time.sleep(min(s, 0.05)))
+        assert queue_pause.claim_for_deploy(job, {}, 1000.0) is False
+        assert queue_pause.claim_for_deploy(job, {}, 1099.0) is False and wq.get(job["id"])["state"] == wq.PENDING, "within the bound it waits"
+        assert proc.poll() is None, "a job a client waits on is waited for, never stopped"
+        assert queue_pause.claim_for_deploy(job, {}, 1100.0) is False
     finally:
         _end(proc)
-    assert ran["state"] == wq.FAILED and ran["rc"] == 1
-    d = _deploys()[0]
-    assert d["outcome"] == deploy.FAILED and d["detail"].startswith(f"{deploy.NOT_QUIESCED}: job {other['id']} ")
-    assert f"the store stays at schema {ms.SCHEMA_VERSION}" in d["detail"]
-    assert d["backup"] == "" and _schema() == ms.SCHEMA_VERSION and "planted_by_migration" not in _tables()
-    assert _git(world["link"], "rev-parse", "HEAD") == world["first"]
-    assert deploy_switch.load(deploy.record_path(d["id"]))["outcome"] == deploy.FAILED
-    steps = world["log"].read_text(encoding="utf-8")
-    assert "migrate" not in steps and "reinstall" not in steps
-    assert wq.paused() == owner_paused, "the deploy lifts only the pause it set"
+    got = wq.get(job["id"])
+    assert (got["state"], got["reason"]) == (wq.FAILED, js.NOT_QUIESCED)
+    assert str(got["note"]).startswith(f"{deploy.NOT_QUIESCED}: job {wq.label(other['id'])} ") and "store is untouched" in got["note"]
+    assert len(alerts) == 1 and "failed before the switch" in alerts[0]
+    assert wq.paused() == owner_paused and not queue_pause._claim_flag().exists()
+
+
+@pytest.mark.sqlite_store
+@posix
+@pytest.mark.parametrize("client", [False, True])
+def test_the_scheduler_starts_a_pending_deploy_only_once_nothing_else_holds_the_machine(monkeypatch, alerts, client):
+    monkeypatch.setattr(deploy, "blocked", lambda: "")
+    other, proc = _old_job()
+    if client:
+        with wq._store() as c:
+            c.execute("UPDATE jobs SET requested_by = 'mcp' WHERE id = ?", (int(other["id"]),))
+            c.commit()
+    job = _deploy_job()
+    try:
+        assert wq._startable({}, time.time()) is None, "the deploy waits while another job holds the machine"
+        assert (proc.poll() is None) == client, "a batch job is stopped for it, a client's job is waited on"
+        if not client:
+            proc.wait(timeout=30)
+            got = wq._startable({}, time.time())
+            assert got is not None and got[0]["id"] == job["id"] and got[1] == wq.DEPLOY
+    finally:
+        if proc.poll() is None:
+            _end(proc)
+
+
+@pytest.mark.sqlite_store
+@posix
+def test_a_running_batch_job_and_a_pending_deploy_start_in_the_queues_order_with_no_deploy_turn(monkeypatch):
+    starts = []
+
+    def popen(argv, **kw):
+        starts.append(argv[-1] if argv[:3] == ["soh", "deploy", "run"] else "batch")
+        return types.SimpleNamespace(returncode=0)
+
+    assert not hasattr(queue_pause, "deploy_turn"), "the deploy has no turn path of its own beside the queue"
+    wq.add([sys.executable, "-c", "pass"], title="batch", cwd=str(paths.home()))
+    deploy_job = _deploy_job("e" * 40)
+    monkeypatch.setattr(deploy, "blocked", lambda: "")
+    wq.run_pending(popen=popen, clock=time.time, watch=0.02)
+    assert starts == ["e" * 40, "batch"], "the deploy, first in the queue's order, starts first and the batch job after it"
+    assert wq.get(deploy_job["id"])["state"] in (wq.DONE, wq.FAILED)
 
 
 @pytest.mark.sqlite_store
@@ -124,7 +161,8 @@ def test_the_runner_reads_no_store_while_a_deploy_runs_in_it(monkeypatch):
     live = threading.Event()
     calls = []
     real = wq._startable
-    monkeypatch.setattr(queue_pause, "deploy_turn", lambda now: calls.append(("turn", live.is_set())))
+    monkeypatch.setattr(queue_pause, "upkeep", lambda now: calls.append(("turn", live.is_set())))
+    monkeypatch.setattr(queue_pause, "preempt_turn", lambda now: calls.append(("preempt", live.is_set())))
     monkeypatch.setattr(wq, "_startable", lambda *a: calls.append(("start", live.is_set())) or real(*a))
 
     def popen(argv, **kw):

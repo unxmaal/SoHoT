@@ -351,7 +351,8 @@ def test_a_failing_preempt_never_stops_the_worker_turn(monkeypatch, capsys):
     watched = []
     monkeypatch.setattr(queue_pause, "preempt_for_deploy", boom)
     monkeypatch.setattr(queue_pause, "watch_deploys", lambda now=None: watched.append(now))
-    wq.deploy_turn(7.0)
+    queue_pause.preempt_turn(7.0)
+    queue_pause.upkeep(7.0)
     assert "preempting for the deploy failed: store gone" in capsys.readouterr().out and watched == [7.0]
 
 

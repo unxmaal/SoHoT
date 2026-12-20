@@ -741,26 +741,6 @@ def launch(argv: list[str], release_for_log: Path, root: Path) -> str:
     return f"pid {child.pid}"
 
 
-def _quiesce(c, job_id, log, sleep=time.sleep) -> str:
-    """'' once no job but this deploy runs here, else the jobs still running at QUIESCE_TIMEOUT_S. #1795."""
-    from harness import cuts
-    end, said = time.monotonic() + QUIESCE_TIMEOUT_S, False
-    while True:
-        left = [wq.label(j["id"]) for j in wq.running_here(c)
-                if wq._key(j["id"]) != wq._key(job_id)
-                and (job_procs._pid_of(j["id"]) is not None or job_claim.starting(j["id"]))]
-        if not left:
-            return ""
-        if time.monotonic() >= end:
-            cuts.cut("harness/deploy.py:QUIESCE_TIMEOUT_S", "deploy quiesce", kept=0, dropped=1, conn=c)
-            return f"job {', '.join(left)} still running here after {QUIESCE_TIMEOUT_S:.0f} s"
-        if not said:
-            log.write(f"--- waiting up to {QUIESCE_TIMEOUT_S:.0f} s for job {', '.join(left)} before the migration\n")
-            log.flush()
-            said = True
-        sleep(min(2.0, max(0.0, end - time.monotonic())))
-
-
 def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: Steps | None = None,
         spawn=None, now=time.time, sleep=time.sleep) -> int:
     """The deploy job: build, smoke, back up and migrate, then hand off the switch; HANDED_OFF, or 1 when it stopped."""
@@ -864,12 +844,6 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
             schema = {"schema_from": have, "schema_to": max(have, want)}
             saved, migrated = "", want > have
             if migrated:
-                # Old-release jobs cannot read a newer store: they are stopped and resume after, not waited for. #2322.
-                for line in queue_pause.stop_running():
-                    log.write(f"--- {line}\n")
-                why = _quiesce(c, job_id, log, sleep)
-                if why:
-                    return stop(f"{NOT_QUIESCED}: {why}; the store stays at schema {have}")
                 saved = str(backups_dir() / f"discovery-{deploy_id}-pre{want}.db")
                 taking(BACKUP, stage=ds.MIGRATING, backup=saved, **schema)
                 # Written before the copy, so a restored store still names its own backup.
