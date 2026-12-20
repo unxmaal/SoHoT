@@ -84,7 +84,7 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-20T03:52:08Z",
+    "run_at": "2026-12-20T06:02:50Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 7,
@@ -125,7 +125,7 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-20T03:52:08Z",
+    "run_at": "2026-12-20T06:02:50Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 7,
@@ -166,7 +166,7 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-20T03:52:08Z",
+    "run_at": "2026-12-20T06:02:50Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 7,
@@ -207,7 +207,7 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-20T03:52:08Z",
+    "run_at": "2026-12-20T06:02:50Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 7,
@@ -5206,7 +5206,7 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-20T03:52:08Z",
+    "run_at": "2026-12-20T06:02:50Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 212,
@@ -5251,7 +5251,7 @@
     "peak_gb": 0.0,
     "reference": false,
     "repeat": 1,
-    "run_at": "2026-12-20T03:52:08Z",
+    "run_at": "2026-12-20T06:02:50Z",
     "served_as": "",
     "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
     "total": 212,
@@ -25793,7 +25793,7 @@
      "passed": 188,
      "peak_gb": 0.0,
      "reference": false,
-     "run_at": "2026-12-20T03:52:08Z",
+     "run_at": "2026-12-20T06:02:50Z",
      "served_as": "",
      "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
      "total": 212,
@@ -26084,7 +26084,7 @@
      "passed": 3,
      "peak_gb": 0.0,
      "reference": false,
-     "run_at": "2026-12-20T03:52:08Z",
+     "run_at": "2026-12-20T06:02:50Z",
      "served_as": "",
      "source": "https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-GGUF",
      "total": 7,
@@ -26115,7 +26115,7 @@
      "ttft_p95_s": 157.979
     }
    ],
-   "run_at": "2026-12-20T03:52:08Z",
+   "run_at": "2026-12-20T06:02:50Z",
    "runs": 15
   },
   {
@@ -29477,7 +29477,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-20T03:52:32Z",
+ "generated_at": "2026-12-20T06:03:15Z",
  "knobs": [],
  "lane": {
   "cases": 2851,
@@ -29496,7 +29496,7 @@
   "adopted_at": "2026-10-06T01:35:47Z",
   "adopted_how": "measured",
   "incumbent": "",
-  "measured_at": "2026-12-20T03:52:08Z",
+  "measured_at": "2026-12-20T06:02:50Z",
   "median_s": 130.874,
   "metrics": {
    "co_tenancy": 2.0,
