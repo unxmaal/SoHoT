@@ -3,12 +3,15 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import os
+import signal
 import socket
 import stat
 import subprocess
 import sys
 import textwrap
 import threading
+import time
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
@@ -78,6 +81,7 @@ def test_mini_swe_agent_is_declared_at_an_exact_pin_for_the_agent_lane():
     assert got.runner == "external" and got.lanes == ("agent",) and not got.control
     assert harnesses._VERSION.fullmatch(got.pin) and got.external["package"] == "mini-swe-agent"
     assert got.source.startswith("https://") and got.external["resolved_by"]
+    assert got.external["env"]["LITELLM_MODE"] == "PRODUCTION"
     assert methods.runs_in("mini-swe-agent:fake", "agent") and not methods.runs_in("mini-swe-agent:fake", "repo")
     assert not methods.is_control("mini-swe-agent:fake") and methods.is_control("current:fake")
 
@@ -183,9 +187,10 @@ def test_a_host_without_the_sandbox_installs_nothing(tmp_path, monkeypatch):
 # --- the jail ----------------------------------------------------------------------------------------------------
 
 def test_the_profile_opens_one_loopback_port_and_hides_what_it_is_told():
-    text = jail.profile(4321, denied=["/nowhere/secret"], readable=["/nowhere/secret/ok"])
+    text = jail.profile(4321, readable=["/nowhere/secret/ok"])
     assert text.count("(allow network") == 1 and '(remote ip "localhost:4321")' in text
-    assert "(deny network*)" in text and '(subpath "/nowhere/secret")' in text and '(param "REPO")' in text
+    assert "(deny network*)" in text and '(subpath "/nowhere/secret/ok")' in text and '(param "REPO")' in text
+    assert text.index("(deny file-read-data)") < text.index('(subpath "/nowhere/secret/ok")')
 
 
 @pytest.mark.parametrize("url, ok", [("http://127.0.0.1:8080", 8080), ("http://localhost:9", 9), ("127.0.0.1:7", 7),
@@ -244,18 +249,95 @@ def test_the_jail_reaches_the_gateway_and_nothing_else_and_writes_only_in_its_di
     assert not outside.exists() and (repo_dir / "in.txt").is_file()
 
 
+READ_PROBE = textwrap.dedent("""
+    import json, sys
+    got = {}
+    for name, path in (p.split("=", 1) for p in sys.argv[1:]):
+        try:
+            open(path).read()
+            got[name] = "read"
+        except OSError:
+            got[name] = "refused"
+    print(json.dumps(got))
+""")
+
+
 @needs_jail
-def test_a_harness_cannot_read_what_is_denied_to_it(tmp_path, gateway):
-    secret = tmp_path / "vault"
-    secret.mkdir()
-    (secret / "key").write_text("s3cret", encoding="utf-8")
+def test_a_harness_reads_only_its_allow_list(tmp_path, gateway):
+    home = tmp_path / "home"
+    paths = {"store": home / "localharness" / "discovery.db", "install_env": home / "localharness" / "install.env",
+             "other_repo": home / "projects" / "other" / "secret.txt", "ssh": home / ".ssh" / "id_ed25519",
+             "own_env": tmp_path / "env" / "venv" / "marker.txt"}
+    work, repo_dir = tmp_path / "work", tmp_path / "repo"
+    paths["case_copy"], paths["run_dir"] = repo_dir / "case.txt", work / "note.txt"
+    for p in paths.values():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("s3cret", encoding="utf-8")
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(work), "TMPDIR": str(work)}
+    rc, tail, _ = jail.run([sys.executable, "-c", READ_PROBE, *(f"{k}={v}" for k, v in paths.items()), "system=/etc/hosts"],
+                           work=work, repo_dir=repo_dir, port=gateway.server_address[1], env=env, timeout=60,
+                           readable=[tmp_path / "env" / "venv"])
+    got = json.loads(tail.strip().splitlines()[-1])
+    assert rc == 0 and "s3cret" not in tail
+    assert got == {"store": "refused", "install_env": "refused", "other_repo": "refused", "ssh": "refused", "own_env": "read",
+                   "case_copy": "read", "run_dir": "read", "system": "read"}
+
+
+OWNER = textwrap.dedent("""
+    import sys
+    from pathlib import Path
+    from evals import harness_jail as jail
+    work, repo_dir = Path(sys.argv[1]), Path(sys.argv[2])
+    code = "import os, time; open('child.pid', 'w').write(str(os.getpid())); time.sleep(300)"
+    jail.run([sys.executable, "-c", code], work=work, repo_dir=repo_dir, port=1,
+             env={"PATH": "/usr/bin:/bin", "HOME": str(work), "TMPDIR": str(work)}, timeout=300)
+""")
+
+
+def _until(check, bound=20.0):
+    end = time.monotonic() + bound
+    while time.monotonic() < end:
+        if (got := check()):
+            return got
+        time.sleep(0.1)
+    return None
+
+
+def _pid_of(path):
+    try:
+        return int(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _alive(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+@needs_jail
+@pytest.mark.gauntlet("a-child-that-outlives-its-owner", site="evals/harness_jail.py:run")
+def test_a_harness_dies_with_its_owner_when_the_owner_is_killed(tmp_path):
     work, repo_dir = tmp_path / "work", tmp_path / "repo"
     repo_dir.mkdir()
-    code = f"print(open({str(secret / 'key')!r}).read())"
-    env = {"PATH": "/usr/bin:/bin", "HOME": str(work), "TMPDIR": str(work)}
-    rc, tail, _ = jail.run([sys.executable, "-c", code], work=work, repo_dir=repo_dir, port=gateway.server_address[1],
-                           env=env, timeout=60, denied=[secret])
-    assert rc != 0 and "s3cret" not in tail
+    owner = subprocess.Popen([sys.executable, "-c", OWNER, str(work), str(repo_dir)], cwd=Path(__file__).resolve().parents[1],
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    child = None
+    try:
+        child = _until(lambda: _pid_of(repo_dir / "child.pid"))
+        assert child and _alive(child)
+        owner.kill()
+        owner.wait(timeout=10)
+        assert _until(lambda: not _alive(child), bound=15) is True, "the jailed harness outlived its killed owner"
+    finally:
+        if owner.poll() is None:
+            owner.kill()
+            owner.wait(timeout=10)
+        if child and _alive(child):
+            os.kill(child, getattr(signal, "SIGKILL", signal.SIGTERM))
 
 
 @needs_jail
@@ -301,7 +383,8 @@ def home(tmp_path):
     bin_dir = root / "venv" / "bin"
     bin_dir.mkdir(parents=True)
     script = bin_dir / "xagent"
-    script.write_text(FAKE_AGENT.format(python=sys.executable), encoding="utf-8")
+    (bin_dir / "python").symlink_to(os.path.realpath(sys.executable))
+    script.write_text(FAKE_AGENT.format(python=bin_dir / "python"), encoding="utf-8")
     script.chmod(script.stat().st_mode | stat.S_IXUSR)
     (root / external.MARK).write_text(json.dumps(external.mark_of(d)), encoding="utf-8")
     return tmp_path, d

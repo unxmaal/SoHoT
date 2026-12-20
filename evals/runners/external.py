@@ -20,8 +20,6 @@ ENVS_DIR = "harness-envs"
 MARK = "installed.json"
 #: The context window a harness is told when the lane serves none.
 CONTEXT_FALLBACK = 32768
-#: Where a harness may read nothing: credentials and the machine's own state under $HOME.
-DENIED = (".ssh", ".aws", ".gnupg", ".config", ".claude", ".netrc", "Library/Keychains")
 
 
 def env_dir(declared, home: Path | None = None) -> Path:
@@ -169,10 +167,9 @@ class ExternalRunner(BaseRunner):
             work.mkdir(parents=True, exist_ok=True)
             values = self.values(case, first, work, cap, port)
             argv = [str(self.bin_dir / ext["entry"]), *(fill(a, values) for a in ext["argv"])]
-            denied = [Path.home() / d for d in DENIED]
             try:
                 rc, tail, late = jail.run(argv, work=work, repo_dir=box.root, port=port, env=self.environment(values),
-                                          timeout=timeout, denied=denied, readable=[self.bin_dir.parent])
+                                          timeout=timeout, readable=[self.bin_dir.parent, *jail.runtime_paths(self.bin_dir / "python")])
             except (jail.JailError, OSError) as exc:
                 raise RunnerError(f"{self.declared.name}: {exc}", failure_class=reasons.HARNESS_ERROR) from exc
             if late:
