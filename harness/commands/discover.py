@@ -976,6 +976,7 @@ def _report_ideas(a) -> int:
         conn.close()
     for t in tallies:
         print(idea_sources.line(t))
+        print(f"      {t.yielded}")
     failed = [t for t in tallies if t.error and not t.deferred]
     for t in failed:
         err(f"{t.source}: {t.error}")
