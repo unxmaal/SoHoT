@@ -500,3 +500,16 @@ def test_the_draft_prompt_carries_the_refusal_only_when_redrafting(monkeypatch):
     tt.draft(row, refused="no later step reads {cases}")
     assert "earlier draft" not in seen[0]
     assert "was refused: no later step reads {cases}" in seen[1]
+
+
+@pytest.mark.gauntlet("a-decision-read-back-out-of-a-sentence-the-code-wrote", site="harness/technique_triage.py:_refusals:outcome")
+@pytest.mark.gauntlet("a-decision-read-back-out-of-a-sentence-the-code-wrote", site="harness/technique_triage.py:repairs:outcome")
+def test_a_repair_is_decided_by_the_outcome_triage_wrote_not_by_the_words_of_its_reason(conn):
+    _technique(conn, "arxiv:2612.00030", "A pre-prompt for LLM prompting")
+    _technique(conn, "arxiv:2612.00031", "Edge cases first for LLM prompting")
+    said = {"arxiv:2612.00030": {**KERNEL, "why": "refused: this draft was refused in every way"},
+            "arxiv:2612.00031": UNREAD}
+    _triage(conn, lambda row, known=(), refused="": said[row["name"]])
+    assert sorted(tt._repairable(conn)) == ["arxiv:2612.00031"]
+    assert tt.funnel(conn)["repairs"]["awaiting"] == 1
+    assert [r["name"] for r in tt.pending(conn)] == ["arxiv:2612.00031"]
