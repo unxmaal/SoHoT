@@ -21,6 +21,8 @@ UNMEASURABLE = {ENGINE: "an engine or serving change, handed to the engine path 
 LEGACY_OTHER = "other"
 #: A row drafted under an older version is drafted again if it was refused or named a hand-written method unchecked. #2508.
 DRAFT_VERSION = 1
+#: Repairs a refused draft gets: the drafter sees the refusal and drafts again, each stored as DRAFT_VERSION plus the repairs made. #2508.
+REPAIRS = 2
 #: Drafts one triage run makes at most; a technique a registered method's source names costs none.
 PER_RUN = 80
 DRAFT_TOKENS = 1500
@@ -47,7 +49,7 @@ DRAFT_PROMPT = """A technique was proposed for a local language model. Classify 
 
 Registered methods, each already measured: {known}
 Draft this technique's own steps; never answer with one of them or its name.
-
+{refused}
 Reply with one JSON object:
 {{"mechanism": one of the seven words above,
  "why": "one sentence",
@@ -130,19 +132,36 @@ def _redo(conn, rows=None) -> set:
     return out
 
 
+def _refusals(conn, rows=None) -> dict:
+    """name -> (reason, repairs made) of each technique whose newest draft was refused under the current DRAFT_VERSION."""
+    from harness import memory_store as ms
+    names = {r["name"] for r in (ms.techniques(conn) if rows is None else rows)}
+    return {name: (why, max(0, int(v) - DRAFT_VERSION)) for name, why, v in conn.execute(
+        "SELECT p.name, t.why, t.draft_version FROM technique_triage t JOIN proposals p ON p.id = t.proposal_id "
+        "WHERE t.outcome = ? AND t.template = '' AND t.draft_version >= ?", (REFUSED, DRAFT_VERSION)) if name in names}
+
+
+def _repairable(conn, rows=None) -> dict:
+    """The refusals with a repair left under the REPAIRS cap."""
+    return {n: got for n, got in _refusals(conn, rows).items() if got[1] < int(REPAIRS)}
+
+
 def _triaged(conn, rows=None) -> set:
-    again = _redo(conn, rows)
+    again = _redo(conn, rows) | set(_repairable(conn, rows))
     return {r[0] for r in conn.execute(
         "SELECT p.name FROM technique_triage t JOIN proposals p ON p.id = t.proposal_id WHERE t.outcome <> ?",
         (LEGACY_OTHER,)) if r[0] not in again}
 
 
 def pending(conn) -> list[dict]:
-    """Unsettled techniques not yet triaged (or triaged as other, or to be drafted again) a template could serve."""
+    """Unsettled techniques not yet triaged (or triaged as other, or to be drafted again) a template could serve;
+    those awaiting a repair of a refused draft come after the rest."""
     from harness import memory_store as ms
     rows = ms.techniques(conn)
     done = _triaged(conn, rows)
-    return [r for r in rows if r["name"] not in done and (known_method(r) or lanes_for(r))]
+    repair = _repairable(conn, rows)
+    got = [r for r in rows if r["name"] not in done and (known_method(r) or lanes_for(r))]
+    return [*(r for r in got if r["name"] not in repair), *(r for r in got if r["name"] in repair)]
 
 
 def parse_draft(text: str) -> dict:
@@ -158,14 +177,17 @@ def parse_draft(text: str) -> dict:
     return got
 
 
-def draft(row: dict, known=()) -> dict:
-    """The extract lane's model reads the technique and drafts a template; raises delegate.Refused or CompletionError."""
+def draft(row: dict, known=(), refused: str = "") -> dict:
+    """The extract lane's model reads the technique and drafts a template, told why `refused` was refused when it
+    redrafts; raises delegate.Refused or CompletionError."""
     from harness import delegate
     prompt = DRAFT_PROMPT.format(known=", ".join(known) or "none", lanes=json.dumps(list(DEFAULT_LANES)),
                                  samples=methods.MAX_SAMPLES, sampling=", ".join(methods.SAMPLING_RANGES),
                                  shapes=", ".join(methods.CONTEXT_SHAPES),
                                  title=row.get("title") or row["name"], url=row.get("url") or "",
-                                 description=row.get("description") or "")
+                                 description=row.get("description") or "",
+                                 refused=f"Your earlier draft of this technique was refused: {refused}\n"
+                                         "Draft it again so that does not happen.\n" if refused else "")
     got = delegate.complete(DRAFT_LANE, prompt, system=DRAFT_SYSTEM, max_tokens=DRAFT_TOKENS)
     return {**parse_draft(got.get("text") or ""), "drafted_by": got.get("spec") or ""}
 
@@ -315,13 +337,13 @@ def _final(conn, row: dict, why: str) -> None:
               detail=f"{UNMEASURABLE[TRAINING]}: {why}"[:500])
 
 
-def _record(conn, row: dict, got: Triaged, template, drafted_by: str, now: float) -> None:
+def _record(conn, row: dict, got: Triaged, template, drafted_by: str, now: float, version: int = DRAFT_VERSION) -> None:
     pid = conn.execute("SELECT id FROM proposals WHERE name = ?", (row["name"],)).fetchone()[0]
     conn.execute("DELETE FROM technique_triage WHERE proposal_id = ?", (pid,))
     conn.execute("INSERT INTO technique_triage (proposal_id, outcome, method, why, template, drafted_by, "
                  "triaged_at, draft_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                  (pid, got.outcome, got.method, got.why[:500], json.dumps(template) if template else "",
-                  drafted_by, now, DRAFT_VERSION))
+                  drafted_by, now, version))
     conn.commit()
     if template:
         methods.forget_drafted()
@@ -344,8 +366,11 @@ def triage(conn, draft=None, limit: int | None = None, incumbent_of=None, want: 
     taken = {*dict.keys(methods.REGISTRY), *_stored_drafts(conn)}
     names = sorted(m.name for m in _registered() if not m.extra.get("control"))
     out, calls = Run(), 0
+    repair = _repairable(conn)
     for row in pending(conn):
         known, d, drafted_by = known_method(row), {}, ""
+        prior = repair.get(row["name"])
+        version = DRAFT_VERSION + prior[1] + 1 if prior else DRAFT_VERSION
         if known:
             method = methods.REGISTRY[known]
             outcome, why, template = _known_kind(method), "its link is this method's source", None
@@ -358,7 +383,7 @@ def triage(conn, draft=None, limit: int | None = None, incumbent_of=None, want: 
                 break
             calls += 1
             try:
-                d = draft(row, names)
+                d = draft(row, names, refused=prior[0]) if prior else draft(row, names)
                 drafted_by = str(d.get("drafted_by") or "")
                 outcome, method, why, template = _resolve(conn, row, d, taken)
                 miss = canary(method) if template else ""
@@ -389,7 +414,11 @@ def triage(conn, draft=None, limit: int | None = None, incumbent_of=None, want: 
             taken.add(template["name"])
         if outcome == TRAINING:
             _final(conn, row, why)
-        _record(conn, row, got, template, drafted_by, now)
+        if outcome == REFUSED and version - DRAFT_VERSION >= int(REPAIRS):
+            from harness import cuts
+            cuts.cut("triage_repairs", f"{row['name']} stays refused after {int(REPAIRS)} repair(s): {why}",
+                     value=int(REPAIRS), conn=conn)
+        _record(conn, row, got, template, drafted_by, now, version)
         out.append(got)
     return out
 
@@ -446,6 +475,18 @@ def nights(waiting: int, per_run: int) -> int:
     return 0 if waiting <= 0 else -(-waiting // max(1, per_run))
 
 
+def repairs(conn) -> dict:
+    """Refused drafts and their repairs: repaired (settled by a later attempt), still_refused (refused after at least
+    one repair), awaiting (a repair left under the cap), capped (the cap spent, refused with the last reason)."""
+    refused = _refusals(conn)
+    cap = int(REPAIRS)
+    return {"repaired": int(conn.execute("SELECT COUNT(*) FROM technique_triage WHERE outcome <> ? AND draft_version > ?",
+                                         (REFUSED, DRAFT_VERSION)).fetchone()[0]),
+            "still_refused": sum(1 for _, n in refused.values() if n >= 1),
+            "awaiting": sum(1 for _, n in refused.values() if n < cap),
+            "capped": sum(1 for _, n in refused.values() if n >= cap), "cap": cap}
+
+
 def funnel(conn) -> dict:
     """Techniques by the stage each one has reached, read-only: sighted, out of reach, triaged by outcome,
     drafted, canaried, crossed, measured; each count a different set of rows. #2508."""
@@ -470,7 +511,7 @@ def funnel(conn) -> dict:
             "drafted": one(f"SELECT COUNT(*) {templated}"),
             "crossed": one(f"SELECT COUNT(*) {templated} AND EXISTS (SELECT 1 FROM proposals p WHERE p.kind = ? "
                            "AND p.name LIKE method || ':%')", methods.CROSSING_KIND),
-            "crossings": crossings(conn, drafted=True)}
+            "crossings": crossings(conn, drafted=True), "repairs": repairs(conn)}
 
 
 def funnel_lines(f: dict) -> list[str]:
@@ -487,6 +528,10 @@ def funnel_lines(f: dict) -> list[str]:
     if away:
         lanes_ = ", ".join(f"{n} {k or 'unrouted'}" for k, n in sorted(f["out_of_reach"].items(), key=lambda kv: -kv[1]))
         out.append(f"    out of reach: routed to {lanes_}; methods are measured in {', '.join(methods.TEXT_LANES)} only")
+    r = f["repairs"]
+    if r["repaired"] or r["still_refused"] or r["awaiting"] or r["capped"]:
+        out.append(f"    repairs (up to {r['cap']} each): {r['repaired']} repaired, {r['still_refused']} still refused after "
+                   f"one, {r['awaiting']} awaiting a repair, {r['capped']} refused at the cap")
     if f["redraft"]:
         out.append(f"    {f['redraft']} refused, or named a hand-written method no source or steps back, before draft "
                    f"version {DRAFT_VERSION}; waiting to be drafted again")

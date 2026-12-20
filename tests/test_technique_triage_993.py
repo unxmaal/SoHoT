@@ -34,13 +34,15 @@ def _technique(conn, name, title, url="", description=""):
 def _drafter(*answers):
     calls = []
 
-    def draft(row, known=()):
+    def draft(row, known=(), refused=""):
         calls.append(row["name"])
+        draft.refused.append(refused)
         got = answers[min(len(calls), len(answers)) - 1]
         if isinstance(got, Exception):
             raise got
         return got
     draft.calls = calls
+    draft.refused = []
     return draft
 
 
@@ -254,7 +256,8 @@ UNREAD = {**EDGE_CASES, "steps": [{"as": "cases", "prompt": "List the edge cases
                                   {"prompt": "{task}"}]}
 
 
-def test_a_refusal_from_before_the_prompt_said_a_reply_must_be_read_is_drafted_again_once(conn):
+def test_a_refusal_from_before_the_prompt_said_a_reply_must_be_read_is_drafted_again_once(conn, monkeypatch):
+    monkeypatch.setattr(tt, "REPAIRS", 0)
     _claim(conn, "arxiv:2610.00024", "", outcome=tt.REFUSED)
     _claim(conn, "arxiv:2610.00025", "", outcome=tt.REFUSED, version=tt.DRAFT_VERSION)
     assert [r["name"] for r in tt.pending(conn)] == ["arxiv:2610.00024"]
@@ -412,3 +415,88 @@ def test_soh_propose_takes_a_title_and_never_fetches(monkeypatch, capsys):
         assert row["title"] == "Rubber duck the task first" and "explain the task" in row["description"]
     finally:
         c.close()
+
+
+NO_MECHANISM = {"mechanism": "magic", "why": "unclear"}
+
+
+def _versions(conn, name):
+    return [tuple(r) for r in conn.execute(
+        "SELECT t.outcome, t.draft_version, t.why FROM technique_triage t JOIN proposals p ON p.id = t.proposal_id "
+        "WHERE p.name = ?", (name,))]
+
+
+def test_a_refused_draft_is_redrafted_seeing_why_and_its_version_is_bumped(conn):
+    _technique(conn, "arxiv:2612.00001", "Edge cases first for LLM prompting")
+    draft = _drafter(UNREAD, EDGE_CASES)
+    (first,) = _triage(conn, draft)
+    assert first.outcome == tt.REFUSED and draft.refused == [""]
+    assert [r["name"] for r in tt.pending(conn)] == ["arxiv:2612.00001"]
+    (second,) = _triage(conn, draft)
+    assert (second.outcome, second.method) == (tt.PROMPT, "t-edge-cases-first")
+    assert "no later step reads" in draft.refused[1]
+    assert [v[:2] for v in _versions(conn, "arxiv:2612.00001")] == [(tt.PROMPT, tt.DRAFT_VERSION + 1)]
+    assert _state(conn, "t-edge-cases-first:inc-code")["state"] == "queued" and tt.pending(conn) == []
+
+
+def test_a_draft_still_refused_after_the_cap_stays_refused_with_its_last_reason(conn):
+    _technique(conn, "arxiv:2612.00002", "Edge cases first for LLM prompting")
+    draft = _drafter(UNREAD, NO_MECHANISM, {**NO_MECHANISM, "mechanism": "wizardry"}, EDGE_CASES)
+    for _ in range(tt.REPAIRS + 1):
+        _triage(conn, draft)
+    assert tt.pending(conn) == [] and _triage(conn, draft) == [] and len(draft.calls) == tt.REPAIRS + 1
+    (row,) = _versions(conn, "arxiv:2612.00002")
+    assert row[:2] == (tt.REFUSED, tt.DRAFT_VERSION + tt.REPAIRS) and "'wizardry'" in row[2]
+    assert "'magic'" in draft.refused[2]
+    cut = conn.execute("SELECT value, what FROM limit_cuts WHERE knob = 'triage_repairs'").fetchall()
+    assert [c[0] for c in cut] == [float(tt.REPAIRS)] and "arxiv:2612.00002 stays refused" in cut[0][1]
+
+
+def test_the_repair_cap_is_a_knob_and_zero_leaves_a_refusal_final(conn, monkeypatch):
+    from harness import knobs
+    k = knobs.KNOBS["triage_repairs"]
+    assert "harness/technique_triage.py:REPAIRS" in k.sites and k.default() == tt.REPAIRS
+    monkeypatch.setattr(tt, "REPAIRS", 0)
+    _technique(conn, "arxiv:2612.00003", "Edge cases first for LLM prompting")
+    draft = _drafter(UNREAD, EDGE_CASES)
+    _triage(conn, draft)
+    assert tt.pending(conn) == [] and _triage(conn, draft) == [] and len(draft.calls) == 1
+    monkeypatch.setattr(tt, "REPAIRS", 1)
+    assert [r["name"] for r in tt.pending(conn)] == ["arxiv:2612.00003"]
+
+
+def test_repairs_come_after_new_techniques_and_spend_the_same_per_run_limit(conn):
+    _technique(conn, "arxiv:2612.00004", "Edge cases first for LLM prompting")
+    _triage(conn, _drafter(UNREAD))
+    _technique(conn, "arxiv:2612.00005", "Another pre-prompt for LLM prompting")
+    draft = _drafter(KERNEL, EDGE_CASES)
+    got = _triage(conn, draft, limit=1)
+    assert draft.calls == ["arxiv:2612.00005"] and "limit of 1" in got.stopped
+    assert [r["name"] for r in tt.pending(conn)] == ["arxiv:2612.00004"]
+
+
+def test_the_funnel_counts_repaired_and_still_refused(conn):
+    for i in range(3):
+        _technique(conn, f"arxiv:2612.0001{i}", f"A pre-prompt {i} for LLM prompting")
+    draft = _drafter(UNREAD, UNREAD, UNREAD, EDGE_CASES, UNREAD, UNREAD)
+    _triage(conn, draft)
+    assert tt.funnel(conn)["repairs"] == {"repaired": 0, "still_refused": 0, "awaiting": 3, "capped": 0, "cap": 2}
+    _triage(conn, draft, limit=2)
+    r = tt.funnel(conn)["repairs"]
+    assert (r["repaired"], r["still_refused"], r["awaiting"], r["capped"]) == (1, 1, 2, 0)
+    _triage(conn, draft)
+    _triage(conn, draft)
+    r = tt.funnel(conn)["repairs"]
+    assert (r["repaired"], r["still_refused"], r["awaiting"], r["capped"]) == (1, 2, 0, 2)
+    assert "1 repaired, 2 still refused after one, 0 awaiting a repair, 2 refused at the cap" in "\n".join(tt.lines(conn, None))
+
+
+def test_the_draft_prompt_carries_the_refusal_only_when_redrafting(monkeypatch):
+    from harness import delegate
+    seen = []
+    monkeypatch.setattr(delegate, "complete", lambda lane, prompt, **kw: seen.append(prompt) or {"text": "{}", "spec": "m"})
+    row = {"name": "arxiv:2612.00020", "title": "T"}
+    tt.draft(row)
+    tt.draft(row, refused="no later step reads {cases}")
+    assert "earlier draft" not in seen[0]
+    assert "was refused: no later step reads {cases}" in seen[1]

@@ -17,9 +17,13 @@ KNOBS = [
     _k("triage_per_run", ["harness/technique_triage.py:PER_RUN"], [0, 12, 40, 80, 160],
        note="drafts one technique triage makes a night: about 530 triageable techniques drain in a week at 80, "
             "and a warm draft measured 0.5-0.9 s on 2026-10-31, a canary a few calls more (#993, #1476)"),
+    _k("triage_repairs", ["harness/technique_triage.py:REPAIRS"], [0, 1, 2, 4],
+       note="repairs a refused technique draft gets, the drafter shown the refusal; 0 leaves a refusal final (#2508)"),
 ]
 
 NOT_GATING = {
+    "harness/technique_triage.py:DRAFT_VERSION": "the generation of the draft prompt and checks, bumped by a code change that "
+                                                 "makes older refusals worth drafting again; not a choice (#2508)",
     **{f"harness/methods.py:SAMPLING_RANGES[{k}]": "the range a server accepts for that sampling knob, "
                                                     "not a choice this harness makes"
        for k in ("temperature", "top_p", "min_p", "typical_p", "top_k", "repetition_penalty",
