@@ -9,7 +9,7 @@ import pytest
 
 from harness import deploy, job_claim, paths
 from harness import workqueue as wq
-from harness import job_procs, job_settle
+from harness import job_procs, job_settle, queue_pause
 
 WAIT_S = 30.0
 QUICK = [sys.executable, "-c", ""]
@@ -193,17 +193,14 @@ def test_the_deploy_hold_stops_a_job_that_was_still_starting(monkeypatch):
     assert wq.get(job["id"])["state"] == wq.PENDING
 
 
-def test_a_deploy_quiesce_counts_a_job_that_is_still_starting(monkeypatch):
-    monkeypatch.setattr(deploy, "QUIESCE_TIMEOUT_S", 0.0)
-    monkeypatch.setattr("harness.cuts.cut", lambda *a, **k: None)
+def test_a_deploy_claim_counts_a_job_that_is_still_starting(monkeypatch):
     job = wq.add(QUICK, title="measure", cwd=str(paths.home()))
     held = Held(monkeypatch, job)
     try:
-        with wq._store() as c, open(wq.log_dir() / "quiesce.log", "w", encoding="utf-8") as log:
-            left = deploy._quiesce(c, 999999, log)
+        left = queue_pause._holders(_deploy_job(), {})
     finally:
         held.finish()
-    assert left.startswith(f"job {wq.label(job['id'])} still running here")
+    assert [j["id"] for j in left] == [job["id"]]
 
 
 def test_a_claim_with_no_mark_an_older_release_made_is_settled_failed_as_before():

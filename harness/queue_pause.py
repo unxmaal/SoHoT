@@ -335,9 +335,8 @@ def watch_deploys(now: float | None = None) -> dict | None:
     return got
 
 
-def deploy_turn(now: float) -> None:
-    """Each worker turn: a pending deploy pauses measurement for itself and alerts once if it waits too long (#1672); a dead gateway switch is settled (#1899)."""
-    from harness import gateway_switch
+def preempt_turn(now: float) -> None:
+    """The scheduler's yield requests, each guarded so none stops the worker: measurement pauses for a due deploy, batch work for a client's waiting job. #1672, #2339, #2455."""
     try:
         said = preempt_for_deploy(now)
     except Exception as exc:  # noqa: BLE001 - preempting must not stop the worker, on any store
@@ -348,6 +347,11 @@ def deploy_turn(now: float) -> None:
         said += [f"yielding to a client's waiting job failed: {exc}"]
     for line in said:
         print(f"{time.strftime('%H:%M:%S')} {line}", flush=True)
+
+
+def upkeep(now: float) -> None:
+    """Each worker turn, no scheduling: a deploy waiting too long alerts once (#1672), a stale pause lifts, a dead gateway switch settles (#1899)."""
+    from harness import gateway_switch
     watch_deploys(now)
     try:
         lift_settled_deploy(now)
@@ -359,3 +363,64 @@ def deploy_turn(now: float) -> None:
     except Exception as exc:  # noqa: BLE001 - a disk re-alert must not stop the worker
         print(f"{time.strftime('%H:%M:%S')} disk pause check failed: {exc}", flush=True)
     gateway_switch.turn()
+
+
+def _claim_flag() -> Path:
+    from harness import workqueue as wq
+    return wq.root() / "deploy-claim"
+
+
+def _claimed_at(me: int, now: float) -> float:
+    """When this deploy first held the head of the queue with another job still on the machine; written once."""
+    try:
+        who, at = _claim_flag().read_text(encoding="utf-8").split()
+        got = float(at) if who == str(me) else None
+    except (OSError, ValueError):
+        got = None
+    if got is None:
+        _claim_flag().write_text(f"{me} {now}", encoding="utf-8")
+    return now if got is None else got
+
+
+def _holders(job: dict, live: dict) -> list[dict]:
+    """The jobs but `job` that still hold this machine: a live thread of this worker, or a running job with a process or a claim not yet started. #1795, #1895."""
+    from harness import workqueue as wq
+    me = wq._key(job["id"])
+    ids = {wq._key(i) for _, i in live.values()}
+    with wq._store() as c:
+        ids |= {wq._key(j["id"]) for j in wq.running_here(c) if job_procs._pid_of(j["id"]) is not None or job_claim.starting(j["id"])}
+    ids.discard(me)
+    return [j for i in sorted(ids, key=lambda k: (k is None, k)) if i is not None and (j := wq.get(i)) is not None]
+
+
+def claim_for_deploy(job: dict, live: dict, now: float, alert=None) -> bool:
+    """A deploy first in the queue's order takes the whole machine, and this is the only place that waits for it to be free. #2455.
+
+    Batch jobs running here are sent the stop to resume after it and never held for, even one that ignores it (#2322, RULE #1476); a job a client waits on holds it until it ends. Past
+    deploy_quiesce_timeout the deploy fails not quiesced with the store untouched (#1795). True once no client's job holds the machine.
+    """
+    from harness import contention, cuts, deploy, workqueue as wq
+    holders = _holders(job, live)
+    batch = {j["id"] for j in holders if contention.batch(j)}
+    said = stop_running(only=batch) if batch else []
+    holders = [j for j in holders if j["id"] not in batch]
+    if not holders:
+        _claim_flag().unlink(missing_ok=True)
+        for line in said:
+            print(f"{time.strftime('%H:%M:%S')} {line}", flush=True)
+        return True
+    since = _claimed_at(wq._key(job["id"]), now)
+    if now - since >= deploy.QUIESCE_TIMEOUT_S:
+        who = ", ".join(wq.label(j["id"]) for j in holders)
+        why = f"{deploy.NOT_QUIESCED}: job {who} still running here after {deploy.QUIESCE_TIMEOUT_S:.0f} s; the store is untouched"
+        with wq._store() as c:
+            moved = js.move(c, job["id"], js.PENDING, js.FAILED, js.NOT_QUIESCED, why, finished_at=now)
+            c.commit()
+        if moved:
+            cuts.cut("harness/deploy.py:QUIESCE_TIMEOUT_S", "deploy quiesce", kept=0, dropped=1)
+            _claim_flag().unlink(missing_ok=True)
+            (alert or deploy._alert_here)(f"deploy of {str(job.get('output') or '')[:12]} failed before the switch: {why}")
+            said.append(why)
+    for line in said:
+        print(f"{time.strftime('%H:%M:%S')} {line}", flush=True)
+    return False

@@ -37,6 +37,8 @@ RELEASE_REFUSED = "release_refused"
 NEVER_FITS = "never_fits"
 #: A client's job refused while a disk pause holds the volume under the client floor; it writes little, but not into a full disk. #2494.
 DISK_LOW = "disk_low"
+#: A deploy the scheduler could not give the whole machine within deploy_quiesce_timeout; failed before it started. #2455.
+NOT_QUIESCED = "not_quiesced"
 #: What a pending job's note starts with while it waits on memory or on its node; waiting() writes it, demand reads it.
 WAITS_MEMORY, WAITS_NODE = "waits for memory", "waits for its node"
 
@@ -48,7 +50,7 @@ def waiting(kind: str, why: str) -> str:
 MOVES: dict[tuple[str, str], frozenset[str]] = {
     (PENDING, RUNNING): frozenset({CLAIMED}),
     (PENDING, CANCELLED): frozenset({CANCEL, SUPERSEDED, EXPIRED}),
-    (PENDING, FAILED): frozenset({NEVER_FITS, DISK_LOW}),
+    (PENDING, FAILED): frozenset({NEVER_FITS, DISK_LOW, NOT_QUIESCED}),
     (RUNNING, PENDING): frozenset({UNCLAIMED, NEXT_ITEM, DEPLOY_PAUSE, SERVING_PAUSE, CONTENTION_PAUSE, DEPLOY_STOP, WORKER_GONE}),
     (RUNNING, DONE): frozenset({EXITED, DEPLOYED}),
     (RUNNING, FAILED): frozenset({EXITED, NOT_STARTED, INTERRUPTED, DEPLOY_FAILED, RELEASE_REFUSED}),
