@@ -201,6 +201,14 @@ def test_a_case_that_cannot_be_cut_refuses_the_delegation_naming_the_holder_and_
     monkeypatch.setattr(serve_lease, "CUT_WAIT_S", 0.3)
     monkeypatch.setattr(serve_lease, "WAIT_S", 0.6)
     monkeypatch.setattr(serve_lease, "PLAN_SLACK_S", 0.0)
+    # The wait runs on a virtual clock one POLL_S a poll, so a stalled runner cannot move its bounds.
+    now, turn, real = [0.0], delegate._turn, serve_lease.yielders
+
+    def sleep(seconds):
+        now[0] += seconds
+        time.sleep(0.005)
+    monkeypatch.setattr(delegate, "_turn", lambda where, lane="": turn(where, lane, clock=lambda: now[0], sleep=sleep))
+    monkeypatch.setattr(serve_lease, "yielders", lambda *a, **k: (time.sleep(0.7), real(*a, **k))[1])
     # Planned far under what the held case takes, it is past its plan: the delegation asks for a cut at once.
     with _Eval(monkeypatch, tmp_path, clock, plan_s=0.01) as ev:
         _delegating(monkeypatch, ev)
