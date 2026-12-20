@@ -1,0 +1,10 @@
+"""Knobs of serving accept (#2532)."""
+
+KNOBS = []
+
+NOT_GATING = {
+    "harness/serving_accept.py:BASELINE_S": "the acceptance definition (an hour of green rows plus one poll), not a limit a run can trade against anything (#2532)",
+    "harness/serving_accept.py:PROBE_EVERY_S": "the simulated probe's cadence in the offline run; no live probe reads it (#2532)",
+    "harness/serving_accept.py:START": "the simulated clock's origin in the offline run; no live path reads it (#2532)",
+    "harness/serving_accept.py:live_homes->run(timeout)": "bounds the read-only units listing; a timeout raises and the check fails, it never passes a home (#2532)",
+}

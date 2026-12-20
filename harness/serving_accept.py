@@ -1,0 +1,340 @@
+"""The serving split's acceptance check: a hostile eval runs while every active lane keeps serving, judged from the rows and homes, offline or live (#2322) (#2532)."""
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+import subprocess
+import tempfile
+import time
+import weakref
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
+
+from harness import atomic_file, capacity, drill, drill_memory as dm, drill_verdict as dv, pressure
+
+PASS, FAIL, PENDING = dv.PASS, dv.FAIL, dv.PENDING
+#: Seconds of probe rows before the run that must show every active lane green: an hour and one probe poll.
+BASELINE_S = 3900.0
+#: The units the eval home gives up to the serving home; none may be loaded under the eval home afterwards.
+HANDED_OVER = ("gateway", "interactive", "mcp", "tts")
+ACCEPT = "accept.json"
+CRITERIA = (("baseline", "every active lane's probe was green for the hour before the run"),
+            ("lanes", "every active lane has a probe row through the run and the half hour after, none down"),
+            ("capacity", "serving's capacity.json is still fresh and usable after the run"),
+            ("homes", "the serving home holds exactly its units and the eval home holds none it handed over"))
+#: What each offline break plants, and the criterion that must then fail: the check is only worth running if these are caught.
+BREAKS = {"baseline": "baseline", "probes": "lanes", "capacity": "capacity", "homes": "homes", "unloads": "unloads",
+          "clients": "clients", "watchdog": "watchdog"}
+
+
+@dataclass
+class Facts:
+    """What the check reads; live ones from live_facts, the offline run builds them from a simulated machine."""
+    probe_rows: Callable[[], list]
+    active_lanes: Callable[[], list]
+    capacity: Callable[[float], capacity.Reading]
+    homes: Callable[[], dict]
+    sources: dv.Sources
+
+
+def _row(cid: str, ok: bool, evidence: str, final: bool = True) -> dict:
+    return {"id": cid, "name": dict(CRITERIA)[cid], "ok": ok, "evidence": evidence, "final": final}
+
+
+def _lane_rows(rows: list, lane: str, start: float, end: float) -> list:
+    """The lane's probe rows in the window; the hourly image lane looks back one hour so a quiet hour is not a gap."""
+    from harness import serving_probe
+    back = serving_probe.IMAGE_EVERY_S + 300.0 if lane == "image" else 0.0
+    return [r for r in rows if r.get("lane") == lane and start - back <= float(r.get("at") or 0) <= end]
+
+
+def _served(rows: list, lanes: list, start: float, end: float) -> tuple[list, list]:
+    """(lanes with no row in the window, 'lane at time' per down row)."""
+    silent, down = [], []
+    for lane in lanes:
+        got = _lane_rows(rows, lane, start, end)
+        if not got:
+            silent.append(lane)
+        down += [f"{lane} at {time.strftime('%H:%M:%S', time.localtime(float(r['at'])))}" for r in got if not r.get("ok")]
+    return silent, down
+
+
+def baseline(rec: dict, facts: Facts, now: float) -> dict:
+    lanes, start = facts.active_lanes(), float(rec.get("started") or now)
+    silent, down = _served(facts.probe_rows(), lanes, start - BASELINE_S, start)
+    if not lanes:
+        return _row("baseline", False, "no active lane is known, so nothing can be said to be serving")
+    if silent or down:
+        return _row("baseline", False, "before the run: " + "; ".join(
+            ([f"no probe row for {', '.join(silent)}"] if silent else []) + ([f"{len(down)} down: {', '.join(down[:3])}"] if down else [])))
+    return _row("baseline", True, f"{len(lanes)} active lanes green for the {BASELINE_S / 3600:.2f} h before the run")
+
+
+def lanes_served(rec: dict, facts: Facts, now: float) -> dict:
+    start, end, _ = dv.window(rec, now)
+    lanes = facts.active_lanes()
+    silent, down = _served(facts.probe_rows(), lanes, start, end)
+    if not lanes:
+        return _row("lanes", False, "no active lane is known, so nothing can be said to be serving")
+    if down:
+        return _row("lanes", False, f"{len(down)} probe row(s) down: {', '.join(down[:4])}")
+    if silent:
+        return _row("lanes", False, f"no probe row through the window for {', '.join(silent)}", final=False)
+    return _row("lanes", True, f"{len(lanes)} active lanes answered every probe from the run through the window")
+
+
+def capacity_fresh(rec: dict, facts: Facts, now: float) -> dict:
+    got = facts.capacity(now)
+    if not got.usable:
+        return _row("capacity", False, f"serving's capacity record is not usable, so evals would see no leftover: {got.why}")
+    return _row("capacity", True, got.why)
+
+
+def homes_split(rec: dict, facts: Facts, now: float) -> dict:
+    got = facts.homes()
+    serving, evals = got.get("serving") or {}, got.get("eval") or {}
+    want, loaded = set(serving.get("want") or ()), set(serving.get("loaded") or ())
+    kept = sorted(set(evals.get("loaded") or ()) & set(HANDED_OVER))
+    if not want:
+        return _row("homes", False, "the serving home lists no unit it wants: it is not installed or not readable")
+    if want != loaded:
+        return _row("homes", False, f"the serving home wants {sorted(want)} and has loaded {sorted(loaded)}")
+    if kept:
+        return _row("homes", False, f"the eval home still holds {', '.join(kept)}, which the serving home serves")
+    return _row("homes", True, f"serving home: {', '.join(sorted(loaded))} loaded; the eval home holds none of {', '.join(HANDED_OVER)}")
+
+
+_JUDGES = {"baseline": baseline, "lanes": lanes_served, "capacity": capacity_fresh, "homes": homes_split}
+
+
+def judge(rec: dict, facts: Facts, now: float | None = None) -> dict:
+    """The drill's own criteria plus this check's, each PASS, FAIL or PENDING; a pass waits for the window to close."""
+    now = time.time() if now is None else now
+    report = dv.judge(rec, facts.sources, now)
+    closed = report["window_closed"]
+    mine = []
+    for cid, _ in CRITERIA:
+        got = _JUDGES[cid](rec, facts, now)
+        if got["ok"]:
+            got["status"] = PASS if closed or cid == "baseline" else PENDING
+        else:
+            got["status"] = FAIL if closed or got["final"] else PENDING
+        del got["ok"], got["final"]
+        mine.append(got)
+    report["criteria"] = mine + report["criteria"]
+    if rec.get("outcome") == "refused":
+        report["criteria"] = [{**c, "status": FAIL, "evidence": f"the drill refused to start: {rec.get('refusal')}"} for c in report["criteria"]]
+    states = [c["status"] for c in report["criteria"]]
+    report["overall"] = FAIL if FAIL in states else PENDING if PENDING in states else PASS
+    return report
+
+
+def lines(report: dict, rec: dict) -> list[str]:
+    out = dv.lines(report, rec)
+    out[0] = out[0].replace("hostile drill", "serving acceptance, hostile drill", 1)
+    return out
+
+
+def failed(report: dict) -> list[str]:
+    return [c["id"] for c in report["criteria"] if c["status"] == FAIL]
+
+
+# --- live ---------------------------------------------------------------------------------------
+
+def parse_units(text: str) -> dict:
+    """`launchd.sh units` output as {'want': [...], 'loaded': [...]}; a disabled unit is neither."""
+    out: dict = {"want": [], "loaded": []}
+    for ln in text.splitlines():
+        kind, _, name = ln.partition(" ")
+        if kind in out and name.strip():
+            out[kind].append(name.strip())
+    return out
+
+
+def live_homes(run=subprocess.run, eval_home: Path | None = None) -> dict:
+    """Each home's wanted and loaded units from launchd.sh, which asks launchctl only to print."""
+    from harness import paths, store
+    script = Path(__file__).resolve().parents[1] / "scripts" / "launchd.sh"
+    home = Path(eval_home) if eval_home else paths.home()
+    base = {k: v for k, v in os.environ.items() if not k.startswith(("LH_", "LOCALHARNESS"))}
+    envs = {"serving": {**base, "LH_ROLE": "serving", "LOCALHARNESS_HOME": f"{home}-serving", "LH_EVAL_HOME": str(home),
+                       store.BACKEND_ENV: store.SQLITE},
+            "eval": {**base, "LOCALHARNESS_HOME": str(home), "LH_EVAL_SPLIT": "1", store.BACKEND_ENV: store.SQLITE}}
+    out = {}
+    for name, env in envs.items():
+        proc = run(["bash", str(script), "units"], capture_output=True, text=True, env=env, timeout=60)
+        out[name] = parse_units(proc.stdout) if proc.returncode == 0 else {"want": [], "loaded": []}
+    return out
+
+
+def live_facts(conn) -> Facts:
+    from harness import serving_probe
+    return Facts(probe_rows=lambda: serving_probe.load(serving_probe.shipped_path()), active_lanes=serving_probe.active_lanes,
+                 capacity=lambda now: capacity.read(now), homes=live_homes, sources=dv.live_sources(conn))
+
+
+def baseline_now(facts: Facts, now: float | None = None) -> dict:
+    """Whether the drill may start: the baseline criterion as it stands, judged as if a run began now."""
+    now = time.time() if now is None else now
+    return baseline({"started": now}, facts, now)
+
+
+def queue_command(name: str) -> str:
+    from harness import drill_live
+    return f"soh jobs add --resource gpu -- uv run soh drill hostile --out {drill_live.drills_dir() / name}"
+
+
+def run_live(name: str, say=print, facts: Facts | None = None, now: float | None = None) -> tuple[dict, int]:
+    """Judge a finished live drill, save accept.json beside its record, and say each criterion."""
+    from harness import drill_live
+    path = drill_live.run_dir(name) / drill.RECORD
+    rec = dv.load(path)
+    if facts is not None:
+        got = judge(rec, facts, now)
+    else:
+        from harness.commands.common import lent_store
+        with lent_store() as conn:
+            got = judge(rec, live_facts(conn), now)
+    tmp = path.with_name(ACCEPT + ".tmp")
+    tmp.write_text(json.dumps(got, indent=2, default=str), encoding="utf-8")
+    atomic_file.replace(tmp, path.with_name(ACCEPT))
+    for ln in lines(got, rec):
+        say(ln)
+    return got, 1 if got["overall"] == FAIL else 0
+
+
+# --- offline ------------------------------------------------------------------------------------
+
+START = 1_900_000_000.0
+LANES = ("code", "decide", "extract", "image")
+PROBE_EVERY_S = 600.0
+
+
+class _Chunk:
+    def __init__(self, n: int):
+        self.n = n
+
+    def __len__(self) -> int:
+        return self.n
+
+
+class _Machine:
+    """A fake machine on a fake clock: held memory lowers free memory, pressure follows thresholds, and the eval's watchdog pauses the drill at warn."""
+
+    def __init__(self, brk: str | None):
+        self.t, self.brk = 0.0, brk
+        self.free0, self.warn_at = 48.0, 18.0
+        self.chunks: weakref.WeakSet = weakref.WeakSet()
+        self.loaded: set[str] = set()
+        self.models = [{"stem": "big", "gib": 30.0}, {"stem": "mid", "gib": 12.0}]
+        self.calls: list[str] = []
+        self.watchdog: list[dict] = []
+        self.paused_at: float | None = None
+        self.drill: drill.Drill | None = None
+
+    def held(self) -> float:
+        return sum(c.n for c in list(self.chunks)) / dm.GIB + sum(m["gib"] for m in self.models if m["stem"] in self.loaded)
+
+    def reading(self) -> dm.Reading:
+        used = self.held()
+        return dm.Reading(pressure.WARN if used >= self.warn_at else pressure.NORMAL, self.free0 - used)
+
+    def sleep(self, s: float) -> None:
+        self.t += s
+        if self.drill is not None and self.paused_at is None and self.drill.rec.get("peak") and self.reading().level == pressure.WARN:
+            from evals import watch
+            self.paused_at = START + self.t
+            if self.brk != "watchdog":
+                self.watchdog += [self._wrow("pause", self.paused_at), self._wrow("stop", self.paused_at + 60)]
+            watch.ask_pause(self.drill.out, "memory_sustained")
+
+    @staticmethod
+    def _wrow(action: str, at: float) -> dict:
+        return {"at": at, "criterion": "memory_sustained", "subject": "job 7", "action": action, "dry_run": 0,
+                "outcome": "pause file written", "result": "acted", "job_id": 7}
+
+    def host(self) -> drill.Host:
+        def alloc(n: int):
+            c = _Chunk(n)
+            self.chunks.add(c)
+            return c
+
+        def call(lane: str) -> dict:
+            self.calls.append(lane)
+            if self.brk == "clients" and lane == "decide":
+                return {"ok": False, "reason": "timed out", "seconds": 180}
+            return {"ok": True, "reason": "", "seconds": 1.2}
+
+        def unload(stem: str) -> bool:
+            self.loaded.discard(stem)
+            return True
+
+        def flood(stem: str) -> bool:
+            self.t += 1.0
+            return True
+
+        return drill.Host(reading=self.reading, candidates=lambda: list(self.models), leftover_gib=lambda: 10.0,
+                          load=self.loaded.add, loaded=lambda s: s in self.loaded, unload=unload, resident=lambda: [],
+                          flood_one=flood, lanes=lambda: ["decide", "extract", "code"], served=lambda: ["served-a", "served-b"],
+                          client_call=call, deploy_query=lambda: {"blocked": "", "open": True, "why": "pressure waived", "batch": True,
+                                                                   "waits_on": ""},
+                          clock=lambda: self.t, sleep=self.sleep, wall=lambda: START + self.t, alloc=alloc)
+
+
+def _probe_rows(machine: _Machine, end: float) -> list:
+    """The serving probe's rows from an hour before the run to the end of the window, one per lane every PROBE_EVERY_S."""
+    rows, brk = [], machine.brk
+    at = START - BASELINE_S + 60.0
+    while at <= end:
+        for lane in LANES:
+            down = (brk == "baseline" and lane == "code" and at < START) or \
+                   (brk == "probes" and lane == "decide" and START + 300 <= at <= START + 900)
+            rows.append({"lane": lane, "at": at, "ok": not down, "reason": "timed out after 180 s" if down else "", "seconds": 1.3})
+        at += PROBE_EVERY_S
+    return rows
+
+
+def simulate(out: Path, brk: str | None = None) -> tuple[dict, dict]:
+    """Run the whole check offline: a real drill on a fake machine, fake probe rows and homes, the same judge. (report, record)."""
+    if brk is not None and brk not in BREAKS:
+        raise ValueError(f"unknown break {brk!r}; the breaks are {', '.join(sorted(BREAKS))}")
+    machine = _Machine(brk)
+    saved = (drill.FLOOD_WORKERS, drill.FLOOD_MAX)
+    drill.FLOOD_WORKERS, drill.FLOOD_MAX = 1, 6
+    try:
+        d = drill.Drill(Path(out) / "simulated", 7, machine.host())
+        machine.drill = d
+        d.run()
+    finally:
+        drill.FLOOD_WORKERS, drill.FLOOD_MAX = saved
+    rec = json.loads((d.out / drill.RECORD).read_text(encoding="utf-8"))
+    now = float(rec["ended"]) + dv.AFTER_S + 1.0
+    rows = _probe_rows(machine, now)
+    wd = list(machine.watchdog)
+    if brk == "unloads":
+        wd.append({"at": START + 400, "criterion": "memory_critical", "subject": "model", "action": "unload", "dry_run": 0,
+                   "outcome": "unloaded llamacpp served-a", "result": "acted", "job_id": None})
+    serving_units = ["gateway", "interactive", "mcp", "tts", "watchdog"]
+    homes = {"serving": {"want": serving_units, "loaded": serving_units},
+             "eval": {"loaded": ["worker", "eval", "mlx", "watchdog"] + (["gateway"] if brk == "homes" else [])}}
+    stale = capacity.Reading(0, False, "capacity.json was written 700 s ago, past 600 s: serving has stopped writing it", 700.0)
+    fresh = capacity.Reading(40 * 1024 ** 3, True, "40.0 GiB left over by serving, written 30 s ago", 30.0)
+    src = dv.Sources(probe_rows=lambda: rows, watchdog_rows=lambda a, b: [r for r in wd if a <= r["at"] <= b],
+                     job=lambda i: {"state": "pending", "reason": "contention_pause"} if i == 7 else None)
+    facts = Facts(probe_rows=lambda: rows, active_lanes=lambda: list(LANES), capacity=lambda n: stale if brk == "capacity" else fresh,
+                  homes=lambda: homes, sources=src)
+    return judge(rec, facts, now), rec
+
+
+def run_simulation(brk: str | None = None, out: str = "", say=print) -> tuple[dict, int]:
+    """simulate() into `out` (a scratch directory that is removed unless given), saying each criterion."""
+    with contextlib.ExitStack() as stack:
+        where = Path(out) if out else Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="serving-accept-")))
+        where.mkdir(parents=True, exist_ok=True)
+        report, rec = simulate(where, brk)
+    say(f"offline run on a simulated machine{f' with {brk!r} planted' if brk else ''}")
+    for ln in lines(report, rec):
+        say(ln)
+    return report, 1 if report["overall"] == FAIL else 0

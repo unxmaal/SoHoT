@@ -43,6 +43,19 @@ def _release() -> str:
     return Path(__file__).resolve().parents[1].name
 
 
+def held_bytes() -> int:
+    """What serving still holds: interactive.reserved_bytes() less the stems serving_hold unloaded and has not reloaded. #2532."""
+    from harness import serving_hold
+    held = interactive.reserved_bytes()
+    gone = serving_hold.released_at()
+    if not held or not gone:
+        return held
+    counted = interactive.window_kept() if interactive.windowed() else None
+    freed = {e["stem"]: int(e.get("bytes") or 0) for e in (interactive.read().get("lanes") or {}).values()
+             if e.get("stem") in gone and (counted is None or e["stem"] in counted)}
+    return max(held - sum(freed.values()), 0)
+
+
 def snapshot(now: float | None = None) -> dict:
     """What serving holds and leaves over now, from the same facts interactive.reserved_bytes and memory.ceiling_gb read."""
     from harness import serving_hold
@@ -51,11 +64,11 @@ def snapshot(now: float | None = None) -> dict:
     stems = sorted({e["stem"] for e in lanes.values() if e.get("stem")})
     off = serving_hold.released_at()
     released = sorted(x for x in stems if x in off or interactive.released(x))
-    held_bytes = interactive.reserved_bytes()
+    held = held_bytes()
     ceiling = int(round(memory.ceiling_gb() * _gib()))
     return {"schema": SCHEMA, "written_at": now, "release": _release(), "pinned": stems,
             "released": released, "hour_held": sorted(serving_hold.hour_held(now) & set(stems)),
-            "held_bytes": held_bytes, "ceiling_bytes": ceiling, "leftover_bytes": max(ceiling - held_bytes, 0)}
+            "held_bytes": held, "ceiling_bytes": ceiling, "leftover_bytes": max(ceiling - held, 0)}
 
 
 def write(now: float | None = None) -> dict:
@@ -97,7 +110,7 @@ def from_file() -> bool:
 def pinned_gb(now: float | None = None) -> float:
     """GiB serving holds, as evals count it: the interactive plan's in process, else the ceiling less capacity.json's leftover."""
     if not from_file():
-        return interactive.reserved_bytes() / _gib()
+        return held_bytes() / _gib()
     ceiling = memory.ceiling_gb()
     return max(ceiling - read(now).leftover_bytes / _gib(), 0.0) if ceiling > 0 else 0.0
 
