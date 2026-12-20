@@ -47,9 +47,9 @@ KNOBS = [
        note="seconds the new release's `launchd.sh probe` may take before the switch; it waits PREFLIGHT_WAIT_S 60 "
             "for its launchd agent, and a timeout fails the deploy before the flip (#1516)"),
     _k("deploy_quiesce_timeout", [f"{Q}:QUIESCE_TIMEOUT_S"], [120.0, 600.0, 1800.0], unit="s",
-       note="seconds a deploy due to migrate the store waits, queue paused, for every other job running here to "
-            "end; past it the deploy fails not quiesced with the store unmigrated. A deploy starts only when "
-            "nothing runs and nothing starts beside it, so the wait is normally 0 (#1795)"),
+       note="seconds the queue scheduler lets a deploy first in order wait for every other job running here to end "
+            "(batch jobs are stopped to resume after, a client's job is waited on); past it the deploy fails not "
+            "quiesced before it starts, the store untouched (#1795, #2455)"),
     _k("deploy_reimport_timeout", ["harness/deploy.py:REIMPORT_TIMEOUT_S"], [900.0, 1800.0, 3600.0], unit="s",
        note="how long one source's cases import may take in a release whose importer changed; past it the carried cases stay (#2194)"),
     _k("deploy_resumes", ["harness/deploy.py:RESUMES"], [1, 0, 2], unit="count",

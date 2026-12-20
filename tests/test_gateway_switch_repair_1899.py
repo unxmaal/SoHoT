@@ -8,7 +8,7 @@ import yaml
 
 from harness import completion, gateway, gateway_switch as gs, gateway_switch_state as st
 from harness import memory_store as ms
-from harness import paths, proc_identity
+from harness import paths, proc_identity, queue_pause
 from harness import workqueue as wq
 from tests.test_gateway_switch import STEM, Clock, adopt_for, config, gw  # noqa: F401
 
@@ -211,7 +211,7 @@ def test_a_failing_repair_never_stops_the_worker(monkeypatch, capsys):
     def boom():
         raise RuntimeError("store gone")
     monkeypatch.setattr(gs, "repair", boom)
-    wq.deploy_turn(5.0)
+    queue_pause.upkeep(5.0)
     assert "gateway switch repair failed: store gone" in capsys.readouterr().out
 
 

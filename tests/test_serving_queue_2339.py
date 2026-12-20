@@ -96,6 +96,5 @@ def test_a_failing_yield_never_stops_the_worker_turn(monkeypatch, capsys):
         raise RuntimeError("store gone")
     monkeypatch.setattr(queue_pause, "preempt_for_serving", boom)
     monkeypatch.setattr(queue_pause, "preempt_for_deploy", lambda now=None: [])
-    monkeypatch.setattr(queue_pause, "watch_deploys", lambda now=None: None)
-    wq.deploy_turn(7.0)
+    queue_pause.preempt_turn(7.0)
     assert "yielding to a client's waiting job failed: store gone" in capsys.readouterr().out
