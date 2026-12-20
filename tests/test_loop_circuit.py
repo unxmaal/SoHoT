@@ -187,6 +187,8 @@ def world(monkeypatch, tmp_path, _home, machine_is):
     monkeypatch.setattr(core, "load_cases", lambda d, **kw: _hand_written(real_load(d, **kw)))
     holdout._splits.cache_clear()
     holdout._cases.cache_clear()
+    from harness import idea_sources
+    monkeypatch.setattr(idea_sources, "sources", lambda: [])
     w = World()
     (Path(_home) / "discovery-sources.json").write_text(json.dumps({"sources": [
         {"name": "fake-feed", "url": FEED, "kind": "atom", "lane": "all"}]}),

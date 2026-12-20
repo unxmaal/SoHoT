@@ -159,7 +159,7 @@ def test_the_default_sources_are_arxiv_and_the_pinned_runtimes_releases():
 def test_the_ideas_tier_is_in_the_sweep_and_prints_a_line_per_source(monkeypatch, conn, tmp_path):
     assert "ideas" in discover_cmd.SOURCE_TIERS
     monkeypatch.setattr(ideas, "sources", lambda: [ARXIV, LLAMA])
-    monkeypatch.setattr(feeds, "fetch", Served())
+    monkeypatch.setattr(ideas, "_fetch", Served())
     monkeypatch.setattr(ideas, "PACER", ideas.Pacer(sleep=lambda s: None))
     monkeypatch.setattr(ideas, "CACHE_TTL_S", 0.0)
     out = io.StringIO()

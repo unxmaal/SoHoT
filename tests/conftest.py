@@ -812,6 +812,9 @@ def _no_real_registry(monkeypatch):
     # Nor the top-labs listing: the sweep is handed a fixture. #2309.
     from harness import labs
     monkeypatch.setattr(labs, "_get_json", refuse)
+    # Nor an arXiv or release-notes listing: the sweep is handed a fixture. #2517.
+    from harness import idea_sources
+    monkeypatch.setattr(idea_sources, "_fetch", refuse)
     # Nor reddit's token or OAuth host: a fixture fetcher is passed instead. #2247.
     from harness import reddit
     monkeypatch.setattr(reddit, "_fetch", lambda url, *a, **k: refuse(url))
