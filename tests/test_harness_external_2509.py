@@ -100,10 +100,11 @@ class Installer:
     """A stand-in for subprocess.run that records each sandboxed command and lays out what uv would."""
 
     def __init__(self, version="1.2.3"):
-        self.calls, self.version = [], version
+        self.calls, self.cwds, self.version = [], [], version
 
     def __call__(self, argv, **kw):
         self.calls.append([str(a) for a in argv])
+        self.cwds.append(Path(kw["cwd"]))
         task = Path(kw["cwd"])
         if "install" in argv:
             site = task / "venv" / "lib" / "python3.12" / "site-packages"
@@ -159,8 +160,8 @@ def test_a_scratch_homes_run_installs_into_that_home_and_touches_nothing_of_the_
     fake = Installer()
     with paths.seated(tmp_path / "scratch"):
         external.External(declared(), run=fake).prepare()
-    assert fake.calls and all(str(tmp_path / "scratch") in " ".join(c) for c in fake.calls)
-    assert not any(str(paths.DEFAULT_HOME) in " ".join(c) for c in fake.calls)
+    assert fake.cwds and all((tmp_path / "scratch") in [c, *c.parents] for c in fake.cwds)
+    assert not any(paths.DEFAULT_HOME in [c, *c.parents] for c in fake.cwds)
     assert (tmp_path / "scratch" / external.ENVS_DIR).is_dir()
 
 

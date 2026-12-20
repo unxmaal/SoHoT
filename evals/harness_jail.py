@@ -1,6 +1,7 @@
 """The jail an external harness runs in: one loopback port out, writes only to its own dirs (#2509)."""
 from __future__ import annotations
 
+import logging
 import os
 import signal
 import subprocess
@@ -13,6 +14,8 @@ from harness import serving
 
 #: Bytes of the child's output kept for a failure's detail.
 LOG_TAIL = 4000
+
+_log = logging.getLogger(__name__)
 
 
 class JailError(RuntimeError):
@@ -63,7 +66,7 @@ def run(argv: list, *, work: Path, repo_dir: Path, port: int, env: dict, timeout
             else:
                 try:
                     os.killpg(proc.pid, signal.SIGKILL)
-                except (ProcessLookupError, PermissionError):
-                    pass
+                except (ProcessLookupError, PermissionError) as exc:
+                    _log.debug("harness process group already gone: %s", exc)
             proc.wait()
     return (-9 if timed else proc.returncode), log.read_bytes()[-LOG_TAIL:].decode(errors="replace"), timed
