@@ -281,10 +281,10 @@ def _too_big_why(weights: int, budget: int, coresident: int = 0) -> str:
     Reporting only the VRAM shortfall would invite someone to offload the
     remainder and meet that wall without warning.
     """
-    from harness import interactive, memory
+    from harness import capacity, memory
     why = (f"refused: {weights / 1024 ** 3:.1f} GiB of weights over the "
            f"{budget / 1024 ** 3:.1f} GiB budget")
-    held = interactive.reserved_bytes()
+    held = capacity.held_bytes()
     if held:
         # A harness limit: the interactive server's pinned models hold this much for good. #1570.
         why += f", {held / 1024 ** 3:.1f} GiB of the machine held by the interactive server's pinned models"
@@ -571,9 +571,9 @@ def plan(conn, budget: int | None = None, slots: int = 1,
     except Exception:  # noqa: BLE001
         beside = 0
     mlx = beside
-    from harness import interactive
+    from harness import capacity
     # The interactive server's pinned set is resident for good, so evals plan around it. #1561.
-    beside += interactive.reserved_bytes()
+    beside += capacity.held_bytes()
     from harness import gguf
     rows = router_rows(conn)
     # A drafter, MTP head or shard gets no section, so the router advertises no stem it cannot load. #1674.

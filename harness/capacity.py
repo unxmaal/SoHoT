@@ -43,17 +43,21 @@ def _release() -> str:
     return Path(__file__).resolve().parents[1].name
 
 
+def freed_stems() -> dict[str, int]:
+    """stem -> bytes of the pinned stems serving_hold unloaded and has not reloaded, each counted once and window-aware. #2536."""
+    from harness import serving_hold
+    gone = serving_hold.released_at()
+    if not gone:
+        return {}
+    counted = interactive.window_kept() if interactive.windowed() else None
+    return {e["stem"]: int(e.get("bytes") or 0) for e in (interactive.read().get("lanes") or {}).values()
+            if e.get("stem") in gone and (counted is None or e["stem"] in counted)}
+
+
 def held_bytes() -> int:
     """What serving still holds: interactive.reserved_bytes() less the stems serving_hold unloaded and has not reloaded. #2532."""
-    from harness import serving_hold
     held = interactive.reserved_bytes()
-    gone = serving_hold.released_at()
-    if not held or not gone:
-        return held
-    counted = interactive.window_kept() if interactive.windowed() else None
-    freed = {e["stem"]: int(e.get("bytes") or 0) for e in (interactive.read().get("lanes") or {}).values()
-             if e.get("stem") in gone and (counted is None or e["stem"] in counted)}
-    return max(held - sum(freed.values()), 0)
+    return max(held - sum(freed_stems().values()), 0) if held else held
 
 
 def snapshot(now: float | None = None) -> dict:
