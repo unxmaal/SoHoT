@@ -4,6 +4,8 @@ from harness.knobs.base import _k
 KNOBS = [
     _k("feed_unreachable_retries", ["harness/feeds.py:UNREACHABLE_RETRIES"], [0, 1, 2, 4],
        note="retries for a feed host that did not answer at all; a 429 gets feeds.RETRIES (#704)"),
+    _k("idea_sources_max_new", ["harness/idea_sources.py:MAX_NEW"], [4, 8, 16],
+       note="new ideas one source records per read; the rest wait for the next read (#2510)"),
     _k("papers_description_chars", ["harness/papers.py:DESCRIPTION_CHARS", "harness/posts.py:DESCRIPTION_CHARS"], [300, 600, 1500],
        note="characters of a paper's title and abstract kept as its description, which lanes.technique_route reads (#576, #631)"),
     _k("ratelimit_attempts", ["harness/ratelimit.py:ATTEMPTS"], [2, 3, 5, 8],
@@ -24,4 +26,6 @@ NOT_GATING = {
                  "presence_penalty", "frequency_penalty")},
     "harness/technique_triage.py:DRAIN_NIGHTS": "the week triage_per_run is sized for; the report only says "
                                                 "when the backlog will take longer",
+    "harness/idea_sources.py:MIN_GAP_S": "paces requests to one host; a slower pace delays a read and changes no outcome (#2510)",
+    "harness/idea_sources.py:CACHE_TTL_S": "how long a cached listing is reused; a stale one is read again, never dropped (#2510)",
 }

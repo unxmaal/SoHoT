@@ -114,7 +114,7 @@ NOT_RUN = {
     "discover --jobs": "queues a sweep's first step",
     "discover --sweep": "reads every source and records it", "discover --benchmarks": "sweeps the registries",
     "discover --quants": "follows bases on the hub", "discover --labs": "reads a feed and records it", "discover --papers": "reads a feed and records it",
-    "discover --posts": "reads a feed and records it", "discover --triage": "drafts with a model under --run",
+    "discover --posts": "reads a feed and records it", "discover --ideas": "reads a feed and records it", "discover --triage": "drafts with a model under --run",
     "discover --feeds": "reads a feed and records it", "discover --control": "scores with a judge model",
     "discover --neighbors": "reads GitHub", "discover --inspect": "clones and records",
     "discover --screen": "screens weights", "discover --run": "runs the screen",
