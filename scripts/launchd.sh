@@ -150,9 +150,13 @@ case "$LH_ROLE" in
 esac
 # The serving role: its own home, labels and release link, beside the eval home. #2322, #2416.
 SERVING_UNITS="gateway interactive mcp tts watchdog"
+# The units the eval home gives up once serving has them: both homes keep a watchdog. #2532.
+SERVING_HANDED_OVER="gateway interactive mcp tts"
 # Eval units run at background priority once the serving role is split off; LH_EVAL_SPLIT=1 says it is. #2416.
 EVAL_UNITS="worker eval mlx discover"
 EVAL_HOME="${LH_EVAL_HOME:-}"
+# The eval home's labels, which the serving prefix leaves alone; dry-run names the copies its install retires. #2532.
+EVAL_PREFIX="$PREFIX"
 #: Machine-level, shared by both homes on purpose: the gpu lease, generation.lock, the gateway key (one Keychain item, so no client changes).
 SHARED_MACHINE="gpu-lease generation.lock gateway-key"
 if [ "$LH_ROLE" = serving ]; then
@@ -174,7 +178,7 @@ else
   ROLE_ENV=""
   JOB_PATH_HEAD="$HOME/.local/bin"
 fi
-if [ -n "$ROLE_GIVEN" ]; then
+if [ -n "$ROLE_GIVEN" ] && [ "${1:-}" != dry-run ]; then
   mkdir -p "$LH_HOME"
   printf '%s\n' "$LH_ROLE" > "$ROLE_FILE"
 fi
@@ -188,6 +192,7 @@ units() {
       for p in "${SCHEDULER_ONLY[@]}"; do [ "$p" = "$service" ] && skip=1; done
     fi
     [ "$LH_ROLE" = interactive ] && [ "$service" != interactive ] && skip=1
+    [ "$LH_ROLE" = scheduler ] && [ "${LH_EVAL_SPLIT:-}" = 1 ] && [[ " $SERVING_HANDED_OVER " == *" $service "* ]] && skip=1
     if [ "$LH_ROLE" = serving ]; then
       case " $SERVING_UNITS " in *" $service "*) ;; *) skip=1 ;; esac
     fi
@@ -288,7 +293,7 @@ _watchdog_env() {
 }
 
 usage() {
-  echo "usage: $0 {deploy|deploy-path|units|generate [DIR]|install|reinstall|uninstall|status|probe}" >&2
+  echo "usage: $0 {deploy|deploy-path|units|generate [DIR]|install|reinstall|uninstall|status|probe|dry-run}" >&2
   exit 2
 }
 
@@ -603,8 +608,10 @@ drop_retired() {
 # A node unloads the units an earlier install of a wider role left behind.
 drop_periodic() {
   local p dropped="${SCHEDULER_ONLY[*]}"
+  [ "$LH_ROLE" = scheduler ] && dropped=""
   [ "$LH_ROLE" = interactive ] && dropped="$(for p in $SERVICES; do [ "$p" = interactive ] || echo "$p"; done)"
   [ "$LH_ROLE" = serving ] && dropped="$(for p in $SERVICES; do case " $SERVING_UNITS " in *" $p "*) ;; *) echo "$p" ;; esac; done)"
+  [ "$LH_ROLE" = scheduler ] && [ "${LH_EVAL_SPLIT:-}" = 1 ] && dropped="$SERVING_HANDED_OVER"
   for p in $dropped; do
     if launchctl print "gui/$UID/$PREFIX.$p" >/dev/null 2>&1; then
       launchctl bootout "gui/$UID/$PREFIX.$p"
@@ -701,7 +708,7 @@ install_units() {
     done
   fi
   drop_retired
-  [ "$LH_ROLE" = scheduler ] || drop_periodic
+  if [ "$LH_ROLE" != scheduler ] || [ "${LH_EVAL_SPLIT:-}" = 1 ]; then drop_periodic; fi
   # A deferral is not a failure: the unit runs the deploy path, so its next run starts the deployed code. #1521.
   if [ -n "$deferred" ]; then
     local now same="" stale=""
@@ -809,6 +816,67 @@ _reload() {
   return 1
 }
 
+# What an install of the serving home would do, read from this script's own answers and launchd's read-only `print`; nothing is written, loaded or stopped. #2532, #2322.
+dry_run() {
+  local service state lanes self="./scripts/launchd.sh" refused="" own="LH_ROLE=serving LOCALHARNESS_HOME=$LH_HOME LH_EVAL_HOME=$EVAL_HOME"
+  [ "$LH_ROLE" = serving ] || { echo "dry-run shows the serving home's install: give it LH_ROLE=serving, LOCALHARNESS_HOME and LH_EVAL_HOME" >&2; exit 2; }
+  if [ "$LH_HOME" != "$EVAL_HOME-serving" ]; then
+    refused="install would be refused by the live gate: the serving home must be $EVAL_HOME-serving, not $LH_HOME"
+  fi
+  lanes="${INTERACTIVE_LANES:-}"
+  [ -z "$lanes" ] && [ -f "$LH_HOME/INTERACTIVE_LANES" ] && lanes="$(tr -d '[:space:]' < "$LH_HOME/INTERACTIVE_LANES")"
+  lanes="$(printf '%s' "${lanes:-decide,extract,code}" | tr ',' ' ')"
+  echo "DRY RUN of the serving home install: nothing is written, loaded, stopped or started."
+  echo
+  echo "homes"
+  echo "  serving home   $LH_HOME (own store, logs and role file; install writes it)"
+  echo "  eval home      $EVAL_HOME (keeps its store, worker, eval router, mlx, discover and its own watchdog)"
+  if [ -e "$DEPLOY/.git" ]; then echo "  release link  $DEPLOY (exists)"; else echo "  release link  $DEPLOY (install creates it from origin/main)"; fi
+  echo "  shared by both homes on purpose: $SHARED_MACHINE"
+  echo
+  echo "units the serving home installs (label prefix $PREFIX, the eval home keeps $EVAL_PREFIX)"
+  for service in $(units); do
+    state="not loaded"
+    launchctl print "gui/$UID/$PREFIX.$service" >/dev/null 2>&1 && state="loaded now"
+    _disabled "$PREFIX.$service" && state="disabled"
+    printf '  %-44s runs serve-%s.sh, log %s/%s.log, ProcessType Interactive, %s\n' "$PREFIX.$service" "$service" "$LH_LOGS" "$service" "$state"
+  done
+  echo
+  echo "gateway port"
+  echo "  gateway ${GATEWAY_PORT:-4000}, interactive ${INTERACTIVE_PORT:-8083}, mcp ${MCP_PORT:-8899}, tts ${TTS_PORT:-8890}: the same ports, so no client config changes"
+  echo "  the eval home's copies hold those ports now and are retired first, then the serving copies bind them (seconds without a gateway)"
+  echo
+  echo "units the eval home gives up (its install with LH_EVAL_SPLIT=1 boots them out and removes their plists)"
+  for service in $SERVING_HANDED_OVER; do
+    state="not loaded"
+    launchctl print "gui/$UID/$EVAL_PREFIX.$service" >/dev/null 2>&1 && state="loaded now"
+    printf '  %-44s %s\n' "$EVAL_PREFIX.$service" "$state"
+  done
+  echo "  its worker, eval, mlx and discover units become ProcessType Background with low priority IO"
+  echo
+  echo "lanes moved to the serving home: $lanes (the interactive server's pinned set, port ${INTERACTIVE_PORT:-8083})"
+  echo "lanes not moved: the eval router (8082) and mlx (8081) stay in the eval home; the gateway reaches them as a client"
+  echo "capacity: the eval home keeps reading in-process memory accounting until its capacity_source knob is set to file; this install does not set it"
+  echo
+  echo "install, in a quiet hour, each step under the gpu lock the script takes itself"
+  echo "  1. LOCALHARNESS_HOME=$EVAL_HOME LH_EVAL_SPLIT=1 $self install"
+  echo "  2. $own $self install"
+  echo "  3. $own $self audit-units, then LOCALHARNESS_HOME=$EVAL_HOME LH_EVAL_SPLIT=1 $self audit-units"
+  echo "     the gateway is down from the end of step 1 until step 2 loads its copy: run them back to back"
+  echo "  4. soh drill accept baseline, then the hostile drill (soh drill accept judge <id> afterwards)"
+  echo
+  echo "rollback"
+  echo "  1. $own $self uninstall"
+  echo "  2. LOCALHARNESS_HOME=$EVAL_HOME LH_EVAL_SPLIT=0 $self install"
+  echo "  the serving home's directory and store are left in place; capacity_source was never changed, so nothing else reverts"
+  if [ -n "$refused" ]; then
+    echo >&2
+    echo "$refused" >&2
+    return 1
+  fi
+  return 0
+}
+
 uninstall_units() {
   for service in $SERVICES; do
     launchctl bootout "gui/$UID/$PREFIX.$service" 2>/dev/null || true
@@ -846,6 +914,7 @@ case "${1:-}" in
       elif _disabled "$PREFIX.$service"; then echo "disabled $service"; fi
     done ;;
   audit-units) _audit_units ;;
+  dry-run) dry_run ;;
   generate)
     shift
     if [ -n "${1:-}" ] && [ -d "$1" ] && [ -d "$AGENTS" ] && [ "$(cd "$1" && pwd -P)" = "$(cd "$AGENTS" && pwd -P)" ]; then
