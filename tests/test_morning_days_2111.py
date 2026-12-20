@@ -82,15 +82,16 @@ def test_the_lines_say_each_days_totals_and_what_they_are_made_of():
                      "2026-11-19  comparisons finished 0; jobs failed with a harness error 4 (exited rc 1 4)"]
 
 
-def test_the_command_reads_the_store_and_writes_nothing_to_it(store, capsys):
+def test_the_command_reads_the_store_and_writes_nothing_to_it(store, capsys, monkeypatch):
     conn, me, _ = store
-    now = datetime.now().timestamp()
+    now = datetime(2026, 11, 20, 23, 59, 59).timestamp()
+    monkeypatch.setattr(morning_cmd.time, "time", lambda: now)
     _verdict(conn, me, "adopted", now)
     _job(conn, me, "failed", "exited", 2, now)
     conn.commit()
     before = [conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("verdicts", "jobs", "meta")]
     assert cli.main(["morning", "--days", "2", "--json"]) == 0
     got = json.loads(capsys.readouterr().out)
-    assert [r["day"] for r in got["days"]][0] == datetime.now().strftime("%Y-%m-%d")
+    assert [r["day"] for r in got["days"]][0] == "2026-11-20"
     assert got["days"][0]["finished"] == {"adopted": 1} and got["days"][0]["failed"] == {"exited rc 2": 1}
     assert [conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in ("verdicts", "jobs", "meta")] == before
