@@ -62,16 +62,24 @@ def finish(now: float) -> None:
     _write({"at": now, "started": None, "pid": os.getpid()})
 
 
-def note_unfinished(conn=None) -> bool:
-    """A run began before this one and never finished, which is what the deadline leaves: record it as that knob's cut."""
+def unfinished() -> bool:
+    """A run began before this one and never finished, which is what the deadline leaves."""
     try:
-        began = (last() or {}).get("started")
+        return (last() or {}).get("started") is not None
     except ValueError:
         return False
-    if began is None:
-        return False
+
+
+def cut_unfinished(conn=None) -> None:
     from harness import cuts
     cuts.cut("watchdog_wake_deadline", "a watchdog run began and did not finish", value=WAKE_DEADLINE_S, kept=0, dropped=1, conn=conn)
+
+
+def note_unfinished(conn=None) -> bool:
+    """Record an unfinished earlier run as the deadline knob's cut."""
+    if not unfinished():
+        return False
+    cut_unfinished(conn)
     return True
 
 
