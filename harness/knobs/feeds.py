@@ -22,8 +22,6 @@ KNOBS = [
 ]
 
 NOT_GATING = {
-    "harness/technique_triage.py:DRAFT_VERSION": "the generation of the draft prompt and checks, bumped by a code change that "
-                                                 "makes older refusals worth drafting again; not a choice (#2508)",
     **{f"harness/methods.py:SAMPLING_RANGES[{k}]": "the range a server accepts for that sampling knob, "
                                                     "not a choice this harness makes"
        for k in ("temperature", "top_p", "min_p", "typical_p", "top_k", "repetition_penalty",

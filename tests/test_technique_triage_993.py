@@ -231,12 +231,12 @@ def test_a_draft_claiming_a_registered_method_without_its_steps_gets_a_template_
     assert _state(conn, "plan:inc-code") is None
 
 
-def _claim(conn, name, method, outcome="prompt", version=0):
+def _claim(conn, name, method, outcome="prompt", version=0, repairs=0):
     _technique(conn, name, "A pre-prompt for LLM replies")
     pid = conn.execute("SELECT id FROM proposals WHERE name = ?", (name,)).fetchone()[0]
     conn.execute("INSERT INTO technique_triage (proposal_id, outcome, method, why, template, drafted_by, triaged_at, "
-                 "draft_version) VALUES (?, ?, ?, 'it changes the pre-prompt', '', 'm', 0, ?)",
-                 (pid, outcome, method, version))
+                 "draft_version, repairs) VALUES (?, ?, ?, 'it changes the pre-prompt', '', 'm', 0, ?, ?)",
+                 (pid, outcome, method, version, repairs))
     conn.commit()
 
 
@@ -422,7 +422,7 @@ NO_MECHANISM = {"mechanism": "magic", "why": "unclear"}
 
 def _versions(conn, name):
     return [tuple(r) for r in conn.execute(
-        "SELECT t.outcome, t.draft_version, t.why FROM technique_triage t JOIN proposals p ON p.id = t.proposal_id "
+        "SELECT t.outcome, t.repairs, t.why FROM technique_triage t JOIN proposals p ON p.id = t.proposal_id "
         "WHERE p.name = ?", (name,))]
 
 
@@ -435,7 +435,7 @@ def test_a_refused_draft_is_redrafted_seeing_why_and_its_version_is_bumped(conn)
     (second,) = _triage(conn, draft)
     assert (second.outcome, second.method) == (tt.PROMPT, "t-edge-cases-first")
     assert "no later step reads" in draft.refused[1]
-    assert [v[:2] for v in _versions(conn, "arxiv:2612.00001")] == [(tt.PROMPT, tt.DRAFT_VERSION + 1)]
+    assert [v[:2] for v in _versions(conn, "arxiv:2612.00001")] == [(tt.PROMPT, 1)]
     assert _state(conn, "t-edge-cases-first:inc-code")["state"] == "queued" and tt.pending(conn) == []
 
 
@@ -446,7 +446,7 @@ def test_a_draft_still_refused_after_the_cap_stays_refused_with_its_last_reason(
         _triage(conn, draft)
     assert tt.pending(conn) == [] and _triage(conn, draft) == [] and len(draft.calls) == tt.REPAIRS + 1
     (row,) = _versions(conn, "arxiv:2612.00002")
-    assert row[:2] == (tt.REFUSED, tt.DRAFT_VERSION + tt.REPAIRS) and "'wizardry'" in row[2]
+    assert row[:2] == (tt.REFUSED, tt.REPAIRS) and "'wizardry'" in row[2]
     assert "'magic'" in draft.refused[2]
     cut = conn.execute("SELECT value, what FROM limit_cuts WHERE knob = 'triage_repairs'").fetchall()
     assert [c[0] for c in cut] == [float(tt.REPAIRS)] and "arxiv:2612.00002 stays refused" in cut[0][1]
@@ -513,3 +513,26 @@ def test_a_repair_is_decided_by_the_outcome_triage_wrote_not_by_the_words_of_its
     assert sorted(tt._repairable(conn)) == ["arxiv:2612.00031"]
     assert tt.funnel(conn)["repairs"]["awaiting"] == 1
     assert [r["name"] for r in tt.pending(conn)] == ["arxiv:2612.00031"]
+
+
+def test_a_repaired_row_is_redrafted_when_the_draft_version_moves_and_its_repair_count_resets(conn, monkeypatch):
+    _technique(conn, "arxiv:2612.00040", "Edge cases first for LLM prompting")
+    draft = _drafter(UNREAD)
+    for _ in range(tt.REPAIRS + 1):
+        _triage(conn, draft)
+    assert tt.pending(conn) == [] and _versions(conn, "arxiv:2612.00040")[0][:2] == (tt.REFUSED, tt.REPAIRS)
+    monkeypatch.setattr(tt, "DRAFT_VERSION", tt.DRAFT_VERSION + 1)
+    assert [r["name"] for r in tt.pending(conn)] == ["arxiv:2612.00040"] and tt.funnel(conn)["redraft"] == 1
+    (got,) = _triage(conn, _drafter(EDGE_CASES))
+    assert got.outcome == tt.PROMPT
+    assert tuple(conn.execute("SELECT draft_version, repairs FROM technique_triage").fetchone()) == (tt.DRAFT_VERSION, 0)
+
+
+def test_a_row_repaired_once_before_a_version_bump_is_not_mistaken_for_current(conn, monkeypatch):
+    _technique(conn, "arxiv:2612.00041", "Edge cases first for LLM prompting")
+    _triage(conn, _drafter(UNREAD))
+    _triage(conn, _drafter(UNREAD))
+    monkeypatch.setattr(tt, "DRAFT_VERSION", tt.DRAFT_VERSION + 1)
+    assert tt._refusals(conn) == {} and tt.funnel(conn)["redraft"] == 1
+    (got,) = _triage(conn, _drafter(UNREAD))
+    assert got.outcome == tt.REFUSED and tt._refusals(conn)["arxiv:2612.00041"][1] == 0

@@ -21,7 +21,7 @@ UNMEASURABLE = {ENGINE: "an engine or serving change, handed to the engine path 
 LEGACY_OTHER = "other"
 #: A row drafted under an older version is drafted again if it was refused or named a hand-written method unchecked. #2508.
 DRAFT_VERSION = 1
-#: Repairs a refused draft gets: the drafter sees the refusal and drafts again, each stored as DRAFT_VERSION plus the repairs made. #2508.
+#: Repairs a refused draft gets: the drafter sees the refusal and drafts again, each counted in technique_triage.repairs, which a new DRAFT_VERSION resets. #2508.
 REPAIRS = 2
 #: Drafts one triage run makes at most; a technique a registered method's source names costs none.
 PER_RUN = 80
@@ -136,8 +136,8 @@ def _refusals(conn, rows=None) -> dict:
     """name -> (reason, repairs made) of each technique whose newest draft was refused under the current DRAFT_VERSION."""
     from harness import memory_store as ms
     names = {r["name"] for r in (ms.techniques(conn) if rows is None else rows)}
-    return {name: (why, max(0, int(v) - DRAFT_VERSION)) for name, why, v in conn.execute(
-        "SELECT p.name, t.why, t.draft_version FROM technique_triage t JOIN proposals p ON p.id = t.proposal_id "
+    return {name: (why, int(n)) for name, why, n in conn.execute(
+        "SELECT p.name, t.why, t.repairs FROM technique_triage t JOIN proposals p ON p.id = t.proposal_id "
         "WHERE t.outcome = ? AND t.template = '' AND t.draft_version >= ?", (REFUSED, DRAFT_VERSION)) if name in names}
 
 
@@ -337,13 +337,13 @@ def _final(conn, row: dict, why: str) -> None:
               detail=f"{UNMEASURABLE[TRAINING]}: {why}"[:500])
 
 
-def _record(conn, row: dict, got: Triaged, template, drafted_by: str, now: float, version: int = DRAFT_VERSION) -> None:
+def _record(conn, row: dict, got: Triaged, template, drafted_by: str, now: float, repairs: int = 0) -> None:
     pid = conn.execute("SELECT id FROM proposals WHERE name = ?", (row["name"],)).fetchone()[0]
     conn.execute("DELETE FROM technique_triage WHERE proposal_id = ?", (pid,))
     conn.execute("INSERT INTO technique_triage (proposal_id, outcome, method, why, template, drafted_by, "
-                 "triaged_at, draft_version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                 "triaged_at, draft_version, repairs) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                  (pid, got.outcome, got.method, got.why[:500], json.dumps(template) if template else "",
-                  drafted_by, now, version))
+                  drafted_by, now, DRAFT_VERSION, repairs))
     conn.commit()
     if template:
         methods.forget_drafted()
@@ -370,7 +370,7 @@ def triage(conn, draft=None, limit: int | None = None, incumbent_of=None, want: 
     for row in pending(conn):
         known, d, drafted_by = known_method(row), {}, ""
         prior = repair.get(row["name"])
-        version = DRAFT_VERSION + prior[1] + 1 if prior else DRAFT_VERSION
+        made = prior[1] + 1 if prior else 0
         if known:
             method = methods.REGISTRY[known]
             outcome, why, template = _known_kind(method), "its link is this method's source", None
@@ -414,11 +414,11 @@ def triage(conn, draft=None, limit: int | None = None, incumbent_of=None, want: 
             taken.add(template["name"])
         if outcome == TRAINING:
             _final(conn, row, why)
-        if outcome == REFUSED and version - DRAFT_VERSION >= int(REPAIRS):
+        if outcome == REFUSED and made >= int(REPAIRS):
             from harness import cuts
             cuts.cut("triage_repairs", f"{row['name']} stays refused after {int(REPAIRS)} repair(s): {why}",
                      value=int(REPAIRS), conn=conn)
-        _record(conn, row, got, template, drafted_by, now, version)
+        _record(conn, row, got, template, drafted_by, now, made)
         out.append(got)
     return out
 
@@ -480,8 +480,8 @@ def repairs(conn) -> dict:
     one repair), awaiting (a repair left under the cap), capped (the cap spent, refused with the last reason)."""
     refused = _refusals(conn)
     cap = int(REPAIRS)
-    return {"repaired": int(conn.execute("SELECT COUNT(*) FROM technique_triage WHERE outcome <> ? AND draft_version > ?",
-                                         (REFUSED, DRAFT_VERSION)).fetchone()[0]),
+    return {"repaired": int(conn.execute("SELECT COUNT(*) FROM technique_triage WHERE outcome <> ? AND repairs > 0",
+                                         (REFUSED,)).fetchone()[0]),
             "still_refused": sum(1 for _, n in refused.values() if n >= 1),
             "awaiting": sum(1 for _, n in refused.values() if n < cap),
             "capped": sum(1 for _, n in refused.values() if n >= cap), "cap": cap}
