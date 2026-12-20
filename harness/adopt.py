@@ -636,6 +636,7 @@ def record(conn, verdict: Verdict, spec: str = "",
                           f"({verdict.why})", verdict.how)
     spec = spec or verdict.challenger
     verdict = _control_guard(verdict, spec)
+    verdict = _harness_guard(verdict, spec)
     verdict = _schema_guard(verdict, spec)
     verdict = _follower_guard(conn, verdict, spec)
     verdict = _by_hand_notice(conn, verdict, spec)
@@ -743,6 +744,16 @@ def _control_guard(verdict: Verdict, spec: str) -> Verdict:
                    f"negative control won, so this lane's method verdicts are suspect until it is "
                    f"explained; a control is never a lane default ({verdict.why})", verdict.how,
                    verdict.failure_class, verdict.evidence)
+
+
+def _harness_guard(verdict: Verdict, spec: str) -> Verdict:
+    """A harness that wins is a measured loop, recorded as the verdict; the gateway serves models, so it is never a lane default. #2509."""
+    from harness import harnesses
+    if not verdict.adopt or harnesses.of(spec) is None:
+        return verdict
+    return Verdict(verdict.lane, verdict.incumbent, verdict.challenger, False,
+                   f"a harness is a loop the lane runs, not a model the gateway serves; its win is recorded "
+                   f"and never a lane default ({verdict.why})", verdict.how, verdict.failure_class, verdict.evidence)
 
 
 def _schema_guard(verdict: Verdict, spec: str) -> Verdict:

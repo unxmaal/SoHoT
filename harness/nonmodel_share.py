@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from harness import cuts, methods, power
+from harness import cuts, harnesses, methods, power
 
 #: Share of a cycle's measure window held for candidates that are not models; measure_nonmodel_share.
 SHARE = 0.25
@@ -26,6 +26,7 @@ def kind_of(row: dict) -> str:
     return ""
 
 
+declare("harness", lambda row: harnesses.of(row.get("name", "")) is not None)
 declare("method", lambda row: methods.is_method(row.get("name", "")))
 
 

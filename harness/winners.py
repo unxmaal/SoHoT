@@ -33,13 +33,15 @@ def spec_of(conn, run: dict, rows, key: str) -> str:
 
 
 def can_default(lane: str, spec: str) -> bool:
-    """Whether a lane can serve `spec` as its default: a stored spec, not a workflow, and a method only on its lanes, never a control. #1122."""
+    """Whether a lane can serve `spec` as its default: a stored spec, not a workflow, and a method only on its lanes, never a control or a harness. #1122, #2509."""
     from harness import methods, models
     if not spec or spec.startswith(models.WORKFLOW_PREFIXES):
         return False
     try:
         parsed = methods.parse(spec)
     except ValueError:
+        return False
+    if parsed is not None and parsed.method.extra.get("harness"):
         return False
     return parsed is None or (lane in parsed.method.lanes and not methods.is_control(spec))
 

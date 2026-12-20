@@ -51,6 +51,10 @@ class Declared:
     runner: str
     #: An external runner's installation and command line; empty for an in-repo harness.
     external: dict = field(default_factory=dict, compare=False)
+    #: Whether the loop crosses it with each lane's incumbent without anyone typing it.
+    cross: bool = False
+    #: A workflow runner's prompts; empty for any other runner.
+    workflow: dict = field(default_factory=dict, compare=False)
 
 
 def cost_of(metrics: dict, wall_s: float, cloud: bool) -> Cost:
@@ -87,7 +91,16 @@ def _external(declared: Declared | None = None) -> Implementation:
     return External(declared)
 
 
-IMPLEMENTATIONS = {"identity": Identity, "external": _external}
+def _workflow(declared: Declared | None = None) -> Implementation:
+    from evals.runners.workflow import PlanEditTest
+    return PlanEditTest(declared)
+
+
+IMPLEMENTATIONS = {"identity": Identity, "external": _external, "workflow": _workflow}
+#: The lanes a runner can drive, when it is narrower than the harness lanes.
+RUNNER_LANES = {"workflow": ("agent",)}
+#: Placeholders a workflow's prompts may name, each required.
+WORKFLOW_PROMPTS = {"plan": ("task",), "act": ("task", "plan")}
 
 
 def _external_row(name: str, row: dict, pin: str) -> dict:
@@ -117,6 +130,18 @@ def _external_row(name: str, row: dict, pin: str) -> dict:
     return {**got, "argv": list(argv), "env": dict(env), "resolved_by": str(got["resolved_by"])}
 
 
+def _workflow_row(name: str, row: dict) -> dict:
+    """A workflow harness's prompts, checked so each names what it is filled with and nothing else."""
+    got = row.get("workflow")
+    if not isinstance(got, dict) or set(got) != set(WORKFLOW_PROMPTS):
+        raise ValueError(f"{name}: workflow must hold exactly the prompts {', '.join(WORKFLOW_PROMPTS)}")
+    for key, wanted in WORKFLOW_PROMPTS.items():
+        text = got[key]
+        if not isinstance(text, str) or set(re.findall(r"\{(\w*)\}", text)) != set(wanted):
+            raise ValueError(f"{name}: workflow.{key} must name {', '.join(wanted)} and no other placeholder")
+    return dict(got)
+
+
 def from_row(row: dict, where: str = "a harness") -> Declared:
     """The declaration a row describes; ValueError naming the row for anything that would not run or not reproduce."""
     name = str(row.get("name") or "").strip()
@@ -136,7 +161,13 @@ def from_row(row: dict, where: str = "a harness") -> Declared:
     external = _external_row(name, row, pin) if runner == "external" else {}
     if external and source == IN_REPO:
         raise ValueError(f"{name}: an external harness names the https source it is installed from")
-    return Declared(name, str(row.get("note") or ""), source, pin, lanes, bool(row.get("control")), runner, external)
+    workflow = _workflow_row(name, row) if runner == "workflow" else {}
+    if runner == "workflow" and source != IN_REPO:
+        raise ValueError(f"{name}: a workflow is in the repo, not installed from {source}")
+    if not set(lanes) <= set(RUNNER_LANES.get(runner, LANES)):
+        raise ValueError(f"{name}: runner {runner} drives {', '.join(RUNNER_LANES.get(runner, LANES))}, not {', '.join(lanes)}")
+    return Declared(name, str(row.get("note") or ""), source, pin, lanes, bool(row.get("control")), runner, external,
+                    bool(row.get("cross")), workflow)
 
 
 def load(path: Path = DECLARATIONS) -> list[Declared]:
@@ -148,7 +179,7 @@ def load(path: Path = DECLARATIONS) -> list[Declared]:
 def methods_of(declared: list[Declared]) -> list:
     """Each declaration as a method of harness.methods, so its spec parses, its lanes and control are read there."""
     from harness.methods import Method
-    return [Method(d.name, f"{d.name}:<base>", d.lanes, "", d.note, _build, crosses=False,
+    return [Method(d.name, f"{d.name}:<base>", d.lanes, "", d.note, _build, crosses=d.cross,
                    extra={"harness": d, "control": d.control, "source": "" if d.source == IN_REPO else d.source,
                           "pin": d.pin}) for d in declared]
 
