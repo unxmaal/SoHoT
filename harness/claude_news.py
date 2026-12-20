@@ -18,6 +18,12 @@ _HEADING = re.compile(r"^#{2,3}\s+\[?v?(\d+(?:\.\d+)+)\]?")
 _ITEM = re.compile(r"^\s*[-*]\s+(.*\S)")
 _SEMVER = re.compile(r"(\d+\.\d+\.\d+)")
 _WORD = re.compile(r"[A-Za-z][A-Za-z0-9_]{2,}")
+# An entry that adds or changes something, not one that fixes a bug.
+_CHANGES = re.compile(r"^\W*(added|adds?|introduc\w+|new|now|improved|changed|enabled?|allow\w*|support\w*)\b", re.I)
+# What a coding agent's user drives it with: the surfaces a workflow is made of.
+_SURFACE = re.compile(r"(?:\b(sub-?agents?|hooks?|slash commands?|plan mode|permissions?|mcp|skills?|worktrees?|headless|"
+                      r"background (?:tasks?|agents?|commands?)|checkpoints?|rewind|resume|compact\w*|memory|plugins?|"
+                      r"output styles?|custom commands?|sessions?|parallel|workflows?|agents?)\b)|(?:^|[\s`])/[a-z][a-z-]+", re.I)
 
 QUESTION = ("Here is one entry from the Claude Code changelog. The context describes how this "
             "machine runs Claude Code: its settings keys, the hook events it uses, its enabled "
@@ -63,6 +69,20 @@ def newer(entries: list[Entry], since: str | None) -> list[Entry]:
         return [e for e in entries if e.version == top]
     floor = vkey(since)
     return [e for e in entries if vkey(e.version) > floor]
+
+
+def workflow_change(entry: Entry) -> bool:
+    """Whether the entry adds or changes a surface a workflow is driven by; fixes and bare tweaks are not."""
+    return bool(_CHANGES.match(entry.text) and _SURFACE.search(entry.text))
+
+
+def workflow_entries(text: str, versions: int) -> list[Entry]:
+    """The workflow-changing entries of the newest `versions` versions; a text with no version heading is not a changelog."""
+    entries = parse(text)
+    if not entries:
+        raise ValueError("not a changelog: no version heading with entries")
+    top = set(sorted({e.version for e in entries}, key=vkey, reverse=True)[:versions])
+    return [e for e in entries if e.version in top and workflow_change(e)]
 
 
 def fetch(url: str = CHANGELOG_URL, opener=None) -> str:
