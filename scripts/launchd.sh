@@ -445,6 +445,11 @@ _locked_install() {
 
 deploy() {
   sweep_guard
+  # A serving home whose deploy is a link names a release the queue built and gated; install checks nothing out into it. #2553.
+  if [ "$LH_ROLE" = serving ] && [ -L "$DEPLOY" ]; then
+    echo "serving $DEPLOY is a link to $(readlink "$DEPLOY"): nothing is fetched or checked out; soh deploy now SHA --with-serving or soh deploy serving-update moves it"
+    return 0
+  fi
   git -C "$SRC" fetch -q origin main
   local want; want="$(git -C "$SRC" rev-parse origin/main)"
   # Two green PRs can merge into a red main; deploy only a commit whose tree the local gate passed. #870, #2442.

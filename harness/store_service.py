@@ -11,6 +11,8 @@ from pathlib import Path
 from harness import atomic_file
 from harness import paths, store
 
+RESTORE_LOCK_TIMEOUT_S = 60.0
+
 COMPOSE = paths.REPO / "deploy" / "postgres" / "compose.yaml"
 CONTAINER = "sohot-postgres"
 OWNER = "discovery"
@@ -150,7 +152,7 @@ def restore(src: Path, *, run=subprocess.run) -> None:
             raise _failed("pg_restore", got)
         with open(sql, "rb") as data, cuts.timeout("harness/store_service.py:DUMP_TIMEOUT_S", "restore of the store"):
             got = run(in_container(["psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-1", "-U", OWNER, "-d", OWNER,
-                                    "-c", DROP_TABLES, "-f", "-"], stdin=True),
+                                    "-c", f"SET LOCAL lock_timeout = '{int(RESTORE_LOCK_TIMEOUT_S * 1000)}ms'", "-c", DROP_TABLES, "-f", "-"], stdin=True),
                       stdin=data, capture_output=True, timeout=DUMP_TIMEOUT_S)
         if got.returncode != 0:
             raise _failed("psql restore", got)

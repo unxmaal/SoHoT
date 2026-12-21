@@ -32,11 +32,16 @@ def _running_names() -> str:
     return ", ".join(f"job {wq.label(j['id'])} ({j.get('title') or j.get('kind') or ''})" for j in got) or "the running job"
 
 
+def _lift(mine: str | None) -> None:
+    """Lift the pause this quiesce took, unless one was set since."""
+    if mine is not None and _read(queue_pause._pause_flag()) == mine:
+        queue_pause.resume()
+
+
 def _expired(limit: float, mine: str | None) -> NotQuiesced:
     """Lift the pause this quiesce took (not one set since), record the cut, alert once, name the end state."""
     from harness import cuts, monitor
-    if mine is not None and _read(queue_pause._pause_flag()) == mine:
-        queue_pause.resume()
+    _lift(mine)
     msg = (f"{NOT_QUIESCED}: {_running_names()} still running after {limit:.0f} s (queue_quiesce_timeout); nothing "
            f"was reloaded or stopped under it and the queue is left as it was found. Re-run `scripts/launchd.sh "
            f"install` (or the volume stop) once it ends, or end it now with `soh jobs cancel ID`")
@@ -59,15 +64,21 @@ def quiesce(wait=0.5, sleep=time.sleep, is_running=None, holder: int | None = No
     is_running = is_running or wq.running
     limit = QUIESCE_TIMEOUT_S if timeout is None else timeout
     end, said = clock() + limit, False
-    while is_running():
-        left = end - clock()
-        if left <= 0:
-            raise _expired(limit, mine)
-        if not said:
-            print(f"waiting up to {limit:.0f} s (queue_quiesce_timeout) for {_running_names()} to end",
-                  file=sys.stderr, flush=True)
-            said = True
-        sleep(min(wait, left))
+    try:
+        while is_running():
+            left = end - clock()
+            if left <= 0:
+                raise _expired(limit, mine)
+            if not said:
+                print(f"waiting up to {limit:.0f} s (queue_quiesce_timeout) for {_running_names()} to end",
+                      file=sys.stderr, flush=True)
+                said = True
+            sleep(min(wait, left))
+    except NotQuiesced:
+        raise
+    except Exception:
+        _lift(mine)
+        raise
     return was_paused
 
 

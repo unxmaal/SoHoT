@@ -6,6 +6,8 @@ harness/deploy_switch.py, which outlives the worker restart. The worker settles 
 """
 from __future__ import annotations
 
+import contextlib
+import json
 import os
 import shutil
 import sqlite3
@@ -86,6 +88,9 @@ class Steps:
     coherence: list = field(default_factory=lambda: [*SOH, "coherence"])
     install: list = field(default_factory=lambda: ["bash", "scripts/launchd.sh", "reinstall"])
     alert: list = field(default_factory=lambda: ["bash", "scripts/monit-alert.sh", "deploy"])
+    #: The serving update's own steps and checks, read before a deploy that follows with it switches; None: the real ones. #2553.
+    serving_steps: object = None
+    serving_checks: object = None
 
 
 def releases_dir() -> Path:
@@ -374,7 +379,7 @@ def _store_schema(conn) -> int:
 
 
 def _jobs_for(conn, sha: str) -> list:
-    return conn.execute("SELECT id, state, finished_at FROM jobs WHERE kind = ? AND output = ? ORDER BY id",
+    return conn.execute("SELECT id, state, finished_at, argv FROM jobs WHERE kind = ? AND output = ? ORDER BY id",
                         (KIND, sha)).fetchall()
 
 
@@ -401,12 +406,12 @@ def _retry(seen: list, now: float, conn=None, sha: str = "") -> str:
 
 
 def poll(conn=None, now: float | None = None, *, src=None, sha: str = "", force: bool = False,
-         green=None, environ=None, alert=None) -> dict:
+         green=None, environ=None, alert=None, with_serving: bool = False) -> dict:
     """Queue one deploy job for the newest main commit since live (or sha) the local gate passed; supersede pending older ones."""
     held = refused(environ, alert)
     if held:
         return {"queued": None, "why": held["why"], "superseded": [], "refused": held}
-    return _queue(conn, now, src=src, sha=sha, force=force, green=green, environ=environ)
+    return _queue(conn, now, src=src, sha=sha, force=force, green=green, environ=environ, with_serving=with_serving)
 
 
 def _refused_mark() -> Path:
@@ -439,8 +444,8 @@ def refused(environ=None, alert=None, say=print) -> dict | None:
     return {"kind": kind, "why": line, "new": new}
 
 
-def _queue(conn, now, *, src, sha: str, force: bool, green, environ) -> dict:
-    from harness import deploy_guard
+def _queue(conn, now, *, src, sha: str, force: bool, green, environ, with_serving: bool = False) -> dict:
+    from harness import deploy_guard, serving_update
     environ = os.environ if environ is None else environ
     if paused() and not force:
         return {"queued": None, "why": "deploys are paused (soh deploy resume)", "superseded": []}
@@ -457,10 +462,21 @@ def _queue(conn, now, *, src, sha: str, force: bool, green, environ) -> dict:
         return {"queued": None, "why": f"{want[:12]} is already deployed", "superseded": []}
     wants = [want] if sha or want == deployed else newer(src, want, deployed)
     with wq._store(conn) as c:
-        refused = []
+        refused, skipped = [], []
         for want in wants:
             seen = _jobs_for(c, want)
             live = [r for r in seen if r["state"] in (wq.PENDING, wq.RUNNING)]
+            held = "" if force or live else serving_update.refused(want)
+            if held:
+                skipped.append(f"{want[:12]} was refused and is not retried: {held}")
+                continue
+            if live and with_serving and "--with-serving" not in json.loads(live[-1]["argv"] or "[]"):
+                upgraded = _flag_pending(c, live[-1])
+                if upgraded:
+                    return {"queued": upgraded, "why": "", "superseded": [], "upgraded": True}
+                return {"queued": None, "why": f"{want[:12]} is already queued as job {wq.label(live[-1]['id'])} "
+                                               f"({live[-1]['state']}), past the point its flag can change: --with-serving was not applied",
+                        "superseded": []}
             why = (f"is already queued as job {wq.label(live[-1]['id'])} ({live[-1]['state']})" if live
                    else _retry(seen, time.time() if now is None else now, c, want) if seen and not force
                    else "")
@@ -473,6 +489,8 @@ def _queue(conn, now, *, src, sha: str, force: bool, green, environ) -> dict:
                 break
             refused.append(why)
         else:
+            if skipped and not refused:
+                return {"queued": None, "why": "; ".join(skipped), "superseded": []}
             more = f"; nor did the {len(wants) - 1} older main commit(s) since live {deployed[:12]}" if len(wants) > 1 else ""
             _tip_mark_set(wants[0], refused[0], time.time() if now is None else now)
             return {"queued": None, "why": refused[0] + more, "superseded": []}
@@ -482,9 +500,17 @@ def _queue(conn, now, *, src, sha: str, force: bool, green, environ) -> dict:
             if js.move(c, r["id"], wq.PENDING, wq.CANCELLED, js.SUPERSEDED, f"{SUPERSEDED}{want[:12]}",
                        finished_at=time.time() if now is None else now)]
         c.commit()
-        job = wq.add([*SOH, "deploy", "run", want], title=f"deploy {want[:12]}", cwd=str(src), kind=KIND,
+        job = wq.add([*SOH, "deploy", "run", want, *(["--with-serving"] if with_serving else [])], title=f"deploy {want[:12]}", cwd=str(src), kind=KIND,
                      output=want, priority=PRIORITY, requested_by="deploy", conn=c)
     return {"queued": job, "why": "", "superseded": superseded}
+
+
+def _flag_pending(c, job) -> dict | None:
+    """Add --with-serving to a pending deploy job's argv; None once the job has started. #2553."""
+    argv = [*json.loads(job["argv"] or "[]"), "--with-serving"]
+    cur = c.execute("UPDATE jobs SET argv = ? WHERE id = ? AND state = ?", (json.dumps(argv), job["id"], wq.PENDING))
+    c.commit()
+    return wq.get(job["id"]) if cur.rowcount else None
 
 
 def _insert(conn, sha: str, job_id, previous: Path, previous_sha: str, now: float) -> int:
@@ -748,16 +774,19 @@ def launch(argv: list[str], release_for_log: Path, root: Path) -> str:
 
 
 def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: Steps | None = None,
-        spawn=None, now=time.time, sleep=time.sleep) -> int:
-    """The deploy job: build, smoke, back up and migrate, then hand off the switch; HANDED_OFF, or 1 when it stopped."""
+        spawn=None, now=time.time, sleep=time.sleep, with_serving: bool = False) -> int:
+    """The deploy job: build, smoke, back up and migrate, then hand off the switch; HANDED_OFF, or 1 when it stopped.
+
+    with_serving: this deploy's one switch moves the serving home too, and rolls both back together."""
     spawn = spawn or spawn_switch
     from harness import memory_store as ms
+    from harness import serving_update
     steps = steps or Steps()
     link = Path(link) if link is not None else paths.deploy_link()
     if link is None or not (link / ".git").exists():
         print("deploy: no deploy checkout on this machine", file=sys.stderr)
         return 1
-    with wq._store(conn) as c:
+    with wq._store(conn) as c, contextlib.ExitStack() as locks:
         previous = link.resolve()
         previous_sha = head_of(previous)
         deploy_id = _insert(c, sha, None if job_id is None else int(job_id), previous, previous_sha, now())
@@ -777,7 +806,7 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
                 rec.update(taking=step, **more)
                 deploy_switch.save(path, rec)
 
-            def stop(why: str) -> int:
+            def stop(why: str, alert: bool = True) -> int:
                 if held and not held[0]:
                     queue_pause.resume()
                 elif held:
@@ -788,13 +817,22 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
                     taking(rec["taking"], stage=FAILED, outcome=FAILED, detail=why[:2000], finished_at=now())
                 log.write(f"--- failed: {why}\n")
                 log.flush()
-                _alert(steps, previous, f"deploy of {sha[:12]} failed before the switch: {why}", log)
+                if alert:
+                    _alert(steps, previous, f"deploy of {sha[:12]} failed before the switch: {why}", log)
                 return 1
 
             from harness import install_env
             why = install_env.problem()
             if why:
                 return stop(f"reinstall would refuse: {why}")
+            # Every deploy holds the update lock from before its build to its hand-off, so no switch starts beside a manual update; the wait for a running one is here, before anything is built or spent. #2553.
+            why = serving_update.hold(locks, paths.home(), sleep=sleep, say=lambda m: (log.write(f"--- {m}\n"), log.flush()))
+            if why:
+                return stop(why)
+            follow = with_serving and serving_update.serving_home(paths.home()) is not None
+            why = serving_update.layout_problem(serving_update.serving_home(paths.home())) if follow else ""
+            if why:
+                return stop(why, alert=False)
             try:
                 if not link.is_symlink():
                     previous = adopt(link)
@@ -813,6 +851,13 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
             why = _run(steps.sync, release, SYNC_TIMEOUT_S, log, site_knob="harness/deploy.py:SYNC_TIMEOUT_S")
             if why:
                 return stop(why)
+            if follow:
+                why = serving_update.preflight(release, paths.home(), previous, _store_schema(c), log, steps.serving_steps, steps.serving_checks)
+            else:
+                why = serving_update.schema_problem(_store_schema(c), wq.code_schema(release) or 0, paths.home(), sha)
+            if why:
+                return stop(why, alert=serving_update.mark_refused(sha, why) if not follow else True)
+            serving_update.clear_refused()
             for name in stale:
                 log.write(f"importer {name} changed since its carried cases were written; re-importing\n")
                 why = _run([*steps.reimport, name], release, REIMPORT_TIMEOUT_S, log,
@@ -831,8 +876,12 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
                        site_knob="harness/deploy.py:SMOKE_TIMEOUT_S")
             if why:
                 return stop(f"smoke before the switch: {why}")
+            why = serving_update.idle(steps.serving_checks or serving_update.Checks(), sleep=sleep, what="a deploy of the serving home") if follow else ""
+            if why:
+                return stop(why)
             # Each durable step below is recorded before it is taken, so settle can undo a death at any point. #1752.
             note = f"deploy {deploy_id} of {sha[:12]}"
+            sv_home = serving_update.serving_home(paths.home()) if follow else None
             held.append(queue_pause.paused())
             rec.update({"id": deploy_id, "sha": sha, "job_id": job_id, "link": str(link), "release": str(release),
                         "previous": str(previous), "previous_sha": previous_sha, "db": str(ms.db_path()),
@@ -841,6 +890,8 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
                         "queue_flag": str(queue_pause._pause_flag()), "install": steps.install,
                         "rollback_install": steps.install, "verify": [steps.smoke, steps.coherence],
                         "repair": steps.repair, "alert": steps.alert, "log": str(log_path),
+                        **({"serving": serving_update.move(paths.home(), sv_home, release, serving_update.previous_of(sv_home),
+                                                           steps.serving_steps or serving_update.Steps())} if follow else {}),
                         "install_env": str(install_env.path()), "stage": at[0], "outcome": "", "run_pid": os.getpid(),
                         "run_identity": proc_identity.identity(os.getpid())})
             taking(PAUSE)
@@ -849,6 +900,11 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
             have, want = _store_schema(c), wq.code_schema(release) or 0
             schema = {"schema_from": have, "schema_to": max(have, want)}
             saved, migrated = "", want > have
+            if migrated and follow:
+                # The install after the migration waits for running jobs; that wait is spent here, where a failure changes nothing. #2553.
+                why = _queue_quiet(job_id)
+                if why:
+                    return stop(why)
             if migrated:
                 saved = str(backups_dir() / f"discovery-{deploy_id}-pre{want}.db")
                 taking(BACKUP, stage=ds.MIGRATING, backup=saved, **schema)
@@ -876,6 +932,24 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
                 return stop(f"could not start the switch: {exc}")
             log.write(f"--- switch handed to {how}; record {path}\n")
     return HANDED_OFF
+
+
+def _queue_quiet(job_id) -> str:
+    """'' once nothing runs that the install cannot stop itself, else why not, before anything is migrated.
+
+    Batch jobs are asked to pause as a due deploy asks, and the install stops and resumes any that go on; only a job a client waits on is waited for."""
+    from harness import contention, quiesce, queue_pause, store
+
+    def unpausable():
+        return [j for j in wq.running_here() if str(j["id"]) != str(job_id) and not contention.batch(j)]
+    try:
+        queue_pause.ask_batch_to_pause(skip=job_id, why="a deploy of the serving home")
+        quiesce.quiesce(is_running=unpausable)
+    except quiesce.NotQuiesced as exc:
+        return f"{exc}; nothing was migrated, and the deploy can be queued again"
+    except (RuntimeError, OSError, ValueError, store.Error) as exc:
+        return f"the queue cannot be read ({type(exc).__name__}: {exc}); nothing was migrated, and the deploy can be queued again"
+    return ""
 
 
 def _alert(steps: Steps, cwd: Path, message: str, log) -> None:

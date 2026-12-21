@@ -724,12 +724,16 @@ def preset(out: Path, plan: dict) -> Path:
 
 
 def main(argv=None) -> int:
-    """`python -m harness.interactive plan|check|serve PRESET|warm|health [--repair]`."""
+    """`python -m harness.interactive plan|check|verify|serve PRESET|warm|health [--repair]`; verify is check without writing the plan."""
     argv = sys.argv[1:] if argv is None else argv
     what = argv[0] if argv else ""
     if what == "plan":
         print(json.dumps(plan_now(), indent=1, sort_keys=True))
         return 0
+    if what == "verify":
+        ok, why = check_here(plan_now())
+        print(f"interactive: {why}", file=sys.stderr)
+        return 0 if ok else 1
     if what in ("check", "serve"):
         plan = plan_now(record=True)
         ok, why = check_here(plan)

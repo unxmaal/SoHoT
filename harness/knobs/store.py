@@ -16,6 +16,7 @@ NOT_GATING = {
     "harness/store.py:POOL_MAX": "connections a long-lived service keeps; a borrow past it waits for one to come back, "
                                  "it drops no work (#1507)",
     "harness/store.py:_new_pool->ConnectionPool(min_size)": "connections the pool keeps open while idle (#1507)",
+    "harness/store_service.py:RESTORE_LOCK_TIMEOUT_S": "it only picks between a restore now and one that fails whole with nothing changed (RESTORE_FAILED) (#2553)",
 }
 
 #: Limits that pace or label store work and can never cut it.

@@ -6,7 +6,10 @@ import ctypes.util
 import functools
 import os
 import sys
+import time
 from pathlib import Path
+
+SCAN_TIMEOUT_S = 60.0
 
 # <sys/proc_info.h>: struct vnode_info is 152 bytes, then the MAXPATHLEN path of a vnode_info_path.
 _VI, _PATH = 152, 1024
@@ -131,8 +134,8 @@ def walkers():
     return None
 
 
-def holding(dirs) -> dict[Path, list[str]] | None:
-    """Each of dirs that a live process runs from -> 'pid N name (how path)' for each; None where nobody can tell."""
+def holding(dirs, timeout: float | None = None, clock=time.monotonic) -> dict[Path, list[str]] | None:
+    """Each of dirs that a live process runs from -> 'pid N name (how path)' for each; None where nobody can tell, a scan past `timeout` included."""
     roots: dict[str, list[Path]] = {}
     for d in dirs:
         roots.setdefault(os.path.realpath(d), []).append(Path(d))
@@ -144,7 +147,10 @@ def holding(dirs) -> dict[Path, list[str]] | None:
     pids, paths, name = walk
     found: dict[Path, list[str]] = {}
     want = sorted(roots)
+    end = clock() + (SCAN_TIMEOUT_S if timeout is None else timeout)
     for pid in pids:
+        if clock() > end:
+            return None
         seen: set[str] = set()
         for how, path in paths(pid):
             root = _under(path, want)

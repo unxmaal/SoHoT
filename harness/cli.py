@@ -1111,11 +1111,15 @@ def build_parser() -> argparse.ArgumentParser:
     dep = sub.add_parser("deploy", help="deploys as queue jobs: each green main commit built alongside, switched, "
                          "verified or rolled back, behind the contention gate. #1506, #1509")
     dep.add_argument("action", nargs="?", default="status",
-                     choices=("status", "poll", "now", "pause", "resume", "run", "migrate", "nodes", "repair"),
+                     choices=("status", "poll", "now", "pause", "resume", "run", "migrate", "nodes", "repair", "serving-update"),
                      help="now [SHA] queues origin/main (or SHA) at once; nodes deploys each node behind this "
                           "machine's sha, failed ones too; repair [ID] lists or does the repair of a deploy left "
-                          "store_ahead; run and migrate are the job's own steps")
+                          "store_ahead; serving-update moves the split serving home to the release this home serves; "
+                          "run and migrate are the job's own steps")
     dep.add_argument("sha", nargs="?", default="")
+    dep.add_argument("--with-serving", action="store_true",
+                     help="with now or run: this deploy alone updates the split serving home straight after its switch, "
+                          "so a migrating release the serving release cannot read yet may deploy. #2553")
     dep.set_defaults(func=deploy_cmd.cmd_deploy)
     spc = sub.add_parser("specs", help="per capability in openspec/: scenarios, bound to a test, untested; "
                          "non-zero when a spec names a missing test or a module has no capability. #1363")

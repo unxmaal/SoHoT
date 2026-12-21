@@ -1,13 +1,16 @@
 """Which release the split serving home's deploy link names and how far behind the eval home's it is, for prune to keep and the status to show (#2553, #2322)."""
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 from pathlib import Path
 
-from harness import paths
+from harness import deploy_switch, paths
 
 SUFFIX = "-serving"
+#: The outcomes of a recorded move of the serving link that is not finished: a run died, or its release was kept or broken.
+OPEN = ("", "kept", "broken")
 
 
 class Unreadable(OSError):
@@ -32,10 +35,47 @@ def release_of(link: Path) -> Path:
     return Path(os.path.realpath(link))
 
 
+def read_json(path: Path) -> dict:
+    """The JSON object at `path`; {} when there is no such file, Unreadable when it is there and cannot be read or is not an object."""
+    try:
+        got = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError) as exc:
+        raise Unreadable(f"{path} cannot be read: {exc}") from exc
+    if not isinstance(got, dict):
+        raise Unreadable(f"{path} cannot be read: it is not a JSON object")
+    return got
+
+
+def record(home: Path) -> dict:
+    """The last move of the serving link: its target, previous, stage and outcome; {} when it never moved, Unreadable when its record cannot be read."""
+    return read_json(home / deploy_switch.SERVING_RECORD)
+
+
+def _open(rec: dict) -> bool:
+    """A move that began and has no verified end: a record that never got a stage never moved the link."""
+    return bool(rec.get("stage")) and rec.get("outcome", "") in OPEN
+
+
+def previous_of(home: Path) -> Path:
+    """The release a move of the serving link would go back to: the one it runs, or while a move of it is unfinished the one that verified before it."""
+    ran, rec = release_of(home / "deploy"), record(home)
+    if _open(rec) and rec.get("previous") and rec.get("target") and release_of(Path(rec["target"])) == ran:
+        return release_of(Path(rec["previous"]))
+    return ran
+
+
 def linked(eval_home: Path | str | None = None) -> set[Path]:
-    """The release the serving home's deploy link names, running or not, for prune to keep."""
+    """The releases prune keeps for the serving home: the one its link names, running or not, and an unfinished move's previous and target."""
     home = serving_home(eval_home)
-    return {release_of(home / "deploy")} if home else set()
+    if not home:
+        return set()
+    out = {release_of(home / "deploy")}
+    rec = record(home)
+    if _open(rec):
+        out |= {release_of(Path(rec[k])) for k in ("previous", "target") if rec.get(k)}
+    return out
 
 
 def behind(release: Path, live: Path) -> int | None:
@@ -82,6 +122,7 @@ def report(eval_home: Path | str | None = None) -> dict | None:
     eval_home = Path(eval_home) if eval_home else paths.store_owner()
     try:
         home = serving_home(eval_home)
+        rec = record(home) if home else {}
     except Unreadable as exc:
         return {"unreadable": str(exc)}
     if home is None:
@@ -97,23 +138,31 @@ def report(eval_home: Path | str | None = None) -> dict | None:
             why = str(exc)
     return {"home": str(home), "release": str(ran), "sha": sha, "live": str(live), "live_sha": live_sha, "layout": kind,
             "behind": behind(ran, live), "behind_commits": counted, "behind_error": why,
-            "current": ran == live or bool(sha and sha == live_sha)}
+            "current": ran == live or bool(sha and sha == live_sha),
+            "interrupted": rec if rec and rec.get("stage") and not rec.get("outcome") else None}
 
 
 def line(rep: dict) -> str:
     if rep.get("unreadable"):
-        return f"serving home: {rep['unreadable']}, so whether one exists is unknown and prune keeps every release"
+        return f"serving home: {rep['unreadable']}; what it runs is unknown, and prune keeps every release"
     kind = rep.get("layout", "link")
     what = f"a checkout at {rep['sha'][:12] or 'unknown'}" if kind == "checkout" else f"{Path(rep['release']).name} ({rep['sha'][:12] or 'unknown'})"
     out = f"serving home runs {what}, "
     live = f"{Path(rep['live']).name} ({rep['live_sha'][:12] or 'unknown'})"
     if rep["current"]:
-        return out + f"the commit the eval home serves ({live})" if kind == "checkout" else out + "the release the eval home serves"
-    if kind == "checkout":
+        out += f"the commit the eval home serves ({live})" if kind == "checkout" else "the release the eval home serves"
+    elif kind == "checkout":
         n = rep.get("behind_commits")
         if rep.get("behind_error"):
-            return out + f"not the eval home's {live}, and how far behind could not be counted ({rep['behind_error']})"
-        return out + (f"{n} commit(s) behind the eval home's {live}" if n else f"not the eval home's {live}")
-    n = rep["behind"]
-    return out + (f"{n} release(s) behind the eval home's {live}" if n is not None
-                  else f"not the eval home's {Path(rep['live']).name}, and not beside it to count")
+            out += f"not the eval home's {live}, and how far behind could not be counted ({rep['behind_error']})"
+        else:
+            out += (f"{n} commit(s) behind the eval home's {live}" if n else f"not the eval home's {live}")
+        out += ": soh serving link makes it a link the deploy switch can move"
+    else:
+        n = rep["behind"]
+        out += (f"{n} release(s) behind the eval home's {live}" if n is not None
+                else f"not the eval home's {Path(rep['live']).name}, and not beside it to count")
+        out += ": soh deploy serving-update moves it"
+    if rep.get("interrupted"):
+        out += f"; a move to {Path(str(rep['interrupted'].get('target', ''))).name} stopped at {rep['interrupted'].get('stage', '')}"
+    return out
