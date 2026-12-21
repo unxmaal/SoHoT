@@ -1,6 +1,8 @@
 """Prune keeps the release the serving home's link names, and the status shows it and how far behind it is. #2553."""
 from __future__ import annotations
 
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -73,3 +75,68 @@ def test_deploy_status_carries_the_serving_homes_release(split):
     with wq._store() as c:
         got = deploy.status(c)
     assert Path(got["serving_home"]["release"]).name == "5-aaa" and got["serving_home"]["behind"] == 2
+
+
+def _g(cwd, *args) -> str:
+    return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+@pytest.fixture
+def real(tmp_path):
+    """The layout launchd.sh makes: releases are worktrees of one repo, the eval link names one, the serving `deploy` is its own worktree."""
+    src = tmp_path / "src"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(src)], check=True)
+    _g(src, "config", "user.email", "t@example.invalid")
+    _g(src, "config", "user.name", "t")
+    shas = []
+    for n in (1, 2, 3):
+        (src / "f").write_text(f"{n}\n", encoding="utf-8")
+        _g(src, "add", "f")
+        _g(src, "commit", "-q", "-m", f"c{n}")
+        shas.append(_g(src, "rev-parse", "HEAD"))
+    ev = paths.home()
+    sv = ev.with_name(ev.name + "-serving")
+    sv.mkdir()
+    (sv / "role").write_text("serving\n", encoding="utf-8")
+    rels = []
+    for n, sha in enumerate(shas, 5):
+        rel = ev / "releases" / f"{n}-{sha[:12]}"
+        rel.parent.mkdir(exist_ok=True)
+        _g(src, "worktree", "add", "-q", "--detach", str(rel), sha)
+        rels.append(rel)
+    _point(ev / "deploy", rels[2])
+    _g(src, "worktree", "add", "-q", "--detach", str(sv / "deploy"), shas[0])
+    return type("Real", (), {"src": src, "ev": ev, "sv": sv, "shas": shas, "rels": rels})
+
+
+def test_a_checkout_is_compared_by_commit_and_says_it_is_a_checkout(real):
+    rep = serving_release.report(real.ev)
+    assert (rep["layout"], rep["sha"], rep["live_sha"], rep["current"], rep["behind"], rep["behind_commits"]) == (
+        "checkout", real.shas[0], real.shas[2], False, None, 2)
+    said = serving_release.line(rep)
+    assert f"a checkout at {real.shas[0][:12]}" in said and "2 commit(s) behind" in said and "soh deploy serving-update" not in said
+
+
+def test_a_checkout_on_the_commit_the_eval_home_serves_is_current_though_its_directory_is_not_a_release(real):
+    _g(real.sv / "deploy", "checkout", "-q", "--detach", real.shas[2])
+    rep = serving_release.report(real.ev)
+    assert rep["current"] and rep["behind_commits"] is None and Path(rep["release"]) != Path(rep["live"])
+    assert "the commit the eval home serves" in serving_release.line(rep)
+
+
+def test_a_link_to_a_release_is_compared_by_release_and_a_conversion_reads_the_same(real):
+    shutil.rmtree(real.sv / "deploy")
+    _g(real.src, "worktree", "prune")
+    _point(real.sv / "deploy", real.rels[0])
+    rep = serving_release.report(real.ev)
+    assert (rep["layout"], rep["behind"], rep["behind_commits"], rep["current"]) == ("link", 2, 2, False)
+    assert "5-" in serving_release.line(rep) and "2 release(s) behind" in serving_release.line(rep)
+    _point(real.sv / "deploy", real.rels[2])
+    assert serving_release.report(real.ev)["current"] and "the release the eval home serves" in serving_release.line(serving_release.report(real.ev))
+
+
+def test_prune_neither_keeps_for_nor_removes_a_checkout_because_it_is_not_under_releases(real, monkeypatch):
+    monkeypatch.setattr(deploy, "KEEP_RELEASES", 2)
+    assert serving_release.linked(real.ev) == {real.sv / "deploy"} and not (real.sv / "deploy").is_relative_to(real.ev / "releases")
+    deploy.prune({real.rels[2]}, real.rels[2], room=1, holding=_none_hold)
+    assert (real.sv / "deploy" / ".git").exists() and sorted(p.name for p in (real.ev / "releases").iterdir()) == [real.rels[2].name]

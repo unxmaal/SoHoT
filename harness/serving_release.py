@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 from pathlib import Path
 
 from harness import deploy_switch, paths
@@ -70,27 +71,59 @@ def _head(release: Path) -> str:
     return deploy.head_of(release) if release.exists() else ""
 
 
+def layout(home: Path) -> str:
+    """How the serving home holds its release: a `link` into the eval home's releases, a `checkout` (a git worktree launchd.sh made), or `missing`."""
+    link = home / "deploy"
+    if link.is_symlink():
+        return "link"
+    return "checkout" if (link / ".git").exists() else "missing"
+
+
+def _commits_behind(ran_sha: str, live: Path, live_sha: str) -> int | None:
+    """Commits the eval home's live release has that `ran_sha` does not, read where both are reachable (a worktree shares its repo's objects)."""
+    if not ran_sha or not live_sha:
+        return None
+    try:
+        got = subprocess.run(["git", "-C", str(live), "rev-list", "--count", f"{ran_sha}..{live_sha}"], capture_output=True,
+                             text=True, timeout=30, check=True)
+        return int(got.stdout.strip())
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
 def report(eval_home: Path | str | None = None) -> dict | None:
-    """Which release the serving home runs against the eval home's, and how far behind; None without a serving home."""
+    """Which release the serving home runs against the eval home's, and how far behind; None without a serving home.
+
+    A link is compared by release, a checkout by commit: its directory is never one of the releases."""
     eval_home = Path(eval_home) if eval_home else paths.store_owner()
     home = serving_home(eval_home)
     if home is None:
         return None
     ran, live = release_of(home / "deploy"), release_of(eval_home / "deploy")
+    sha, live_sha = _head(ran), _head(live)
     rec = record(home)
-    return {"home": str(home), "release": str(ran), "sha": _head(ran), "live": str(live), "live_sha": _head(live),
-            "behind": behind(ran, live), "current": ran == live,
+    return {"home": str(home), "release": str(ran), "sha": sha, "live": str(live), "live_sha": live_sha, "layout": layout(home),
+            "behind": behind(ran, live),
+            "behind_commits": None if sha == live_sha else _commits_behind(sha, live, live_sha),
+            "current": ran == live or bool(sha and sha == live_sha),
             "interrupted": rec if rec and rec.get("stage") and not rec.get("outcome") else None}
 
 
 def line(rep: dict) -> str:
-    out = f"serving home runs {Path(rep['release']).name} ({rep['sha'][:12] or 'unknown'}), "
+    kind = rep.get("layout", "link")
+    what = f"a checkout at {rep['sha'][:12] or 'unknown'}" if kind == "checkout" else f"{Path(rep['release']).name} ({rep['sha'][:12] or 'unknown'})"
+    out = f"serving home runs {what}, "
+    live = f"{Path(rep['live']).name} ({rep['live_sha'][:12] or 'unknown'})"
     if rep["current"]:
-        out += "the release the eval home serves"
+        out += f"the commit the eval home serves ({live})" if kind == "checkout" else "the release the eval home serves"
+    elif kind == "checkout":
+        n = rep.get("behind_commits")
+        out += (f"{n} commit(s) behind the eval home's {live}" if n else f"not the eval home's {live}")
+        out += ": soh serving link makes it a link the deploy switch can move"
     else:
         n = rep["behind"]
-        out += (f"{n} release(s) behind the eval home's {Path(rep['live']).name} ({rep['live_sha'][:12] or 'unknown'})"
-                if n is not None else f"not the eval home's {Path(rep['live']).name}, and not beside it to count")
+        out += (f"{n} release(s) behind the eval home's {live}" if n is not None
+                else f"not the eval home's {Path(rep['live']).name}, and not beside it to count")
         out += ": soh deploy serving-update moves it"
     if rep.get("interrupted"):
         out += f"; a move to {Path(str(rep['interrupted'].get('target', ''))).name} stopped at {rep['interrupted'].get('stage', '')}"
