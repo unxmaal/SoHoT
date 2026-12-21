@@ -35,13 +35,22 @@ def release_of(link: Path) -> Path:
     return Path(os.path.realpath(link))
 
 
-def record(home: Path) -> dict:
-    """The last move of the serving link: its target, previous, stage and outcome; {} when it never moved."""
+def read_json(path: Path) -> dict:
+    """The JSON object at `path`; {} when there is no such file, Unreadable when it is there and cannot be read or is not an object."""
     try:
-        got = json.loads((home / deploy_switch.SERVING_RECORD).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        got = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
         return {}
-    return got if isinstance(got, dict) else {}
+    except (OSError, ValueError) as exc:
+        raise Unreadable(f"{path} cannot be read: {exc}") from exc
+    if not isinstance(got, dict):
+        raise Unreadable(f"{path} cannot be read: it is not a JSON object")
+    return got
+
+
+def record(home: Path) -> dict:
+    """The last move of the serving link: its target, previous, stage and outcome; {} when it never moved, Unreadable when its record cannot be read."""
+    return read_json(home / deploy_switch.SERVING_RECORD)
 
 
 def previous_of(home: Path) -> Path:
@@ -108,6 +117,7 @@ def report(eval_home: Path | str | None = None) -> dict | None:
     eval_home = Path(eval_home) if eval_home else paths.store_owner()
     try:
         home = serving_home(eval_home)
+        rec = record(home) if home else {}
     except Unreadable as exc:
         return {"unreadable": str(exc)}
     if home is None:
@@ -121,7 +131,6 @@ def report(eval_home: Path | str | None = None) -> dict | None:
             counted = _commits_behind(sha, live, live_sha)
         except CountFailed as exc:
             why = str(exc)
-    rec = record(home)
     return {"home": str(home), "release": str(ran), "sha": sha, "live": str(live), "live_sha": live_sha, "layout": kind,
             "behind": behind(ran, live), "behind_commits": counted, "behind_error": why,
             "current": ran == live or bool(sha and sha == live_sha),
@@ -130,7 +139,7 @@ def report(eval_home: Path | str | None = None) -> dict | None:
 
 def line(rep: dict) -> str:
     if rep.get("unreadable"):
-        return f"serving home: {rep['unreadable']}, so whether one exists is unknown and prune keeps every release"
+        return f"serving home: {rep['unreadable']}; what it runs is unknown, and prune keeps every release"
     kind = rep.get("layout", "link")
     what = f"a checkout at {rep['sha'][:12] or 'unknown'}" if kind == "checkout" else f"{Path(rep['release']).name} ({rep['sha'][:12] or 'unknown'})"
     out = f"serving home runs {what}, "

@@ -189,6 +189,7 @@ def test_a_check_reinstall_ends_on_is_read_from_both_releases_before_anything_st
     assert not any(ln.startswith(("install", "audit", "smoke", "lanes")) for ln in _steps_of(split))
 
 
+@pytest.mark.gauntlet("a-wait-with-no-deadline-owner-or-end-state", site="harness/serving_update.py:_wait")
 def test_a_gateway_that_never_goes_idle_refuses_with_nothing_stopped_and_one_that_does_goes_on(split):
     left = {"n": 3}
 
@@ -229,6 +230,7 @@ def test_a_rollback_that_fails_too_says_the_serving_home_is_broken(split, monkey
     assert _steps_of(split)[-1] == "alert in 5-aaa" and _record(split)["outcome"] == "broken"
 
 
+@pytest.mark.gauntlet("a-deploy-runs-two-releases-at-once", site="harness/serving_update.py:plan:one-sided")
 def test_a_previous_release_that_cannot_read_the_store_is_not_put_back(split, monkeypatch):
     (split.old / "harness" / "memory_store" / "schema.py").write_text(f"SCHEMA_VERSION = {SCHEMA - 1}\n", encoding="utf-8")
     monkeypatch.setenv("FAIL", "smoke@7-bbb")
@@ -601,6 +603,7 @@ def test_the_eval_install_record_must_name_the_split_so_no_second_watchdog_acts_
 
 @pytest.mark.sqlite_store
 @posix
+@pytest.mark.gauntlet("a-deploy-runs-two-releases-at-once", site="harness/serving_update.py:schema_problem:one-sided")
 def test_an_unflagged_refusal_alerts_once_per_sha_and_the_poll_does_not_retry_it(world, tmp_path, monkeypatch):
     _serving_world(world, tmp_path, monkeypatch)
     job = _queue(world, MIGRATES)
@@ -682,6 +685,7 @@ def test_a_deploy_waits_for_a_running_update_before_it_builds_and_goes_on_when_i
         assert serving_update.running(split.ev)
 
 
+@pytest.mark.gauntlet("a-wait-with-no-deadline-owner-or-end-state", site="harness/serving_update.py:hold")
 def test_a_deploy_that_finds_an_update_still_running_after_the_wait_stops_with_nothing_changed(split):
     clock = iter(range(0, 10_000_000, 4000))
     with ExitStack() as outer, ExitStack() as locks:
@@ -693,6 +697,7 @@ def test_a_deploy_that_finds_an_update_still_running_after_the_wait_stops_with_n
 @pytest.mark.sqlite_store
 @posix
 @pytest.mark.parametrize("flagged", [True, False])
+@pytest.mark.gauntlet("a-wait-with-no-deadline-owner-or-end-state", site="harness/serving_update.py:hold")
 def test_a_deploy_does_not_start_switching_during_a_manual_update_flagged_or_not(world, tmp_path, monkeypatch, flagged):
     sw = _serving_world(world, tmp_path, monkeypatch)
     monkeypatch.setattr(serving_update, "IDLE_WAIT_S", 0.0)
@@ -706,6 +711,7 @@ def test_a_deploy_does_not_start_switching_during_a_manual_update_flagged_or_not
             ran = _runs(job, world, lambda path, release: switched.append(path) or "never")
     d = _deploys()[0]
     assert ran["state"] == wq.FAILED and d["outcome"] == deploy.FAILED and "a serving update is running" in d["detail"]
+    assert world["log"].read_text(encoding="utf-8").count("alert deploy of") == 1, "the owner hears of a wait that ran out"
     assert switched == [] and d["backup"] == "" and _schema() == ms.SCHEMA_VERSION and not wq.paused()
     assert _git(world["link"], "rev-parse", "HEAD") == world["first"]
     assert sw.sv.joinpath("deploy").resolve().name == "5-aaa"
@@ -1136,6 +1142,7 @@ def test_the_real_interactive_check_from_a_release_ahead_of_the_live_store_is_re
     c.close()
 
 
+@pytest.mark.gauntlet("a-deploy-runs-two-releases-at-once", site="harness/serving_update.py:preflight:one-sided")
 def test_a_migrating_deploys_preflight_reads_the_store_only_from_the_release_that_can_open_it(split, tmp_path):
     ahead = _release(split.root, "8-eee", SCHEMA + 1)
     with open(tmp_path / "pf.log", "w", encoding="utf-8") as log:
@@ -1172,3 +1179,65 @@ def test_a_deploy_waits_out_an_update_that_runs_longer_than_the_old_fifteen_minu
     with ExitStack() as locks:
         assert serving_update.hold(locks, split.ev, clock=lambda: now[0], sleep=sleep) == ""
     assert now[0] >= 1800.0 > serving_update.IDLE_WAIT_S
+
+
+# --- an unreadable file is not the same answer as a missing one ---
+
+NS = "nothing-and-failed-return-the-same-value"
+
+
+@pytest.mark.gauntlet(NS, site="harness/serving_release.py:read_json:except")
+@pytest.mark.parametrize("raw", ["{broken", "[1, 2]"])
+def test_an_unreadable_serving_record_is_not_a_link_that_never_moved(split, raw):
+    path = split.sv / deploy_switch.SERVING_RECORD
+    assert serving_release.record(split.sv) == {} and serving_release.previous_of(split.sv) == split.old.resolve()
+    path.write_text(raw, encoding="utf-8")
+    with pytest.raises(serving_release.Unreadable):
+        serving_release.previous_of(split.sv)
+    got = serving_update.update(split.ev, steps=split.steps, checks=split.checks)
+    assert got["outcome"] == serving_update.REFUSED and "cannot be read" in got["detail"] and split.serving() == "5-aaa" and split.lines() == []
+    assert "prune keeps every release" in serving_release.line(serving_release.report(split.ev))
+    assert deploy.prune({split.new}, split.new, room=0, holding=lambda drop: {p: [] for p in drop}) == []
+    assert sorted(p.name for p in split.root.iterdir()) == ["5-aaa", "6-ccc", "7-bbb"]
+
+
+def test_an_unreadable_record_of_the_conversion_is_not_a_conversion_that_never_happened(real, monkeypatch):
+    _g(real.sv / "deploy", "checkout", "-q", "--detach", real.shas[2])
+    if sys.platform == "darwin":
+        assert serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)["outcome"] == serving_link.LINKED
+    else:
+        _point(real.sv / "deploy", real.rels[2])
+        (real.sv / "deploy.checkout").mkdir()
+        (real.sv / "deploy.checkout" / ".git").write_text("gitdir: x\n", encoding="utf-8")
+    (real.sv / serving_link.RECORD).write_text("{broken", encoding="utf-8")
+    monkeypatch.setattr(serving_link.holders, "holding", lambda dirs: {})
+    got = serving_link.drop_checkout(real.ev, checks=real.checks)
+    assert got["outcome"] == serving_link.REFUSED and "cannot be read" in got["detail"] and (real.sv / "deploy.checkout").exists()
+
+
+@pytest.mark.gauntlet(NS, site="harness/serving_update.py:refused:except")
+@pytest.mark.gauntlet("a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates", site="harness/serving_update.py:mark_refused")
+def test_a_refusal_is_kept_for_the_serving_release_it_met_and_a_marker_that_cannot_be_read_is_asked_again(split, monkeypatch):
+    marker = serving_update._marker()
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    assert serving_update.mark_refused("abc", "the serving release cannot read it") is True
+    assert serving_update.mark_refused("abc", "again") is False and "cannot read it" in serving_update.refused("abc")
+    assert serving_update.refused("other") == ""
+    _point(split.sv / "deploy", split.new)
+    assert serving_update.refused("abc") == "", "the serving home moved: the refusal is worked out again"
+    _point(split.sv / "deploy", split.old)
+    marker.write_text("{broken", encoding="utf-8")
+    assert serving_update.refused("abc") == ""
+    assert serving_update.mark_refused("abc", "again") is True and serving_update.refused("abc") == "again"
+
+
+@pytest.mark.gauntlet(NS, site="harness/serving_update.py:role_env:chooser")
+def test_the_serving_steps_get_the_eval_homes_store_backend_which_their_own_home_does_not_name(split, monkeypatch):
+    from harness import store
+    monkeypatch.setenv(store.BACKEND_ENV, "postgres")
+    assert serving_update.role_env(split.ev, split.sv)[store.BACKEND_ENV] == "postgres"
+    monkeypatch.delenv(store.BACKEND_ENV)
+    (split.ev / "store.json").write_text(json.dumps({"backend": "postgres"}), encoding="utf-8")
+    assert not (split.sv / "store.json").exists() and serving_update.role_env(split.ev, split.sv)[store.BACKEND_ENV] == "postgres"
+    (split.ev / "store.json").unlink()
+    assert serving_update.role_env(split.ev, split.sv)[store.BACKEND_ENV] == "sqlite"

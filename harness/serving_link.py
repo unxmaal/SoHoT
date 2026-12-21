@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Callable
 
 from harness import deploy, deploy_switch, holders, paths, serving_update
-from harness.serving_release import layout, release_of
+from harness.serving_release import Unreadable, layout, read_json, release_of
 
 CHECKOUT = "deploy.checkout"
 RECORD = "serving-link.json"
@@ -51,11 +51,7 @@ class Tools:
 
 
 def _record(home: Path) -> dict:
-    try:
-        got = json.loads((home / RECORD).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return got if isinstance(got, dict) else {}
+    return read_json(home / RECORD)
 
 
 def _save(home: Path, rec: dict) -> None:
@@ -252,7 +248,7 @@ def drop_checkout(eval_home: Path | str | None = None, *, checks=None) -> dict:
             deploy._git(release_of(home / "deploy"), "worktree", "remove", str(keep))
             _save(home, {**rec, "state": DROPPED, "dropped_at": time.time()})
             return {"outcome": DROPPED, "detail": f"{keep} is removed"}
-    except serving_update.Busy as exc:
+    except (serving_update.Busy, Unreadable) as exc:
         return _refuse(str(exc))
     except (OSError, deploy.DeployError) as exc:
         return {"outcome": FAILED, "detail": str(exc)}

@@ -778,11 +778,6 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
     """The deploy job: build, smoke, back up and migrate, then hand off the switch; HANDED_OFF, or 1 when it stopped.
 
     with_serving: this deploy's one switch moves the serving home too, and rolls both back together."""
-    with contextlib.ExitStack() as locks:
-        return _job(sha, job_id, locks, conn=conn, link=link, steps=steps, spawn=spawn, now=now, sleep=sleep, with_serving=with_serving)
-
-
-def _job(sha: str, job_id, locks, *, conn, link, steps, spawn, now, sleep, with_serving) -> int:
     spawn = spawn or spawn_switch
     from harness import memory_store as ms
     from harness import serving_update
@@ -791,7 +786,7 @@ def _job(sha: str, job_id, locks, *, conn, link, steps, spawn, now, sleep, with_
     if link is None or not (link / ".git").exists():
         print("deploy: no deploy checkout on this machine", file=sys.stderr)
         return 1
-    with wq._store(conn) as c:
+    with wq._store(conn) as c, contextlib.ExitStack() as locks:
         previous = link.resolve()
         previous_sha = head_of(previous)
         deploy_id = _insert(c, sha, None if job_id is None else int(job_id), previous, previous_sha, now())
@@ -832,9 +827,10 @@ def _job(sha: str, job_id, locks, *, conn, link, steps, spawn, now, sleep, with_
                 return stop(f"reinstall would refuse: {why}")
             # Every deploy holds the update lock from before its build to its hand-off, so no switch starts beside a manual update; the wait for a running one is here, before anything is built or spent. #2553.
             why = serving_update.hold(locks, paths.home(), sleep=sleep)
-            follow = not why and with_serving and serving_update.serving_home(paths.home()) is not None
-            if not why and follow:
-                why = serving_update.layout_problem(serving_update.serving_home(paths.home()))
+            if why:
+                return stop(why)
+            follow = with_serving and serving_update.serving_home(paths.home()) is not None
+            why = serving_update.layout_problem(serving_update.serving_home(paths.home())) if follow else ""
             if why:
                 return stop(why, alert=False)
             try:

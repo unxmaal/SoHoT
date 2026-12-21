@@ -114,22 +114,27 @@ def _marker() -> Path:
     return wq.root() / "deploy-serving-refused"
 
 
+def _serving_now(eval_home: Path | str | None = None) -> str:
+    home, _bad = home_or_why(eval_home)
+    return _release(home / "deploy").name if home else ""
+
+
 def refused(sha: str) -> str:
-    """Why `sha` is not queued again: its deploy was refused for the serving schema and nothing has changed since. #2553."""
+    """Why `sha` is not queued again: its deploy was refused for the serving schema, with the serving home on the release it is on now. #2553."""
     import json
     try:
         got = json.loads(_marker().read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return ""
-    return str(got.get("why") or "") if isinstance(got, dict) and got.get("sha") == sha else ""
+    return str(got.get("why") or "") if isinstance(got, dict) and got.get("sha") == sha and got.get("serving") == _serving_now() else ""
 
 
 def mark_refused(sha: str, why: str) -> bool:
-    """Remember the refusal of `sha`; True the first time, so the alert goes once per sha."""
+    """Remember the refusal of `sha` for the serving release it met; True the first time, so the alert goes once per sha."""
     import json
     new = not refused(sha)
     if new:
-        _marker().write_text(json.dumps({"sha": sha, "why": why}), encoding="utf-8")
+        _marker().write_text(json.dumps({"sha": sha, "why": why, "serving": _serving_now()}), encoding="utf-8")
     return new
 
 
@@ -245,7 +250,12 @@ def plan(eval_home: Path, checks: Checks, target: Path | None = None, have: int 
         p.why.append(f"no serving home beside {eval_home}: install one with LH_ROLE=serving scripts/launchd.sh install")
         return p
     p.link = p.home / "deploy"
-    p.target, p.previous = (_release(target) if target else _release(eval_home / "deploy")), previous_of(p.home)
+    p.target = _release(target) if target else _release(eval_home / "deploy")
+    try:
+        p.previous = previous_of(p.home)
+    except Unreadable as exc:
+        p.why.append(f"{exc}, so the release a move would go back to is unknown; nothing was changed")
+        return p
     bad = layout_problem(p.home)
     if bad:
         p.why.append(bad)

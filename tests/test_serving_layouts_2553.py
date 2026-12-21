@@ -148,7 +148,7 @@ def test_the_documented_split_install_audit_and_rollback_steps_work_on_both_layo
         assert unit["WorkingDirectory"] == str(world.sv / "deploy") and str(world.sv / "deploy" / "scripts") in " ".join(unit["ProgramArguments"]), name
     assert (world.sv / "deploy").is_symlink() == (world.kind == "link")
     assert _g(world.sv / "deploy", "rev-parse", "HEAD") == (world.first if world.kind == "link" else world.second)
-    assert _g(world.ev / "deploy", "rev-parse", "HEAD") == world.first or world.kind == "checkout"
+    assert _g(world.ev / "deploy", "rev-parse", "HEAD") == world.first
     for serving, home in ((True, world.sv), (False, world.ev)):
         audit = world.run("_audit_units", serving=serving, split="" if serving else "1", stub_deploy=True)
         assert audit.returncode == 0, (home, audit.stderr)
