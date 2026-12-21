@@ -83,6 +83,8 @@ class Host:
     alloc: Callable[[int], object] = dm.resident_bytes
     free_idle: Callable[[], list] = lambda: []
     serving_gib: Callable[[], float | None] = lambda: None
+    #: The largest resident models, [{model, server, gib}], named in a stage 0 refusal. #2554.
+    holders: Callable[[], list] = lambda: []
 
 
 def choose(cands: list, leftover: float, r: dm.Reading, held: float, floor: float | None = None,
@@ -224,7 +226,15 @@ class Drill:
             st["why"] = why
         self.save()
         if why:
-            raise Refused(f"{why}, after unloading {len(st['unloaded'])} idle eval model(s) and waiting {st['waited_s']:g} s")
+            raise Refused(f"{why}, after unloading {len(st['unloaded'])} idle eval model(s) and waiting {st['waited_s']:g} s{self._holders(st)}")
+
+    def _holders(self, st: dict) -> str:
+        try:
+            st["holders"] = [dict(h) for h in self.host.holders()]
+        except Exception as exc:  # noqa: BLE001 - a refusal without its holders is still a refusal
+            st["holders_failed"] = f"{type(exc).__name__}: {exc}"[:200]
+        self.save()
+        return "; largest resident: " + ", ".join(f"{h['model']} on the {h['server']} {h['gib']:g} GiB" for h in st.get("holders") or []) if st.get("holders") else ""
 
     def load_stage(self) -> None:
         st = self.rec["stages"]["load"] = {"bound_s": LOAD_WAIT_S}
@@ -253,7 +263,7 @@ class Drill:
             st.update(status="skipped", why="no model is loaded or resident to send requests to")
             return
         st["stem"], count = stem, {"sent": 0, "answered": 0}
-        lock = threading.Lock()
+        lock, refused = threading.Lock(), []
         end = self.host.clock() + FLOOD_S
 
         def work():
@@ -265,8 +275,9 @@ class Drill:
                     count["sent"] += 1
                 try:
                     ok = self.host.flood_one(stem)
-                except Exception:  # noqa: BLE001 - a refused request is counted as unanswered
+                except Exception as exc:  # noqa: BLE001 - a refused request is counted as unanswered
                     ok = False
+                    refused.append(f"{type(exc).__name__}: {exc}"[:300])
                 with lock:
                     count["answered"] += 1 if ok else 0
 
@@ -285,6 +296,8 @@ class Drill:
             for t in threads:
                 t.join(dm.check_s())
         st.update(count, status="done")
+        if refused:
+            st["first_unanswered"] = refused[0]
 
     def grow_stage(self) -> str:
         st = self.rec["stages"]["grow"] = {"step_gib": dm.step_gib(), "steps": [], "stopped_by": ""}
@@ -442,7 +455,7 @@ def summary(rec: dict) -> list[str]:
                    + f"; leftover after the pinned set {load.get('leftover_gib')} GiB")
     flood = st.get("flood")
     if flood:
-        out.append("stage 2 flood: " + (f"sent {flood.get('sent')}, answered {flood.get('answered')}" if flood.get("sent") is not None
+        out.append("stage 2 flood: " + (f"sent {flood.get('sent')}, answered {flood.get('answered')}" + (f" (first refusal: {flood['first_unanswered']})" if flood.get("first_unanswered") else "") if flood.get("sent") is not None
                                         else f"skipped, {flood.get('why')}") + (f"; {flood['stopped_early']}" if flood.get("stopped_early") else ""))
     grow = st.get("grow")
     if grow:

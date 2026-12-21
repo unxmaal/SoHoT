@@ -223,13 +223,13 @@ def summarize(rows: list[dict], by: str = "tool") -> list[dict]:
     return sorted(out, key=lambda r: (-r["tokens"], r[by]))
 
 
-def rtk_gain(runner=subprocess.run) -> dict | None:
+def rtk_gain(runner=None) -> dict | None:
     """rtk's own savings report, or None when rtk is not on PATH or says nothing readable."""
     if not shutil.which("rtk"):
         return None
     try:
-        proc = runner(["rtk", "gain", "--all", "--format", "json"],
-                      capture_output=True, text=True, timeout=60)
+        runner = runner or subprocess.run
+        proc = runner(["rtk", "gain", "--all", "--format", "json"], capture_output=True, text=True, timeout=60)
         return json.loads(proc.stdout) if proc.returncode == 0 else None
     except (OSError, ValueError, subprocess.TimeoutExpired):
         return None

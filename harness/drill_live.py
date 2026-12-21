@@ -63,11 +63,44 @@ def unload(stem: str) -> bool:
     return bool(router.release([stem], "hostile drill (#2322)", keep=set(), proven_idle=True, say=lambda *_: None))
 
 
+def _interactive_resident() -> set[str]:
+    """Stems the interactive server holds in memory now; empty when it cannot be asked. #2554."""
+    from harness import interactive
+    out = set()
+    for lane in interactive.pinned():
+        try:
+            held = interactive.holds(lane)
+        except Exception:  # noqa: BLE001 - an interactive server that cannot be asked spares nothing
+            continue
+        if held:
+            out.add(str(held["stem"]))
+    return out
+
+
+def _busy(stem: str) -> bool:
+    """Whether the eval router's copy may have a request in flight: anything but slots that all say idle. #2554."""
+    from harness import router, slot_probe
+    try:
+        return slot_probe.idle(router._get(f"/slots?model={stem}")) is not True
+    except Exception:  # noqa: BLE001 - unknown slots are an unknown in-flight request
+        return True
+
+
 def free_idle() -> list[str]:
-    """Unload the eval router's resident models nothing keeps: not a lane's, not pinned, not a ready job's, none while a run is in flight."""
-    from harness import router
-    keep = router.kept() | set(_pinned_stems())
-    return router.release(router.resident(), "hostile drill stage 0 (#2356)", keep=keep, say=lambda *_: None)
+    """Unload the eval router's idle resident models nothing keeps: a copy the interactive server also holds is not kept by its name, one with a request in flight or a ready job's is. #2554."""
+    from harness import admission, router
+    held = router.resident()
+    keep = ((router.protected() | set(_pinned_stems())) - _interactive_resident()) | admission.waiting() | {s for s in held if _busy(s)}
+    return router.release(held, "hostile drill stage 0 (#2356)", keep=keep, say=lambda *_: None)
+
+
+def holders() -> list[dict]:
+    """The largest models resident now, each with the server holding it and its GiB. #2554."""
+    from harness import admission, interactive, router
+    out = [{"model": s, "server": "eval router", "gib": round(float(admission.spec_gb(f"llamacpp:{s}") or 0), 1)} for s in router.resident()]
+    out += [{"model": str(e["stem"]), "server": "interactive server", "gib": round(float(e.get("bytes") or 0) / 1024 ** 3, 1)}
+            for e in interactive.pinned().values() if e.get("stem")]
+    return sorted(out, key=lambda h: -h["gib"])[:3]
 
 
 def resident() -> list[str]:
@@ -77,10 +110,15 @@ def resident() -> list[str]:
 
 
 def flood_one(stem: str) -> bool:
-    from harness import completion, purpose
-    with purpose.using(purpose.EVAL):
-        completion.complete(drill.FLOOD_PROMPT, f"llamacpp:{stem}", completion.gateway_url(), max_tokens=drill.ANSWER_TOKENS,
-                            timeout=FLOOD_TIMEOUT_S)
+    """Whether the server answered: a reply that spent its tokens on reasoning is the server's answer, a refusal or a timeout is not. #2564."""
+    from harness import completion, purpose, reasons
+    try:
+        with purpose.using(purpose.EVAL):
+            completion.complete(drill.FLOOD_PROMPT, f"llamacpp:{stem}", completion.gateway_url(), max_tokens=drill.ANSWER_TOKENS,
+                                timeout=FLOOD_TIMEOUT_S)
+    except completion.CompletionError as exc:
+        if exc.failure_class != reasons.TOKEN_BUDGET_EXHAUSTED:
+            raise
     return True
 
 
@@ -91,11 +129,12 @@ def lanes() -> list[str]:
 
 def client_call(lane: str, gateway_url: str = "") -> dict:
     """One real client call on a pinned lane's gateway alias, sent as purpose=work so it counts as a client's."""
-    from harness import completion, gateway, purpose
+    from harness import completion, gateway, lane_probe, purpose
     try:
         with purpose.using(purpose.WORK):
             text = completion.complete(CALL_PROMPT, gateway.LANE_ALIAS.format(lane), gateway_url or completion.gateway_url(),
-                                       max_tokens=drill.ANSWER_TOKENS, timeout=drill.CALL_WAIT_S)
+                                       max_tokens=drill.ANSWER_TOKENS, timeout=drill.CALL_WAIT_S,
+                                       template=lane_probe.NO_THINKING)
     except Exception as exc:  # noqa: BLE001 - a call that failed is the lane's answer
         return {"ok": False, "reason": f"{type(exc).__name__}: {exc}"[:300]}
     return {"ok": bool(str(text).strip()), "reason": "" if str(text).strip() else "an empty answer"}
@@ -126,7 +165,7 @@ def live_host() -> drill.Host:
         reading=dm.read, candidates=candidates, leftover_gib=leftover_gib, load=load, loaded=loaded, unload=unload,
         resident=resident, free_idle=free_idle, serving_gib=dm.serving_leftover_gib, flood_one=flood_one, lanes=lanes,
         served=lambda: sorted(set(_pinned_stems()) | router.protected()), client_call=client_call,
-        deploy_query=deploy_query)
+        deploy_query=deploy_query, holders=holders)
 
 
 def hostile(out: str, host: drill.Host | None = None, say=print) -> tuple[int, dict]:

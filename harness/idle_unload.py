@@ -38,7 +38,8 @@ def uses(conn, since: float, skip=("watchdog", "smoke")) -> dict[str, list[tuple
     out: dict = {}
     marks = ", ".join("?" * len(skip))
     for at, served, total in conn.execute(
-            f"SELECT at, served, total_s FROM gateway_requests WHERE at >= ? AND purpose NOT IN ({marks}) ORDER BY at",
+            f"SELECT at, served, total_s FROM gateway_requests WHERE at >= ? AND purpose NOT IN ({marks}) "
+            f"AND {usage.USES_MODEL_SQL} ORDER BY at",
             (since, *skip)):
         out.setdefault(gateway.strip_provider(str(served or "")), []).append(usage.span(at, total))
     return out

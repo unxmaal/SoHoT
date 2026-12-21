@@ -173,6 +173,13 @@ def _counts(path: Path) -> dict:
         conn.close()
 
 
+@pytest.fixture(autouse=True)
+def no_rtk(monkeypatch):
+    """`context --referenced` never runs the real rtk, whether or not it is installed. #2559."""
+    from harness import context_report
+    monkeypatch.setattr(context_report, "rtk_gain", lambda *a, **k: None)
+
+
 @pytest.fixture
 def home_store():
     ms.connect().close()

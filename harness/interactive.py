@@ -133,7 +133,7 @@ def _lane_requests(lane: str, names) -> tuple[str, tuple]:
     """The WHERE clause and its args for a lane's interactive gateway requests: no eval, smoke or watchdog traffic."""
     from harness import purpose, usage
     names = sorted({n for n in names if n})
-    return ("purpose NOT IN (?, ?, ?) AND (alias = ? OR (client = ? AND lane = ?)"
+    return (f"purpose NOT IN (?, ?, ?) AND {usage.USES_MODEL_SQL} AND (alias = ? OR (client = ? AND lane = ?)"
             f"{' OR alias IN (' + ','.join('?' * len(names)) + ')' if names else ''})",
             (purpose.EVAL, purpose.SMOKE, purpose.WATCHDOG, f"sohot-{lane}", usage.DIRECT_CLIENT, lane, *names))
 

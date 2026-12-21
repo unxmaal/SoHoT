@@ -38,6 +38,16 @@ COLUMNS = ("at", "alias", "lane", "served", "spec", "client", "call_type", "stre
 
 #: When a gateway_requests row's request ended, in SQL: `at` is its start. #1560.
 ENDED_SQL = "at + COALESCE(total_s, 0)"
+#: call_types of gateway calls that load no model; any other call_type, a new one included, is client work. #2560.
+NO_MODEL_CALLS = ("/health", "/health/liveliness", "/health/liveness", "/health/readiness",
+                  "/v1/models", "/models", "/model/info", "/v1/model/info")
+#: SQL true for a gateway_requests row that asked the gateway to use a model, a failed or refused one included. #2560.
+USES_MODEL_SQL = "COALESCE(call_type, '') NOT IN (" + ", ".join(f"'{c}'" for c in NO_MODEL_CALLS) + ")"
+
+
+def uses_model(call_type) -> bool:
+    """False for a health check or a model listing, True for every other call_type, unknown ones included. #2560."""
+    return (call_type or "") not in NO_MODEL_CALLS
 
 
 def span(at, total_s) -> tuple[float, float]:

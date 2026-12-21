@@ -439,6 +439,8 @@ def _probe_rows(machine: _Machine, end: float) -> list:
     return rows
 
 
+#: Reply tokens below which the fake gateway spends a thinking-on request entirely on reasoning, as a hybrid thinking lane does. #2564.
+THINK_TOKENS = 256
 ADOPTED = {"decide": "llamacpp:Adopted-Decide-4B-Q8_0", "extract": "llamacpp:Adopted-Extract-7B-Q4_K_M", "code": "llamacpp:Ornith-1.5-35B-Q4_K_M"}
 
 
@@ -497,6 +499,10 @@ def fake_gateway(routes: dict, loaded: dict, down: tuple = (), seen: list | None
                 code, out = 504, {"error": {"message": f"upstream of {alias} timed out"}}
             elif lane is None or model not in loaded.values():
                 code, out = 400, {"error": {"message": f"model '{model}' not found. Received Model Group={alias}"}}
+            elif (body.get("chat_template_kwargs") or {}).get("enable_thinking") is not False and int(body.get("max_tokens") or 0) < THINK_TOKENS:
+                code, out = 200, {"choices": [{"message": {"role": "assistant", "content": None, "reasoning_content": "Let me think."},
+                                               "finish_reason": "length"}],
+                                  "usage": {"prompt_tokens": 1, "completion_tokens": body.get("max_tokens")}, "model": model}
             else:
                 code, out = 200, {"choices": [{"message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}],
                                   "usage": {"prompt_tokens": 1, "completion_tokens": 1}, "model": model}
