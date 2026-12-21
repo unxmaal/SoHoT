@@ -1347,12 +1347,65 @@ def test_a_migrating_flagged_deploy_waits_for_running_jobs_before_it_migrates_an
     monkeypatch.setattr(quiesce, "QUIESCE_TIMEOUT_S", 0.05)
     monkeypatch.setattr(monitor, "alert", lambda *a, **k: None)
     real_running = wq.running_here
-    monkeypatch.setattr(wq, "running_here", lambda conn=None: [*real_running(conn), {"id": 987654, "title": "a long reverify", "kind": "x"}])
+    monkeypatch.setattr(wq, "running_here", lambda conn=None: [*real_running(conn), {"id": 987654, "title": "a client's job", "kind": "x", "requested_by": "mcp"}])
     _flagged(world)
     d = _deploys()[0]
     assert d["outcome"] == deploy.FAILED and "nothing was migrated" in d["detail"] and "still running" in d["detail"]
     assert d["backup"] == "" and _schema() == ms.SCHEMA_VERSION and not _planted_table() and not wq.paused()
     assert sw.sv.joinpath("deploy").resolve().name == "5-aaa" and not any(ln.startswith(("reinstall", "install in")) for ln in _lines(world))
+
+
+@pytest.mark.sqlite_store
+def test_the_queue_quiet_before_a_migration_asks_batch_jobs_to_pause_and_waits_only_for_a_job_a_client_waits_on(world, monkeypatch):
+    from harness import monitor, queue_pause, quiesce
+    monkeypatch.setattr(quiesce, "QUIESCE_TIMEOUT_S", 0.05)
+    monkeypatch.setattr(monitor, "alert", lambda *a, **k: None)
+    batch = {"id": 987655, "title": "a sweep", "kind": "x", "requested_by": "", "argv": ["evals.run"]}
+    client = {"id": 987656, "title": "a client's job", "kind": "x", "requested_by": "mcp", "argv": []}
+    asked = []
+    monkeypatch.setattr(queue_pause, "ask_batch_to_pause", lambda **k: asked.append(k))
+    monkeypatch.setattr(wq, "running_here", lambda conn=None: [batch])
+    assert deploy._queue_quiet(5) == "" and asked == [{"skip": 5, "why": "a deploy of the serving home"}]
+    queue_pause.resume()
+    monkeypatch.setattr(wq, "running_here", lambda conn=None: [batch, client, {"id": 5, "kind": "deploy", "requested_by": "mcp"}])
+    why = deploy._queue_quiet(5)
+    assert "still running" in why and "nothing was migrated" in why and not wq.paused()
+
+
+@pytest.mark.sqlite_store
+def test_a_store_error_inside_the_queue_quiet_poll_fails_the_wait_whole_and_leaves_the_queue_unpaused(world, monkeypatch):
+    from harness import queue_pause
+    monkeypatch.setattr(queue_pause, "ask_batch_to_pause", lambda **k: [])
+
+    def running(conn=None):
+        raise sqlite3.OperationalError("database is locked")
+    monkeypatch.setattr(wq, "running_here", running)
+    why = deploy._queue_quiet(5)
+    assert "cannot be read" in why and "nothing was migrated" in why and not wq.paused()
+
+
+@pytest.mark.sqlite_store
+def test_ask_batch_to_pause_asks_the_evals_of_each_running_measurement_job_but_the_deploys_own_and_not_a_job_that_is_no_measurement(world, monkeypatch):
+    from harness import job_procs, queue_pause
+    sweep = {"id": 987657, "kind": "x", "requested_by": "", "argv": ["python", "-m", "evals.run"]}
+    other = {"id": 987658, "kind": "x", "requested_by": "", "argv": ["sleep", "5"]}
+    own = {"id": 987659, "kind": "x", "requested_by": "", "argv": ["evals.run"]}
+    monkeypatch.setattr(wq, "running_here", lambda conn=None: [sweep, other, own])
+    monkeypatch.setattr(job_procs, "_pid_of", lambda job_id: os.getpid())
+    got = queue_pause.ask_batch_to_pause(skip=987659, evals=lambda pid: [os.getpid()], signal_=0)
+    assert len(got) == 1 and "job 987657" in got[0] and "asked to pause" in got[0]
+    assert job_procs._deploy_flag(987657).exists() and not job_procs._deploy_flag(987658).exists() and not job_procs._deploy_flag(987659).exists()
+
+
+@pytest.mark.sqlite_store
+def test_a_quiesce_whose_poll_fails_lifts_the_pause_it_took(world):
+    from harness import quiesce
+
+    def poll():
+        raise sqlite3.OperationalError("database is locked")
+    with pytest.raises(sqlite3.OperationalError):
+        quiesce.quiesce(is_running=poll)
+    assert not wq.paused()
 
 
 # --- the lock names its holder, and a suspended holder is not waited for ---
@@ -1498,6 +1551,101 @@ def test_an_undo_killed_part_way_is_finished_by_running_undo_again_and_git_keeps
     assert not (real.sv / "deploy.checkout").exists() and not (real.sv / "deploy.checkout").is_symlink()
     _g(real.src, "worktree", "prune")
     assert str(real.sv / "deploy") in _g(real.src, "worktree", "list") and serving_release.report(real.ev)["layout"] == "checkout"
+
+
+@darwin
+@pytest.mark.parametrize("reinstall", [False, True])
+def test_a_link_killed_in_its_check_is_not_recorded_as_linked_and_a_rerun_finishes_the_check_and_the_reinstall(real, monkeypatch, reinstall):
+    _g(real.sv / "deploy", "checkout", "-q", "--detach", real.shas[2])
+    real_verify = serving_link._verify
+
+    def verify(*a, **k):
+        raise _Killed
+    monkeypatch.setattr(serving_link, "_verify", verify)
+    with pytest.raises(_Killed):
+        serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools, reinstall=reinstall, clock=lambda: 0.0, sleep=lambda _s: None)
+    monkeypatch.setattr(serving_link, "_verify", real_verify)
+    assert json.loads((real.sv / serving_link.RECORD).read_text(encoding="utf-8"))["state"] == serving_link.LINKING
+    assert (real.sv / "deploy").is_symlink() and not real.lines()
+    got = serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools, clock=lambda: 0.0, sleep=lambda _s: None)
+    assert got["outcome"] == serving_link.LINKED, got
+    assert [ln.split(" in ")[0] for ln in real.lines()] == (["install", "audit", "lanes"] if reinstall else ["audit", "lanes"])
+    assert json.loads((real.sv / serving_link.RECORD).read_text(encoding="utf-8"))["state"] == serving_link.LINKED
+    assert serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)["outcome"] == serving_link.CURRENT
+
+
+@darwin
+def test_link_refuses_while_an_undo_is_open_even_when_the_undo_was_killed_before_the_swap_back(real, monkeypatch):
+    _g(real.sv / "deploy", "checkout", "-q", "--detach", real.shas[2])
+    assert serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)["outcome"] == serving_link.LINKED
+    real_swap = real.tools.swap
+
+    def swap(a, b):
+        raise _Killed
+    real.tools.swap = swap
+    with pytest.raises(_Killed):
+        serving_link.undo(real.ev, tools=real.tools, steps=real.steps, checks=real.checks)
+    real.tools.swap = real_swap
+    assert (real.sv / "deploy").is_symlink()
+    got = serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)
+    assert got["outcome"] == serving_link.REFUSED and "--undo" in got["detail"] and (real.sv / "deploy").is_symlink()
+    assert serving_link.undo(real.ev, tools=real.tools, steps=real.steps, checks=real.checks)["outcome"] == serving_link.UNDONE
+    assert (real.sv / "deploy" / ".git").exists() and not (real.sv / "deploy").is_symlink()
+
+
+@darwin
+def test_an_undo_killed_in_its_reinstall_is_not_recorded_as_done_and_a_rerun_of_undo_finishes_the_reinstall(real, monkeypatch):
+    _g(real.sv / "deploy", "checkout", "-q", "--detach", real.shas[2])
+    monkeypatch.setenv("FAIL", "audit@" + real.rels[2].name)
+    real_run, installs = serving_link.deploy_switch.run, []
+
+    def run(cmd, *a, **k):
+        if cmd == real.steps.install:
+            installs.append(1)
+            if len(installs) == 2:
+                raise _Killed
+        return real_run(cmd, *a, **k)
+    monkeypatch.setattr(serving_link.deploy_switch, "run", run)
+    with pytest.raises(_Killed):
+        serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools, reinstall=True, clock=lambda: 0.0, sleep=lambda _s: None)
+    assert json.loads((real.sv / serving_link.RECORD).read_text(encoding="utf-8"))["state"] == serving_link.UNDOING
+    assert (real.sv / "deploy" / ".git").exists() and len(installs) == 2
+    monkeypatch.setattr(serving_link.deploy_switch, "run", real_run)
+    got = serving_link.undo(real.ev, tools=real.tools, steps=real.steps, checks=real.checks)
+    assert got["outcome"] == serving_link.UNDONE and "reinstalled" in got["detail"], got
+    assert [ln.split(" in ")[0] for ln in real.lines()] == ["install", "audit", "install"]
+    assert json.loads((real.sv / serving_link.RECORD).read_text(encoding="utf-8"))["state"] == serving_link.UNDONE
+
+
+@darwin
+def test_a_deploy_that_moved_the_link_before_link_is_run_again_is_not_undone_by_the_rerun(real, monkeypatch):
+    _g(real.sv / "deploy", "checkout", "-q", "--detach", real.shas[2])
+    real_swap = real.tools.swap
+
+    def swap(a, b):
+        real_swap(a, b)
+        raise _Killed
+    real.tools.swap = swap
+    with pytest.raises(_Killed):
+        serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)
+    real.tools.swap = real_swap
+    _point(real.sv / "deploy", real.rels[1])
+    monkeypatch.setenv("FAIL", "audit@" + real.rels[1].name)
+    got = serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)
+    assert got["outcome"] == serving_link.LINKED and "moved on" in got["detail"], got
+    assert (real.sv / "deploy").is_symlink() and (real.sv / "deploy").resolve() == real.rels[1].resolve()
+    assert (real.sv / "deploy.checkout" / ".git").exists() and not real.lines()
+
+
+def test_a_holder_whose_pid_is_another_process_now_does_not_read_as_running_or_stopped(split, monkeypatch):
+    with serving_update.exclusive(split.ev):
+        rec = json.loads(serving_update._holder_file(split.ev).read_text(encoding="utf-8"))
+        assert rec["identity"]["pid"] == os.getpid() and rec["identity"]["started"] == proc_identity.started(os.getpid())
+        assert "running" in serving_update.lock_holder(split.ev)
+        monkeypatch.setattr(proc_identity, "stopped", lambda pid: pytest.fail("a reused pid is asked whether it is stopped"))
+        serving_update._holder_file(split.ev).write_text(json.dumps({**rec, "identity": {**rec["identity"], "started": "Thu Jan  1 00:00:00 1970"}}), encoding="utf-8")
+        why = serving_update.lock_holder(split.ev)
+        assert "no longer running" in why and "running," not in why.replace("no longer running", "")
 
 
 def test_a_serving_record_that_never_began_a_move_holds_no_release(split):
