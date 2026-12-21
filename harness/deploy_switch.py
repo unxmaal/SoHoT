@@ -339,7 +339,7 @@ def serving_install(rec: dict, log, end: float, path=None) -> str:
     _mark(rec, path, stage="flipping", outcome="", started=time.time(), deploy=rec.get("id", ""))
     try:
         flip(Path(sv["link"]), Path(sv["target"]))
-    except BaseException:
+    except Exception:
         _mark(rec, path, stage="")
         raise
     _mark(rec, path, stage="flipped")

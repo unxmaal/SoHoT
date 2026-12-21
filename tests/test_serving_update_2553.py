@@ -1032,3 +1032,58 @@ def test_a_manual_update_works_on_a_converted_home(real):
     real.log.unlink(missing_ok=True)
     got = serving_update.update(real.ev, steps=real.steps, checks=real.checks)
     assert got["outcome"] == serving_update.UPDATED and (real.sv / "deploy").resolve() == real.rels[2].resolve()
+
+
+# --- B2: a switch that dies inside the serving half is resumed with the serving stage in the record it reads ---
+
+class _Killed(BaseException):
+    """A kill -9: nothing after it runs, and the record stays as the last save left it."""
+
+
+def _dies_at(monkeypatch, where: str) -> None:
+    flip, step = deploy_switch.flip, deploy_switch.sv_step
+
+    def flipping(link, target):
+        if where == "flipping" and Path(link).name == "deploy" and "-serving" in str(link):
+            raise _Killed
+        return flip(link, target)
+
+    def stepping(rec, sv, argv, cwd, log, what, *a, **kw):
+        if (where == "flipped" and what == "serving install") or (where == "installed" and what.endswith(" audit")):
+            raise _Killed
+        return step(rec, sv, argv, cwd, log, what, *a, **kw)
+    monkeypatch.setattr(deploy_switch, "flip", flipping)
+    monkeypatch.setattr(deploy_switch, "sv_step", stepping)
+    return flip, step
+
+
+@pytest.mark.sqlite_store
+@posix
+@pytest.mark.parametrize("where", ["flipping", "flipped", "installed"])
+def test_a_switch_killed_inside_the_serving_half_is_resumed_and_rolls_both_homes_and_the_store_back(world, tmp_path, monkeypatch, where):
+    sw = _serving_world(world, tmp_path, monkeypatch)
+    world["steps"].migrate = ["true"]
+    flip, step = _dies_at(monkeypatch, where)
+    with pytest.raises(_Killed):
+        _flagged(world)
+    monkeypatch.setattr(deploy_switch, "flip", flip)
+    monkeypatch.setattr(deploy_switch, "sv_step", step)
+    d = _deploys()[0]
+    path = deploy.record_path(d["id"])
+    rec = deploy._read(path)
+    assert rec["serving"]["stage"] == where and json.loads((sw.sv / deploy_switch.SERVING_RECORD).read_text(encoding="utf-8"))["stage"] == where
+    assert rec["stage"] in (ds.INSTALLED, ds.FLIPPED) and rec.get("migrated") and rec.get("backup")
+    rec["resume"] = rec["stage"]
+    deploy_switch.save(path, rec)
+    deploy_switch._ENV0.clear()
+    monkeypatch.setenv("STEP_LOG", str(world["log"]))
+    done = deploy_switch.switch(path)
+    assert done["outcome"] == deploy.ROLLED_BACK, done["detail"]
+    assert world["link"].resolve() == Path(done["previous"]).resolve() and sw.sv.joinpath("deploy").resolve().name == "5-aaa"
+    assert _schema() == ms.SCHEMA_VERSION and "store restored from" in done["detail"]
+    if where == "flipping":
+        assert "serving home" not in done["detail"] and not any(ln.startswith("install in") for ln in _lines(world))
+        return
+    assert "serving home" in done["detail"]
+    assert json.loads((sw.sv / deploy_switch.SERVING_RECORD).read_text(encoding="utf-8"))["outcome"] == "rolled back"
+    assert [ln for ln in _lines(world) if ln.startswith("install in")][-1].startswith("install in 5-aaa")
