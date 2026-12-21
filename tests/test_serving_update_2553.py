@@ -1241,3 +1241,24 @@ def test_the_serving_steps_get_the_eval_homes_store_backend_which_their_own_home
     assert not (split.sv / "store.json").exists() and serving_update.role_env(split.ev, split.sv)[store.BACKEND_ENV] == "postgres"
     (split.ev / "store.json").unlink()
     assert serving_update.role_env(split.ev, split.sv)[store.BACKEND_ENV] == "sqlite"
+
+
+# --- soh serving link on the command line ---
+
+def _serving_cli(*argv):
+    from harness import cli
+    return cli.build_parser().parse_args(["serving", *argv])
+
+
+def test_the_link_command_routes_its_flags_and_refuses_the_ones_that_do_not_go_with_it(monkeypatch, capsys):
+    from harness.commands import serving as serving_cmd
+    seen = []
+    for name in ("link", "undo", "drop_checkout"):
+        monkeypatch.setattr(serving_link, name, lambda *a, _n=name, **k: seen.append((_n, k)) or {"outcome": serving_link.LINKED, "detail": _n})
+    assert serving_cmd.cmd_serving(_serving_cli("link")) == 0 and serving_cmd.cmd_serving(_serving_cli("link", "--reinstall")) == 0
+    assert serving_cmd.cmd_serving(_serving_cli("link", "--undo")) == 0 and serving_cmd.cmd_serving(_serving_cli("link", "--drop-checkout")) == 0
+    assert seen == [("link", {"reinstall": False}), ("link", {"reinstall": True}), ("undo", {}), ("drop_checkout", {})]
+    assert serving_cmd.cmd_serving(_serving_cli("link", "--undo", "--drop-checkout")) == 1
+    assert serving_cmd.cmd_serving(_serving_cli("--undo")) == 1 and len(seen) == 4
+    monkeypatch.setattr(serving_link, "link", lambda *a, **k: {"outcome": serving_link.REFUSED, "detail": "no"})
+    assert serving_cmd.cmd_serving(_serving_cli("link")) == 1

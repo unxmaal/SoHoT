@@ -25,7 +25,6 @@ OWNER_EXEMPT = {
     "deploy run": "the deploy job's own step; only the queue runs it",
     "deploy migrate": "the deploy job's own step and a store migration: too dangerous for one tap",
     "deploy serving-update": "stops and reinstalls the serving units and waits for idle lanes for up to an hour; the 120 s action timeout would kill it mid-reinstall",
-    "serving link": "swaps the serving home's deploy directory for a link, undoes it, or deletes the kept checkout; a one-time step at a terminal, too dangerous for one tap",
     "gate hold": "folded into hold gpu, which is the gate_hold button",
     "gate release": "folded into hold release gpu, which is the gate_release button",
     "decline": "a terminal verdict on a repo with the owner's reason, and the page gathers no list of candidates awaiting one",
