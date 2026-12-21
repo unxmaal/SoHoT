@@ -416,15 +416,15 @@ def fake_gateway(routes: dict, loaded: dict, down: tuple = (), seen: list | None
 
 
 @contextlib.contextmanager
-def _environ(**env):
-    """os.environ with each value set (None unsets) meanwhile, restored after."""
-    saved = {k: os.environ.get(k) for k in env}
+def _environ(*pairs: tuple[str, str | None]):
+    """os.environ with each (name, value) set (None unsets) meanwhile, restored after."""
+    saved = [(k, os.environ.get(k)) for k, _ in pairs]
     try:
-        for k, v in env.items():
+        for k, v in pairs:
             os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
         yield
     finally:
-        for k, v in saved.items():
+        for k, v in reversed(saved):
             os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
 
 
@@ -440,7 +440,7 @@ def _simulated_nodes(out: Path, brk: str | None) -> dict:
     got = {}
     for name, home in homes.items():
         owner = str(homes["eval"]) if name == "serving" and brk != "nodes" else None
-        with paths.seated(home), _environ(**{nodes.ENV_VAR: None, paths.EVAL_HOME_ENV: owner}):
+        with paths.seated(home), _environ((nodes.ENV_VAR, None), (paths.EVAL_HOME_ENV, owner)):
             got[name] = nodes.routed(name == "serving")
     return got
 
