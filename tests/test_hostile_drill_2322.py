@@ -333,10 +333,12 @@ class FakeRouter:
     """The eval router as router.py talks to it: models by status, unloads recorded, and whether a run is in flight."""
 
     def __init__(self, states, in_flight=False):
-        self.states, self.in_flight, self.posts, self.bases = dict(states), in_flight, [], []
+        self.states, self.in_flight, self.posts, self.bases, self.busy = dict(states), in_flight, [], [], set()
 
     def get(self, path, base="", key=""):
         self.bases.append(base)
+        if path.startswith("/slots"):
+            return {"slots": [{"is_processing": path.partition("=")[2] in self.busy}]}
         return {"data": [{"id": k, "status": {"value": v}} for k, v in self.states.items()]}
 
     def post(self, path, body, base="", key=""):
@@ -357,6 +359,7 @@ def eval_router(monkeypatch):
     monkeypatch.setattr(router, "protected", lambda conn=None, config=None: {"lane-model"})
     monkeypatch.setattr("harness.admission.waiting", lambda *a, **k: {"waiting-model"})
     monkeypatch.setattr(drill_live, "_pinned_stems", lambda: ["pinned-model"])
+    monkeypatch.setattr(drill_live, "_interactive_resident", lambda: set())
 
     @contextlib.contextmanager
     def lease():
