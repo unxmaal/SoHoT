@@ -46,6 +46,12 @@ checks = serving_update.Checks(gate=lambda h: "", loops=lambda h: [], env_proble
 serving_update.update(Path(sys.argv[1]), steps=steps, checks=checks)
 """
 REPO = Path(__file__).resolve().parent.parent
+RELEASE_SCRIPTS = "scripts"
+
+
+def _empty_scripts(s) -> None:
+    for entry in (s.old / RELEASE_SCRIPTS).iterdir():
+        entry.unlink()
 
 
 def _release(root: Path, name: str, schema: int = SCHEMA) -> Path:
@@ -159,7 +165,7 @@ REFUSALS = {
     "deploy switching": lambda s: setattr(s.checks, "deploying", lambda: "deploy 9 is switching the eval home"),
     "store ahead": lambda s: setattr(s.checks, "schema", lambda: SCHEMA + 1),
     "store unreadable": lambda s: setattr(s.checks, "schema", lambda: None),
-    "previous release pruned": lambda s: [p.unlink() for p in (s.old / "scripts").iterdir()],
+    "previous release pruned": _empty_scripts,
     "target unbuilt": lambda s: (s.new / "scripts" / "launchd.sh").unlink(),
     "eval link outside releases": lambda s: _point(s.ev / "deploy", s.sv),
 }
