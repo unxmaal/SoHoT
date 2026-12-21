@@ -6,6 +6,7 @@ harness/deploy_switch.py, which outlives the worker restart. The worker settles 
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import sqlite3
@@ -377,7 +378,7 @@ def _store_schema(conn) -> int:
 
 
 def _jobs_for(conn, sha: str) -> list:
-    return conn.execute("SELECT id, state, finished_at FROM jobs WHERE kind = ? AND output = ? ORDER BY id",
+    return conn.execute("SELECT id, state, finished_at, argv FROM jobs WHERE kind = ? AND output = ? ORDER BY id",
                         (KIND, sha)).fetchall()
 
 
@@ -460,13 +461,22 @@ def _queue(conn, now, *, src, sha: str, force: bool, green, environ, with_servin
         return {"queued": None, "why": f"{want[:12]} is already deployed", "superseded": []}
     wants = [want] if sha or want == deployed else newer(src, want, deployed)
     with wq._store(conn) as c:
-        refused = []
+        refused, skipped = [], []
         for want in wants:
             seen = _jobs_for(c, want)
             live = [r for r in seen if r["state"] in (wq.PENDING, wq.RUNNING)]
-            held = "" if force else serving_update.refused(want)
+            held = "" if force or live else serving_update.refused(want)
+            if held:
+                skipped.append(f"{want[:12]} was refused and is not retried: {held}")
+                continue
+            if live and with_serving and "--with-serving" not in json.loads(live[-1]["argv"] or "[]"):
+                upgraded = _flag_pending(c, live[-1])
+                if upgraded:
+                    return {"queued": upgraded, "why": "", "superseded": [], "upgraded": True}
+                return {"queued": None, "why": f"{want[:12]} is already queued as job {wq.label(live[-1]['id'])} "
+                                               f"({live[-1]['state']}), past the point its flag can change: --with-serving was not applied",
+                        "superseded": []}
             why = (f"is already queued as job {wq.label(live[-1]['id'])} ({live[-1]['state']})" if live
-                   else f"was refused and is not retried: {held}" if held
                    else _retry(seen, time.time() if now is None else now, c, want) if seen and not force
                    else "")
             if why:
@@ -478,6 +488,8 @@ def _queue(conn, now, *, src, sha: str, force: bool, green, environ, with_servin
                 break
             refused.append(why)
         else:
+            if skipped and not refused:
+                return {"queued": None, "why": "; ".join(skipped), "superseded": []}
             more = f"; nor did the {len(wants) - 1} older main commit(s) since live {deployed[:12]}" if len(wants) > 1 else ""
             _tip_mark_set(wants[0], refused[0], time.time() if now is None else now)
             return {"queued": None, "why": refused[0] + more, "superseded": []}
@@ -490,6 +502,14 @@ def _queue(conn, now, *, src, sha: str, force: bool, green, environ, with_servin
         job = wq.add([*SOH, "deploy", "run", want, *(["--with-serving"] if with_serving else [])], title=f"deploy {want[:12]}", cwd=str(src), kind=KIND,
                      output=want, priority=PRIORITY, requested_by="deploy", conn=c)
     return {"queued": job, "why": "", "superseded": superseded}
+
+
+def _flag_pending(c, job) -> dict | None:
+    """Add --with-serving to a pending deploy job's argv; None once the job has started. #2553."""
+    argv = [*json.loads(job["argv"] or "[]"), "--with-serving"]
+    cur = c.execute("UPDATE jobs SET argv = ? WHERE id = ? AND state = ?", (json.dumps(argv), job["id"], wq.PENDING))
+    c.commit()
+    return wq.get(job["id"]) if cur.rowcount else None
 
 
 def _insert(conn, sha: str, job_id, previous: Path, previous_sha: str, now: float) -> int:
@@ -816,7 +836,7 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
             why = _run(steps.sync, release, SYNC_TIMEOUT_S, log, site_knob="harness/deploy.py:SYNC_TIMEOUT_S")
             if why:
                 return stop(why)
-            follow = with_serving or bool(serving_update.AFTER_DEPLOY)
+            follow = (with_serving or bool(serving_update.AFTER_DEPLOY)) and serving_update.serving_home(paths.home()) is not None
             if follow:
                 why = serving_update.deploy_problem(release, paths.home(), log, steps.serving_steps, steps.serving_checks)
             else:
@@ -842,6 +862,9 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
                        site_knob="harness/deploy.py:SMOKE_TIMEOUT_S")
             if why:
                 return stop(f"smoke before the switch: {why}")
+            why = serving_update.ready(paths.home(), follow, steps.serving_checks, sleep=sleep)
+            if why:
+                return stop(why)
             # Each durable step below is recorded before it is taken, so settle can undo a death at any point. #1752.
             note = f"deploy {deploy_id} of {sha[:12]}"
             held.append(queue_pause.paused())
@@ -853,6 +876,7 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
                         "rollback_install": steps.install, "verify": [steps.smoke, steps.coherence],
                         "repair": steps.repair, "alert": steps.alert, "log": str(log_path),
                         "serving_update": [*SOH, "deploy", "serving-update"] if follow else [],
+                        "serving_update_budget": serving_update.budget(),
                         "install_env": str(install_env.path()), "stage": at[0], "outcome": "", "run_pid": os.getpid(),
                         "run_identity": proc_identity.identity(os.getpid())})
             taking(PAUSE)

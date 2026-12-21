@@ -22,7 +22,7 @@ def _poll(force: bool, sha: str, nodes: bool = False, with_serving: bool = False
     for s in got["superseded"]:
         note(f"cancelled deploy job {s}: superseded")
     if job:
-        note(f"queued {job['id']}: {job['title']}; it starts when the queue gate opens and "
+        note(f"{'flagged pending job' if got.get('upgraded') else 'queued'} {job['id']}: {job['title']}; it starts when the queue gate opens and "
              f"{deploy.blocked() or 'nothing blocks it now'}")
     elif got.get("refused"):
         pass  # deploy.refused said it once, when the cause changed. #2011

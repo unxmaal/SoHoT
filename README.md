@@ -1656,11 +1656,13 @@ first queue deploy moves the old deploy worktree to `releases/adopted-<sha>` and
 The worker settles the job from the switch's record; each attempt is a `deploys` row that
 `soh deploy` and `soh morning` show. `soh deploy pause|resume|now [SHA]`.
 A split serving home (`LH_ROLE=serving`) keeps its own `deploy` link; prune never removes the release it names, and
-`soh deploy` and `soh serving` show how far behind it is. `soh deploy serving-update` moves it to the eval home's release:
-every refusal a `reinstall` or its rollback could meet is read first, then it waits for idle lanes, flips, reinstalls and
-verifies, and puts the previous release back if a check fails. A deploy runs it itself only with `serving_update_after_deploy` 1 (off).
-A migrating deploy the serving release cannot read is refused once per sha; `soh deploy now SHA --with-serving` deploys that one
-release and updates the serving home straight after its switch, after reading the update's refusals before the switch (#2553).
+`soh deploy` and `soh serving` show how far behind it is. `soh deploy serving-update` moves it to the eval home's release.
+One lock covers a whole update, rollback included. Before it stops anything it reads the live gate, the install record, a loop
+running under the serving home, the store's schema, `launchd.sh probe`, the interactive, LAN and nodes checks from both releases,
+then waits for idle lanes. It flips, reinstalls and verifies, and puts the previous release back if a check fails. A deploy runs it
+itself only with `serving_update_after_deploy` 1 (off). A migrating deploy the serving release cannot read is refused once per sha;
+`soh deploy now SHA --with-serving` deploys that one release, waits for idle lanes before it migrates, and runs the update inside
+its switch while the queue is held (#2553).
 
 A launchd job has no shell profile, so `reinstall` never reads its caller's environment (#1518).
 A manual `launchd.sh install` from the owner's shell records what it read (`HF_HOME` as `env.sh`

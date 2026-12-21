@@ -1,15 +1,22 @@
 """Update the split serving home to the release the eval home serves, refusing before it stops anything a rollback could not survive (#2553, #2322)."""
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import subprocess
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from harness import atomic_file, cuts, deploy, deploy_switch, paths, store
+try:
+    import fcntl
+except ImportError:  # Windows runs no launchd, so no serving home to lock
+    fcntl = None
+
+from harness import atomic_file, cuts, deploy, deploy_switch, paths, proc_identity, store
 
 #: How long the update waits for the gateway and the machine lock to go idle before it refuses with nothing stopped.
 IDLE_WAIT_S = 900.0
@@ -19,7 +26,13 @@ POLL_S = 5.0
 RECORD = "serving-update.json"
 SUFFIX = "-serving"
 CURRENT, UPDATED, REFUSED, ROLLED_BACK, KEPT, BROKEN = "current", "updated", "refused", "rolled back", "kept", "broken"
-OK = (CURRENT, UPDATED)
+NONE = "none"
+OK = (CURRENT, UPDATED, NONE)
+LOCK = "serving-update.lock"
+#: Set by the deploy switch for the update it runs: the store is already migrated, so the update goes on past a busy gateway.
+FOR_DEPLOY_ENV = deploy_switch.SERVING_FOR_ENV
+#: What an unfinished record leaves behind for a re-run, and what prune keeps the releases of.
+OPEN = ("", KEPT, BROKEN)
 
 
 def serving_home(eval_home: Path | str | None = None) -> Path | None:
@@ -39,9 +52,41 @@ def _release(link: Path) -> Path:
 
 
 def linked(eval_home: Path | str | None = None) -> set[Path]:
-    """The release the serving home's deploy link names, running or not, for prune to keep. #2553."""
+    """The releases prune must keep: the one the serving link names, and an open update's previous and target, running or not. #2553."""
     home = serving_home(eval_home)
-    return {_release(home / "deploy")} if home else set()
+    if not home:
+        return set()
+    out = {_release(home / "deploy")}
+    rec = _record(home)
+    if rec and rec.get("outcome") in OPEN:
+        out |= {_release(Path(rec[k])) for k in ("previous", "target") if rec.get(k)}
+    return out
+
+
+class Busy(RuntimeError):
+    """Another serving update holds the lock."""
+
+
+@contextlib.contextmanager
+def exclusive(eval_home: Path | str):
+    """The one lock a serving update holds from its plan to the end of its rollback; a dead holder frees it. #2553."""
+    path = Path(eval_home) / LOCK
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a", encoding="utf-8") as fh:
+        if fcntl is not None:
+            try:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as exc:
+                raise Busy(f"another serving update is running ({path})") from exc
+        yield
+
+
+def running(eval_home: Path | str) -> bool:
+    try:
+        with exclusive(eval_home):
+            return False
+    except Busy:
+        return True
 
 
 def _built(release: Path) -> bool:
@@ -180,7 +225,8 @@ def _in_flight() -> int | None:
 
 def _deploying() -> str:
     got = deploy.activity(time.time())
-    return f"deploy {got['id']} is switching the eval home" if got and got["running"] else ""
+    mine = os.environ.get(FOR_DEPLOY_ENV, "")
+    return f"deploy {got['id']} is switching the eval home" if got and got["running"] and str(got["id"]) != mine else ""
 
 
 @dataclass
@@ -200,6 +246,10 @@ class Checks:
 class Steps:
     """The commands the update runs, each in a release; tests plant their own. The install is `reinstall`, never `install`: that one asks the deploy guard about origin/main."""
     probe: list = field(default_factory=lambda: ["bash", "scripts/launchd.sh", "probe"])
+    #: The three checks reinstall ends on or stops a unit for, read from both releases before anything stops. #2553.
+    interactive: list = field(default_factory=lambda: ["uv", "run", "python", "-m", "harness.interactive", "check"])
+    lan: list = field(default_factory=lambda: ["bash", "scripts/lan-probe.sh"])
+    nodes: list = field(default_factory=lambda: ["uv", "run", "python", "-m", "harness.nodes", "check"])
     install: list = field(default_factory=lambda: ["bash", "scripts/launchd.sh", "reinstall"])
     audit: list = field(default_factory=lambda: ["bash", "scripts/launchd.sh", "audit-units"])
     lanes: list = field(default_factory=lambda: [*deploy.SOH, "serving", "--adopted"])
@@ -232,13 +282,18 @@ def plan(eval_home: Path, checks: Checks, target: Path | None = None) -> Plan:
     p.link = p.home / "deploy"
     p.target, p.previous = (_release(target) if target else _release(eval_home / "deploy")), _release(p.link)
     rec = _record(p.home)
-    if rec and not rec.get("outcome") and rec.get("pid") and rec["pid"] != os.getpid() and checks.alive(int(rec["pid"])):
+    if (rec and not rec.get("outcome") and rec.get("pid") and rec["pid"] != os.getpid()
+            and deploy._is(rec["pid"], rec.get("identity"), rec.get("started"), checks.alive)):
         p.why.append(f"another serving update (pid {rec['pid']}) is running")
     if p.target.parent != eval_home / "releases":
         p.why.append(f"the eval home's deploy link names {p.target}, not a release under {eval_home / 'releases'}")
     elif not _built(p.target):
         p.why.append(f"the eval home's release {p.target.name} is missing or not built")
-    p.current = target is None and p.previous == p.target and not (rec and rec.get("outcome") in ("", KEPT, BROKEN))
+    unfinished = bool(rec) and rec.get("outcome") in OPEN
+    if target is None and unfinished and rec.get("target") == str(p.target) and rec.get("previous"):
+        again = Path(rec["previous"])
+        p.previous = _release(again) if again.exists() else again
+    p.current = target is None and _release(p.link) == p.target and not unfinished
     if p.current or p.why:
         return p
     for refusal in (checks.deploying() if target is None else "", checks.gate(eval_home),
@@ -263,7 +318,7 @@ def plan(eval_home: Path, checks: Checks, target: Path | None = None) -> Plan:
                      f"relink {p.link} to a release that exists")
     else:
         speaks = wq.code_schema(p.previous)
-        p.rolls_back = speaks is not None and have is not None and speaks >= have
+        p.rolls_back = p.previous != p.target and speaks is not None and have is not None and speaks >= have
     return p
 
 
@@ -282,24 +337,31 @@ def env(eval_home: Path, home: Path, base=None, **extra) -> dict:
     from harness import sweep_guard
     base = os.environ if base is None else base
     drop = {*deploy_switch.DROP_ENV, sweep_guard.OVERRIDE}
-    return {**{k: v for k, v in base.items() if k not in drop}, "LH_ROLE": paths.SERVING, paths.ENV_VAR: str(home),
-            paths.EVAL_HOME_ENV: str(eval_home), store.BACKEND_ENV: store.backend(), **extra}
+    return {**{k: v for k, v in base.items() if k not in drop}, **deploy_switch.read_install_env(home / deploy_switch.INSTALL_ENV),
+            "LH_ROLE": paths.SERVING, paths.ENV_VAR: str(home), paths.EVAL_HOME_ENV: str(eval_home),
+            store.BACKEND_ENV: store.backend(), **extra}
 
 
 def _step(argv: list, cwd: Path, timeout: float, log, environ: dict, knob: str) -> str:
-    """'' when argv exited 0 in cwd, else why."""
+    """'' when argv exited 0 in cwd, else why; a step that outlives `timeout` is killed with everything it started."""
     log.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} in {cwd}: {' '.join(map(str, argv))}\n")
     log.flush()
     name = " ".join(map(str, argv[-2:]))
     try:
-        with cuts.timeout(knob, f"serving update step {argv[-1]}"):
-            got = subprocess.run([str(a) for a in argv], cwd=str(cwd), stdout=log, stderr=subprocess.STDOUT, env=environ,
-                                 timeout=timeout)
-    except subprocess.TimeoutExpired:
-        return f"{name} timed out after {timeout:.0f} s"
+        child = subprocess.Popen([str(a) for a in argv], cwd=str(cwd), stdout=log, stderr=subprocess.STDOUT, env=environ,
+                                 start_new_session=sys.platform != "win32")
     except OSError as exc:
         return f"{name} could not run: {exc}"
-    return "" if got.returncode == 0 else f"{name} exited rc {got.returncode}"
+    try:
+        with cuts.timeout(knob, f"serving update step {argv[-1]}"):
+            rc = child.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        deploy_switch._kill(child)
+        return f"{name} timed out after {timeout:.0f} s"
+    except BaseException:
+        deploy_switch._kill(child)
+        raise
+    return "" if rc == 0 else f"{name} exited rc {rc}"
 
 
 def _install(steps: Steps, release: Path, log, environ: dict) -> str:
@@ -322,17 +384,27 @@ def _log(home: Path):
 
 
 def _probes(p: Plan, steps: Steps, log, environ: dict) -> str:
-    """'' when launchd.sh probe passes from the target release and from the one a rollback would reinstall, else why."""
+    """'' when launchd.sh probe, the interactive check, the LAN probe and the nodes check pass from the target release and from the one a rollback would reinstall, else why."""
     for where in (p.target, p.previous):
-        why = _step(steps.probe, where, deploy.PROBE_TIMEOUT_S, log, environ, "harness/deploy.py:PROBE_TIMEOUT_S")
-        if why:
-            return f"launchd probe from {where.name}: {why}"
+        for argv in (steps.probe, steps.interactive, steps.lan, steps.nodes):
+            why = _step(argv, where, deploy.PROBE_TIMEOUT_S, log, environ, "harness/deploy.py:PROBE_TIMEOUT_S")
+            if why:
+                return f"{where.name}: {why}"
     return ""
 
 
+def budget() -> float:
+    """Seconds the whole update may take at most: its idle wait, every preflight read, a forward and a rollback install and verify, the alert."""
+    probes = 2 * 4 * deploy.PROBE_TIMEOUT_S
+    return (IDLE_WAIT_S + probes + 2 * deploy_switch.INSTALL_TIMEOUT_S + 5 * deploy_switch.VERIFY_TIMEOUT_S
+            + deploy_switch.ALERT_TIMEOUT_S)
+
+
 def deploy_problem(release: Path, eval_home: Path | str, log, steps: Steps | None = None, checks: Checks | None = None) -> str:
-    """Why the serving update that follows a deploy of `release` would be refused, read before the deploy switches; '' when none. #2553."""
+    """What of the serving update's refusals can be read before a deploy of `release` switches (not the gateway, the store schema or a switch in progress), else ''; no serving home is nothing to update. #2553."""
     steps, checks, eval_home = steps or Steps(), checks or Checks(), Path(eval_home)
+    if serving_home(eval_home) is None:
+        return ""
     p = plan(eval_home, checks, target=release)
     if p.why:
         return "the serving update after this deploy would be refused: " + "; ".join(p.why)
@@ -340,42 +412,106 @@ def deploy_problem(release: Path, eval_home: Path | str, log, steps: Steps | Non
     return f"the serving update after this deploy would be refused: {why}" if why else ""
 
 
+def _wait(until: Callable[[], str], limit: float, clock, sleep, say=lambda _m: None) -> str:
+    """'' once `until` says nothing, else its last word when `limit` seconds have passed."""
+    end = clock() + limit
+    while True:
+        now = until()
+        if not now:
+            return ""
+        if clock() >= end:
+            return now
+        say(f"waiting: {now}")
+        sleep(POLL_S)
+
+
+def ready(eval_home: Path | str, follow: bool, checks: Checks | None = None, clock=time.monotonic, sleep=time.sleep) -> str:
+    """Before a deploy migrates: '' when no serving update runs and, if the deploy follows with one, the lanes are idle; else why it stops. #2553."""
+    eval_home = Path(eval_home)
+    if serving_home(eval_home) is None:
+        return ""
+    why = _wait(lambda: "a serving update is running" if running(eval_home) else "", IDLE_WAIT_S, clock, sleep)
+    if why:
+        return f"{why}; nothing was changed, and the deploy can be queued again"
+    if not follow:
+        return ""
+    checks = checks or Checks()
+    why = _wait(lambda: quiet(checks), IDLE_WAIT_S, clock, sleep)
+    if why:
+        cuts.cut("harness/serving_update.py:IDLE_WAIT_S", "a deploy waiting for idle lanes before it migrates", kept=0, dropped=1)
+        return f"not idle after {IDLE_WAIT_S:.0f} s: {why}; nothing was changed, and the deploy can be queued again"
+    return ""
+
+
 def update(eval_home: Path | str | None = None, *, steps: Steps | None = None, checks: Checks | None = None,
            clock=time.monotonic, sleep=time.sleep, say=print) -> dict:
     """Move the serving home to the eval home's release: refusals and idleness first, then flip, reinstall, verify, or back."""
-    steps, checks = steps or Steps(), checks or Checks()
     eval_home = Path(eval_home) if eval_home else paths.store_owner()
+    if serving_home(eval_home) is None:
+        return {"outcome": NONE, "detail": f"no serving home beside {eval_home}: nothing to update"}
+    try:
+        with exclusive(eval_home):
+            return _update(eval_home, steps or Steps(), checks or Checks(), clock, sleep, say)
+    except Busy as exc:
+        return {"outcome": REFUSED, "detail": str(exc)}
+
+
+def _stranded(p: Plan, committed: bool, detail: str, steps: Steps, environ: dict) -> dict:
+    """A refusal; after a deploy migrated the store it is also recorded and alerted, for the serving home is then behind the store."""
+    if not committed:
+        return {"outcome": REFUSED, "detail": detail}
+    detail = (f"{detail}; the store is already migrated and the serving home still runs {p.previous.name}: fix that and run "
+              f"`soh deploy serving-update`")
+    with _log(p.home) as log:
+        _save(p.home, {"target": str(p.target), "previous": str(p.previous), "stage": "refused", "outcome": REFUSED,
+                       "detail": detail, "started": time.time()})
+        _alert(steps, p.previous, f"serving update to {p.target.name} refused: {detail}", log, environ)
+    return {"outcome": REFUSED, "detail": detail}
+
+
+def _update(eval_home: Path, steps: Steps, checks: Checks, clock, sleep, say) -> dict:
+    committed = bool(os.environ.get(FOR_DEPLOY_ENV))
     p = plan(eval_home, checks)
     if p.why:
-        return {"outcome": REFUSED, "detail": "; ".join(p.why)}
+        return _stranded(p, committed, "; ".join(p.why), steps, env(eval_home, p.home)) if p.home and p.previous else {
+            "outcome": REFUSED, "detail": "; ".join(p.why)}
     if p.current:
         return {"outcome": CURRENT, "detail": f"the serving home already runs {p.target.name}"}
-    end, waited = clock() + IDLE_WAIT_S, ""
-    while True:
-        waited = quiet(checks)
-        if not waited:
-            break
-        if clock() >= end:
-            cuts.cut("harness/serving_update.py:IDLE_WAIT_S", "the serving update waiting for idle lanes", kept=0, dropped=1)
-            return {"outcome": REFUSED, "detail": f"not idle after {IDLE_WAIT_S:.0f} s: {waited}; nothing was stopped"}
-        say(f"waiting for idle lanes: {waited}")
-        sleep(POLL_S)
+    environ = env(eval_home, p.home)
+    waited = _wait(lambda: quiet(checks), IDLE_WAIT_S, clock, sleep, say)
+    if waited and not committed:
+        cuts.cut("harness/serving_update.py:IDLE_WAIT_S", "the serving update waiting for idle lanes", kept=0, dropped=1)
+        return {"outcome": REFUSED, "detail": f"not idle after {IDLE_WAIT_S:.0f} s: {waited}; nothing was stopped"}
+    if waited:
+        say(f"not idle after {IDLE_WAIT_S:.0f} s ({waited}); the store is migrated, so the serving home updates anyway")
     p = plan(eval_home, checks)
     if p.why or p.current:
-        return {"outcome": REFUSED if p.why else CURRENT, "detail": "; ".join(p.why) or "the serving home is current"}
-    environ = env(eval_home, p.home)
+        if p.why:
+            return _stranded(p, committed, "; ".join(p.why), steps, environ)
+        return {"outcome": CURRENT, "detail": "the serving home is current"}
     with _log(p.home) as log:
         log.write(f"=== serving update {p.previous.name} -> {p.target.name} {time.strftime('%Y-%m-%dT%H:%M:%S')} ===\n")
         why = _probes(p, steps, log, environ)
         if why:
-            return {"outcome": REFUSED, "detail": f"{why}; nothing was stopped"}
+            return _stranded(p, committed, f"{why}", steps, environ) if committed else {
+                "outcome": REFUSED, "detail": f"{why}; nothing was stopped"}
         rec = {"target": str(p.target), "previous": str(p.previous), "stage": "flipping", "outcome": "", "pid": os.getpid(),
+               "identity": proc_identity.identity(os.getpid()),
                "started": time.time()}
         _save(p.home, rec)
-        deploy_switch.flip(p.link, p.target)
-        rec["stage"] = "flipped"
-        _save(p.home, rec)
-        why = _install(steps, p.target, log, environ) or _verify(steps, p.target, log, environ)
+        try:
+            deploy_switch.flip(p.link, p.target)
+            rec["stage"] = "flipped"
+            _save(p.home, rec)
+            why = _install(steps, p.target, log, environ) or _verify(steps, p.target, log, environ)
+        except Exception as exc:  # noqa: BLE001 - anything after the flip ends verified, rolled back, or recorded and alerted
+            why = f"{type(exc).__name__}: {exc}"
+        except BaseException as exc:
+            rec.update(stage=f"interrupted by {type(exc).__name__}")
+            _save(p.home, rec)
+            _alert(steps, p.previous, f"serving update to {p.target.name} was interrupted ({type(exc).__name__}) after the link "
+                                      f"moved; `soh deploy serving-update` finishes or undoes it", log, environ)
+            raise
         if not why:
             rec.update(stage="verified", outcome=UPDATED)
             _save(p.home, rec)
@@ -384,18 +520,21 @@ def update(eval_home: Path | str | None = None, *, steps: Steps | None = None, c
 
 
 def _back(p: Plan, rec: dict, why: str, steps: Steps, log, environ: dict) -> dict:
-    """The new release failed `why`: put the previous one back, unless it cannot read the store, then say so and alert."""
+    """The new release failed `why`: put the previous one back, unless it cannot read the store or there is none to go to, then say so and alert."""
     log.write(f"--- failed: {why}\n")
     if not p.rolls_back:
         rec.update(stage="kept", outcome=KEPT)
-        out = {"outcome": KEPT, "detail": f"{why}; the previous release {p.previous.name} cannot read the store, so "
+        out = {"outcome": KEPT, "detail": f"{why}; {'the previous release ' + p.previous.name + ' cannot read the store' if p.previous != p.target else 'there is no earlier release to go back to'}, so "
                                           f"{p.target.name} keeps the link and its units; read {p.home / 'logs' / 'serving-update.log'}, "
                                           f"fix what failed, and run `soh deploy serving-update` again"}
     else:
-        deploy_switch.flip(p.link, p.previous)
-        rec["stage"] = "flipped back"
-        _save(p.home, rec)
-        bad = _install(steps, p.previous, log, environ) or _verify(steps, p.previous, log, environ, lanes=False)
+        try:
+            deploy_switch.flip(p.link, p.previous)
+            rec["stage"] = "flipped back"
+            _save(p.home, rec)
+            bad = _install(steps, p.previous, log, environ) or _verify(steps, p.previous, log, environ, lanes=False)
+        except Exception as exc:  # noqa: BLE001 - a rollback that raises is recorded and alerted like one that fails
+            bad = f"{type(exc).__name__}: {exc}"
         if bad:
             rec.update(stage="rollback failed", outcome=BROKEN)
             out = {"outcome": BROKEN, "detail": f"{why}; the rollback to {p.previous.name} failed too: {bad}; the serving "

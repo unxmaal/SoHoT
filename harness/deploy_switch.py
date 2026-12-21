@@ -47,6 +47,8 @@ DROP_ENV = ("LH_DEPLOY", "LH_REPO", "LH_REEXECED", "LH_GPU_LOCK_HELD", "VIRTUAL_
 DEPLOYED, ROLLED_BACK, FAILED, FAILED_FORWARD = ds.DEPLOYED, ds.ROLLED_BACK, ds.FAILED, ds.FAILED_FORWARD
 #: Every switch step runs after the switch, so scripts/smoke-introduced.sh enforces (#1608).
 SMOKE_PHASE_ENV = "SMOKE_PHASE"
+#: Set for the serving update a deploy's switch runs: names that deploy, so the update does not take it for another switching. #2553.
+SERVING_FOR_ENV = "LH_SERVING_FOR_DEPLOY"
 #: The file under the harness home where scripts/launchd.sh install records the environment it read. #1518.
 INSTALL_ENV = "install.env"
 
@@ -344,14 +346,15 @@ def _end(rec: dict) -> None:
 
 
 def _serving(rec: dict, log) -> None:
-    """The serving home's update, when the deploy asks for it; a failure alerts and never undoes the eval deploy. #2553."""
+    """The serving home's update, run while the deploy still holds the queue and its record is open; a failure alerts and never undoes the eval deploy. #2553."""
     if not rec.get("serving_update"):
         return
-    why = _step(rec, rec["serving_update"], rec["release"], INSTALL_TIMEOUT_S + VERIFY_TIMEOUT_S, log, "serving update",
-                site_knob="harness/deploy_switch.py:INSTALL_TIMEOUT_S", end=time.monotonic() + SWITCH_DEADLINE_S)
-    log.write(f"--- serving update: {why or 'done'}\n")
-    if why:
-        alert(rec, f"deploy of {rec['sha'][:12]} is live; the serving home was not updated: {why}; `soh deploy serving-update` runs it again", log)
+    budget = float(rec.get("serving_update_budget") or 6 * 3600.0)
+    rc, why = run(rec["serving_update"], rec["release"], budget, log, {SERVING_FOR_ENV: str(rec.get("id", ""))})
+    said = "" if rc == 0 else f"serving update {why or f'exited rc {rc}'}"
+    log.write(f"--- serving update: {said or 'done'}\n")
+    if said:
+        alert(rec, f"deploy of {rec['sha'][:12]} is live; the serving home was not updated: {said}; `soh deploy serving-update` runs it again", log)
 
 
 def switch(path: Path) -> dict:
@@ -402,6 +405,8 @@ def switch(path: Path) -> dict:
             # The poll never queues a NO_RETRY sha again (#1913, #1916); keep in step with deploy_retry.command.
             retry = f"; the poll will not retry it, `soh deploy now {rec['sha']}` does" if got in ds.NO_RETRY else ""
             alert(rec, f"{head}deploy of {rec['sha'][:12]} {got}: {rec['detail']}{retry}", log)
+        if rec["outcome"] == DEPLOYED:
+            _serving(rec, log)
         if not rec.get("queue_was_paused"):
             Path(rec["queue_flag"]).unlink(missing_ok=True)
         else:
@@ -409,8 +414,6 @@ def switch(path: Path) -> dict:
         _end(rec)
         save(path, rec)
         log.write(f"--- {rec['outcome']}: {rec['detail']}\n")
-        if rec["outcome"] == DEPLOYED:
-            _serving(rec, log)
     return rec
 
 

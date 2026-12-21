@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
 import sys
+import time
 import types
 from pathlib import Path
 
@@ -19,6 +22,11 @@ name, here = sys.argv[1], os.path.basename(os.getcwd())
 link = os.path.basename(os.path.realpath(os.path.join(os.environ["LOCALHARNESS_HOME"], "deploy")))
 env = os.environ
 open(env["STEP_LOG"], "a").write(f"{name} in {here} link={link} role={env.get('LH_ROLE')} sweep={env.get('LH_DEPLOY_DURING_SWEEP', '')}\\n")
+if f"{name}@{here}" in env.get("HANG", "").split():
+    import subprocess, time
+    kid = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+    open(env["STEP_LOG"] + ".pid", "w").write(str(kid.pid))
+    time.sleep(120)
 sys.exit(1 if f"{name}@{here}" in env.get("FAIL", "").split() else 0)
 """
 
@@ -44,13 +52,15 @@ def _plant(tmp_path, monkeypatch):
     script.write_text(STEP, encoding="utf-8")
     monkeypatch.setenv("STEP_LOG", str(log))
     monkeypatch.delenv("FAIL", raising=False)
+    monkeypatch.delenv("HANG", raising=False)
     monkeypatch.setattr(serving_update, "POLL_S", 0.0)
 
     def argv(name):
         return [sys.executable, str(script), name]
 
-    steps = serving_update.Steps(probe=argv("probe"), install=argv("install"), audit=argv("audit"),
-                                 lanes=argv("lanes"), smoke=argv("smoke"), alert=argv("alert"))
+    steps = serving_update.Steps(probe=argv("probe"), interactive=argv("interactive"), lan=argv("lan"), nodes=argv("nodes"),
+                                 install=argv("install"), audit=argv("audit"), lanes=argv("lanes"), smoke=argv("smoke"),
+                                 alert=argv("alert"))
     calls = []
 
     def seen(name, value):
@@ -80,6 +90,10 @@ def split(tmp_path, monkeypatch):
     return types.SimpleNamespace(ev=ev, sv=sv, root=root, old=old, mid=mid, new=new, steps=steps, checks=checks, calls=calls,
                                  log=log, lines=lambda: log.read_text(encoding="utf-8").splitlines() if log.exists() else [],
                                  serving=lambda: (sv / "deploy").resolve().name)
+
+
+def PREFLIGHT(release):
+    return [f"{name} in {release}" for name in ("probe", "interactive", "lan", "nodes")]
 
 
 def _steps_of(split) -> list[str]:
@@ -129,9 +143,9 @@ def test_an_update_checks_every_refusal_first_then_moves_the_link_reinstalls_and
     got = serving_update.update(split.ev, steps=split.steps, checks=split.checks)
     assert got["outcome"] == serving_update.UPDATED and split.serving() == "7-bbb"
     assert split.calls[:7] == ["deploying", "gate", "env", "loops", "schema", "lanes", "held"]
-    assert _steps_of(split) == ["probe in 7-bbb", "probe in 5-aaa", "install in 7-bbb", "audit in 7-bbb", "lanes in 7-bbb",
+    assert _steps_of(split) == [*PREFLIGHT("7-bbb"), *PREFLIGHT("5-aaa"), "install in 7-bbb", "audit in 7-bbb", "lanes in 7-bbb",
                                 "smoke in 7-bbb"]
-    assert all(" link=5-aaa " in ln for ln in split.lines()[:2]) and all(" link=7-bbb " in ln for ln in split.lines()[2:])
+    assert all(" link=5-aaa " in ln for ln in split.lines()[:8]) and all(" link=7-bbb " in ln for ln in split.lines()[8:])
     assert all("role=serving sweep=" in ln and not ln.endswith("sweep=1") for ln in split.lines())
     assert json.loads((split.sv / serving_update.RECORD).read_text(encoding="utf-8"))["outcome"] == serving_update.UPDATED
 
@@ -177,7 +191,7 @@ def test_a_probe_the_rollbacks_release_would_fail_refuses_before_the_link_moves(
     monkeypatch.setenv("FAIL", "probe@5-aaa")
     got = serving_update.update(split.ev, steps=split.steps, checks=split.checks)
     assert got["outcome"] == serving_update.REFUSED and "nothing was stopped" in got["detail"]
-    assert _steps_of(split) == ["probe in 7-bbb", "probe in 5-aaa"] and split.serving() == "5-aaa"
+    assert _steps_of(split) == [*PREFLIGHT("7-bbb"), "probe in 5-aaa"] and split.serving() == "5-aaa"
 
 
 def test_a_gateway_that_never_goes_idle_refuses_with_nothing_stopped_and_one_that_does_goes_on(split):
@@ -345,7 +359,9 @@ def _marking(marks):
     """A spawn that runs the switch inline with the serving update replaced by a mark, so no real command runs."""
     def spawn(path, release):
         rec = deploy_switch.load(path)
-        rec["serving_update"] = [] if not rec["serving_update"] else [sys.executable, "-c", f"import json; open({str(marks)!r}, 'a').write(json.load(open({str(path)!r})).get('outcome', '') + '\\n')"]
+        mark = ("import os; open(%r, 'a').write(('paused ' if os.path.exists(%r) else 'free ') + os.environ.get(%r, '') + '\\n')"
+                % (str(marks), rec["queue_flag"], deploy_switch.SERVING_FOR_ENV))
+        rec["serving_update"] = [] if not rec["serving_update"] else [sys.executable, "-c", mark]
         rec["serving_update_was"] = deploy_switch.load(path)["serving_update"]
         deploy_switch.save(path, rec)
         deploy_switch.switch(path)
@@ -384,7 +400,7 @@ def test_a_migrating_release_deadlocks_without_the_flag_and_deploys_with_it_and_
     assert [x["outcome"] for x in wq.settle_deploys()] == [deploy.DEPLOYED]
     done = _deploys()[0]
     assert (done["schema_to"], Path(done["backup"]).is_file()) == (ms.SCHEMA_VERSION + 1, True)
-    assert marks.read_text(encoding="utf-8") == "deployed\n"
+    assert marks.read_text(encoding="utf-8") == f"paused {done['id']}\n"
     assert deploy._read(deploy.record_path(_deploys()[0]["id"]))["serving_update_was"][-2:] == ["deploy", "serving-update"]
 
 
@@ -409,15 +425,13 @@ def test_an_unflagged_refusal_alerts_once_per_sha_and_the_poll_does_not_retry_it
 
 @pytest.mark.sqlite_store
 @posix
-@pytest.mark.parametrize("known", ["install env", "probe of the serving release", "gate", "no serving home"])
+@pytest.mark.parametrize("known", ["install env", "probe of the serving release", "gate"])
 def test_a_serving_refusal_known_before_the_switch_stops_the_flagged_deploy_with_nothing_changed(world, tmp_path, monkeypatch, known):
     sw = _serving_world(world, tmp_path, monkeypatch)
     if known == "install env":
         sw.checks.env_problem = lambda _p: "no recorded install environment"
     elif known == "gate":
         sw.checks.gate = lambda _h: "the live gate refuses"
-    elif known == "no serving home":
-        (sw.sv / "role").unlink()
     else:
         monkeypatch.setenv("FAIL", "probe@5-aaa")
     _commit(world["work"], {"harness/memory_store/schema.py": f"SCHEMA_VERSION = {ms.SCHEMA_VERSION + 1}\n"}, "next")
@@ -451,3 +465,247 @@ def test_the_flag_belongs_to_its_one_deploy_and_the_next_one_records_no_serving_
     by_sha = {d["sha"]: deploy._read(deploy.record_path(d["id"])) for d in _deploys()}
     assert by_sha[flagged["output"]]["serving_update"][-2:] == ["deploy", "serving-update"]
     assert by_sha[plain["output"]]["serving_update"] == []
+
+
+# --- review findings: idle before migrating, one lock, the rollback target, killed steps, re-runs, no home, preflight, the queue ---
+
+
+def _hooked(monkeypatch, name, where, hook):
+    """Run `hook` as the update's `name` step begins in release `where`: the interleaving, inside the update."""
+    real = serving_update._step
+
+    def step(argv, cwd, *a, **k):
+        if argv[-1] == name and Path(cwd).name == where:
+            hook()
+        return real(argv, cwd, *a, **k)
+    monkeypatch.setattr(serving_update, "_step", step)
+
+
+def _holder(tmp_path, eval_home):
+    """A separate process holding the serving update lock, as a manual update would."""
+    code = ("import fcntl, sys, time\nf = open(sys.argv[1], 'a')\nfcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)\n"
+            "print('held', flush=True)\ntime.sleep(300)\n")
+    child = subprocess.Popen([sys.executable, "-c", code, str(Path(eval_home) / serving_update.LOCK)], stdout=subprocess.PIPE, text=True)
+    assert child.stdout.readline().strip() == "held"
+    return child
+
+
+@pytest.mark.sqlite_store
+@posix
+def test_f1_a_flagged_deploy_waits_for_idle_lanes_before_it_migrates_and_stops_with_nothing_changed(world, tmp_path, monkeypatch):
+    sw = _serving_world(world, tmp_path, monkeypatch)
+    sw.checks.in_flight = lambda: 3
+    monkeypatch.setattr(serving_update, "IDLE_WAIT_S", 0.0)
+    _commit(world["work"], {"harness/memory_store/schema.py": f"SCHEMA_VERSION = {ms.SCHEMA_VERSION + 1}\n"}, "next")
+    job = deploy.poll(src=world["link"], green=_green_sha, environ={}, with_serving=True)["queued"]
+    assert _runs(job, world, _marking(tmp_path / "marks"))["state"] == wq.FAILED
+    d = _deploys()[0]
+    assert d["outcome"] == deploy.FAILED and "not idle" in d["detail"] and "nothing was changed" in d["detail"]
+    assert d["backup"] == "" and _schema() == ms.SCHEMA_VERSION and not wq.paused()
+    assert _git(world["link"], "rev-parse", "HEAD") == world["first"]
+
+
+def test_f1_after_the_store_migrated_the_update_goes_on_past_a_busy_gateway(split, monkeypatch):
+    monkeypatch.setenv(deploy_switch.SERVING_FOR_ENV, "9")
+    monkeypatch.setattr(serving_update, "IDLE_WAIT_S", 0.0)
+    split.checks.in_flight = lambda: 5
+    got = serving_update.update(split.ev, steps=split.steps, checks=split.checks, sleep=lambda _s: None)
+    assert got["outcome"] == serving_update.UPDATED and split.serving() == "7-bbb"
+
+
+def test_f1_after_the_store_migrated_a_refusal_is_recorded_and_alerted_not_left_silent(split, monkeypatch):
+    monkeypatch.setenv(deploy_switch.SERVING_FOR_ENV, "9")
+    split.checks.env_problem = lambda _p: "no recorded install environment"
+    got = serving_update.update(split.ev, steps=split.steps, checks=split.checks)
+    rec = json.loads((split.sv / serving_update.RECORD).read_text(encoding="utf-8"))
+    assert got["outcome"] == serving_update.REFUSED and "already migrated" in got["detail"] and rec["outcome"] == serving_update.REFUSED
+    assert _steps_of(split) == ["alert in 5-aaa"] and split.serving() == "5-aaa"
+
+
+def test_f2_a_second_update_started_while_one_is_between_its_flip_and_its_verify_is_refused_and_moves_nothing(split, monkeypatch):
+    seen = []
+    _hooked(monkeypatch, "install", "7-bbb", lambda: seen.append(serving_update.update(split.ev, steps=split.steps, checks=split.checks)))
+    got = serving_update.update(split.ev, steps=split.steps, checks=split.checks)
+    assert got["outcome"] == serving_update.UPDATED
+    assert [x["outcome"] for x in seen] == [serving_update.REFUSED] and "another serving update" in seen[0]["detail"]
+    assert _steps_of(split).count("install in 7-bbb") == 1
+
+
+@pytest.mark.sqlite_store
+@posix
+def test_f2_a_deploy_that_starts_while_a_serving_update_holds_the_lock_stops_before_it_changes_anything(world, tmp_path, monkeypatch):
+    _serving_world(world, tmp_path, monkeypatch)
+    monkeypatch.setattr(serving_update, "IDLE_WAIT_S", 0.0)
+    holder = _holder(tmp_path, paths.home())
+    try:
+        job = _queue(world, {"f": "two\n"})
+        spawned = []
+        _runs(job, world, lambda path, release: spawned.append(path) or "held")
+    finally:
+        holder.kill()
+        holder.wait()
+    d = _deploys()[0]
+    assert spawned == [] and d["outcome"] == deploy.FAILED and "serving update is running" in d["detail"] and not wq.paused()
+    assert _git(world["link"], "rev-parse", "HEAD") == world["first"]
+
+
+def test_f3_prune_in_another_deploy_keeps_the_rollback_target_while_the_update_is_open(split, monkeypatch):
+    monkeypatch.setattr(deploy, "KEEP_RELEASES", 2)
+    _hooked(monkeypatch, "install", "7-bbb", lambda: deploy.prune({split.new}, split.new, room=1,
+                                                                   holding=lambda drop: {p: [] for p in drop}))
+    monkeypatch.setenv("FAIL", "install@7-bbb")
+    got = serving_update.update(split.ev, steps=split.steps, checks=split.checks)
+    assert got["outcome"] == serving_update.ROLLED_BACK and split.serving() == "5-aaa"
+    assert "install in 5-aaa" in _steps_of(split) and not (split.root / "6-ccc").exists()
+
+
+def test_f4_a_step_that_outlives_its_timeout_is_killed_with_what_it_started(split, monkeypatch):
+    monkeypatch.setattr(deploy_switch, "INSTALL_TIMEOUT_S", 1.0)
+    monkeypatch.setenv("HANG", "install@7-bbb")
+    got = serving_update.update(split.ev, steps=split.steps, checks=split.checks)
+    assert got["outcome"] == serving_update.ROLLED_BACK and "timed out" in got["detail"]
+    kid = int(Path(str(split.log) + ".pid").read_text(encoding="utf-8"))
+    for _ in range(50):
+        try:
+            os.kill(kid, 0)
+        except ProcessLookupError:
+            break
+        time.sleep(0.1)
+    with pytest.raises(ProcessLookupError):
+        os.kill(kid, 0)
+
+
+def test_f4_the_switch_gives_the_update_its_own_budget_not_the_switch_deadline(tmp_path, monkeypatch):
+    monkeypatch.setattr(deploy_switch, "SWITCH_DEADLINE_S", 1.0)
+    marks = tmp_path / "marks"
+    rec = {"serving_update": [sys.executable, "-c", f"import time; time.sleep(2); open({str(marks)!r}, 'w').write('done')"],
+           "serving_update_budget": 30.0, "release": str(tmp_path), "sha": "a" * 40, "id": 3,
+           "alert": [sys.executable, "-c", ""], "previous": str(tmp_path), "outcome": deploy_switch.DEPLOYED}
+    with open(tmp_path / "log", "w", encoding="utf-8") as log:
+        deploy_switch._serving(rec, log)
+    assert marks.read_text(encoding="utf-8") == "done"
+
+
+def test_f4_an_exception_after_the_flip_still_rolls_back_and_a_signal_is_recorded_and_alerted(split, monkeypatch):
+    real = serving_update._install
+    calls = []
+
+    def boom(steps, release, log, environ):
+        calls.append(release.name)
+        if release.name == "7-bbb":
+            raise RuntimeError("disk gone")
+        return real(steps, release, log, environ)
+    monkeypatch.setattr(serving_update, "_install", boom)
+    got = serving_update.update(split.ev, steps=split.steps, checks=split.checks)
+    assert got["outcome"] == serving_update.ROLLED_BACK and "RuntimeError: disk gone" in got["detail"] and split.serving() == "5-aaa"
+
+    _point(split.sv / "deploy", split.old)
+
+    def stop(steps, release, log, environ):
+        raise KeyboardInterrupt()
+    monkeypatch.setattr(serving_update, "_install", stop)
+    with pytest.raises(KeyboardInterrupt):
+        serving_update.update(split.ev, steps=split.steps, checks=split.checks)
+    rec = json.loads((split.sv / serving_update.RECORD).read_text(encoding="utf-8"))
+    assert rec["outcome"] == "" and "interrupted" in rec["stage"] and _steps_of(split)[-1] == "alert in 5-aaa"
+
+
+def test_f5_a_rerun_after_kept_keeps_the_original_previous_release_and_never_reports_a_rollback_that_changed_nothing(split, monkeypatch):
+    (split.old / "harness" / "memory_store" / "schema.py").write_text(f"SCHEMA_VERSION = {SCHEMA - 1}\n", encoding="utf-8")
+    monkeypatch.setenv("FAIL", "smoke@7-bbb")
+    first = serving_update.update(split.ev, steps=split.steps, checks=split.checks)
+    again = serving_update.update(split.ev, steps=split.steps, checks=split.checks)
+    assert (first["outcome"], again["outcome"]) == (serving_update.KEPT, serving_update.KEPT) and split.serving() == "7-bbb"
+    rec = json.loads((split.sv / serving_update.RECORD).read_text(encoding="utf-8"))
+    assert Path(rec["previous"]).name == "5-aaa" and "install in 5-aaa" not in _steps_of(split)
+    monkeypatch.delenv("FAIL")
+    done = serving_update.update(split.ev, steps=split.steps, checks=split.checks)
+    assert done["outcome"] == serving_update.UPDATED
+
+
+def test_f5_a_rerun_after_broken_goes_forward_and_a_pid_another_process_now_holds_is_not_a_running_update(split, tmp_path):
+    sleeper = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+    try:
+        ident = {**proc_identity_of(sleeper.pid), "started": "a start time it never had"}
+        serving_update._save(split.sv, {"pid": sleeper.pid, "identity": ident, "outcome": "", "target": str(split.new),
+                                        "previous": str(split.old), "started": time.time()})
+        split.checks.alive = lambda _p: True
+        assert serving_update.plan(split.ev, split.checks).why == []
+        serving_update._save(split.sv, {"pid": sleeper.pid, "identity": proc_identity_of(sleeper.pid), "outcome": "",
+                                        "target": str(split.new), "previous": str(split.old), "started": time.time()})
+        assert any("is running" in w for w in serving_update.plan(split.ev, split.checks).why)
+    finally:
+        sleeper.kill()
+        sleeper.wait()
+
+
+def proc_identity_of(pid):
+    from harness import proc_identity
+    return proc_identity.identity(pid)
+
+
+@pytest.mark.sqlite_store
+@posix
+@pytest.mark.parametrize("knob", [0, 1])
+def test_f6_a_machine_with_no_serving_home_deploys_on_flag_or_knob_and_records_no_update(world, monkeypatch, knob):
+    monkeypatch.setattr(serving_update, "AFTER_DEPLOY", knob)
+    _commit(world["work"], {"f": "one\n"}, "one")
+    job = deploy.poll(src=world["link"], green=_green_sha, environ={}, with_serving=True)["queued"]
+    _runs(job, world, lambda path, release: "held")
+    d = _deploys()[0]
+    assert d["outcome"] != deploy.FAILED and deploy._read(deploy.record_path(d["id"]))["serving_update"] == []
+
+
+def test_f6_the_command_with_no_serving_home_says_there_is_nothing_to_update_and_succeeds(split):
+    (split.sv / "role").unlink()
+    got = serving_update.update(split.ev, steps=split.steps, checks=split.checks)
+    assert got["outcome"] == serving_update.NONE and got["outcome"] in serving_update.OK and split.lines() == []
+    with open(split.log, "a", encoding="utf-8") as log:
+        assert serving_update.deploy_problem(split.new, split.ev, log, split.steps, split.checks) == ""
+
+
+@pytest.mark.parametrize("name, release", [("interactive", "7-bbb"), ("lan", "7-bbb"), ("nodes", "7-bbb"),
+                                           ("interactive", "5-aaa"), ("lan", "5-aaa"), ("nodes", "5-aaa")])
+def test_f7_a_check_reinstall_ends_on_is_read_from_both_releases_before_anything_stops(split, monkeypatch, name, release):
+    monkeypatch.setenv("FAIL", f"{name}@{release}")
+    got = serving_update.update(split.ev, steps=split.steps, checks=split.checks)
+    assert got["outcome"] == serving_update.REFUSED and "nothing was stopped" in got["detail"] and split.serving() == "5-aaa"
+    assert not any(ln.startswith(("install", "audit", "smoke", "lanes")) for ln in _steps_of(split))
+    assert _steps_of(split)[-1] == f"{name} in {release}"
+
+
+@pytest.mark.sqlite_store
+@posix
+def test_f8_a_refused_newest_commit_does_not_hide_an_older_green_one(world, tmp_path, monkeypatch):
+    _serving_world(world, tmp_path, monkeypatch)
+    older = _commit(world["work"], {"f": "older\n"}, "older")
+    newer = _commit(world["work"], {"harness/memory_store/schema.py": f"SCHEMA_VERSION = {ms.SCHEMA_VERSION + 1}\n"}, "newer")
+    first = deploy.poll(src=world["link"], green=_green_sha, environ={})["queued"]
+    assert first["output"] == newer
+    _runs(first, world, lambda path, release: "held")
+    got = deploy.poll(src=world["link"], green=_green_sha, environ={})
+    assert got["queued"] is not None and got["queued"]["output"] == older
+
+
+@pytest.mark.sqlite_store
+@posix
+def test_f8_the_flag_on_a_deploy_already_queued_upgrades_it_while_pending_and_says_so_once_it_started(world):
+    job = _queue(world, {"f": "two\n"})
+    got = deploy.poll(src=world["link"], sha=job["output"], force=True, green=_green_sha, environ={}, with_serving=True)
+    assert got["upgraded"] and got["queued"]["id"] == job["id"] and got["queued"]["argv"][-1] == "--with-serving"
+    assert [j["id"] for j in wq.jobs() if j["kind"] == deploy.KIND] == [job["id"]]
+    wq._claim(wq.get(job["id"]), wq.log_dir() / f"{job['id']}.log")
+    plain = _queue(world, {"f": "three\n"})
+    wq._claim(wq.get(plain["id"]), wq.log_dir() / f"{plain['id']}.log")
+    late = deploy.poll(src=world["link"], sha=plain["output"], force=True, green=_green_sha, environ={}, with_serving=True)
+    assert late["queued"] is None and "--with-serving was not applied" in late["why"]
+
+
+def test_f1_the_update_a_switch_runs_does_not_take_its_own_deploy_for_another_one_switching(monkeypatch):
+    monkeypatch.setattr(deploy, "activity", lambda now: {"id": 9, "running": True})
+    monkeypatch.delenv(deploy_switch.SERVING_FOR_ENV, raising=False)
+    assert "deploy 9 is switching" in serving_update._deploying()
+    monkeypatch.setenv(deploy_switch.SERVING_FOR_ENV, "9")
+    assert serving_update._deploying() == ""
+    monkeypatch.setenv(deploy_switch.SERVING_FOR_ENV, "8")
+    assert "deploy 9 is switching" in serving_update._deploying()
