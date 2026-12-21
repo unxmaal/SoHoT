@@ -812,7 +812,7 @@ _audit_crashes() {
   done
   while read -r line; do
     echo "$PREFIX.${line% *} has no pid and last exited ${line#* }; tail of $LH_LOGS/${line% *}.log:" >&2
-    tail -n 20 "$LH_LOGS/${line% *}.log" >&2 2>/dev/null || true
+    if [ -f "$LH_LOGS/${line% *}.log" ]; then tail -n 20 "$LH_LOGS/${line% *}.log" >&2; else echo "no log at $LH_LOGS/${line% *}.log" >&2; fi
   done <<< "$bad"
   return 1
 }

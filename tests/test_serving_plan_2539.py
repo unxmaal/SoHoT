@@ -71,7 +71,7 @@ BASE = "com.unxmaal.localharness-serving"
 SET = ("gateway", "interactive", "mcp", "tts", "watchdog")
 
 
-def _units(tmp_path, pids: dict, *, tail="", settle="0"):
+def _units(tmp_path, pids: dict, *, tail="", settle="0", log=True):
     bin_ = tmp_path / "bin"
     bin_.mkdir(exist_ok=True)
     cases = []
@@ -85,7 +85,8 @@ def _units(tmp_path, pids: dict, *, tail="", settle="0"):
     (bin_ / "launchctl").chmod(0o755)
     home = tmp_path / "serving-home"
     (home / "logs").mkdir(parents=True, exist_ok=True)
-    (home / "logs" / "interactive.log").write_text(tail, encoding="utf-8")
+    if log:
+        (home / "logs" / "interactive.log").write_text(tail, encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if not k.startswith(("LH_", "LOCALHARNESS"))}
     env.update(HOME=str(tmp_path / "user"), LOCALHARNESS_HOME=str(home), PATH=f"{bin_}:{env['PATH']}", LH_ROLE="serving",
                LH_EVAL_HOME=str(tmp_path / "eval"), LH_AUDIT_SETTLE_S=settle)
@@ -117,3 +118,9 @@ def test_the_dry_run_names_the_home_that_owns_the_interactive_plan(tmp_path):
     got = subprocess.run([shells.BASH, str(GEN), "dry-run"], capture_output=True, text=True, env=env, timeout=60)
     assert got.returncode == 0, got.stderr
     assert f"interactive.json is written by the serving home's interactive server, in the eval home: {tmp_path / 'eval'}/interactive.json" in got.stdout
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="launchd is macOS-only")
+def test_audit_units_says_so_when_a_crashed_unit_has_no_log(tmp_path):
+    got = _units(tmp_path, {"interactive": (None, 1)}, log=False)
+    assert got.returncode == 1 and "interactive.log" in got.stderr and "no log at" in got.stderr
