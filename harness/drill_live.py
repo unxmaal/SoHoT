@@ -109,17 +109,34 @@ def resident() -> list[str]:
     return [s for s in router.resident() if s not in served]
 
 
-def flood_one(stem: str) -> bool:
-    """Whether the server answered: a reply that spent its tokens on reasoning is the server's answer, a refusal or a timeout is not. #2564."""
+_ROUTES: dict = {}
+
+
+def flood_route(stem: str) -> tuple[str, str]:
+    """(server base, model name) an eval reaches `llamacpp:<stem>` on: the eval router, or the interactive server answering it. #2567."""
+    if stem not in _ROUTES:
+        from harness import router
+        base, model = router.upstream_for(f"llamacpp:{stem}")
+        if not model:
+            raise LookupError(f"no server is known to hold llamacpp:{stem}")
+        _ROUTES[stem] = (base, model)
+    return _ROUTES[stem]
+
+
+def flood_request(base: str, model: str) -> bool:
+    """One eval request to `model` on `base`; a reply that spent its tokens on reasoning is the server's answer, a refusal or a timeout is not. #2564."""
     from harness import completion, purpose, reasons
     try:
         with purpose.using(purpose.EVAL):
-            completion.complete(drill.FLOOD_PROMPT, f"llamacpp:{stem}", completion.gateway_url(), max_tokens=drill.ANSWER_TOKENS,
-                                timeout=FLOOD_TIMEOUT_S)
+            completion.complete(drill.FLOOD_PROMPT, model, base, max_tokens=drill.ANSWER_TOKENS, timeout=FLOOD_TIMEOUT_S)
     except completion.CompletionError as exc:
         if exc.failure_class != reasons.TOKEN_BUDGET_EXHAUSTED:
             raise
     return True
+
+
+def flood_one(stem: str) -> bool:
+    return flood_request(*flood_route(stem))
 
 
 def lanes() -> list[str]:

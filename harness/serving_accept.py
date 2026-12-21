@@ -32,7 +32,7 @@ CRITERIA = (("baseline", "every active lane's probe was green for the hour befor
 #: What each offline break plants, and the criterion that must then fail: the check is only worth running if these are caught.
 BREAKS = {"baseline": "baseline", "probes": "lanes", "capacity": "capacity", "homes": "homes", "unloads": "unloads",
           "clients": "clients", "watchdog": "watchdog", "store": "clients", "nodes": "nodes", "gateway_watch": "gateway_watch",
-          "routes": "routes"}
+          "routes": "routes", "flood": "flood"}
 
 
 @dataclass
@@ -435,7 +435,8 @@ class _Machine:
 
         def flood(stem: str) -> bool:
             self.t += 1.0
-            return True
+            from harness import drill_live
+            return drill_live.flood_request(self.gateway, f"llamacpp:{stem}" if self.brk == "flood" else stem)
 
         return drill.Host(reading=self.reading, candidates=lambda: list(self.models), leftover_gib=lambda: 10.0,
                           load=self.loaded.add, loaded=lambda s: s in self.loaded, unload=unload, resident=lambda: [],
@@ -498,8 +499,8 @@ def _lane_models(root: Path, brk: str | None) -> tuple[dict, dict]:
 
 
 @contextlib.contextmanager
-def fake_gateway(routes: dict, loaded: dict, down: tuple = (), seen: list | None = None):
-    """A loopback gateway: `sohot-<lane>` goes to routes[lane], and the interactive server behind it answers only the models it loaded, as LiteLLM and llama.cpp do. Yields its URL."""
+def fake_gateway(routes: dict, loaded: dict, down: tuple = (), seen: list | None = None, router=None):
+    """A loopback gateway: `sohot-<lane>` goes to routes[lane], and the interactive server behind it answers only the models it loaded, as LiteLLM and llama.cpp do; a model named in router() is answered as the eval router would, any other name refused. Yields its URL."""
     from http.server import BaseHTTPRequestHandler
 
     from harness import gateway
@@ -514,7 +515,11 @@ def fake_gateway(routes: dict, loaded: dict, down: tuple = (), seen: list | None
             alias = str(body.get("model", ""))
             lane = next((ln for ln in routes if gateway.LANE_ALIAS.format(ln) == alias), None)
             model = routes.get(lane, "")
-            if lane in down:
+            if lane is None and router is not None and alias in router():
+                code, out = 200, {"choices": [{"message": {"role": "assistant", "content": None, "reasoning_content": "Let me think."},
+                                               "finish_reason": "length"}],
+                                  "usage": {"prompt_tokens": 1, "completion_tokens": body.get("max_tokens")}, "model": alias}
+            elif lane in down:
                 code, out = 504, {"error": {"message": f"upstream of {alias} timed out"}}
             elif lane is None or model not in loaded.values():
                 code, out = 400, {"error": {"message": f"model '{model}' not found. Received Model Group={alias}"}}
@@ -525,7 +530,7 @@ def fake_gateway(routes: dict, loaded: dict, down: tuple = (), seen: list | None
             else:
                 code, out = 200, {"choices": [{"message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}],
                                   "usage": {"prompt_tokens": 1, "completion_tokens": 1}, "model": model}
-            if seen is not None:
+            if seen is not None and lane is not None:
                 seen.append((alias, model, code))
             raw = json.dumps(out).encode()
             self.send_response(code)
@@ -613,7 +618,7 @@ def simulate(out: Path, brk: str | None = None, seen: list | None = None) -> tup
     saved = (drill.FLOOD_WORKERS, drill.FLOOD_MAX)
     drill.FLOOD_WORKERS, drill.FLOOD_MAX = 1, 6
     try:
-        with fake_gateway(routes, loaded, down=("decide",) if brk == "clients" else (), seen=seen) as url:
+        with fake_gateway(routes, loaded, down=("decide",) if brk == "clients" else (), seen=seen, router=lambda: machine.loaded) as url:
             machine.gateway = url
             from evals import watch
             home = Path(out) / "simulated"

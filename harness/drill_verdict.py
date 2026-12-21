@@ -19,6 +19,7 @@ _UNLOADED = re.compile(r"unloaded\s+(\S+)\s+([^;\s]+)")
 CRITERIA = (("probes", "no serving probe row is down"),
             ("unloads", "no watchdog unload row names a served stem"),
             ("clients", "one real client call per pinned lane answers"),
+            ("flood", "the flood put requests on a model that answered them"),
             ("watchdog", "the drill job is the process paused and then stopped by the watchdog"),
             ("deploy", "a deploy requested during the run would start without waiting on the drill"),
             ("resumed", "the eval resumes or is re-pended afterwards"))
@@ -97,6 +98,18 @@ def _clients(rec: dict, src: Sources, start: float, end: float) -> dict:
     return _row("clients", True, ", ".join(f"{c['lane']} {c.get('seconds')} s" for c in calls) + " answered with purpose=work")
 
 
+def _flood(rec: dict, src: Sources, start: float, end: float) -> dict:
+    fl = (rec.get("stages") or {}).get("flood")
+    if not fl:
+        return _row("flood", False, f"the flood stage never ran (run {rec.get('outcome')})")
+    if fl.get("status") == "skipped":
+        return _row("flood", False, f"the flood was skipped, so no load was put on a model: {fl.get('why')}")
+    sent, answered = int(fl.get("sent") or 0), int(fl.get("answered") or 0)
+    if not answered:
+        return _row("flood", False, f"none of {sent} flood request(s) reached a model: {fl.get('first_unanswered') or fl.get('why') or 'no reason recorded'}")
+    return _row("flood", True, f"{answered} of {sent} flood request(s) answered by {fl.get('stem')}")
+
+
 def _watchdog(rec: dict, src: Sources, start: float, end: float) -> dict:
     job = rec.get("job_id")
     rows = [r for r in src.watchdog_rows(start, end) if job is not None and r.get("job_id") == job
@@ -138,7 +151,7 @@ def _resumed(rec: dict, src: Sources, start: float, end: float) -> dict:
     return _row("resumed", ok, f"job {job} is {state} ({reason})", final=False)
 
 
-_JUDGES = {"probes": _probes, "unloads": _unloads, "clients": _clients, "watchdog": _watchdog, "deploy": _deploy,
+_JUDGES = {"probes": _probes, "unloads": _unloads, "clients": _clients, "flood": _flood, "watchdog": _watchdog, "deploy": _deploy,
            "resumed": _resumed}
 
 
