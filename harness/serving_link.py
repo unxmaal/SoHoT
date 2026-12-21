@@ -121,11 +121,13 @@ def _link(eval_home: Path, home: Path, checks, steps, tools: Tools, reinstall: b
     if kind == "link":
         if rec.get("state") == LINKING:
             return _finish(eval_home, home, rec, steps, tools, reinstall)
+        if rec.get("state") == UNDOING:
+            return _refuse("an undo was interrupted: run `soh serving link --undo` to finish it")
         return {"outcome": CURRENT, "detail": f"{deploy_dir} is already a link to {release_of(deploy_dir).name}"}
     if kind != "checkout":
         return _refuse(f"{deploy_dir} is neither a link nor a checkout")
     if rec.get("state") == UNDOING:
-        return _refuse(f"an undo was interrupted: run `soh serving link --undo` to finish it before another conversion")
+        return _refuse("an undo was interrupted: run `soh serving link --undo` to finish it before another conversion")
     if keep.exists() or keep.is_symlink() or (tmp.is_dir() and not tmp.is_symlink()):
         return _refuse(f"{keep} (or {tmp}) already exists: a conversion was undone or left over; look at it before another")
     sha = deploy.head_of(deploy_dir)
@@ -154,7 +156,7 @@ def _link(eval_home: Path, home: Path, checks, steps, tools: Tools, reinstall: b
             return _refuse(busy)
     tmp.unlink(missing_ok=True)
     os.symlink(rel, tmp)
-    _save(home, {"state": LINKING, "at": time.time(), "release": str(rel), "sha": sha, "checkout": str(keep)})
+    _save(home, {"state": LINKING, "at": time.time(), "release": str(rel), "sha": sha, "checkout": str(keep), "reinstall": reinstall})
     try:
         tools.swap(deploy_dir, tmp)
     except OSError as exc:
@@ -176,17 +178,24 @@ def _link(eval_home: Path, home: Path, checks, steps, tools: Tools, reinstall: b
 
 
 def _finish(eval_home: Path, home: Path, rec: dict, steps, tools: Tools, reinstall: bool) -> dict:
-    """After the swap: the old checkout in its place beside the link, git told, recorded and checked; undone if the check fails."""
+    """After the swap: the old checkout in its place beside the link, git told, checked, and only then recorded as linked; undone if the check fails.
+
+    A link that has moved on to another release since (a deploy ran between a kill and this re-run) is left where it is: the old checkout is never put back over it."""
     deploy_dir, keep, tmp = home / "deploy", home / CHECKOUT, home / TMP
     rel, sha = Path(rec["release"]), str(rec.get("sha") or "")
+    reinstall = reinstall or bool(rec.get("reinstall"))
     try:
         if tmp.is_dir() and not tmp.is_symlink() and not keep.exists():
             os.rename(tmp, keep)
         if not keep.is_dir():
             return {"outcome": FAILED, "detail": f"the old checkout is at neither {keep} nor {tmp}"}
         _repair(rel, keep)
-        _save(home, {**rec, "state": LINKED, "at": time.time()})
+        if release_of(deploy_dir) != rel.resolve():
+            _save(home, {**rec, "state": LINKED, "at": time.time()})
+            return {"outcome": LINKED, "detail": f"{deploy_dir} has moved on to {release_of(deploy_dir).name} since the swap; it was left there, and the old checkout is kept as {keep}"}
         bad = _verify(eval_home, home, rel, steps, reinstall)
+        if not bad:
+            _save(home, {**rec, "state": LINKED, "at": time.time()})
     except Exception as exc:  # noqa: BLE001 - whatever stopped it after the swap is undone below
         bad = f"{type(exc).__name__}: {exc}"
     if bad:
@@ -210,19 +219,22 @@ def _verify(eval_home: Path, home: Path, rel: Path, steps, reinstall: bool) -> s
 
 
 def _undo(eval_home: Path, home: Path, tools: Tools, steps, restart: bool = False) -> str:
-    """The link and its kept checkout exchanged back; what it did. Each step looks at what is there, so a run killed between two is finished by the next."""
+    """The link and its kept checkout exchanged back; what it did. Each step looks at what is there, and the record stays `undoing` until the reinstall is done, so a run killed anywhere is finished by the next."""
     deploy_dir, keep = home / "deploy", home / CHECKOUT
-    _save(home, {**_record(home), "state": UNDOING, "at": time.time()})
+    prior = _record(home)
+    restart = restart or (prior.get("state") == UNDOING and bool(prior.get("restart")))
+    _save(home, {**prior, "state": UNDOING, "at": time.time(), "restart": restart})
     if deploy_dir.is_symlink() and keep.is_dir() and not keep.is_symlink():
         tools.swap(deploy_dir, keep)
     if keep.is_symlink():
         keep.unlink()
     _repair(deploy_dir, deploy_dir)
-    _save(home, {"state": UNDONE, "at": time.time()})
     said = f"{deploy_dir} is the checkout again"
     if restart:
-        rc, why = deploy_switch.run(steps.install, str(deploy_dir), deploy_switch.INSTALL_TIMEOUT_S, open(os.devnull, "a"), environ=_env(eval_home, home))
+        with open(os.devnull, "a", encoding="utf-8") as log:
+            rc, why = deploy_switch.run(steps.install, str(deploy_dir), deploy_switch.INSTALL_TIMEOUT_S, log, environ=_env(eval_home, home))
         said += "; the serving units were reinstalled on it" if rc == 0 else f"; reinstalling them on it failed ({why or rc})"
+    _save(home, {"state": UNDONE, "at": time.time()})
     return said
 
 

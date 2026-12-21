@@ -51,8 +51,11 @@ def lock_holder(eval_home: Path | str) -> str:
         return ""
     except (OSError, ValueError, KeyError, TypeError):
         return f"a holder whose record {path.name} cannot be read"
-    if proc_identity.started(pid) == "":
-        state = "no longer running"
+    same = proc_identity.same(rec["identity"]) if isinstance(rec.get("identity"), dict) else None
+    if same is False or (same is None and proc_identity.started(pid) == ""):
+        state = "no longer running (or its pid is another process now)"
+    elif same is None:
+        state = "state unknown (its identity was not recorded)"
     else:
         stopped = proc_identity.stopped(pid)
         state = "state unknown" if stopped is None else ("stopped (suspended), so it will not finish until resumed with fg or ended with kill" if stopped else "running")
@@ -72,7 +75,8 @@ def exclusive(eval_home: Path | str, record_holder: bool = True):
                 who = lock_holder(eval_home)
                 raise Busy(f"a serving update is running ({path}{'; held by ' + who if who else ''})") from exc
         if record_holder:
-            deploy_switch.save(_holder_file(eval_home), {"pid": os.getpid(), "cmd": " ".join(sys.argv), "since": time.time()})
+            deploy_switch.save(_holder_file(eval_home), {"pid": os.getpid(), "cmd": " ".join(sys.argv), "since": time.time(),
+                                                                      "identity": proc_identity.identity(os.getpid())})
         try:
             yield
         finally:

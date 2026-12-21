@@ -156,6 +156,17 @@ def _ask_pause(busy: list, sig, evals, why: str, flag_of=job_procs._deploy_flag)
     return said
 
 
+def ask_batch_to_pause(skip=None, evals=None, signal_=None, why: str = "a deploy") -> list[str]:
+    """Each running measurement job here but `skip` is asked to pause at its next case, as a due deploy asks; the job then waits to resume. #2553."""
+    from harness import hold, workqueue as wq
+    sig = signal_ if signal_ is not None else getattr(signal, "SIGUSR1", None)
+    if sig is None:
+        return []
+    with wq._store() as c:
+        busy = [j for j in wq.running_here(c) if hold.measurement(j) and str(j["id"]) != str(skip)]
+    return _ask_pause(busy, sig, evals, why)
+
+
 def preempt_for_deploy(now: float | None = None, evals=None, signal_=None) -> list[str]:
     """A due deploy asks each running measurement job's evals here to pause at their next case; the job then waits to resume. #1672."""
     from harness import hold, workqueue as wq

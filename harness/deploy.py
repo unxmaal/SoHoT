@@ -935,15 +935,20 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
 
 
 def _queue_quiet(job_id) -> str:
-    """'' once no queue job but this one runs (the queue is already paused), else why not, before anything is migrated."""
-    from harness import quiesce
+    """'' once nothing runs that the install cannot stop itself, else why not, before anything is migrated.
 
-    def others():
-        return [j for j in wq.running_here() if str(j["id"]) != str(job_id)]
+    Batch jobs are asked to pause as a due deploy asks, and the install stops and resumes any that go on; only a job a client waits on is waited for."""
+    from harness import contention, quiesce, queue_pause
+
+    def unpausable():
+        return [j for j in wq.running_here() if str(j["id"]) != str(job_id) and not contention.batch(j)]
     try:
-        quiesce.quiesce(is_running=others)
+        queue_pause.ask_batch_to_pause(skip=job_id, why="a deploy of the serving home")
+        quiesce.quiesce(is_running=unpausable)
     except quiesce.NotQuiesced as exc:
         return f"{exc}; nothing was migrated, and the deploy can be queued again"
+    except (RuntimeError, OSError, ValueError, sqlite3.Error) as exc:
+        return f"the queue cannot be read ({type(exc).__name__}: {exc}); nothing was migrated, and the deploy can be queued again"
     return ""
 
 
