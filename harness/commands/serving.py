@@ -85,10 +85,10 @@ def cmd_serving(a) -> int:
     except ValueError as exc:
         beat, stale = None, None
         note(f"watchdog: {exc}")
-    from harness import serving_update
-    release = serving_update.report()
+    from harness import serving_release
+    release = serving_release.report()
     if release:
-        note(serving_update.line(release))
+        note(serving_release.line(release))
     behind = serving_probe.stale(rows, serving_probe.digest())
     if behind:
         note(behind)
