@@ -138,7 +138,7 @@ def live_host() -> drill.Host:
 def hostile(out: str, host: drill.Host | None = None, say=print) -> tuple[int, dict]:
     """Run one drill into `out`: refuse if it must, do nothing hostile again when this launch is a resume, else hurt in stages."""
     from evals import watch
-    from harness import workqueue as wq
+    from harness import exclusive, workqueue as wq
     out_dir = run_dir(out) if out else drills_dir() / f"hostile-{time.strftime('%Y%m%d-%H%M%S')}"
     out_dir.mkdir(parents=True, exist_ok=True)
     before = drill.resumed(out_dir)
@@ -156,7 +156,8 @@ def hostile(out: str, host: drill.Host | None = None, say=print) -> tuple[int, d
     d = drill.Drill(out_dir, int(job) if job.isdigit() else None, host or live_host(), eye, progress)
     say(f"drill {out_dir.name}: floor {dm.FLOOR_GIB:g} GiB free, cap {dm.CAP_GIB:g} GiB at most (held to what serving leaves over less the floor), steps of {dm.step_gib():g} GiB, "
         f"deadline {drill.DEADLINE_S / 60:g} min; kill switch: create {d.rec['kill_file']}")
-    rc = d.run()
+    with exclusive.held("eval", announce=say, deadline_s=drill.DEADLINE_S):
+        rc = d.run()
     for ln in drill.summary(d.rec):
         say(ln)
     say(f"drill {out_dir.name}: ended as {d.rec['outcome']}"

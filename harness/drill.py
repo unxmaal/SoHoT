@@ -137,7 +137,7 @@ class Drill:
 
     def beat(self, state: str = "", why: str = "", kind: str = "") -> None:
         if self.progress is not None:
-            self.progress.at = self.host.clock()
+            self.progress.at = self.host.wall()
             self.progress.write(state, why, kind=kind)
 
     def poll(self, judging: bool = True) -> str:

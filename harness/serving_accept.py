@@ -376,6 +376,7 @@ class _Machine:
         self.paused_at: float | None = None
         self.drill: drill.Drill | None = None
         self.gateway = ""
+        self.blind = ""
 
     def held(self) -> float:
         return sum(c.n for c in list(self.chunks)) / dm.GIB + sum(m["gib"] for m in self.models if m["stem"] in self.loaded)
@@ -384,8 +385,26 @@ class _Machine:
         used = self.held()
         return dm.Reading(pressure.WARN if used >= self.warn_at else pressure.NORMAL, self.free0 - used)
 
+    def _watched(self) -> None:
+        """The real watchdog's no_progress judgement of the drill's own progress.json at this wake. #2566."""
+        from harness import watchdog as dog
+        path = self.drill.out / "progress.json"
+        if not path.exists():
+            return
+        run = json.loads(path.read_text(encoding="utf-8"))
+        now = START + self.t
+        if why := dog.unreadable_progress(run, now):
+            self.blind = self.blind or why
+            return
+        world = dog.World(now=now)
+        world.evals = [dog.Subject("eval", "eval pgid 1", "", progress=run)]
+        if found := dog._no_progress(world):
+            self.blind = self.blind or f"the no_progress criterion would stop a healthy drill: {found[0].evidence}"
+
     def sleep(self, s: float) -> None:
         self.t += s
+        if self.drill is not None and self.drill.progress is not None:
+            self._watched()
         if self.drill is not None and self.paused_at is None and self.drill.rec.get("peak") and self.reading().level == pressure.WARN:
             from evals import watch
             self.paused_at = START + self.t
@@ -596,11 +615,19 @@ def simulate(out: Path, brk: str | None = None, seen: list | None = None) -> tup
     try:
         with fake_gateway(routes, loaded, down=("decide",) if brk == "clients" else (), seen=seen) as url:
             machine.gateway = url
-            d = drill.Drill(Path(out) / "simulated", 7, machine.host())
+            from evals import watch
+            home = Path(out) / "simulated"
+            home.mkdir(parents=True, exist_ok=True)
+            eye = watch.Watch(outdir=home)
+            progress = watch.Progress(home, eye, {}, 8, 0)
+            progress.started = progress.at = START
+            d = drill.Drill(home, 7, machine.host(), eye, progress)
             machine.drill = d
             d.run()
     finally:
         drill.FLOOD_WORKERS, drill.FLOOD_MAX = saved
+    if machine.blind:
+        raise RuntimeError(f"the simulated drill wrote a progress file the real watchdog judges wrongly: {machine.blind}")
     rec = json.loads((d.out / drill.RECORD).read_text(encoding="utf-8"))
     now = float(rec["ended"]) + dv.AFTER_S + 1.0
     rows = _probe_rows(machine, now)
