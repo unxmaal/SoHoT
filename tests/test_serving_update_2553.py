@@ -82,7 +82,7 @@ def _plant(tmp_path, monkeypatch):
 
     steps = serving_update.Steps(probe=argv("probe"), interactive=argv("interactive"), interactive_old=argv("interactive-old"),
                                  lan=argv("lan"), nodes=argv("nodes"), install=argv("install"), audit=argv("audit"),
-                                 lanes=argv("lanes"), smoke=argv("smoke"), alert=argv("alert"), uninstall=argv("uninstall"))
+                                 lanes=argv("lanes"), smoke=argv("smoke"), alert=argv("alert"))
     calls = []
 
     def seen(name, value):
@@ -478,18 +478,75 @@ def test_a_store_restore_that_fails_keeps_both_homes_on_the_new_release_and_name
     assert world["link"].resolve() == Path(rec["release"]).resolve() and sw.sv.joinpath("deploy").resolve() == Path(rec["release"]).resolve()
     assert sw.sv.joinpath("deploy").resolve().name != "5-aaa" and _record_of(sw)["outcome"] == "kept"
     got = _lines(world)
-    new = Path(rec["release"]).name
-    assert max(i for i, ln in enumerate(got) if ln.startswith("uninstall in 5-aaa")) < max(i for i, ln in enumerate(got) if ln.startswith(f"install in {new}"))
-    assert not any(ln.startswith("install in 5-aaa") for ln in got)
+    assert not any(ln.startswith(("uninstall", "install in 5-aaa")) for ln in got), "the serving units are never uninstalled or reinstalled for a restore that failed"
+
+
+class _RollbackKilled(BaseException):
+    """A kill -9 inside the rollback."""
+
+
+def _rollback_dies_at(monkeypatch, where: str):
+    flip, step, sv_step, restore = deploy_switch.flip, deploy_switch._step, deploy_switch.sv_step, deploy_switch.restore
+
+    def flipping(link, target):
+        if where == "serving flip back" and "-serving" in str(link) and Path(target).name == "5-aaa":
+            raise _RollbackKilled
+        return flip(link, target)
+
+    def stepping(rec, argv, cwd, timeout, log, what, **kw):
+        if where == "eval reinstall" and what == "rollback install":
+            raise _RollbackKilled
+        return step(rec, argv, cwd, timeout, log, what, **kw)
+
+    def sv_stepping(rec, sv, argv, cwd, log, what, *a, **kw):
+        if where == "serving reinstall" and what == "serving rollback install":
+            raise _RollbackKilled
+        return sv_step(rec, sv, argv, cwd, log, what, *a, **kw)
+
+    def restoring(backup, db):
+        if where == "restore":
+            raise _RollbackKilled
+        return restore(backup, db)
+    for name, fn in (("flip", flipping), ("_step", stepping), ("sv_step", sv_stepping), ("restore", restoring)):
+        monkeypatch.setattr(deploy_switch, name, fn)
+    return flip, step, sv_step, restore
 
 
 @pytest.mark.sqlite_store
 @posix
-@pytest.mark.parametrize("stop_fails", [False, True])
-def test_the_serving_units_are_stopped_before_the_store_is_restored_under_them_and_a_failed_stop_is_said(world, tmp_path, monkeypatch, stop_fails):
+@pytest.mark.parametrize("where", ["serving flip back", "restore", "serving reinstall", "eval reinstall"])
+def test_a_rollback_killed_at_any_step_is_resumed_and_the_serving_units_are_never_uninstalled(world, tmp_path, monkeypatch, where):
     sw = _serving_world(world, tmp_path, monkeypatch)
     world["steps"].migrate = ["true"]
-    monkeypatch.setenv("FAIL", "smoke@new" + (" uninstall@5-aaa" if stop_fails else ""))
+    monkeypatch.setenv("FAIL", "smoke@new")
+    originals = _rollback_dies_at(monkeypatch, where)
+    with pytest.raises(_RollbackKilled):
+        _flagged(world)
+    for name, fn in zip(("flip", "_step", "sv_step", "restore"), originals):
+        monkeypatch.setattr(deploy_switch, name, fn)
+    d = _deploys()[0]
+    path = deploy.record_path(d["id"])
+    rec = deploy._read(path)
+    assert rec["stage"] in (ds.ROLLING_BACK, ds.FLIPPED_BACK, ds.RESTORED) and rec["serving"]["stage"]
+    assert not any(ln.startswith(("uninstall", "bootout")) for ln in _lines(world))
+    rec["resume"] = rec["stage"]
+    deploy_switch.save(path, rec)
+    deploy_switch._ENV0.clear()
+    monkeypatch.setenv("STEP_LOG", str(world["log"]))
+    done = deploy_switch.switch(path)
+    assert done["outcome"] == deploy.ROLLED_BACK, done["detail"]
+    assert world["link"].resolve() == Path(done["previous"]).resolve() and sw.sv.joinpath("deploy").resolve().name == "5-aaa"
+    assert _schema() == ms.SCHEMA_VERSION and _record_of(sw)["outcome"] == "rolled back"
+    assert [ln for ln in _lines(world) if ln.startswith("install in")][-1].startswith("install in 5-aaa")
+    assert not any(ln.startswith("uninstall") for ln in _lines(world))
+
+
+@pytest.mark.sqlite_store
+@posix
+def test_a_refused_serving_reinstall_after_the_restore_leaves_the_link_on_the_release_the_units_should_run_and_says_how_to_start_them(world, tmp_path, monkeypatch):
+    sw = _serving_world(world, tmp_path, monkeypatch)
+    world["steps"].migrate = ["true"]
+    monkeypatch.setenv("FAIL", "smoke@new install@5-aaa")
     restore = deploy_switch.restore
 
     def logged(backup, db):
@@ -499,12 +556,11 @@ def test_the_serving_units_are_stopped_before_the_store_is_restored_under_them_a
     monkeypatch.setattr(deploy_switch, "restore", logged)
     _flagged(world)
     got = _lines(world)
-    at = {k: [i for i, ln in enumerate(got) if ln.startswith(k)] for k in ("uninstall in 5-aaa", "restore", "install in 5-aaa")}
-    assert at["uninstall in 5-aaa"][0] < at["restore"][0] < at["install in 5-aaa"][0]
+    assert got.index("restore") < min(i for i, ln in enumerate(got) if ln.startswith("install in 5-aaa"))
     d = _deploys()[0]
-    assert d["outcome"] == deploy.ROLLED_BACK and "serving units stopped before the restore: " in d["detail"]
-    assert ("serving stop exited rc 1" in d["detail"]) == stop_fails and ("stopped before the restore: done" in d["detail"]) != stop_fails
-    assert sw.sv.joinpath("deploy").resolve().name == "5-aaa"
+    assert d["outcome"] == deploy.ROLLED_BACK and "serving rollback install exited rc 1" in d["detail"] and "reinstall" in d["detail"] and "reboot" in d["detail"]
+    assert sw.sv.joinpath("deploy").resolve().name == "5-aaa" and _record_of(sw)["outcome"] == "broken"
+    assert not any(ln.startswith("uninstall") for ln in got) and _schema() == ms.SCHEMA_VERSION
 
 
 def _record_of(sw) -> dict:
@@ -1262,3 +1318,212 @@ def test_the_link_command_routes_its_flags_and_refuses_the_ones_that_do_not_go_w
     assert serving_cmd.cmd_serving(_serving_cli("--undo")) == 1 and len(seen) == 4
     monkeypatch.setattr(serving_link, "link", lambda *a, **k: {"outcome": serving_link.REFUSED, "detail": "no"})
     assert serving_cmd.cmd_serving(_serving_cli("link")) == 1
+
+
+# --- order: the serving units move before the eval smoke only when a migration makes the old release meet a newer store ---
+
+@pytest.mark.sqlite_store
+@posix
+@pytest.mark.parametrize("migrates", [True, False])
+def test_the_serving_install_comes_before_the_eval_smoke_only_with_a_migration(world, tmp_path, monkeypatch, migrates):
+    sw = _serving_world(world, tmp_path, monkeypatch)
+    world["steps"].migrate = ["true"]
+    _flagged(world, MIGRATES if migrates else {"plain": "x\n"})
+    d = _deploys()[0]
+    rec = deploy._read(deploy.record_path(d["id"]))
+    assert d["outcome"] == deploy.DEPLOYED and bool(rec["migrated"]) == migrates
+    new = Path(rec["release"]).name
+    got = [ln.split(" link=")[0] for ln in _lines(world)]
+    eval_install, serving_install, eval_smoke = got.index(f"reinstall {new}"), got.index(f"install in {new}"), got.index(f"smoke {new} after")
+    assert (eval_install < serving_install < eval_smoke) if migrates else (eval_install < eval_smoke < serving_install)
+    assert serving_install < got.index(f"audit in {new}") and sw.sv.joinpath("deploy").resolve().name == new
+
+
+@pytest.mark.sqlite_store
+@posix
+def test_a_migrating_flagged_deploy_waits_for_running_jobs_before_it_migrates_and_changes_nothing_when_they_outlast_it(world, tmp_path, monkeypatch):
+    from harness import monitor, quiesce
+    sw = _serving_world(world, tmp_path, monkeypatch)
+    monkeypatch.setattr(quiesce, "QUIESCE_TIMEOUT_S", 0.05)
+    monkeypatch.setattr(monitor, "alert", lambda *a, **k: None)
+    real_running = wq.running_here
+    monkeypatch.setattr(wq, "running_here", lambda conn=None: [*real_running(conn), {"id": 987654, "title": "a long reverify", "kind": "x"}])
+    _flagged(world)
+    d = _deploys()[0]
+    assert d["outcome"] == deploy.FAILED and "nothing was migrated" in d["detail"] and "still running" in d["detail"]
+    assert d["backup"] == "" and _schema() == ms.SCHEMA_VERSION and not _planted_table() and not wq.paused()
+    assert sw.sv.joinpath("deploy").resolve().name == "5-aaa" and not any(ln.startswith(("reinstall", "install in")) for ln in _lines(world))
+
+
+# --- the lock names its holder, and a suspended holder is not waited for ---
+
+@pytest.mark.gauntlet(NS, site="harness/serving_update.py:lock_holder:except")
+def test_a_busy_lock_names_the_pid_and_command_of_its_holder_and_a_suspended_one_is_not_waited_for(split, monkeypatch):
+    seen, outer = [], ExitStack()
+    outer.enter_context(serving_update.exclusive(split.ev))
+    try:
+        record = json.loads(serving_update._holder_file(split.ev).read_text(encoding="utf-8"))
+        assert record["pid"] == os.getpid() and record["cmd"]
+        with ExitStack() as locks:
+            slept = []
+
+            def sleep(s):
+                slept.append(s)
+                if len(slept) == 2:
+                    raise _Killed
+            with pytest.raises(_Killed):
+                serving_update.hold(locks, split.ev, clock=lambda: 0.0, sleep=sleep, say=seen.append)
+        assert len(seen) == 1 and f"pid {os.getpid()}" in seen[0] and "running" in seen[0]
+        monkeypatch.setattr(proc_identity, "stopped", lambda pid: True)
+        with ExitStack() as locks:
+            why = serving_update.hold(locks, split.ev, clock=lambda: 0.0, sleep=lambda _s: pytest.fail("a suspended holder is waited for"))
+        assert "stopped (suspended)" in why and f"pid {os.getpid()}" in why and "nothing was changed" in why
+    finally:
+        outer.close()
+    assert not serving_update._holder_file(split.ev).exists() and serving_update.lock_holder(split.ev) == ""
+    serving_update._holder_file(split.ev).write_text("{broken", encoding="utf-8")
+    assert "cannot be read" in serving_update.lock_holder(split.ev)
+    serving_update._holder_file(split.ev).write_text(json.dumps({"pid": 2 ** 22 + 1, "cmd": "gone"}), encoding="utf-8")
+    assert "no longer running" in serving_update.lock_holder(split.ev)
+    monkeypatch.setattr(proc_identity, "stopped", lambda pid: None)
+    serving_update._holder_file(split.ev).write_text(json.dumps({"pid": os.getpid(), "cmd": "me"}), encoding="utf-8")
+    assert "state unknown" in serving_update.lock_holder(split.ev)
+
+
+@posix
+def test_the_link_command_takes_term_and_hup_as_the_update_does(real):
+    import signal
+    hup = getattr(signal, "SIGHUP")
+    seen = []
+    real.checks.gate = lambda _h: seen.append((signal.getsignal(signal.SIGTERM), signal.getsignal(hup))) or "stop here"
+    before = (signal.getsignal(signal.SIGTERM), signal.getsignal(hup))
+    _g(real.sv / "deploy", "checkout", "-q", "--detach", real.shas[2])
+    assert serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)["outcome"] == serving_link.REFUSED
+    assert seen == [(deploy_switch._on_term, deploy_switch._on_term)] and (signal.getsignal(signal.SIGTERM), signal.getsignal(hup)) == before
+
+
+@pytest.mark.skipif(sys.platform not in ("darwin", "linux"), reason="the process walk is darwin's and linux's")
+def test_a_process_scan_that_outlasts_its_timeout_says_it_cannot_tell(tmp_path):
+    from harness import holders
+    ticks = iter(range(0, 100_000, 100))
+    assert holders.holding([tmp_path], timeout=150.0, clock=lambda: float(next(ticks))) is None
+
+
+# --- soh serving link: a run killed at any step is finished by running the same command again ---
+
+@darwin
+def test_a_rename_that_fails_after_the_swap_swaps_back_and_says_so(real, monkeypatch):
+    _g(real.sv / "deploy", "checkout", "-q", "--detach", real.shas[2])
+    monkeypatch.setattr(serving_link.os, "rename", lambda a, b: (_ for _ in ()).throw(OSError("busy")))
+    got = serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)
+    assert got["outcome"] == serving_link.REFUSED and "swap was undone and nothing moved" in got["detail"]
+    assert (real.sv / "deploy" / ".git").exists() and not (real.sv / "deploy").is_symlink() and not (real.sv / ".deploy.link").exists()
+    assert _g(real.sv / "deploy", "rev-parse", "HEAD") == real.shas[2]
+
+
+@darwin
+def test_a_rename_and_the_swap_back_that_both_fail_report_where_the_checkout_is_and_a_rerun_finishes(real, monkeypatch):
+    _g(real.sv / "deploy", "checkout", "-q", "--detach", real.shas[2])
+    real_swap, real_rename, calls = real.tools.swap, os.rename, []
+
+    def swap(a, b):
+        calls.append(1)
+        if len(calls) > 1:
+            raise OSError("no swap")
+        real_swap(a, b)
+    real.tools.swap = swap
+    monkeypatch.setattr(serving_link.os, "rename", lambda a, b: (_ for _ in ()).throw(OSError("busy")))
+    got = serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)
+    assert got["outcome"] == serving_link.FAILED and "run `soh serving link` again" in got["detail"] and (real.sv / ".deploy.link").is_dir()
+    monkeypatch.setattr(serving_link.os, "rename", real_rename)
+    real.tools.swap = real_swap
+    assert serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)["outcome"] == serving_link.LINKED
+    assert (real.sv / "deploy.checkout" / ".git").exists() and not (real.sv / ".deploy.link").exists()
+
+
+@darwin
+@pytest.mark.parametrize("dies", ["after the swap", "after the rename"])
+def test_a_link_killed_after_the_swap_is_finished_by_running_link_again(real, monkeypatch, dies):
+    _g(real.sv / "deploy", "checkout", "-q", "--detach", real.shas[2])
+    real_swap, real_repair = real.tools.swap, serving_link._repair
+
+    def swap(a, b):
+        real_swap(a, b)
+        if dies == "after the swap":
+            raise _Killed
+
+    def repair(src, moved):
+        raise _Killed
+    real.tools.swap = swap
+    if dies == "after the rename":
+        monkeypatch.setattr(serving_link, "_repair", repair)
+    with pytest.raises(_Killed):
+        serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)
+    monkeypatch.setattr(serving_link, "_repair", real_repair)
+    real.tools.swap = real_swap
+    assert (real.sv / "deploy").is_symlink() and not (real.sv / "deploy.checkout" / ".git").exists() == (dies == "after the swap")
+    got = serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)
+    assert got["outcome"] == serving_link.LINKED, got
+    keep = real.sv / "deploy.checkout"
+    assert keep.is_dir() and not (real.sv / ".deploy.link").exists() and str(keep) in _g(real.src, "worktree", "list")
+    assert _g(keep, "rev-parse", "HEAD") == real.shas[2] and serving_release.report(real.ev)["layout"] == "link"
+
+
+@darwin
+@pytest.mark.parametrize("dies", ["after the swap", "between the unlink and the repair"])
+def test_an_undo_killed_part_way_is_finished_by_running_undo_again_and_git_keeps_the_worktree(real, monkeypatch, dies):
+    _g(real.sv / "deploy", "checkout", "-q", "--detach", real.shas[2])
+    assert serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)["outcome"] == serving_link.LINKED
+    real_swap, real_repair = real.tools.swap, serving_link._repair
+
+    def swap(a, b):
+        real_swap(a, b)
+        raise _Killed
+
+    def repair(src, moved):
+        raise _Killed
+    if dies == "after the swap":
+        real.tools.swap = swap
+    else:
+        monkeypatch.setattr(serving_link, "_repair", repair)
+    with pytest.raises(_Killed):
+        serving_link.undo(real.ev, tools=real.tools, steps=real.steps, checks=real.checks)
+    monkeypatch.setattr(serving_link, "_repair", real_repair)
+    real.tools.swap = real_swap
+    assert (real.sv / "deploy" / ".git").exists() and not (real.sv / "deploy").is_symlink()
+    refused = serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)
+    assert refused["outcome"] == serving_link.REFUSED and "--undo" in refused["detail"]
+    got = serving_link.undo(real.ev, tools=real.tools, steps=real.steps, checks=real.checks)
+    assert got["outcome"] == serving_link.UNDONE, got
+    assert not (real.sv / "deploy.checkout").exists() and not (real.sv / "deploy.checkout").is_symlink()
+    _g(real.src, "worktree", "prune")
+    assert str(real.sv / "deploy") in _g(real.src, "worktree", "list") and serving_release.report(real.ev)["layout"] == "checkout"
+
+
+def test_a_serving_record_that_never_began_a_move_holds_no_release(split):
+    (split.sv / deploy_switch.SERVING_RECORD).write_text(json.dumps({"target": str(split.new), "previous": str(split.old), "stage": "", "outcome": ""}), encoding="utf-8")
+    assert serving_release.linked(split.ev) == {split.old.resolve()} and serving_release.previous_of(split.sv) == split.old.resolve()
+    (split.sv / deploy_switch.SERVING_RECORD).write_text(json.dumps({"target": str(split.new), "previous": str(split.old), "stage": "flipping", "outcome": ""}), encoding="utf-8")
+    assert serving_release.linked(split.ev) == {split.old.resolve(), split.new.resolve()}
+
+
+@pytest.mark.gauntlet(NS, site="harness/proc_identity.py:stopped:except")
+@pytest.mark.skipif(sys.platform not in ("darwin", "linux"), reason="the process table is darwin's and linux's")
+def test_a_suspended_process_reads_as_stopped_and_a_resumed_one_does_not():
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        time.sleep(0.3)
+        assert proc_identity.stopped(child.pid) is False
+        os.kill(child.pid, signal.SIGSTOP)
+        for _ in range(50):
+            if proc_identity.stopped(child.pid):
+                break
+            time.sleep(0.1)
+        assert proc_identity.stopped(child.pid) is True
+        os.kill(child.pid, signal.SIGCONT)
+        time.sleep(0.3)
+        assert proc_identity.stopped(child.pid) is False
+    finally:
+        child.kill()
+        child.wait()
+    assert proc_identity.stopped(child.pid) is None

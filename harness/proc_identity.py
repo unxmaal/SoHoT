@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 #: struct kinfo_proc on macOS: its size, the offset of p_stat, and p_stat's zombie value. FINDING #773.
-_KINFO_SIZE, _KINFO_P_STAT, _SZOMB = 648, 36, 5
+_KINFO_SIZE, _KINFO_P_STAT, _SZOMB, _SSTOP = 648, 36, 5, 4
 #: OpenProcess's PROCESS_QUERY_LIMITED_INFORMATION, its ERROR_INVALID_PARAMETER for no such pid, and a running process's exit code.
 _QUERY_LIMITED, _NO_SUCH_PID, _STILL_ACTIVE = 0x1000, 87, 259
 #: FILETIME (100 ns since 1601) at the Unix epoch.
@@ -27,6 +27,29 @@ def _darwin(pid: int) -> tuple[str, bool] | None:
         return None
     sec, usec = struct.unpack_from("qi", buf.raw, 0)
     return f"{sec}.{usec:06d}", buf.raw[_KINFO_P_STAT] == _SZOMB
+
+
+def _stopped_darwin(pid: int) -> bool | None:
+    import ctypes
+    libc = ctypes.CDLL(None, use_errno=True)
+    mib = (ctypes.c_int * 4)(1, 14, 1, int(pid))
+    buf = ctypes.create_string_buffer(_KINFO_SIZE)
+    size = ctypes.c_size_t(_KINFO_SIZE)
+    if libc.sysctl(mib, 4, buf, ctypes.byref(size), None, 0) or size.value < _KINFO_P_STAT + 1:
+        return None
+    return buf.raw[_KINFO_P_STAT] == _SSTOP
+
+
+def stopped(pid: int) -> bool | None:
+    """Whether pid is suspended (Ctrl-Z, SIGSTOP); None when it is gone or this OS cannot say."""
+    try:
+        if sys.platform == "darwin":
+            return _stopped_darwin(pid)
+        if sys.platform.startswith("linux"):
+            return Path(f"/proc/{int(pid)}/stat").read_text(encoding="utf-8").rsplit(")", 1)[1].split()[0] == "T"
+    except (OSError, ValueError, IndexError):
+        return None
+    return None
 
 
 def _linux(pid: int) -> tuple[str, bool] | None:

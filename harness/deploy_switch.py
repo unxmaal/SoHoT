@@ -326,6 +326,11 @@ def sv_step(rec: dict, sv: dict, argv: list, release, log, what: str, timeout: f
     return why
 
 
+#: Said after a refused serving reinstall: the units were never uninstalled, and the link already names the release they should run.
+SERVING_REINSTALL_HINT = ("; the serving link names the previous release and its units were left installed, so a reboot or "
+                          "`LH_ROLE=serving scripts/launchd.sh reinstall` in the serving home starts them there")
+
+
 def _mark(rec: dict, path, **more) -> None:
     """The serving stage in the serving home's own record and in the switch record a resume reads, before the step it names."""
     sv_save(rec["serving"], **more)
@@ -399,30 +404,13 @@ def serving_check(rec: dict, log, end: float, path=None) -> str:
     return ""
 
 
-def serving_stop(rec: dict, log, end: float, path=None) -> str:
-    """The serving units, which run the new release, stopped before the store is restored under them; '' when they are, else why. Never raises."""
-    sv = rec["serving"]
-    try:
-        why = sv_step(rec, sv, sv["stop"], sv["previous"], log, "serving stop", INSTALL_TIMEOUT_S,
-                      "harness/deploy_switch.py:INSTALL_TIMEOUT_S", end)
-        if not why:
-            _mark(rec, path, stage="stopped")
-        return why
-    except Exception as exc:  # noqa: BLE001 - the restore goes on and says so
-        return f"serving stop raised {named(exc)}"
-
-
-def serving_kept(rec: dict, log, end: float, path=None) -> str:
-    """After a store restore failed: the serving link on the new release again, and its units there if they were stopped; what it did."""
+def serving_kept(rec: dict, path=None) -> str:
+    """After a store restore failed: the serving link back on the new release, which its units never left; what it did."""
     sv = rec["serving"]
     try:
         flip(Path(sv["link"]), Path(sv["target"]))
-        again = ""
-        if sv.get("stage") == "stopped":
-            again = sv_step(rec, sv, sv["install"], sv["target"], log, "serving reinstall of the kept release", INSTALL_TIMEOUT_S,
-                            "harness/deploy_switch.py:INSTALL_TIMEOUT_S", end)
         _mark(rec, path, stage="kept", outcome="kept")
-        return again
+        return ""
     except Exception as exc:  # noqa: BLE001 - the eval half's rollback outcome is recorded whatever this finds
         return f"serving keep raised {named(exc)}"
 
@@ -438,8 +426,10 @@ def forward(rec: dict, log, end: float, path=None) -> str:
     if why:
         return _audited(rec, log, start, why)
     _keep(rec, ds.INSTALLED, path)
-    # The serving units meet the migrated store from here, so they move before the eval home's repair and smoke. #2553.
-    if rec.get("serving"):
+    # With a migration the old serving release meets the new schema until its units move, so they go before the eval repair and smoke;
+    # without one nothing reads a newer store, and a bad release reaches the serving clients only after the eval smoke passed. #2553.
+    early = bool(rec.get("serving")) and bool(rec.get("migrated"))
+    if early:
         why = serving_install(rec, log, end, path)
         if why:
             return why
@@ -451,7 +441,8 @@ def forward(rec: dict, log, end: float, path=None) -> str:
         if why:
             return _audited(rec, log, start, why)
     if rec.get("serving"):
-        why = serving_verify(rec, log, end, path)
+        why = "" if early else serving_install(rec, log, end, path)
+        why = why or serving_verify(rec, log, end, path)
         if why:
             return why
     _keep(rec, ds.VERIFIED, path)
@@ -477,20 +468,18 @@ def rollback(rec: dict, why: str, log, end: float, path=None) -> str:
         _keep(rec, ds.FLIPPED_BACK, path)
     if rec["stage"] == ds.RESTORE_FAILED:
         flip(Path(rec["link"]), Path(rec["release"]))
-        again = serving_kept(rec, log, end, path) if moved(sv) else ""
+        again = serving_kept(rec, path) if moved(sv) else ""
         return (f"the store restore had FAILED ({rec.get('restore_failed', '')}); the link is back on "
                 f"{rec['release']} and its units stay{_serving_kept(rec, again)}")
     if rec["stage"] == ds.FLIPPED_BACK and rec.get("migrated") and rec.get("backup"):
-        # Units on the new release would write, or hold locks, under the restore; the serving ones are stopped first. #2553.
-        if moved(sv):
-            stopped = serving_stop(rec, log, end, path)
-            said.append(f"serving units stopped before the restore: {stopped or 'done'}")
+        # The serving units are not stopped for the restore: an uninstall would leave them without plists if the reinstall is then refused. The
+        # restore is one transaction (Postgres) or one backup into the file (SQLite), so a writer makes it wait or fail whole, never leave a mix. #2553.
         try:
             said.append(f"store restored from {rec['backup']} (schema {restore(Path(rec['backup']), Path(rec['db']))})")
         except Exception as exc:  # noqa: BLE001 - any failure leaves the store on the new schema, handled below
             # The previous release refuses the newer store, so the new release keeps the link and its units.
             flip(Path(rec["link"]), Path(rec["release"]))
-            again = serving_kept(rec, log, end, path) if moved(sv) else ""
+            again = serving_kept(rec, path) if moved(sv) else ""
             rec["restore_failed"] = named(exc)
             _keep(rec, ds.RESTORE_FAILED, path)
             return (f"store restore from {rec['backup']} FAILED ({named(exc)}); the store keeps the new schema, so "
@@ -501,7 +490,7 @@ def rollback(rec: dict, why: str, log, end: float, path=None) -> str:
         # The serving home first: its lanes are what a user waits on, and it is the half that stops last. #2553.
         late = serving_reinstall(rec, log, end, path) if moved(sv) else ""
         if moved(sv):
-            said.append(f"serving home: {late or 'previous release reinstalled'}")
+            said.append(f"serving home: {late + SERVING_REINSTALL_HINT if late else 'previous release reinstalled'}")
         bad = _step(rec, rec["rollback_install"], rec["previous"], INSTALL_TIMEOUT_S, log, "rollback install",
                     site_knob="harness/deploy_switch.py:INSTALL_TIMEOUT_S", end=end)
         said.append(bad or "previous release reinstalled")
@@ -534,7 +523,7 @@ def _serving_kept(rec: dict, again: str = "") -> str:
     where = "stays on" if moved(sv) else "never left"
     out = (f"; the serving home {where} {Path(sv['target'] if moved(sv) else sv['previous']).name}, and the store is on the new "
            f"schema: fix what failed, then `soh deploy serving-update` brings the serving home to the eval home's release")
-    return out + (f" (its units were stopped for the restore and reinstalling them failed: {again})" if again else "")
+    return out + (f" ({again})" if again else "")
 
 
 def alert(rec: dict, message: str, log) -> None:

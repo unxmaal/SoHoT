@@ -53,10 +53,15 @@ def record(home: Path) -> dict:
     return read_json(home / deploy_switch.SERVING_RECORD)
 
 
+def _open(rec: dict) -> bool:
+    """A move that began and has no verified end: a record that never got a stage never moved the link."""
+    return bool(rec.get("stage")) and rec.get("outcome", "") in OPEN
+
+
 def previous_of(home: Path) -> Path:
     """The release a move of the serving link would go back to: the one it runs, or while a move of it is unfinished the one that verified before it."""
     ran, rec = release_of(home / "deploy"), record(home)
-    if rec.get("outcome", "") in OPEN and rec.get("previous") and rec.get("target") and release_of(Path(rec["target"])) == ran:
+    if _open(rec) and rec.get("previous") and rec.get("target") and release_of(Path(rec["target"])) == ran:
         return release_of(Path(rec["previous"]))
     return ran
 
@@ -68,7 +73,7 @@ def linked(eval_home: Path | str | None = None) -> set[Path]:
         return set()
     out = {release_of(home / "deploy")}
     rec = record(home)
-    if rec and rec.get("outcome", "") in OPEN:
+    if _open(rec):
         out |= {release_of(Path(rec[k])) for k in ("previous", "target") if rec.get(k)}
     return out
 

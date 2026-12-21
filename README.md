@@ -1665,12 +1665,19 @@ one), `launchd.sh probe`, the interactive (`verify`, which writes no plan), LAN 
 waits for idle lanes. A migrating deploy the serving release cannot read is refused once per sha without the flag, naming it. `soh
 deploy serving-update` is the same move for a serving home that is behind a store the eval home already runs; it takes the lock a
 deploy holds, and refuses while a deploy is switching (#2553).
+With a migration the serving install comes straight after the eval install, since the old serving release meets the newer store until it
+moves; without one the eval smoke runs first. A migrating flagged deploy waits for running queue jobs before it migrates, not inside the
+install. A rollback never uninstalls the serving units: the serving link goes back, the store is restored, and the previous release's
+units are reinstalled; if that reinstall is refused the link already names the release to run, and `LH_ROLE=serving scripts/launchd.sh
+reinstall` starts them. The lock beside `serving-update.lock` records the holder's pid and command; a deploy names it while it waits and
+does not wait for a suspended one.
 A serving home made by `launchd.sh install` before this holds `deploy` as a git worktree of its own, not a link; neither the switch nor
 `serving-update` can move that, and both refuse it first, before any build. `soh serving link` makes it a link once: it checks that a
 built release is at the checkout's commit, that the checkout is clean and its virtual environment matches the release's, swaps a link
 for the directory in one step (macOS `renamex_np`), keeps the old one as `deploy.checkout`, and undoes itself if the units' audit
 fails. `--reinstall` also reinstalls the serving units on the link; `--undo` puts the checkout back while the link is on its
-commit; `--drop-checkout` deletes it only after a move has verified on the link, with nothing running from it. A hand
+commit; `--drop-checkout` deletes it only after a move has verified on the link, with nothing running from it. A run killed at any
+step is finished by running the same command again. A hand
 `LH_ROLE=serving launchd.sh install` on a link fetches and checks nothing out, so it asks no `deploy_guard` (it deploys no
 commit) but keeps `sweep_guard`; the eval home's own install is unchanged.
 

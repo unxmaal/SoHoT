@@ -2,9 +2,11 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import os
 import signal
 import subprocess
+import sys
 import threading
 import time
 from dataclasses import dataclass, field
@@ -16,7 +18,7 @@ try:
 except ImportError:  # Windows runs no launchd, so no serving home to lock
     fcntl = None
 
-from harness import cuts, deploy, deploy_switch, paths, store
+from harness import cuts, deploy, deploy_switch, paths, proc_identity, store
 from harness.serving_release import Unreadable, behind, layout as serving_layout, line, linked, previous_of, record, release_of as _release, report, serving_home  # noqa: F401
 
 #: How long a wait for a running update, or for the gateway and the machine lock to go idle, lasts before it refuses with nothing stopped.
@@ -35,8 +37,30 @@ class Busy(RuntimeError):
     """Another serving update holds the lock."""
 
 
+def _holder_file(eval_home: Path | str) -> Path:
+    return Path(eval_home) / (LOCK + ".holder")
+
+
+def lock_holder(eval_home: Path | str) -> str:
+    """Who holds the lock, from the file the holder wrote beside it: 'pid N (command), state'; '' when no file is there, and a said-so when it is there and cannot be read."""
+    path = _holder_file(eval_home)
+    try:
+        rec = json.loads(path.read_text(encoding="utf-8"))
+        pid = int(rec["pid"])
+    except FileNotFoundError:
+        return ""
+    except (OSError, ValueError, KeyError, TypeError):
+        return f"a holder whose record {path.name} cannot be read"
+    if proc_identity.started(pid) == "":
+        state = "no longer running"
+    else:
+        stopped = proc_identity.stopped(pid)
+        state = "state unknown" if stopped is None else ("stopped (suspended), so it will not finish until resumed with fg or ended with kill" if stopped else "running")
+    return f"pid {pid} ({str(rec.get('cmd') or '')[:120]}), {state}"
+
+
 @contextlib.contextmanager
-def exclusive(eval_home: Path | str):
+def exclusive(eval_home: Path | str, record_holder: bool = True):
     """The one lock a manual update holds from its plan to the end of its rollback, and a deploy from before it migrates to its hand-off; a dead holder frees it."""
     path = Path(eval_home) / LOCK
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -45,13 +69,20 @@ def exclusive(eval_home: Path | str):
             try:
                 fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             except OSError as exc:
-                raise Busy(f"a serving update is running ({path})") from exc
-        yield
+                who = lock_holder(eval_home)
+                raise Busy(f"a serving update is running ({path}{'; held by ' + who if who else ''})") from exc
+        if record_holder:
+            deploy_switch.save(_holder_file(eval_home), {"pid": os.getpid(), "cmd": " ".join(sys.argv), "since": time.time()})
+        try:
+            yield
+        finally:
+            if record_holder:
+                _holder_file(eval_home).unlink(missing_ok=True)
 
 
 def running(eval_home: Path | str) -> bool:
     try:
-        with exclusive(eval_home):
+        with exclusive(eval_home, record_holder=False):
             return False
     except Busy:
         return True
@@ -65,21 +96,29 @@ def home_or_why(eval_home: Path | str | None = None) -> tuple[Path | None, str]:
         return None, f"{exc}, so whether a serving home exists is unknown; nothing was changed"
 
 
-def hold(stack: contextlib.ExitStack, eval_home: Path | str, clock=time.monotonic, sleep=time.sleep) -> str:
-    """Take the lock into `stack`, waiting for a running update as long as one can run; '' once held, else why not. A machine without a serving home takes none."""
+def hold(stack: contextlib.ExitStack, eval_home: Path | str, clock=time.monotonic, sleep=time.sleep, say=None) -> str:
+    """Take the lock into `stack`, waiting for a running update as long as one can run; '' once held, else why not. A machine without a serving home takes none.
+
+    The first wait names the holder; a holder that is suspended is not waited for, since it cannot finish."""
     home, bad = home_or_why(eval_home)
     if bad:
         return bad
     if home is None:
         return ""
-    end = clock() + deploy_switch.deadline({"serving": 1}) + IDLE_WAIT_S
+    limit = deploy_switch.deadline({"serving": 1}) + IDLE_WAIT_S
+    end, said = clock() + limit, False
     while True:
         try:
             stack.enter_context(exclusive(eval_home))
             return ""
         except Busy as exc:
+            if "stopped (suspended)" in str(exc):
+                return f"{exc}; nothing was changed, and the deploy can be queued again once it is resumed or ended"
             if clock() >= end:
                 return f"{exc} and still was after the longest an update can take; nothing was changed, and the deploy can be queued again"
+            if not said and say is not None:
+                say(f"waiting up to {limit:.0f} s for a running serving update: {exc}")
+                said = True
             sleep(POLL_S)
 
 
@@ -219,8 +258,6 @@ class Steps:
     lan: list = field(default_factory=lambda: ["bash", "scripts/lan-probe.sh"])
     nodes: list = field(default_factory=lambda: ["uv", "run", "--no-sync", "python", "-m", "harness.nodes", "check"])
     install: list = field(default_factory=lambda: ["bash", "scripts/launchd.sh", "reinstall"])
-    #: Before a store restore: the serving units on the new release stop writing and drop their locks. reinstall puts them back.
-    uninstall: list = field(default_factory=lambda: ["bash", "scripts/launchd.sh", "uninstall"])
     audit: list = field(default_factory=lambda: ["bash", "scripts/launchd.sh", "audit-units"])
     lanes: list = field(default_factory=lambda: [*deploy.SOH, "serving", "--adopted"])
     smoke: list = field(default_factory=lambda: ["bash", "scripts/smoke.sh"])
@@ -333,7 +370,7 @@ def role_env(eval_home: Path, home: Path) -> dict:
 def move(eval_home: Path, home: Path, target: Path, previous: Path, steps: Steps) -> dict:
     """The serving half of a switch record: where its link goes and what runs there, forward and back."""
     return {"home": str(home), "link": str(home / "deploy"), "target": str(target), "previous": str(previous),
-            "install": steps.install, "stop": steps.uninstall, "verify": [steps.audit, steps.lanes, steps.smoke], "verify_back": [steps.audit, steps.smoke],
+            "install": steps.install, "verify": [steps.audit, steps.lanes, steps.smoke], "verify_back": [steps.audit, steps.smoke],
             "install_env": str(home / deploy_switch.INSTALL_ENV), "env": role_env(eval_home, home), "stage": "", "outcome": ""}
 
 

@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 import ctypes
-import json
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -17,6 +17,9 @@ from harness.serving_release import Unreadable, layout, read_json, release_of
 CHECKOUT = "deploy.checkout"
 RECORD = "serving-link.json"
 LINKED, CURRENT, REFUSED, UNDONE, DROPPED, FAILED = "linked", "current", "refused", "undone", "dropped", "failed"
+#: Written before the swap and before an undo, so a run killed anywhere in between is finished by running the same command again.
+LINKING, UNDOING = "linking", "undoing"
+TMP = ".deploy.link"
 OK = (LINKED, CURRENT, UNDONE, DROPPED, serving_update.NONE)
 #: renamex_np's flag that exchanges two paths in one step, so neither is ever missing.
 RENAME_SWAP = 2
@@ -101,21 +104,30 @@ def link(eval_home: Path | str | None = None, *, checks=None, steps=None, tools:
         return _refuse(bad)
     if home is None:
         return {"outcome": serving_update.NONE, "detail": f"no serving home beside {eval_home}: nothing to link"}
+    old = serving_update._term_handlers()
     try:
         with serving_update.exclusive(eval_home):
             return _link(eval_home, home, checks, steps, tools, reinstall, clock, sleep, say)
-    except serving_update.Busy as exc:
+    except (serving_update.Busy, Unreadable) as exc:
         return _refuse(str(exc))
+    finally:
+        for sig, handler in old:
+            signal.signal(sig, handler)
 
 
 def _link(eval_home: Path, home: Path, checks, steps, tools: Tools, reinstall: bool, clock, sleep, say) -> dict:
-    kind, deploy_dir, keep = layout(home), home / "deploy", home / CHECKOUT
+    kind, deploy_dir, keep, tmp = layout(home), home / "deploy", home / CHECKOUT, home / TMP
+    rec = _record(home)
     if kind == "link":
+        if rec.get("state") == LINKING:
+            return _finish(eval_home, home, rec, steps, tools, reinstall)
         return {"outcome": CURRENT, "detail": f"{deploy_dir} is already a link to {release_of(deploy_dir).name}"}
     if kind != "checkout":
         return _refuse(f"{deploy_dir} is neither a link nor a checkout")
-    if keep.exists() or keep.is_symlink():
-        return _refuse(f"{keep} already exists: a conversion was undone or left over; look at it before another")
+    if rec.get("state") == UNDOING:
+        return _refuse(f"an undo was interrupted: run `soh serving link --undo` to finish it before another conversion")
+    if keep.exists() or keep.is_symlink() or (tmp.is_dir() and not tmp.is_symlink()):
+        return _refuse(f"{keep} (or {tmp}) already exists: a conversion was undone or left over; look at it before another")
     sha = deploy.head_of(deploy_dir)
     why = [r for r in (checks.deploying(), checks.gate(eval_home), checks.env_problem(home / "install.env")) if r]
     if checks.loops(home):
@@ -140,19 +152,40 @@ def _link(eval_home: Path, home: Path, checks, steps, tools: Tools, reinstall: b
         busy = serving_update.idle(checks, clock, sleep, "the serving link")
         if busy:
             return _refuse(busy)
-    tmp = home / ".deploy.link"
     tmp.unlink(missing_ok=True)
     os.symlink(rel, tmp)
+    _save(home, {"state": LINKING, "at": time.time(), "release": str(rel), "sha": sha, "checkout": str(keep)})
     try:
         tools.swap(deploy_dir, tmp)
-        os.rename(tmp, keep)
     except OSError as exc:
         tmp.unlink(missing_ok=True)
+        _save(home, {"state": FAILED, "at": time.time()})
         return _refuse(f"the swap failed and nothing moved: {exc}")
-    src = rel
     try:
-        _repair(src, keep)
-        _save(home, {"state": LINKED, "at": time.time(), "release": str(rel), "sha": sha, "checkout": str(keep)})
+        os.rename(tmp, keep)
+    except OSError as exc:
+        try:
+            tools.swap(deploy_dir, tmp)
+            tmp.unlink()
+            _save(home, {"state": FAILED, "at": time.time()})
+        except OSError as back:
+            return {"outcome": FAILED, "detail": f"the swap landed ({deploy_dir} is the link to {rel.name}) but moving the old checkout to {keep} failed ({exc}) and swapping back "
+                                                f"failed too ({back}); the old checkout is at {tmp}; run `soh serving link` again to finish it"}
+        return _refuse(f"the old checkout could not be moved to {keep} ({exc}); the swap was undone and nothing moved")
+    return _finish(eval_home, home, _record(home), steps, tools, reinstall)
+
+
+def _finish(eval_home: Path, home: Path, rec: dict, steps, tools: Tools, reinstall: bool) -> dict:
+    """After the swap: the old checkout in its place beside the link, git told, recorded and checked; undone if the check fails."""
+    deploy_dir, keep, tmp = home / "deploy", home / CHECKOUT, home / TMP
+    rel, sha = Path(rec["release"]), str(rec.get("sha") or "")
+    try:
+        if tmp.is_dir() and not tmp.is_symlink() and not keep.exists():
+            os.rename(tmp, keep)
+        if not keep.is_dir():
+            return {"outcome": FAILED, "detail": f"the old checkout is at neither {keep} nor {tmp}"}
+        _repair(rel, keep)
+        _save(home, {**rec, "state": LINKED, "at": time.time()})
         bad = _verify(eval_home, home, rel, steps, reinstall)
     except Exception as exc:  # noqa: BLE001 - whatever stopped it after the swap is undone below
         bad = f"{type(exc).__name__}: {exc}"
@@ -177,10 +210,13 @@ def _verify(eval_home: Path, home: Path, rel: Path, steps, reinstall: bool) -> s
 
 
 def _undo(eval_home: Path, home: Path, tools: Tools, steps, restart: bool = False) -> str:
-    """The link and its kept checkout exchanged back; what it did."""
+    """The link and its kept checkout exchanged back; what it did. Each step looks at what is there, so a run killed between two is finished by the next."""
     deploy_dir, keep = home / "deploy", home / CHECKOUT
-    tools.swap(deploy_dir, keep)
-    keep.unlink()
+    _save(home, {**_record(home), "state": UNDOING, "at": time.time()})
+    if deploy_dir.is_symlink() and keep.is_dir() and not keep.is_symlink():
+        tools.swap(deploy_dir, keep)
+    if keep.is_symlink():
+        keep.unlink()
     _repair(deploy_dir, deploy_dir)
     _save(home, {"state": UNDONE, "at": time.time()})
     said = f"{deploy_dir} is the checkout again"
@@ -199,9 +235,14 @@ def undo(eval_home: Path | str | None = None, *, tools: Tools | None = None, ste
         return _refuse(bad)
     if home is None:
         return {"outcome": serving_update.NONE, "detail": "no serving home: nothing to undo"}
+    old = serving_update._term_handlers()
     try:
         with serving_update.exclusive(eval_home):
-            deploy_dir, keep = home / "deploy", home / CHECKOUT
+            deploy_dir, keep, rec = home / "deploy", home / CHECKOUT, _record(home)
+            if rec.get("state") == UNDOING:
+                return {"outcome": UNDONE, "detail": _undo(eval_home, home, tools, steps)}
+            if rec.get("state") == LINKING:
+                return _refuse("a conversion was interrupted: run `soh serving link` to finish it, then undo")
             if layout(home) != "link" or not (keep / ".git").exists():
                 return _refuse(f"{deploy_dir} is not a link with a kept {keep}: nothing to undo")
             busy = checks.deploying()
@@ -212,10 +253,13 @@ def undo(eval_home: Path | str | None = None, *, tools: Tools | None = None, ste
                 return _refuse(f"the link has moved to {ran[:12]} since; the kept checkout is at {kept[:12]}, and putting it back would roll the serving "
                                f"home's code back without its checks")
             return {"outcome": UNDONE, "detail": _undo(eval_home, home, tools, steps)}
-    except serving_update.Busy as exc:
+    except (serving_update.Busy, Unreadable) as exc:
         return _refuse(str(exc))
     except OSError as exc:
         return {"outcome": FAILED, "detail": str(exc)}
+    finally:
+        for sig, handler in old:
+            signal.signal(sig, handler)
 
 
 def drop_checkout(eval_home: Path | str | None = None, *, checks=None) -> dict:
@@ -227,11 +271,12 @@ def drop_checkout(eval_home: Path | str | None = None, *, checks=None) -> dict:
         return _refuse(bad)
     if home is None:
         return {"outcome": serving_update.NONE, "detail": "no serving home: nothing to drop"}
+    old = serving_update._term_handlers()
     try:
         with serving_update.exclusive(eval_home):
             keep, rec = home / CHECKOUT, _record(home)
-            if layout(home) != "link" or not (keep / ".git").exists():
-                return _refuse(f"there is no kept checkout {keep} beside a link")
+            if layout(home) != "link" or not (keep / ".git").exists() or rec.get("state") != LINKED:
+                return _refuse(f"there is no kept checkout {keep} beside a finished link (the conversion record says {rec.get('state') or 'nothing'})")
             why = [checks.deploying()] if checks.deploying() else []
             moved = serving_update.record(home)
             if not (moved.get("outcome") == "updated" and float(moved.get("started") or 0) > float(rec.get("at") or 0)):
@@ -252,3 +297,6 @@ def drop_checkout(eval_home: Path | str | None = None, *, checks=None) -> dict:
         return _refuse(str(exc))
     except (OSError, deploy.DeployError) as exc:
         return {"outcome": FAILED, "detail": str(exc)}
+    finally:
+        for sig, handler in old:
+            signal.signal(sig, handler)

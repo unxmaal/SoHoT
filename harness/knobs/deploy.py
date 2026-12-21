@@ -116,6 +116,7 @@ NOT_GATING = {
     "scripts/launchd.sh:INTERACTIVE_PORT#2": "dry-run prints the port the serve script would bind; it limits nothing (#2532)",
     "scripts/launchd.sh:MCP_PORT": "dry-run prints the port the serve script would bind; it limits nothing (#2532)",
     "scripts/launchd.sh:TTS_PORT": "dry-run prints the port the serve script would bind; it limits nothing (#2532)",
+    "harness/holders.py:SCAN_TIMEOUT_S": "a bounded scan answers 'cannot tell' where it runs out, which every caller already treats as refuse (#2553)",
 }
 
 NEVER_CUTS = {

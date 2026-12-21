@@ -826,7 +826,7 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
             if why:
                 return stop(f"reinstall would refuse: {why}")
             # Every deploy holds the update lock from before its build to its hand-off, so no switch starts beside a manual update; the wait for a running one is here, before anything is built or spent. #2553.
-            why = serving_update.hold(locks, paths.home(), sleep=sleep)
+            why = serving_update.hold(locks, paths.home(), sleep=sleep, say=lambda m: (log.write(f"--- {m}\n"), log.flush()))
             if why:
                 return stop(why)
             follow = with_serving and serving_update.serving_home(paths.home()) is not None
@@ -900,6 +900,11 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
             have, want = _store_schema(c), wq.code_schema(release) or 0
             schema = {"schema_from": have, "schema_to": max(have, want)}
             saved, migrated = "", want > have
+            if migrated and follow:
+                # The install after the migration waits for running jobs; that wait is spent here, where a failure changes nothing. #2553.
+                why = _queue_quiet(job_id)
+                if why:
+                    return stop(why)
             if migrated:
                 saved = str(backups_dir() / f"discovery-{deploy_id}-pre{want}.db")
                 taking(BACKUP, stage=ds.MIGRATING, backup=saved, **schema)
@@ -927,6 +932,19 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
                 return stop(f"could not start the switch: {exc}")
             log.write(f"--- switch handed to {how}; record {path}\n")
     return HANDED_OFF
+
+
+def _queue_quiet(job_id) -> str:
+    """'' once no queue job but this one runs (the queue is already paused), else why not, before anything is migrated."""
+    from harness import quiesce
+
+    def others():
+        return [j for j in wq.running_here() if str(j["id"]) != str(job_id)]
+    try:
+        quiesce.quiesce(is_running=others)
+    except quiesce.NotQuiesced as exc:
+        return f"{exc}; nothing was migrated, and the deploy can be queued again"
+    return ""
 
 
 def _alert(steps: Steps, cwd: Path, message: str, log) -> None:
