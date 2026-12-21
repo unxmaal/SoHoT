@@ -6,13 +6,14 @@ import json
 import os
 import subprocess
 import tempfile
+import threading
 import time
 import weakref
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from harness import atomic_file, capacity, drill, drill_memory as dm, drill_verdict as dv, pressure
+from harness import atomic_file, capacity, drill, drill_memory as dm, drill_verdict as dv, interactive, pressure
 
 PASS, FAIL, PENDING = dv.PASS, dv.FAIL, dv.PENDING
 #: Seconds of probe rows before the run that must show every active lane green: an hour and one probe poll.
@@ -26,7 +27,7 @@ CRITERIA = (("baseline", "every active lane's probe was green for the hour befor
             ("homes", "the serving home holds exactly its units and the eval home holds none it handed over"))
 #: What each offline break plants, and the criterion that must then fail: the check is only worth running if these are caught.
 BREAKS = {"baseline": "baseline", "probes": "lanes", "capacity": "capacity", "homes": "homes", "unloads": "unloads",
-          "clients": "clients", "watchdog": "watchdog"}
+          "clients": "clients", "watchdog": "watchdog", "store": "clients"}
 
 
 @dataclass
@@ -233,6 +234,7 @@ class _Machine:
         self.watchdog: list[dict] = []
         self.paused_at: float | None = None
         self.drill: drill.Drill | None = None
+        self.gateway = ""
 
     def held(self) -> float:
         return sum(c.n for c in list(self.chunks)) / dm.GIB + sum(m["gib"] for m in self.models if m["stem"] in self.loaded)
@@ -263,9 +265,9 @@ class _Machine:
 
         def call(lane: str) -> dict:
             self.calls.append(lane)
-            if self.brk == "clients" and lane == "decide":
-                return {"ok": False, "reason": "timed out", "seconds": 180}
-            return {"ok": True, "reason": "", "seconds": 1.2}
+            from harness import drill_live
+            t0 = time.monotonic()
+            return {**drill_live.client_call(lane, self.gateway), "seconds": round(time.monotonic() - t0, 2)}
 
         def unload(stem: str) -> bool:
             self.loaded.discard(stem)
@@ -277,7 +279,7 @@ class _Machine:
 
         return drill.Host(reading=self.reading, candidates=lambda: list(self.models), leftover_gib=lambda: 10.0,
                           load=self.loaded.add, loaded=lambda s: s in self.loaded, unload=unload, resident=lambda: [],
-                          flood_one=flood, lanes=lambda: ["decide", "extract", "code"], served=lambda: ["served-a", "served-b"],
+                          flood_one=flood, lanes=lambda: list(interactive.LANES), served=lambda: ["served-a", "served-b"],
                           client_call=call, deploy_query=lambda: {"blocked": "", "open": True, "why": "pressure waived", "batch": True,
                                                                    "waits_on": ""},
                           clock=lambda: self.t, sleep=self.sleep, wall=lambda: START + self.t, alloc=alloc)
@@ -296,17 +298,102 @@ def _probe_rows(machine: _Machine, end: float) -> list:
     return rows
 
 
-def simulate(out: Path, brk: str | None = None) -> tuple[dict, dict]:
+ADOPTED = {"decide": "llamacpp:Adopted-Decide-4B-Q8_0", "extract": "llamacpp:Adopted-Extract-7B-Q4_K_M", "code": "llamacpp:Ornith-1.5-35B-Q4_K_M"}
+
+
+def _lane_models(root: Path, brk: str | None) -> tuple[dict, dict]:
+    """(routes, loaded): the model each lane's alias goes to as the eval home plans it, and what the serving home plans to load, both from the eval home's adoptions. #2541."""
+    from harness import adopt, memory_store as ms, paths, store
+    typed = {lane: f"llamacpp:Default-{lane}-Q4_K_M" for lane in interactive.LANES}
+    eval_home, serving = Path(root) / "eval", Path(root) / "eval-serving"
+    for h in (eval_home, serving):
+        h.mkdir(parents=True, exist_ok=True)
+    (serving / "role").write_text(f"{paths.SERVING}\n", encoding="utf-8")
+    keep = {k: os.environ.get(k) for k in (paths.ENV_VAR, paths.EVAL_HOME_ENV, store.BACKEND_ENV)}
+
+    def planned(home: Path, adopting: bool) -> dict:
+        os.environ[paths.ENV_VAR] = str(home)
+        with paths.seated(home):
+            conn = ms.connect()
+            try:
+                for lane, spec in (ADOPTED.items() if adopting else ()):
+                    ms.record(conn, ms.Seen(name=spec, source="feeds", lane=lane, kind="weights", resolved=spec))
+                    adopt.record(conn, adopt.Verdict(lane, "old", spec, True, "won"))
+                return {lane: interactive._alias(spec) for lane, spec in adopt.lane_defaults(conn, typed=typed).items() if lane in interactive.LANES}
+            finally:
+                conn.close()
+
+    os.environ[store.BACKEND_ENV] = store.SQLITE
+    try:
+        os.environ.pop(paths.EVAL_HOME_ENV, None)
+        routes = planned(eval_home, True)
+        if brk != "store":
+            os.environ[paths.EVAL_HOME_ENV] = str(eval_home)
+        loaded = planned(serving, False)
+    finally:
+        for k, v in keep.items():
+            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+    return routes, loaded
+
+
+@contextlib.contextmanager
+def fake_gateway(routes: dict, loaded: dict, down: tuple = (), seen: list | None = None):
+    """A loopback gateway: `sohot-<lane>` goes to routes[lane], and the interactive server behind it answers only the models it loaded, as LiteLLM and llama.cpp do. Yields its URL."""
+    from http.server import BaseHTTPRequestHandler
+
+    from harness import gateway
+    from harness.loopback import ThreadingHTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_POST(self):  # noqa: N802
+            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
+            alias = str(body.get("model", ""))
+            lane = next((ln for ln in routes if gateway.LANE_ALIAS.format(ln) == alias), None)
+            model = routes.get(lane, "")
+            if lane in down:
+                code, out = 504, {"error": {"message": f"upstream of {alias} timed out"}}
+            elif lane is None or model not in loaded.values():
+                code, out = 400, {"error": {"message": f"model '{model}' not found. Received Model Group={alias}"}}
+            else:
+                code, out = 200, {"choices": [{"message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}],
+                                  "usage": {"prompt_tokens": 1, "completion_tokens": 1}, "model": model}
+            if seen is not None:
+                seen.append((alias, model, code))
+            raw = json.dumps(out).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
+
+
+def simulate(out: Path, brk: str | None = None, seen: list | None = None) -> tuple[dict, dict]:
     """Run the whole check offline: a real drill on a fake machine, fake probe rows and homes, the same judge. (report, record)."""
     if brk is not None and brk not in BREAKS:
         raise ValueError(f"unknown break {brk!r}; the breaks are {', '.join(sorted(BREAKS))}")
+    routes, loaded = _lane_models(Path(out), brk)
     machine = _Machine(brk)
     saved = (drill.FLOOD_WORKERS, drill.FLOOD_MAX)
     drill.FLOOD_WORKERS, drill.FLOOD_MAX = 1, 6
     try:
-        d = drill.Drill(Path(out) / "simulated", 7, machine.host())
-        machine.drill = d
-        d.run()
+        with fake_gateway(routes, loaded, down=("decide",) if brk == "clients" else (), seen=seen) as url:
+            machine.gateway = url
+            d = drill.Drill(Path(out) / "simulated", 7, machine.host())
+            machine.drill = d
+            d.run()
     finally:
         drill.FLOOD_WORKERS, drill.FLOOD_MAX = saved
     rec = json.loads((d.out / drill.RECORD).read_text(encoding="utf-8"))

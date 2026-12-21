@@ -82,6 +82,19 @@ def shared_machine_home() -> Path | None:
     return None
 
 
+def store_owner(serving: bool | None = None) -> Path:
+    """The home whose store this home works: the eval home when this is a serving home beside it, else this home. #2541, #1935."""
+    raw = os.environ.get(EVAL_HOME_ENV)
+    if raw and (role() == SERVING if serving is None else serving) and Path(raw).expanduser().resolve() != home():
+        return Path(raw).expanduser().resolve()
+    return home()
+
+
+def home_db() -> Path:
+    """The SQLite file of the store this home works, in store_owner(). #2541."""
+    return store_owner() / "discovery.db"
+
+
 def is_scratch() -> bool:
     """Is this a scratch eval home reading the machine's home: its machine home is another, and no serving role shares it. #1711, #2539."""
     bound = os.environ.get(MACHINE_ENV) and os.environ.get(MACHINE_FOR_ENV)

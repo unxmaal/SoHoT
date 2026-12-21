@@ -76,7 +76,7 @@ def marker(home=None) -> dict:
     import json
     if home is None:
         from harness import paths
-        home = paths.home()
+        home = paths.store_owner()
     try:
         got = json.loads((Path(home) / MARKER).read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -126,7 +126,7 @@ def on_machine():
 def machine_ro():
     """Inside on_machine(), its store read-only; None when that is SQLite with no file. #1703."""
     from harness import paths
-    if backend() == SQLITE and not (Path(paths.home()) / "discovery.db").exists():
+    if backend() == SQLITE and not paths.home_db().exists():
         return None
     return open_ro()
 
@@ -134,7 +134,7 @@ def machine_ro():
 def live() -> bool:
     """Postgres chosen by the default home's store.json rather than by a variable: the deployed services' store."""
     from harness import paths
-    if os.environ.get(BACKEND_ENV) or Path(paths.home()).resolve() != Path(paths.DEFAULT_HOME).resolve():
+    if os.environ.get(BACKEND_ENV) or Path(paths.store_owner()).resolve() != Path(paths.DEFAULT_HOME).resolve():
         return False
     return marker().get("backend") == POSTGRES
 
@@ -839,6 +839,23 @@ def pg_target(environ=None, home=None) -> str:
     return f"{host}:{port}/{db}"
 
 
+def where(serving: bool | None = None) -> str:
+    """The store this process works, named by backend and place; `serving` says it is a serving home's, whatever its role file says. #2541."""
+    from harness import paths
+    owner = paths.store_owner(serving)
+    m = marker(owner)
+    got = (os.environ.get(BACKEND_ENV) or m.get("backend") or SQLITE).strip().lower()
+    if got == POSTGRES:
+        host, port, db = _where(os.environ, m)
+        return f"postgres {host}:{port}/{db}"
+    return f"sqlite {owner / 'discovery.db'}"
+
+
+def _main(argv: list[str]) -> int:
+    print(where(True if "--serving" in argv else None))
+    return 0
+
+
 #: Set once per pytest session by tests/conftest.py, read at every connect: the live store no test may open. #1826.
 GUARD_ENV = "SOHOT_TEST_LIVE"
 #: Every refusal this process made; conftest fails a test that leaves one here, even one the code swallowed.
@@ -889,7 +906,7 @@ def refuse_live(database=None, *, postgres=False, environ=None) -> None:
     for live in json.loads(raw):
         if postgres:
             from harness import paths
-            if (Path(paths.home()) / "discovery.db").resolve() == Path(live["db"]):
+            if paths.home_db().resolve() == Path(live["db"]):
                 _refuse(f"Postgres from the live home {paths.home()}")
             if live["postgres"] and pg_target(environ) == live["postgres"]:
                 _refuse(f"Postgres {live['postgres']}")
@@ -930,21 +947,21 @@ def _as_sqlite_binds(conn):
 def home_postgres(path) -> bool:
     """Whether `path` names this home's store and that store is Postgres; any other path is a SQLite copy."""
     from harness import paths
-    home_db = Path(paths.home()) / "discovery.db"
+    home_db = paths.home_db()
     return backend() == POSTGRES and (path is None or Path(path).resolve() == home_db.resolve())
 
 
 def exists(path=None) -> bool:
     """Whether there is a store at `path` (default this home's): its Postgres, else the SQLite file."""
     from harness import paths
-    return home_postgres(path) or Path(path or Path(paths.home()) / "discovery.db").is_file()
+    return home_postgres(path) or Path(path or paths.home_db()).is_file()
 
 
 def open_ro(path=None):
     """The store read-only: Postgres as the reader when it is this home's store, else the SQLite file mode=ro."""
     import sqlite3
     from harness import paths
-    home_db = Path(paths.home()) / "discovery.db"
+    home_db = paths.home_db()
     if home_postgres(path):
         return postgres_connect(read_only=True)
     refuse_live(path or home_db)
@@ -960,8 +977,8 @@ def open_as_is(path=None):
     from harness.memory_store import connection as mc
     if home_postgres(path):
         return postgres_connect()
-    refuse_live(path or Path(paths.home()) / "discovery.db")
-    conn = sqlite3.connect(f"{Path(path or Path(paths.home()) / 'discovery.db').resolve().as_uri()}?mode=rw",
+    refuse_live(path or paths.home_db())
+    conn = sqlite3.connect(f"{Path(path or paths.home_db()).resolve().as_uri()}?mode=rw",
                            uri=True, timeout=mc.BUSY_TIMEOUT_SECONDS, factory=mc._Store)
     conn.row_factory = sqlite3.Row
     return conn
@@ -1111,7 +1128,7 @@ def choose_read() -> Chosen:
     """This home's store opened read-only by the one chooser ledger, inventory and context share. #1781."""
     from harness import paths
     from harness.memory_store import connection as mc
-    home = Path(paths.home())
+    home = Path(paths.store_owner())
     kind = backend()
     if kind == POSTGRES:
         e, m = os.environ, marker(home)
@@ -1142,3 +1159,8 @@ def choose_read() -> Chosen:
         return c.refuse(NO_STORE, f"no meta table in {where}: an empty store")
     c.conn = conn
     return c
+
+
+if __name__ == "__main__":
+    import sys
+    raise SystemExit(_main(sys.argv[1:]))
