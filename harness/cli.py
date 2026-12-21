@@ -1117,6 +1117,9 @@ def build_parser() -> argparse.ArgumentParser:
                           "store_ahead; serving-update moves the split serving home to the release this home serves; "
                           "run and migrate are the job's own steps")
     dep.add_argument("sha", nargs="?", default="")
+    dep.add_argument("--with-serving", action="store_true",
+                     help="with now or run: this deploy alone updates the split serving home straight after its switch, "
+                          "so a migrating release the serving release cannot read yet may deploy. #2553")
     dep.set_defaults(func=deploy_cmd.cmd_deploy)
     spc = sub.add_parser("specs", help="per capability in openspec/: scenarios, bound to a test, untested; "
                          "non-zero when a spec names a missing test or a module has no capability. #1363")

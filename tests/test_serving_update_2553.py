@@ -7,7 +7,7 @@ import types
 from pathlib import Path
 
 import pytest
-from test_deploy_1506 import _deploys, _git, _queue, _schema, _worker_runs, alerts, posix, world  # noqa: F401
+from test_deploy_1506 import _Done, _commit, _deploys, _git, _queue, _schema, _worker_runs, alerts, posix, world  # noqa: F401
 
 from harness import deploy, deploy_switch, paths, serving_update, workqueue as wq
 from harness import memory_store as ms
@@ -38,17 +38,8 @@ def _point(link: Path, to: Path) -> None:
     link.symlink_to(to)
 
 
-@pytest.fixture
-def split(tmp_path, monkeypatch):
-    """An eval home on release 7-bbb and a serving home on 5-aaa, with 6-ccc between them."""
-    ev = paths.home()
-    sv = ev.with_name(ev.name + "-serving")
-    root = ev / "releases"
-    old, mid, new = (_release(root, n) for n in ("5-aaa", "6-ccc", "7-bbb"))
-    _point(ev / "deploy", new)
-    sv.mkdir()
-    (sv / "role").write_text("serving\n", encoding="utf-8")
-    _point(sv / "deploy", old)
+def _plant(tmp_path, monkeypatch):
+    """Serving steps that log where they ran and which release the link named, and checks that see nothing wrong."""
     script, log = tmp_path / "step.py", tmp_path / "steps.log"
     script.write_text(STEP, encoding="utf-8")
     monkeypatch.setenv("STEP_LOG", str(log))
@@ -71,6 +62,21 @@ def split(tmp_path, monkeypatch):
     checks = serving_update.Checks(gate=seen("gate", ""), loops=seen("loops", []), env_problem=seen("env", ""),
                                    schema=seen("schema", SCHEMA), held=seen("held", ""), in_flight=seen("lanes", 0),
                                    deploying=seen("deploying", ""), alive=seen("alive", False))
+    return steps, checks, calls, log
+
+
+@pytest.fixture
+def split(tmp_path, monkeypatch):
+    """An eval home on release 7-bbb and a serving home on 5-aaa, with 6-ccc between them."""
+    ev = paths.home()
+    sv = ev.with_name(ev.name + "-serving")
+    root = ev / "releases"
+    old, mid, new = (_release(root, n) for n in ("5-aaa", "6-ccc", "7-bbb"))
+    _point(ev / "deploy", new)
+    sv.mkdir()
+    (sv / "role").write_text("serving\n", encoding="utf-8")
+    _point(sv / "deploy", old)
+    steps, checks, calls, log = _plant(tmp_path, monkeypatch)
     return types.SimpleNamespace(ev=ev, sv=sv, root=root, old=old, mid=mid, new=new, steps=steps, checks=checks, calls=calls,
                                  log=log, lines=lambda: log.read_text(encoding="utf-8").splitlines() if log.exists() else [],
                                  serving=lambda: (sv / "deploy").resolve().name)
@@ -233,18 +239,35 @@ def test_the_environment_drops_the_sweep_override_and_names_the_serving_role(spl
     assert (got["LH_ROLE"], got[paths.ENV_VAR], got[paths.EVAL_HOME_ENV]) == ("serving", str(split.sv), str(split.ev))
 
 
-def test_a_migrating_deploy_the_serving_release_cannot_read_is_refused_unless_the_update_follows_it(split, monkeypatch):
-    (split.old / "harness" / "memory_store" / "schema.py").write_text(f"SCHEMA_VERSION = {SCHEMA}\n", encoding="utf-8")
-    assert "speaks 112" in serving_update.schema_problem(SCHEMA, SCHEMA + 1, split.ev)
+def test_a_migrating_deploy_the_serving_release_cannot_read_is_refused_and_names_the_command(split):
+    got = serving_update.schema_problem(SCHEMA, SCHEMA + 1, split.ev, "abc123")
+    assert "speaks 112" in got and "soh deploy now abc123 --with-serving" in got
     assert serving_update.schema_problem(SCHEMA, SCHEMA, split.ev) == ""
     (split.sv / "role").unlink()
     assert serving_update.schema_problem(SCHEMA, SCHEMA + 1, split.ev) == ""
-    (split.sv / "role").write_text("serving\n", encoding="utf-8")
-    monkeypatch.setattr(serving_update, "AFTER_DEPLOY", 1)
-    assert serving_update.schema_problem(SCHEMA, SCHEMA + 1, split.ev) == ""
 
 
-def test_the_update_after_a_deploy_is_off(split):
+def test_an_update_that_was_kept_or_broken_runs_again_though_the_link_is_on_the_target(split):
+    _point(split.sv / "deploy", split.new)
+    for outcome in (serving_update.KEPT, serving_update.BROKEN):
+        serving_update._save(split.sv, {"outcome": outcome, "target": str(split.new)})
+        assert not serving_update.plan(split.ev, split.checks).current
+    serving_update._save(split.sv, {"outcome": serving_update.UPDATED, "target": str(split.new)})
+    assert serving_update.plan(split.ev, split.checks).current
+
+
+def test_the_pre_switch_plan_reads_the_release_a_deploy_built_and_not_the_schema_or_a_switch_in_progress(split):
+    built = _release(split.root, "8-ddd", SCHEMA + 1)
+    split.checks.deploying = lambda: "deploy 9 is switching the eval home"
+    split.checks.schema = lambda: SCHEMA
+    assert serving_update.plan(split.ev, split.checks, target=built).why == []
+    split.checks.env_problem = lambda _p: "no recorded install environment"
+    assert "no recorded install environment" in serving_update.plan(split.ev, split.checks, target=built).why
+    (built / "scripts" / "launchd.sh").unlink()
+    assert any("not built" in w for w in serving_update.plan(split.ev, split.checks, target=built).why)
+
+
+def test_the_update_after_a_deploy_is_off():
     assert serving_update.AFTER_DEPLOY == 0
 
 
@@ -267,7 +290,8 @@ def test_a_deploy_that_migrates_refuses_before_the_switch_when_the_serving_relea
 @pytest.mark.sqlite_store
 @posix
 @pytest.mark.parametrize("on, want", [(0, []), (1, [*deploy.SOH, "deploy", "serving-update"])])
-def test_a_deploy_records_the_serving_update_for_its_switch_only_when_the_knob_is_on(world, monkeypatch, on, want):
+def test_a_deploy_records_the_serving_update_for_its_switch_only_when_the_knob_is_on(world, tmp_path, monkeypatch, on, want):
+    _serving_world(world, tmp_path, monkeypatch)
     monkeypatch.setattr(serving_update, "AFTER_DEPLOY", on)
     job = _queue(world, {"f": "two\n"})
     _worker_runs(job, world, spawn=lambda path, release: "held")
@@ -292,3 +316,138 @@ def test_the_command_runs_the_update_and_exits_one_when_it_did_not_finish(monkey
                         (serving_update.ROLLED_BACK, 1), (serving_update.BROKEN, 1)):
         monkeypatch.setattr(serving_update, "update", lambda o=outcome: {"outcome": o, "detail": "d"})
         assert deploy_cmd.cmd_deploy(types.SimpleNamespace(action="serving-update", sha="")) == rc
+
+
+# --- the one-time way through: soh deploy now SHA --with-serving ------------------------------------------------
+
+
+def _serving_world(world, tmp_path, monkeypatch):
+    """A serving home on a release that speaks the store's current schema, and the world's deploy steps carrying the serving ones."""
+    steps, checks, calls, log = _plant(tmp_path, monkeypatch)
+    sv = paths.home().with_name(paths.home().name + "-serving")
+    sv.mkdir()
+    (sv / "role").write_text("serving\n", encoding="utf-8")
+    _point(sv / "deploy", _release(paths.home() / "releases", "5-aaa", ms.SCHEMA_VERSION))
+    world["steps"].serving_steps, world["steps"].serving_checks = steps, checks
+    return types.SimpleNamespace(sv=sv, steps=steps, checks=checks, calls=calls, log=log)
+
+
+def _runs(job, world, spawn):
+    """What the worker does with a claimed deploy job: run its command here, as the queue's worker settles it."""
+    def popen(argv, cwd=None, stdout=None, stderr=None, env=None):
+        at = len(argv) - 1 - argv[::-1].index("run")
+        return _Done(deploy.run(argv[at + 1], job["id"], link=world["link"], steps=world["steps"], spawn=spawn,
+                                with_serving="--with-serving" in argv))
+    return wq.run_one(job, popen=popen)
+
+
+def _marking(marks):
+    """A spawn that runs the switch inline with the serving update replaced by a mark, so no real command runs."""
+    def spawn(path, release):
+        rec = deploy_switch.load(path)
+        rec["serving_update"] = [] if not rec["serving_update"] else [sys.executable, "-c", f"import json; open({str(marks)!r}, 'a').write(json.load(open({str(path)!r})).get('outcome', '') + '\\n')"]
+        rec["serving_update_was"] = deploy_switch.load(path)["serving_update"]
+        deploy_switch.save(path, rec)
+        deploy_switch.switch(path)
+        return "inline"
+    return spawn
+
+
+def _newest_job(sha):
+    return [j for j in wq.jobs() if j["kind"] == deploy.KIND and j["output"] == sha][-1]
+
+
+@pytest.mark.sqlite_store
+@posix
+def test_a_migrating_release_deadlocks_without_the_flag_and_deploys_with_it_and_the_flag_does_not_stay(world, tmp_path, monkeypatch):
+    sw = _serving_world(world, tmp_path, monkeypatch)
+    marks = tmp_path / "marks"
+    # The test's own code speaks the old schema and would refuse a store a real migration moved ahead.
+    world["steps"].migrate = ["true"]
+    job = _queue(world, {"harness/memory_store/schema.py": f"SCHEMA_VERSION = {ms.SCHEMA_VERSION + 1}\n"})
+    sha = job["output"]
+    # Neither command goes first: the deploy refuses on the serving schema, and the update refuses the release as the store is behind it.
+    _runs(job, world, _marking(marks))
+    d = _deploys()[0]
+    assert d["outcome"] == deploy.FAILED and f"soh deploy now {sha} --with-serving" in d["detail"] and _schema() == ms.SCHEMA_VERSION
+    built = next(p for p in deploy.releases_dir().iterdir() if p.name.endswith(sha[:12]))
+    live = world["link"].resolve()
+    _point(world["link"], built)
+    sw.checks.schema = lambda: ms.SCHEMA_VERSION
+    stuck = serving_update.update(paths.home(), steps=sw.steps, checks=sw.checks)
+    _point(world["link"], live)
+    assert stuck["outcome"] == serving_update.REFUSED and "speaks schema" in stuck["detail"]
+    # The flagged deploy goes through and updates the serving home straight after the switch.
+    again = deploy.poll(src=world["link"], sha=sha, force=True, green=_green_sha, environ={}, with_serving=True)["queued"]
+    assert again["argv"][-1] == "--with-serving"
+    _runs(again, world, _marking(marks))
+    assert [x["outcome"] for x in wq.settle_deploys()] == [deploy.DEPLOYED]
+    done = _deploys()[0]
+    assert (done["schema_to"], Path(done["backup"]).is_file()) == (ms.SCHEMA_VERSION + 1, True)
+    assert marks.read_text(encoding="utf-8") == "deployed\n"
+    assert deploy._read(deploy.record_path(_deploys()[0]["id"]))["serving_update_was"][-2:] == ["deploy", "serving-update"]
+
+
+def _green_sha(sha):
+    return True, f"local-gate passed for {sha[:12]}"
+
+
+@pytest.mark.sqlite_store
+@posix
+def test_an_unflagged_refusal_alerts_once_per_sha_and_the_poll_does_not_retry_it(world, tmp_path, monkeypatch):
+    _serving_world(world, tmp_path, monkeypatch)
+    job = _queue(world, {"harness/memory_store/schema.py": f"SCHEMA_VERSION = {ms.SCHEMA_VERSION + 1}\n"})
+    sha = job["output"]
+    _runs(job, world, _marking(tmp_path / "marks"))
+    again = deploy.poll(src=world["link"], sha=sha, force=True, green=_green_sha, environ={})["queued"]
+    _runs(again, world, _marking(tmp_path / "marks"))
+    assert world["log"].read_text(encoding="utf-8").count("alert deploy of") == 1
+    got = deploy.poll(src=world["link"], sha=sha, green=_green_sha, environ={})
+    assert got["queued"] is None and "not retried" in got["why"] and "--with-serving" in got["why"]
+    assert deploy.poll(src=world["link"], sha=sha, force=True, green=_green_sha, environ={})["queued"]
+
+
+@pytest.mark.sqlite_store
+@posix
+@pytest.mark.parametrize("known", ["install env", "probe of the serving release", "gate", "no serving home"])
+def test_a_serving_refusal_known_before_the_switch_stops_the_flagged_deploy_with_nothing_changed(world, tmp_path, monkeypatch, known):
+    sw = _serving_world(world, tmp_path, monkeypatch)
+    if known == "install env":
+        sw.checks.env_problem = lambda _p: "no recorded install environment"
+    elif known == "gate":
+        sw.checks.gate = lambda _h: "the live gate refuses"
+    elif known == "no serving home":
+        (sw.sv / "role").unlink()
+    else:
+        monkeypatch.setenv("FAIL", "probe@5-aaa")
+    _commit(world["work"], {"harness/memory_store/schema.py": f"SCHEMA_VERSION = {ms.SCHEMA_VERSION + 1}\n"}, "next")
+    flagged = deploy.poll(src=world["link"], green=_green_sha, environ={}, with_serving=True)["queued"]
+    ran = _runs(flagged, world, _marking(tmp_path / "marks"))
+    d = _deploys()[0]
+    assert ran["state"] == wq.FAILED and d["outcome"] == deploy.FAILED and "serving update after this deploy would be refused" in d["detail"]
+    assert d["backup"] == "" and _schema() == ms.SCHEMA_VERSION
+    assert _git(world["link"], "rev-parse", "HEAD") == world["first"]
+    assert "reinstall" not in world["log"].read_text(encoding="utf-8") and not wq.paused()
+    assert not (tmp_path / "marks").exists()
+
+
+def test_the_flag_goes_with_now_and_run_only(monkeypatch):
+    from harness import cli
+    args = cli.build_parser().parse_args(["deploy", "poll", "--with-serving"])
+    assert deploy_cmd.cmd_deploy(args) == 1
+
+
+@pytest.mark.sqlite_store
+@posix
+def test_the_flag_belongs_to_its_one_deploy_and_the_next_one_records_no_serving_update(world, tmp_path, monkeypatch):
+    _serving_world(world, tmp_path, monkeypatch)
+    _commit(world["work"], {"f": "one\n"}, "one")
+    flagged = deploy.poll(src=world["link"], green=_green_sha, environ={}, with_serving=True)["queued"]
+    assert flagged["argv"][-1] == "--with-serving"
+    _runs(flagged, world, lambda path, release: "held")
+    plain = _queue(world, {"f": "two\n"})
+    assert "--with-serving" not in plain["argv"]
+    _runs(plain, world, lambda path, release: "held")
+    by_sha = {d["sha"]: deploy._read(deploy.record_path(d["id"])) for d in _deploys()}
+    assert by_sha[flagged["output"]]["serving_update"][-2:] == ["deploy", "serving-update"]
+    assert by_sha[plain["output"]]["serving_update"] == []

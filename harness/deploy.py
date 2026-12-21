@@ -86,6 +86,9 @@ class Steps:
     coherence: list = field(default_factory=lambda: [*SOH, "coherence"])
     install: list = field(default_factory=lambda: ["bash", "scripts/launchd.sh", "reinstall"])
     alert: list = field(default_factory=lambda: ["bash", "scripts/monit-alert.sh", "deploy"])
+    #: The serving update's own steps and checks, read before a deploy that follows with it switches; None: the real ones. #2553.
+    serving_steps: object = None
+    serving_checks: object = None
 
 
 def releases_dir() -> Path:
@@ -401,12 +404,12 @@ def _retry(seen: list, now: float, conn=None, sha: str = "") -> str:
 
 
 def poll(conn=None, now: float | None = None, *, src=None, sha: str = "", force: bool = False,
-         green=None, environ=None, alert=None) -> dict:
+         green=None, environ=None, alert=None, with_serving: bool = False) -> dict:
     """Queue one deploy job for the newest main commit since live (or sha) the local gate passed; supersede pending older ones."""
     held = refused(environ, alert)
     if held:
         return {"queued": None, "why": held["why"], "superseded": [], "refused": held}
-    return _queue(conn, now, src=src, sha=sha, force=force, green=green, environ=environ)
+    return _queue(conn, now, src=src, sha=sha, force=force, green=green, environ=environ, with_serving=with_serving)
 
 
 def _refused_mark() -> Path:
@@ -439,8 +442,8 @@ def refused(environ=None, alert=None, say=print) -> dict | None:
     return {"kind": kind, "why": line, "new": new}
 
 
-def _queue(conn, now, *, src, sha: str, force: bool, green, environ) -> dict:
-    from harness import deploy_guard
+def _queue(conn, now, *, src, sha: str, force: bool, green, environ, with_serving: bool = False) -> dict:
+    from harness import deploy_guard, serving_update
     environ = os.environ if environ is None else environ
     if paused() and not force:
         return {"queued": None, "why": "deploys are paused (soh deploy resume)", "superseded": []}
@@ -461,7 +464,9 @@ def _queue(conn, now, *, src, sha: str, force: bool, green, environ) -> dict:
         for want in wants:
             seen = _jobs_for(c, want)
             live = [r for r in seen if r["state"] in (wq.PENDING, wq.RUNNING)]
+            held = "" if force else serving_update.refused(want)
             why = (f"is already queued as job {wq.label(live[-1]['id'])} ({live[-1]['state']})" if live
+                   else f"was refused and is not retried: {held}" if held
                    else _retry(seen, time.time() if now is None else now, c, want) if seen and not force
                    else "")
             if why:
@@ -482,7 +487,7 @@ def _queue(conn, now, *, src, sha: str, force: bool, green, environ) -> dict:
             if js.move(c, r["id"], wq.PENDING, wq.CANCELLED, js.SUPERSEDED, f"{SUPERSEDED}{want[:12]}",
                        finished_at=time.time() if now is None else now)]
         c.commit()
-        job = wq.add([*SOH, "deploy", "run", want], title=f"deploy {want[:12]}", cwd=str(src), kind=KIND,
+        job = wq.add([*SOH, "deploy", "run", want, *(["--with-serving"] if with_serving else [])], title=f"deploy {want[:12]}", cwd=str(src), kind=KIND,
                      output=want, priority=PRIORITY, requested_by="deploy", conn=c)
     return {"queued": job, "why": "", "superseded": superseded}
 
@@ -742,8 +747,10 @@ def launch(argv: list[str], release_for_log: Path, root: Path) -> str:
 
 
 def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: Steps | None = None,
-        spawn=None, now=time.time, sleep=time.sleep) -> int:
-    """The deploy job: build, smoke, back up and migrate, then hand off the switch; HANDED_OFF, or 1 when it stopped."""
+        spawn=None, now=time.time, sleep=time.sleep, with_serving: bool = False) -> int:
+    """The deploy job: build, smoke, back up and migrate, then hand off the switch; HANDED_OFF, or 1 when it stopped.
+
+    with_serving: this deploy alone updates the serving home after its switch, as serving_update_after_deploy would."""
     spawn = spawn or spawn_switch
     from harness import memory_store as ms
     from harness import serving_update
@@ -772,7 +779,7 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
                 rec.update(taking=step, **more)
                 deploy_switch.save(path, rec)
 
-            def stop(why: str) -> int:
+            def stop(why: str, alert: bool = True) -> int:
                 if held and not held[0]:
                     queue_pause.resume()
                 elif held:
@@ -783,7 +790,8 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
                     taking(rec["taking"], stage=FAILED, outcome=FAILED, detail=why[:2000], finished_at=now())
                 log.write(f"--- failed: {why}\n")
                 log.flush()
-                _alert(steps, previous, f"deploy of {sha[:12]} failed before the switch: {why}", log)
+                if alert:
+                    _alert(steps, previous, f"deploy of {sha[:12]} failed before the switch: {why}", log)
                 return 1
 
             from harness import install_env
@@ -808,9 +816,14 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
             why = _run(steps.sync, release, SYNC_TIMEOUT_S, log, site_knob="harness/deploy.py:SYNC_TIMEOUT_S")
             if why:
                 return stop(why)
-            why = serving_update.schema_problem(_store_schema(c), wq.code_schema(release) or 0, paths.home())
+            follow = with_serving or bool(serving_update.AFTER_DEPLOY)
+            if follow:
+                why = serving_update.deploy_problem(release, paths.home(), log, steps.serving_steps, steps.serving_checks)
+            else:
+                why = serving_update.schema_problem(_store_schema(c), wq.code_schema(release) or 0, paths.home(), sha)
             if why:
-                return stop(why)
+                return stop(why, alert=serving_update.mark_refused(sha, why) if not follow else True)
+            serving_update.clear_refused()
             for name in stale:
                 log.write(f"importer {name} changed since its carried cases were written; re-importing\n")
                 why = _run([*steps.reimport, name], release, REIMPORT_TIMEOUT_S, log,
@@ -839,7 +852,7 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
                         "queue_flag": str(queue_pause._pause_flag()), "install": steps.install,
                         "rollback_install": steps.install, "verify": [steps.smoke, steps.coherence],
                         "repair": steps.repair, "alert": steps.alert, "log": str(log_path),
-                        "serving_update": [*SOH, "deploy", "serving-update"] if serving_update.AFTER_DEPLOY else [],
+                        "serving_update": [*SOH, "deploy", "serving-update"] if follow else [],
                         "install_env": str(install_env.path()), "stage": at[0], "outcome": "", "run_pid": os.getpid(),
                         "run_identity": proc_identity.identity(os.getpid())})
             taking(PAUSE)

@@ -351,7 +351,7 @@ def _serving(rec: dict, log) -> None:
                 site_knob="harness/deploy_switch.py:INSTALL_TIMEOUT_S", end=time.monotonic() + SWITCH_DEADLINE_S)
     log.write(f"--- serving update: {why or 'done'}\n")
     if why:
-        alert(rec, f"deploy of {rec['sha'][:12]} is live; the serving home was not updated: {why}", log)
+        alert(rec, f"deploy of {rec['sha'][:12]} is live; the serving home was not updated: {why}; `soh deploy serving-update` runs it again", log)
 
 
 def switch(path: Path) -> dict:
@@ -384,7 +384,6 @@ def switch(path: Path) -> dict:
             why = f"switch failed: {named(exc)}"
         if not why:
             rec.update(outcome=DEPLOYED, detail=f"{rec['sha'][:12]} serving from {rec['release']}")
-            _serving(rec, log)
         else:
             try:
                 done = rollback(rec, why, log, time.monotonic() + SWITCH_DEADLINE_S, path)
@@ -410,6 +409,8 @@ def switch(path: Path) -> dict:
         _end(rec)
         save(path, rec)
         log.write(f"--- {rec['outcome']}: {rec['detail']}\n")
+        if rec["outcome"] == DEPLOYED:
+            _serving(rec, log)
     return rec
 
 

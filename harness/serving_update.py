@@ -105,18 +105,44 @@ def line(rep: dict) -> str:
     return out
 
 
-def schema_problem(have: int, want: int, eval_home: Path | str | None = None) -> str:
-    """Why a deploy that moves the store from schema `have` to `want` must not switch: the serving release cannot read it. #2553."""
+def schema_problem(have: int, want: int, eval_home: Path | str | None = None, sha: str = "") -> str:
+    """Why a deploy that moves the store from schema `have` to `want` must not switch on its own: the serving release cannot read it. #2553."""
     from harness import workqueue as wq
     home = serving_home(eval_home)
-    if home is None or want <= have or AFTER_DEPLOY:
+    if home is None or want <= have:
         return ""
     speaks = wq.code_schema(_release(home / "deploy"))
     if speaks is None or speaks >= want:
         return ""
     return (f"this deploy migrates the store to schema {want} and the serving home's release "
-            f"{_release(home / 'deploy').name} speaks {speaks}: its units would refuse the store, and the serving update "
-            f"after a deploy is off (serving_update_after_deploy)")
+            f"{_release(home / 'deploy').name} speaks {speaks}: its units would refuse the store; "
+            f"run `soh deploy now {sha or '<sha>'} --with-serving` to deploy it and update the serving home straight after")
+
+
+def _marker() -> Path:
+    from harness import workqueue as wq
+    return wq.root() / "deploy-serving-refused"
+
+
+def refused(sha: str) -> str:
+    """Why `sha` is not queued again: its deploy was refused for the serving schema and nothing has changed since. #2553."""
+    try:
+        got = json.loads(_marker().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""
+    return str(got.get("why") or "") if isinstance(got, dict) and got.get("sha") == sha else ""
+
+
+def mark_refused(sha: str, why: str) -> bool:
+    """Remember the refusal of `sha`; True the first time, so the alert goes once per sha."""
+    new = not refused(sha)
+    if new:
+        _marker().write_text(json.dumps({"sha": sha, "why": why}), encoding="utf-8")
+    return new
+
+
+def clear_refused() -> None:
+    _marker().unlink(missing_ok=True)
 
 
 def _gate(eval_home: Path) -> str:
@@ -193,8 +219,10 @@ class Plan:
     current: bool = False
 
 
-def plan(eval_home: Path, checks: Checks) -> Plan:
-    """Every reason the update, or the rollback it may need, would be refused, read without stopping or writing anything."""
+def plan(eval_home: Path, checks: Checks, target: Path | None = None) -> Plan:
+    """Every reason the update, or the rollback it may need, would be refused, read without stopping or writing anything.
+
+    With `target` (a release a deploy has built and not yet switched to) it reads what can be known before the switch."""
     from harness import workqueue as wq
     p = Plan(eval_home=eval_home)
     p.home = serving_home(eval_home)
@@ -202,7 +230,7 @@ def plan(eval_home: Path, checks: Checks) -> Plan:
         p.why.append(f"no serving home beside {eval_home}: install one with LH_ROLE=serving scripts/launchd.sh install")
         return p
     p.link = p.home / "deploy"
-    p.target, p.previous = _release(eval_home / "deploy"), _release(p.link)
+    p.target, p.previous = (_release(target) if target else _release(eval_home / "deploy")), _release(p.link)
     rec = _record(p.home)
     if rec and not rec.get("outcome") and rec.get("pid") and rec["pid"] != os.getpid() and checks.alive(int(rec["pid"])):
         p.why.append(f"another serving update (pid {rec['pid']}) is running")
@@ -210,10 +238,11 @@ def plan(eval_home: Path, checks: Checks) -> Plan:
         p.why.append(f"the eval home's deploy link names {p.target}, not a release under {eval_home / 'releases'}")
     elif not _built(p.target):
         p.why.append(f"the eval home's release {p.target.name} is missing or not built")
-    p.current = p.previous == p.target and not (rec and not rec.get("outcome"))
+    p.current = target is None and p.previous == p.target and not (rec and rec.get("outcome") in ("", KEPT, BROKEN))
     if p.current or p.why:
         return p
-    for refusal in (checks.deploying(), checks.gate(eval_home), checks.env_problem(p.home / "install.env")):
+    for refusal in (checks.deploying() if target is None else "", checks.gate(eval_home),
+                    checks.env_problem(p.home / "install.env")):
         if refusal:
             p.why.append(refusal)
     found = checks.loops(p.home)
@@ -221,7 +250,9 @@ def plan(eval_home: Path, checks: Checks) -> Plan:
         from harness import sweep_guard
         p.why.append("launchd.sh reinstall would refuse: " + "; ".join(sweep_guard.describe(r) for r in found))
     have, want = checks.schema(), wq.code_schema(p.target)
-    if have is None or want is None:
+    if target is not None:
+        pass
+    elif have is None or want is None:
         p.why.append(f"cannot tell the store's schema ({have}) against the release's ({want})")
     elif want != have:
         p.why.append(f"release {p.target.name} speaks schema {want} and the store is at {have}: a serving unit on it "
@@ -290,6 +321,25 @@ def _log(home: Path):
     return open(home / "logs" / "serving-update.log", "a", encoding="utf-8")
 
 
+def _probes(p: Plan, steps: Steps, log, environ: dict) -> str:
+    """'' when launchd.sh probe passes from the target release and from the one a rollback would reinstall, else why."""
+    for where in (p.target, p.previous):
+        why = _step(steps.probe, where, deploy.PROBE_TIMEOUT_S, log, environ, "harness/deploy.py:PROBE_TIMEOUT_S")
+        if why:
+            return f"launchd probe from {where.name}: {why}"
+    return ""
+
+
+def deploy_problem(release: Path, eval_home: Path | str, log, steps: Steps | None = None, checks: Checks | None = None) -> str:
+    """Why the serving update that follows a deploy of `release` would be refused, read before the deploy switches; '' when none. #2553."""
+    steps, checks, eval_home = steps or Steps(), checks or Checks(), Path(eval_home)
+    p = plan(eval_home, checks, target=release)
+    if p.why:
+        return "the serving update after this deploy would be refused: " + "; ".join(p.why)
+    why = _probes(p, steps, log, env(eval_home, p.home))
+    return f"the serving update after this deploy would be refused: {why}" if why else ""
+
+
 def update(eval_home: Path | str | None = None, *, steps: Steps | None = None, checks: Checks | None = None,
            clock=time.monotonic, sleep=time.sleep, say=print) -> dict:
     """Move the serving home to the eval home's release: refusals and idleness first, then flip, reinstall, verify, or back."""
@@ -316,10 +366,9 @@ def update(eval_home: Path | str | None = None, *, steps: Steps | None = None, c
     environ = env(eval_home, p.home)
     with _log(p.home) as log:
         log.write(f"=== serving update {p.previous.name} -> {p.target.name} {time.strftime('%Y-%m-%dT%H:%M:%S')} ===\n")
-        for where in (p.target, p.previous):
-            why = _step(steps.probe, where, deploy.PROBE_TIMEOUT_S, log, environ, "harness/deploy.py:PROBE_TIMEOUT_S")
-            if why:
-                return {"outcome": REFUSED, "detail": f"launchd probe from {where.name}: {why}; nothing was stopped"}
+        why = _probes(p, steps, log, environ)
+        if why:
+            return {"outcome": REFUSED, "detail": f"{why}; nothing was stopped"}
         rec = {"target": str(p.target), "previous": str(p.previous), "stage": "flipping", "outcome": "", "pid": os.getpid(),
                "started": time.time()}
         _save(p.home, rec)
@@ -340,7 +389,8 @@ def _back(p: Plan, rec: dict, why: str, steps: Steps, log, environ: dict) -> dic
     if not p.rolls_back:
         rec.update(stage="kept", outcome=KEPT)
         out = {"outcome": KEPT, "detail": f"{why}; the previous release {p.previous.name} cannot read the store, so "
-                                          f"{p.target.name} keeps the link and its units"}
+                                          f"{p.target.name} keeps the link and its units; read {p.home / 'logs' / 'serving-update.log'}, "
+                                          f"fix what failed, and run `soh deploy serving-update` again"}
     else:
         deploy_switch.flip(p.link, p.previous)
         rec["stage"] = "flipped back"

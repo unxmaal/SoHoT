@@ -15,9 +15,9 @@ def _nodes(retry: bool = False) -> dict:
     return got
 
 
-def _poll(force: bool, sha: str, nodes: bool = False) -> int:
+def _poll(force: bool, sha: str, nodes: bool = False, with_serving: bool = False) -> int:
     from harness import deploy
-    got = deploy.poll(sha=sha, force=force)
+    got = deploy.poll(sha=sha, force=force, with_serving=with_serving)
     job = got["queued"]
     for s in got["superseded"]:
         note(f"cancelled deploy job {s}: superseded")
@@ -75,6 +75,8 @@ def cmd_deploy(a) -> int:
         note(f"deploys resumed; {deploy.blocked() or 'a pending deploy may start now'}")
         emit(paused=False)
         return 0
+    if getattr(a, "with_serving", False) and a.action not in ("now", "run"):
+        return err("--with-serving goes with `soh deploy now [SHA]` or the queued `soh deploy run SHA`")
     if a.action == "poll":
         return _poll(False, "", nodes=True)
     if a.action == "repair":
@@ -86,7 +88,7 @@ def cmd_deploy(a) -> int:
         emit(**got)
         return 0
     if a.action == "now":
-        return _poll(True, a.sha or "")
+        return _poll(True, a.sha or "", with_serving=getattr(a, "with_serving", False))
     if a.action == "migrate":
         conn = ms.connect()
         try:
@@ -105,7 +107,7 @@ def cmd_deploy(a) -> int:
     if a.action == "run":
         if not a.sha:
             return err("soh deploy run needs the commit; the queue gives it")
-        return deploy.run(a.sha, os.environ.get(wq.JOB_ENV) or None)
+        return deploy.run(a.sha, os.environ.get(wq.JOB_ENV) or None, with_serving=getattr(a, "with_serving", False))
     from harness import node_deploy
     conn = ms.connect()
     try:

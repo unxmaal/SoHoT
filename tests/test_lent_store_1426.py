@@ -90,7 +90,7 @@ MODIFIERS = {
     "cases --reextract", "jobs --night", "jobs --despite-hold","disk --yes", "adopt --unscreened",
     "adopt --all-machines", "adopt --apply", "merge-gate --again", "merge-gate --queue", "merge-gate --foreground",
     "judge --all-machines", "ask --live-home", "spans --live-home", "digest --live-home", "digest --no-model", "kb-filter --no-model", "kb-filter --rebuild",
-    "kb-filter --strict", "residency-sim --no-jobs",
+    "kb-filter --strict", "residency-sim --no-jobs", "deploy --with-serving",
 }
 #: Flags whose mode writes, downloads, runs a model or reads the network by design, so it is not run here.
 NOT_RUN = {

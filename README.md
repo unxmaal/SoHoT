@@ -1658,7 +1658,9 @@ The worker settles the job from the switch's record; each attempt is a `deploys`
 A split serving home (`LH_ROLE=serving`) keeps its own `deploy` link; prune never removes the release it names, and
 `soh deploy` and `soh serving` show how far behind it is. `soh deploy serving-update` moves it to the eval home's release:
 every refusal a `reinstall` or its rollback could meet is read first, then it waits for idle lanes, flips, reinstalls and
-verifies, and puts the previous release back if a check fails. A deploy runs it itself only with `serving_update_after_deploy` 1 (off) (#2553).
+verifies, and puts the previous release back if a check fails. A deploy runs it itself only with `serving_update_after_deploy` 1 (off).
+A migrating deploy the serving release cannot read is refused once per sha; `soh deploy now SHA --with-serving` deploys that one
+release and updates the serving home straight after its switch, after reading the update's refusals before the switch (#2553).
 
 A launchd job has no shell profile, so `reinstall` never reads its caller's environment (#1518).
 A manual `launchd.sh install` from the owner's shell records what it read (`HF_HOME` as `env.sh`
