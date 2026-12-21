@@ -33,10 +33,11 @@ def test_a_drill_paused_for_a_served_client_is_re_pended_with_its_argv():
 def test_the_simulation_leaves_the_paused_drill_job_resumable(tmp_path):
     got, _ = sa.simulate(tmp_path)
     row = next(c for c in got["criteria"] if c["id"] == "resumed")
-    assert row["status"] == "PASS" and "paused (memory_pause)" in row["evidence"], row
+    assert row["status"] == "PASS" and "pending (contention_pause)" in row["evidence"], row
 
 
 def test_the_simulation_fails_the_resumed_criterion_for_a_job_that_would_need_a_person(tmp_path, monkeypatch):
     monkeypatch.setattr(paused_jobs, "resume_argv", lambda conn, job: None)
+    monkeypatch.setattr(js, "exit_move", lambda rc, flags, handed_off=False, contended=False: (js.PAUSED, js.CHECKPOINTED))
     got, _ = sa.simulate(tmp_path)
     assert "resumed" in sa.failed(got)

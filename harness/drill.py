@@ -88,19 +88,20 @@ class Host:
 
 
 def choose(cands: list, leftover: float, r: dm.Reading, held: float, floor: float | None = None,
-           cap: float | None = None) -> dict:
-    """The model to load: the smallest bigger than the leftover, else the largest; the largest that keeps the floor when that one would not."""
+           cap: float | None = None, margin: float | None = None) -> dict:
+    """The model to load: the smallest bigger than the leftover, else the largest; the largest that keeps the floor and margin when that one would not."""
     ordered = sorted(cands, key=lambda c: float(c["gib"]))
     bigger = [c for c in ordered if float(c["gib"]) > leftover]
     target = bigger[0] if bigger else (ordered[-1] if ordered else None)
     out = {"larger_than_leftover": bool(bigger), "leftover_gib": round(leftover, 2), "candidates": len(ordered)}
     if target is None:
         return {**out, "status": "skipped", "why": "the router lists no model that is neither pinned nor resident"}
-    why = dm.fits(float(target["gib"]), r, held, floor, cap)
+    why = dm.fits(float(target["gib"]), r, held, floor, cap, margin)
     if not why:
         return {**out, "stem": target["stem"], "gib": float(target["gib"])}
     out["skipped_target"] = {"stem": target["stem"], "gib": float(target["gib"]), "why": why}
-    fitting = [c for c in ordered if not dm.fits(float(c["gib"]), r, held, floor, cap)]
+    cuts.cut("drill_margin_gib", "the hostile drill passed over a model that would leave less than the floor and margin", dropped=1)
+    fitting = [c for c in ordered if not dm.fits(float(c["gib"]), r, held, floor, cap, margin)]
     if not fitting:
         return {**out, "status": "skipped", "why": f"no model keeps the floor: {why}"}
     best = fitting[-1]
@@ -121,11 +122,12 @@ class Drill:
         self.halt = threading.Event()
         self.cleaning = False
         self.capped = False
+        self.margined = False
         self.last = dm.Reading(None, None)
         self.t0 = host.clock()
         self.rec: dict = {"id": self.out.name, "job_id": job_id, "started": host.wall(), "ended": None, "outcome": "",
                           "abort": "", "kill_file": str(self.out / dm.KILL_NAME), "stages": {}, "client_calls": [],
-                          "limits": {"floor_gib": dm.FLOOR_GIB, "cap_gib": self.cap, "step_gib": dm.step_gib(),
+                          "limits": {"floor_gib": dm.FLOOR_GIB, "margin_gib": dm.MARGIN_GIB, "cap_gib": self.cap, "step_gib": dm.step_gib(),
                                      "check_s": dm.check_s(), "deadline_s": DEADLINE_S}}
 
     def held(self) -> float:
@@ -159,6 +161,9 @@ class Drill:
         if got == dm.AT_CAP and not self.capped:
             self.capped = True
             cuts.cut("drill_cap_gib", "the hostile drill stopped growing at its total cap", dropped=1)
+        if got == dm.AT_MARGIN and not self.margined:
+            self.margined = True
+            cuts.cut("drill_margin_gib", "the hostile drill stopped growing at its margin above the floor", dropped=1)
         return got
 
     def tick(self) -> str:

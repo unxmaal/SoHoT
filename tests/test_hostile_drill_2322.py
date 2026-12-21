@@ -130,7 +130,7 @@ def test_judge_grows_only_with_room_and_pressure_normal():
     (dm.Reading(NORMAL, None), 0.0, dm.BLIND_ABORT),
 ])
 def test_judge_each_limit(r, held, want):
-    assert dm.judge(r, held, 1.0) == want
+    assert dm.judge(r, held, 1.0, margin=0.0) == want
 
 
 def test_critical_beats_everything_and_the_floor_beats_warn():
@@ -525,6 +525,7 @@ def test_the_model_counts_toward_the_cap(tmp_path):
 
 
 def test_growth_stops_before_the_floor_and_holds(tmp_path, monkeypatch):
+    monkeypatch.setattr(dm, "MARGIN_GIB", 0.0)
     monkeypatch.setattr(dm, "FLOOR_GIB", 30.0)
     monkeypatch.setattr(dm, "CAP_GIB", 10.0)
     w = World(free=40.0)
