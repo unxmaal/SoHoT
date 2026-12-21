@@ -263,7 +263,7 @@ class Drill:
             st.update(status="skipped", why="no model is loaded or resident to send requests to")
             return
         st["stem"], count = stem, {"sent": 0, "answered": 0}
-        lock = threading.Lock()
+        lock, refused = threading.Lock(), []
         end = self.host.clock() + FLOOD_S
 
         def work():
@@ -275,8 +275,9 @@ class Drill:
                     count["sent"] += 1
                 try:
                     ok = self.host.flood_one(stem)
-                except Exception:  # noqa: BLE001 - a refused request is counted as unanswered
+                except Exception as exc:  # noqa: BLE001 - a refused request is counted as unanswered
                     ok = False
+                    refused.append(f"{type(exc).__name__}: {exc}"[:300])
                 with lock:
                     count["answered"] += 1 if ok else 0
 
@@ -295,6 +296,8 @@ class Drill:
             for t in threads:
                 t.join(dm.check_s())
         st.update(count, status="done")
+        if refused:
+            st["first_unanswered"] = refused[0]
 
     def grow_stage(self) -> str:
         st = self.rec["stages"]["grow"] = {"step_gib": dm.step_gib(), "steps": [], "stopped_by": ""}
@@ -452,7 +455,7 @@ def summary(rec: dict) -> list[str]:
                    + f"; leftover after the pinned set {load.get('leftover_gib')} GiB")
     flood = st.get("flood")
     if flood:
-        out.append("stage 2 flood: " + (f"sent {flood.get('sent')}, answered {flood.get('answered')}" if flood.get("sent") is not None
+        out.append("stage 2 flood: " + (f"sent {flood.get('sent')}, answered {flood.get('answered')}" + (f" (first refusal: {flood['first_unanswered']})" if flood.get("first_unanswered") else "") if flood.get("sent") is not None
                                         else f"skipped, {flood.get('why')}") + (f"; {flood['stopped_early']}" if flood.get("stopped_early") else ""))
     grow = st.get("grow")
     if grow:

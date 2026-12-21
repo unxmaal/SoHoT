@@ -110,10 +110,15 @@ def resident() -> list[str]:
 
 
 def flood_one(stem: str) -> bool:
-    from harness import completion, purpose
-    with purpose.using(purpose.EVAL):
-        completion.complete(drill.FLOOD_PROMPT, f"llamacpp:{stem}", completion.gateway_url(), max_tokens=drill.ANSWER_TOKENS,
-                            timeout=FLOOD_TIMEOUT_S)
+    """Whether the server answered: a reply that spent its tokens on reasoning is the server's answer, a refusal or a timeout is not. #2564."""
+    from harness import completion, purpose, reasons
+    try:
+        with purpose.using(purpose.EVAL):
+            completion.complete(drill.FLOOD_PROMPT, f"llamacpp:{stem}", completion.gateway_url(), max_tokens=drill.ANSWER_TOKENS,
+                                timeout=FLOOD_TIMEOUT_S)
+    except completion.CompletionError as exc:
+        if exc.failure_class != reasons.TOKEN_BUDGET_EXHAUSTED:
+            raise
     return True
 
 
@@ -124,11 +129,12 @@ def lanes() -> list[str]:
 
 def client_call(lane: str, gateway_url: str = "") -> dict:
     """One real client call on a pinned lane's gateway alias, sent as purpose=work so it counts as a client's."""
-    from harness import completion, gateway, purpose
+    from harness import completion, gateway, lane_probe, purpose
     try:
         with purpose.using(purpose.WORK):
             text = completion.complete(CALL_PROMPT, gateway.LANE_ALIAS.format(lane), gateway_url or completion.gateway_url(),
-                                       max_tokens=drill.ANSWER_TOKENS, timeout=drill.CALL_WAIT_S)
+                                       max_tokens=drill.ANSWER_TOKENS, timeout=drill.CALL_WAIT_S,
+                                       template=lane_probe.NO_THINKING)
     except Exception as exc:  # noqa: BLE001 - a call that failed is the lane's answer
         return {"ok": False, "reason": f"{type(exc).__name__}: {exc}"[:300]}
     return {"ok": bool(str(text).strip()), "reason": "" if str(text).strip() else "an empty answer"}
