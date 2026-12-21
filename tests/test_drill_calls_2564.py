@@ -1,8 +1,10 @@
 """The hostile drill's calls ask a hybrid thinking lane the way a client and the lane probe do (#2564)."""
 import pytest
 
-from harness import completion, drill, drill_live, drill_verdict as dv, gateway, lane_probe, reasons, serving_accept as sa
+from harness import completion, drill, drill_live, drill_verdict as dv, gateway, lane_probe, serving_accept as sa
 from tests.test_hostile_drill_2322 import World, make, rec_of
+
+reasons = completion.reasons
 
 
 def _routes(*lanes):
