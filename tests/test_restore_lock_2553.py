@@ -36,6 +36,7 @@ def _psql(db: str, sql: str, **kw):
 
 @needs_pg
 def test_a_restore_blocked_by_an_open_transaction_fails_fast_changing_nothing_and_succeeds_once_it_ends(tmp_path, monkeypatch):
+    monkeypatch.delenv("PGOPTIONS", raising=False)
     scratch = f"restore_lock_{os.getpid()}"
     assert _psql("postgres", f"CREATE DATABASE {scratch}").returncode == 0
     holder = None
