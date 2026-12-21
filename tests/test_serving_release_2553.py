@@ -140,3 +140,32 @@ def test_prune_neither_keeps_for_nor_removes_a_checkout_because_it_is_not_under_
     assert serving_release.linked(real.ev) == {real.sv / "deploy"} and not (real.sv / "deploy").is_relative_to(real.ev / "releases")
     deploy.prune({real.rels[2]}, real.rels[2], room=1, holding=_none_hold)
     assert (real.sv / "deploy" / ".git").exists() and sorted(p.name for p in (real.ev / "releases").iterdir()) == [real.rels[2].name]
+
+
+@pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/serving_release.py:serving_home:except")
+@pytest.mark.parametrize("bad", ["directory", "bytes"])
+def test_an_unreadable_role_file_is_not_no_serving_home_and_prune_keeps_every_release(split, monkeypatch, bad):
+    (split.sv / "role").unlink()
+    if bad == "directory":
+        (split.sv / "role").mkdir()
+    else:
+        (split.sv / "role").write_bytes(b"\xff\xfe\x00")
+    with pytest.raises(serving_release.Unreadable):
+        serving_release.serving_home(split.ev)
+    assert "unknown" in serving_release.line(serving_release.report(split.ev)) and "keeps every release" in serving_release.line(serving_release.report(split.ev))
+    monkeypatch.setattr(deploy, "KEEP_RELEASES", 1)
+    assert deploy.prune({split.new}, split.new, room=0, holding=_none_hold) == []
+    assert sorted(p.name for p in split.root.iterdir()) == ["5-aaa", "6-ccc", "7-bbb"]
+    (split.sv / "role").rmdir() if bad == "directory" else (split.sv / "role").unlink()
+    assert serving_release.serving_home(split.ev) is None and serving_release.report(split.ev) is None
+
+
+def test_a_count_git_cannot_make_is_not_the_nothing_to_count_of_an_unknown_sha(real, monkeypatch):
+    assert serving_release._commits_behind("", real.rels[2], real.shas[2]) is None
+    with pytest.raises(serving_release.CountFailed):
+        serving_release._commits_behind("f" * 40, real.rels[2], real.shas[2])
+    real_head = serving_release._head
+    monkeypatch.setattr(serving_release, "_head", lambda r: "f" * 40 if r.name == "deploy" else real_head(r))
+    rep = serving_release.report(real.ev)
+    assert rep["behind_commits"] is None and rep["behind_error"]
+    assert "could not be counted" in serving_release.line(rep) and "commit(s) behind" not in serving_release.line(rep)
