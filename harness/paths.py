@@ -82,6 +82,13 @@ def shared_machine_home() -> Path | None:
     return None
 
 
+def is_scratch() -> bool:
+    """Is this a scratch eval home reading the machine's home: its machine home is another, and no serving role shares it. #1711, #2539."""
+    bound = os.environ.get(MACHINE_ENV) and os.environ.get(MACHINE_FOR_ENV)
+    shares = shared_machine_home() is not None and role() == SERVING and not bound
+    return machine_home() != home() and not shares
+
+
 def labelled(base: str) -> str:
     """`base` with the serving suffix when this home's role is serving: its launchd labels name the home. #2418."""
     return f"{base}-{SERVING}" if role() == SERVING else base
