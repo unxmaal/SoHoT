@@ -23,7 +23,9 @@ UP_TIMEOUT_S = 180
 class Keychain:
     """One login Keychain item of service sohot-postgres, account the role."""
 
-    def __init__(self, account: str, run=subprocess.run):
+    def __init__(self, account: str, run=None):
+        if run is None:
+            run = subprocess.run
         self.account, self.run = account, run
 
     def get(self) -> str:
@@ -56,8 +58,10 @@ def password(account: str, *, ensure: bool = False, secret=None) -> str:
     return got
 
 
-def compose(action: list[str], *, run=subprocess.run, environ=None, secret=None) -> subprocess.CompletedProcess:
+def compose(action: list[str], *, run=None, environ=None, secret=None) -> subprocess.CompletedProcess:
     """`docker compose` on the store's compose file, the owner password passed in the environment only."""
+    if run is None:
+        run = subprocess.run
     from harness import monitor
     if action[:1] != ["ps"] and not monitor.live_home():
         return subprocess.CompletedProcess(["docker", "compose", *action], 1, "",
@@ -118,8 +122,10 @@ def _failed(what: str, got) -> RuntimeError:
                         f"{(err.decode(errors='replace') if isinstance(err, bytes) else err).strip()}")
 
 
-def dump(dest: Path, *, run=subprocess.run) -> Path:
+def dump(dest: Path, *, run=None) -> Path:
     """pg_dump -Fc of the store from inside its container (local socket, no password), into `dest`."""
+    if run is None:
+        run = subprocess.run
     dest = Path(dest)
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(dest.name + ".tmp")
@@ -134,8 +140,10 @@ def dump(dest: Path, *, run=subprocess.run) -> Path:
     return dest
 
 
-def restore(src: Path, *, run=subprocess.run) -> None:
+def restore(src: Path, *, run=None) -> None:
     """Replace the store with a pg_dump -Fc file in one transaction, tables it lacks dropped; a failure changes nothing."""
+    if run is None:
+        run = subprocess.run
     from harness import cuts, monitor
     if not monitor.live_home():
         raise RuntimeError(monitor.off_live(f"pg_restore into {CONTAINER}"))
@@ -158,8 +166,10 @@ def restore(src: Path, *, run=subprocess.run) -> None:
         sql.unlink(missing_ok=True)
 
 
-def schema(*, run=subprocess.run) -> int:
+def schema(*, run=None) -> int:
     """The store's meta schema through the container's psql, so a caller with no psycopg (deploy_switch) can read it."""
+    if run is None:
+        run = subprocess.run
     from harness import cuts
     with cuts.timeout("harness/store_service.py:DUMP_TIMEOUT_S", "schema read of the store"):
         got = run(in_container(["psql", "-X", "-tA", "-U", OWNER, "-d", OWNER,
@@ -216,8 +226,10 @@ def labelled(vol: dict | None) -> bool:
     return bool(vol) and (vol.get("Labels") or {}).get(key) == value
 
 
-def ensure_volume(run=subprocess.run, home: Path | None = None) -> str:
+def ensure_volume(run=None, home: Path | None = None) -> str:
     """The store's volume before compose starts on it: created with the keep label when absent, never on a switched home."""
+    if run is None:
+        run = subprocess.run
     from harness import monitor
     if not monitor.live_home(home):
         raise RuntimeError(monitor.off_live(f"docker volume create {VOLUME}", home))
@@ -235,8 +247,10 @@ def ensure_volume(run=subprocess.run, home: Path | None = None) -> str:
     return "created"
 
 
-def health(run=subprocess.run) -> list[str]:
+def health(run=None) -> list[str]:
     """What is wrong with the store's volume and container; [] when the volume is there and the container healthy."""
+    if run is None:
+        run = subprocess.run
     try:
         vol = _inspect(["volume"], VOLUME, run)
         box = _inspect([], CONTAINER, run)
@@ -264,8 +278,10 @@ def backups(home: Path | None = None) -> list[Path]:
     return sorted(backup_dir(home).glob(f"{BACKUP_PREFIX}*{BACKUP_SUFFIX}"))
 
 
-def verify(path: Path, *, run=subprocess.run) -> None:
+def verify(path: Path, *, run=None) -> None:
     """A dump is a pg_dump -Fc file whose table of contents pg_restore can read."""
+    if run is None:
+        run = subprocess.run
     with open(path, "rb") as fh:
         if fh.read(len(DUMP_MAGIC)) != DUMP_MAGIC:
             raise RuntimeError(f"{path} is not a pg_dump custom-format file")
@@ -277,9 +293,11 @@ def verify(path: Path, *, run=subprocess.run) -> None:
         raise _failed("pg_restore -l", got)
 
 
-def daily_dump(home: Path | None = None, *, keep: int = BACKUP_KEEP, due: bool = False, run=subprocess.run,
+def daily_dump(home: Path | None = None, *, keep: int = BACKUP_KEEP, due: bool = False, run=None,
            clock=None) -> dict:
     """One daily dump into backups/, checked, then the oldest past `keep` removed; with due, only when one is owed."""
+    if run is None:
+        run = subprocess.run
     import time
     if keep < 1:
         raise ValueError("keep must be at least 1: rotation never removes the dump it just made")
@@ -303,8 +321,10 @@ def daily_dump(home: Path | None = None, *, keep: int = BACKUP_KEEP, due: bool =
             "kept": len(have) - len(removed)}
 
 
-def guard(home: Path | None = None, run=subprocess.run, clock=None) -> dict:
+def guard(home: Path | None = None, run=None, clock=None) -> dict:
     """pg-status's account of what protects the store: the volume's label, the safe prune, the daily dumps."""
+    if run is None:
+        run = subprocess.run
     import time
     have = backups(home)
     out = {"volume": VOLUME, "labelled": None, "prune": SAFE_PRUNE, "problems": health(run=run),

@@ -222,8 +222,10 @@ def parse_units(text: str) -> dict:
     return out
 
 
-def live_homes(run=subprocess.run, eval_home: Path | None = None) -> dict:
+def live_homes(run=None, eval_home: Path | None = None) -> dict:
     """Each home's wanted and loaded units from launchd.sh, which asks launchctl only to print."""
+    if run is None:
+        run = subprocess.run
     from harness import paths, store
     script = Path(__file__).resolve().parents[1] / "scripts" / "launchd.sh"
     home = Path(eval_home) if eval_home else paths.home()
@@ -238,8 +240,10 @@ def live_homes(run=subprocess.run, eval_home: Path | None = None) -> dict:
     return out
 
 
-def live_nodes(run=subprocess.run, eval_home: Path | None = None) -> dict:
+def live_nodes(run=None, eval_home: Path | None = None) -> dict:
     """What each home routes to a node, each asked as its own process; a home that cannot answer is None, never empty. #2549."""
+    if run is None:
+        run = subprocess.run
     from harness import paths, store
     root = Path(__file__).resolve().parents[1]
     home = Path(eval_home) if eval_home else paths.home()
@@ -285,8 +289,10 @@ def routes_here() -> dict:
     return {"lanes": out, "router": serving.bare(serving.LLAMACPP_URL), "pinned": sorted(e["stem"] for e in interactive.pinned().values())}
 
 
-def live_routes(run=subprocess.run, eval_home: Path | None = None) -> dict:
+def live_routes(run=None, eval_home: Path | None = None) -> dict:
     """Each home asked as its own process where its served lanes go; a home that cannot answer is None. #2552."""
+    if run is None:
+        run = subprocess.run
     from harness import gateway, paths, store
     root = Path(__file__).resolve().parents[1]
     home = Path(eval_home) if eval_home else paths.home()

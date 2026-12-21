@@ -27,7 +27,9 @@ HINT = ("`soh gateway key` prints this machine's gateway key; a client of "
 class Keychain:
     """The macOS login Keychain, through `security`."""
 
-    def __init__(self, run=subprocess.run):
+    def __init__(self, run=None):
+        if run is None:
+            run = subprocess.run
         self.run = run
 
     def get(self) -> str:
@@ -67,8 +69,10 @@ class FileStore:
         atomic_file.replace(tmp, self.path)
 
 
-def platform_store(platform: str | None = None, which=shutil.which):
+def platform_store(platform: str | None = None, which=None):
     """Keychain on a Mac that has `security`, else the file under the home."""
+    if which is None:
+        which = shutil.which
     from harness import paths
     platform = platform or sys.platform
     if (platform == "darwin" and which("security")

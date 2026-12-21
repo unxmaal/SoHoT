@@ -165,8 +165,10 @@ def fingerprint(file: str, quote: str) -> str:
     return sha256(f"{file}\n{' '.join(quote.split())}".encode("utf-8")).hexdigest()[:16]
 
 
-def claude_ask(prompt: str, cwd: Path, role: str, *, execute=subprocess.run, environ=None) -> dict:
+def claude_ask(prompt: str, cwd: Path, role: str, *, execute=None, environ=None) -> dict:
     """One headless `claude -p` on the subscription login: no API key or gateway reaches it; usage in tokens."""
+    if execute is None:
+        execute = subprocess.run
     argv = ["claude", "-p", "--model", MODEL, "--output-format", "json", "--no-session-persistence",
             "--strict-mcp-config", "--setting-sources", "", "--max-turns", str(TURNS),
             "--tools", TOOLS, "--allowedTools", TOOLS]

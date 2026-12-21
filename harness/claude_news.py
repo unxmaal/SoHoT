@@ -91,8 +91,10 @@ def fetch(url: str = CHANGELOG_URL, opener=None) -> str:
         return resp.read().decode("utf-8")
 
 
-def installed(run=subprocess.run) -> str | None:
+def installed(run=None) -> str | None:
     """`claude --version`'s version, or None when there is no claude to ask."""
+    if run is None:
+        run = subprocess.run
     try:
         got = run(["claude", "--version"], capture_output=True, text=True, timeout=VERSION_TIMEOUT_S)
     except (OSError, subprocess.SubprocessError):
@@ -206,8 +208,10 @@ def render(d: dict) -> list[str]:
     return lines
 
 
-def notify(d: dict, run=subprocess.run) -> str | None:
+def notify(d: dict, run=None) -> str | None:
     """A desktop notification only when something relevant arrived; None when nothing was sent."""
+    if run is None:
+        run = subprocess.run
     if not d["relevant"]:
         return None
     from harness import watchdog_hands

@@ -403,8 +403,10 @@ class RepoWorkspace:
             self._reset()
 
 
-def lock_holders(lock: Path, run=subprocess.run) -> str:
+def lock_holders(lock: Path, run=None) -> str:
     """The pids lsof finds holding the live generation.lock open, "" when none; a scratch home cannot see that lock."""
+    if run is None:
+        run = subprocess.run
     try:
         got = run(["lsof", "-t", str(lock)], capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.SubprocessError) as exc:
@@ -433,8 +435,10 @@ def counted(tokens: dict) -> int:
     return sum(int(tokens.get(k) or 0) for k in ledger.CLOUD_COUNTED)
 
 
-def ask_claude(prompt: str, model: str = CLOUD_MODEL, run=subprocess.run, timeout: float = PLAN_TIMEOUT_S) -> dict:
+def ask_claude(prompt: str, model: str = CLOUD_MODEL, run=None, timeout: float = PLAN_TIMEOUT_S) -> dict:
     """One headless claude -p call on the subscription, tools off: its text and token usage."""
+    if run is None:
+        run = subprocess.run
     from evals.runners.claude_code import result_of
     argv = ["claude", "-p", "--model", model, "--output-format", "json", "--no-session-persistence",
             "--strict-mcp-config", "--setting-sources", "", "--system-prompt", PLAN_SYSTEM, "--tools", ""]

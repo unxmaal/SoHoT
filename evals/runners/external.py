@@ -47,8 +47,10 @@ def installed(declared, home: Path | None = None) -> Path | None:
     return root / "venv" / "bin" if mark == mark_of(declared) and (root / "venv" / "bin" / declared.external["entry"]).is_file() else None
 
 
-def install(declared, home: Path | None = None, run=subprocess.run) -> Path:
+def install(declared, home: Path | None = None, run=None) -> Path:
     """Install the pin into its own venv under the sandbox with the network open to the index; RunnerError otherwise."""
+    if run is None:
+        run = subprocess.run
     from harness import runtime_trials as rt, stages
     if (got := installed(declared, home)) is not None:
         return got
@@ -197,7 +199,9 @@ class ExternalRunner(BaseRunner):
 class External(harnesses.Implementation):
     """The external runner: the pinned harness installed on first use, then run once per case through ExternalRunner."""
 
-    def __init__(self, declared=None, home: Path | None = None, run=subprocess.run):
+    def __init__(self, declared=None, home: Path | None = None, run=None):
+        if run is None:
+            run = subprocess.run
         super().__init__(declared)
         self.home, self.run = home, run
 

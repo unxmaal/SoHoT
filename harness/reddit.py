@@ -91,8 +91,10 @@ def _from_keychain(run) -> tuple[str, str] | None:
     return _pair(r.stdout.strip(), f"keychain item {KEYCHAIN_SERVICE}")
 
 
-def credentials(run=subprocess.run) -> tuple[str, str]:
+def credentials(run=None) -> tuple[str, str]:
     """(client_id, client_secret) from the 0600 file, else the macOS keychain; NoCredentials says what to fix."""
+    if run is None:
+        run = subprocess.run
     path = secrets_path()
     if path.exists():
         return _from_file(path)
@@ -103,8 +105,10 @@ def credentials(run=subprocess.run) -> tuple[str, str]:
     raise NoCredentials(f"no reddit credentials: {setup_steps()}")
 
 
-def missing(run=subprocess.run) -> str:
+def missing(run=None) -> str:
     """Why the reddit sources are off, or "" once credentials are usable."""
+    if run is None:
+        run = subprocess.run
     try:
         credentials(run)
     except NoCredentials as exc:
