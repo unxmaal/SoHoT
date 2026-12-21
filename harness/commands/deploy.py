@@ -111,6 +111,9 @@ def cmd_deploy(a) -> int:
          + (f" through {got['link']}" if got["link"] and got["link"] != got["serving"] else ""))
     if got["deploy"] and got["deploy"]["state"] == "split":
         note(f"deploy {got['deploy']['deploy']} {deploy.said(got['deploy'])}")
+    if got["serving_home"]:
+        from harness import serving_release
+        note(serving_release.line(got["serving_home"]))
     note(f"a deploy {'waits: ' + got['blocked'] if got['blocked'] else 'may start now'}")
     for j in got["jobs"]:
         note(f"  job {j['id']} {j['state']:9} {j['title']}" + (f": {j['note']}" if j["note"] else ""))
