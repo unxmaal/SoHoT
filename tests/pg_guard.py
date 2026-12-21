@@ -41,7 +41,7 @@ def _strays(admin, schema: str, app: str, owned: set) -> list:
     """(pid, why) for each of this worker's other backends idle in a transaction or holding an advisory or schema lock."""
     out = []
     for pid, state, advisory, held in admin.execute(STRAYS, (schema, app)).fetchall():
-        why = [w for ok, w in ((state.startswith("idle in transaction"), state), (advisory, "an advisory lock"),
+        why = [w for ok, w in (((state or "").startswith("idle in transaction"), state), (advisory, "an advisory lock"),
                                (held, f"a lock in {schema}")) if ok]
         if why and pid not in owned:
             out.append((pid, ", ".join(why)))
