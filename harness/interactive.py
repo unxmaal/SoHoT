@@ -92,7 +92,7 @@ def _ask(base: str, get=None):
 
 
 class NotOwnPlan(RuntimeError):
-    """A scratch eval home reads the machine's interactive plan; only the machine's own home writes it. #1711."""
+    """A scratch eval home reads the machine's interactive plan; its own home, or the serving home sharing it, writes it. #1711, #2539."""
 
 
 def plan_path() -> Path:
@@ -103,7 +103,7 @@ def plan_path() -> Path:
 
 def _own_plan() -> Path:
     from harness import paths
-    if paths.machine_home() != paths.home():
+    if paths.is_scratch():
         raise NotOwnPlan(f"the interactive plan is {plan_path()}; a scratch eval home in {paths.home()} only reads it")
     return plan_path()
 

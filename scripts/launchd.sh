@@ -108,6 +108,8 @@ declare -a PERIODIC=(discover audit watchdog energy ledger morning claude-news s
 declare -a RETIRED=(fetch canary)
 DISCOVER_HOURS="${DISCOVER_HOURS:-21}"
 AUDIT_HOURS="${AUDIT_HOURS:-3}"                   # nightly, #492
+# Seconds an install lets its units settle, and audit-units waits for a crashed one to come back, before failing it. #2539.
+AUDIT_SETTLE_S="${LH_AUDIT_SETTLE_S:-15}"
 # The watchdog watches this machine's own jobs, so every role runs it. #814.
 WATCHDOG_EVERY_MIN="${WATCHDOG_EVERY_MIN:-5}"
 # This machine's power through macmon, one reading a minute; every role samples its own. #826.
@@ -750,6 +752,7 @@ install_units() {
     blocked=1
   fi
   # A serving home keeps no store of its own, so its audit is that launchd holds exactly its units. #2418, #1707.
+  [ "$LH_ROLE" = serving ] && sleep "$AUDIT_SETTLE_S"
   if [ "$LH_ROLE" = serving ] && ! _audit_units; then
     echo "the serving home's loaded units are not the serving set; see above" >&2
     return 1
@@ -775,8 +778,42 @@ _audit_units() {
       case "$want" in *" $service "*) missing="$missing $service" ;; esac
     fi
   done
-  [ -z "$extra$missing" ] && return 0
-  echo "loaded units are not the $LH_ROLE set:${extra:+ extra$extra;}${missing:+ missing$missing}" >&2
+  if [ -n "$extra$missing" ]; then
+    echo "loaded units are not the $LH_ROLE set:${extra:+ extra$extra;}${missing:+ missing$missing}" >&2
+    return 1
+  fi
+  _audit_crashes
+}
+
+# KeepAlive units this role loads that hold no pid and last exited non-zero: a crash loop the set check cannot see. #2539.
+_crashed_units() {
+  local service p periodic out
+  for service in $(units); do
+    periodic=""
+    for p in "${PERIODIC[@]}"; do [ "$p" = "$service" ] && periodic=1; done
+    [ -n "$periodic" ] && continue
+    out="$(launchctl print "gui/$UID/$PREFIX.$service" 2>/dev/null)" || continue
+    printf '%s\n' "$out" | awk -v s="$service" '
+      /^[[:space:]]*pid = [0-9]+/ {pid = 1}
+      /^[[:space:]]*last exit code = / {code = $NF}
+      END {if (!pid && code ~ /^[1-9][0-9]*$/) print s, code}'
+  done
+}
+
+# Waits up to LH_AUDIT_SETTLE_S for a unit to come up, then names each one still down with its log tail. #2539.
+_audit_crashes() {
+  local waited=0 settle="$AUDIT_SETTLE_S" bad line
+  while :; do
+    bad="$(_crashed_units)"
+    [ -z "$bad" ] && return 0
+    [ "$waited" -ge "$settle" ] && break
+    sleep 1
+    waited=$((waited + 1))
+  done
+  while read -r line; do
+    echo "$PREFIX.${line% *} has no pid and last exited ${line#* }; tail of $LH_LOGS/${line% *}.log:" >&2
+    tail -n 20 "$LH_LOGS/${line% *}.log" >&2 2>/dev/null || true
+  done <<< "$bad"
   return 1
 }
 
@@ -833,6 +870,7 @@ dry_run() {
   echo "  eval home      $EVAL_HOME (keeps its store, worker, eval router, mlx, discover and its own watchdog)"
   if [ -e "$DEPLOY/.git" ]; then echo "  release link  $DEPLOY (exists)"; else echo "  release link  $DEPLOY (install creates it from origin/main)"; fi
   echo "  shared by both homes on purpose: $SHARED_MACHINE"
+  echo "  interactive.json is written by the serving home's interactive server, in the eval home: $EVAL_HOME/interactive.json (the eval home's readers find it there)"
   echo
   echo "units the serving home installs (label prefix $PREFIX, the eval home keeps $EVAL_PREFIX)"
   for service in $(units); do
