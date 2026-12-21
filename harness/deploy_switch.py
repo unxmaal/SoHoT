@@ -47,8 +47,8 @@ DROP_ENV = ("LH_DEPLOY", "LH_REPO", "LH_REEXECED", "LH_GPU_LOCK_HELD", "VIRTUAL_
 DEPLOYED, ROLLED_BACK, FAILED, FAILED_FORWARD = ds.DEPLOYED, ds.ROLLED_BACK, ds.FAILED, ds.FAILED_FORWARD
 #: Every switch step runs after the switch, so scripts/smoke-introduced.sh enforces (#1608).
 SMOKE_PHASE_ENV = "SMOKE_PHASE"
-#: Set for the serving update a deploy's switch runs: names that deploy, so the update does not take it for another switching. #2553.
-SERVING_FOR_ENV = "LH_SERVING_FOR_DEPLOY"
+#: Under the serving home: where a move of its link is kept until it verified or was undone. #2553.
+SERVING_RECORD = "serving-update.json"
 #: The file under the harness home where scripts/launchd.sh install records the environment it read. #1518.
 INSTALL_ENV = "install.env"
 
@@ -133,18 +133,21 @@ def restore(backup: Path, db: Path) -> int:
     return int(row[0]) if row else 0
 
 
-def run(argv: list, cwd: str, timeout: float, log, extra=None) -> tuple[int | None, str]:
-    """(rc, '') or (None, why) when it could not run or ran out of time."""
+def run(argv: list, cwd: str, timeout: float, log, extra=None, environ=None, on_start=None) -> tuple[int | None, str]:
+    """(rc, '') or (None, why) when it could not run or ran out of time; `environ` replaces the switch's own, `on_start` sees the child."""
     log.write(f"--- {time.strftime('%Y-%m-%d %H:%M:%S')} in {cwd}: {' '.join(map(str, argv))}\n")
     log.flush()
     _TERM["held"] = True
     try:
         child = subprocess.Popen([str(a) for a in argv], cwd=cwd, stdout=log, stderr=subprocess.STDOUT,
-                                 env={**env(), SMOKE_PHASE_ENV: "after", **(extra or {})}, start_new_session=sys.platform != "win32")
+                                 env={**(env() if environ is None else environ), SMOKE_PHASE_ENV: "after", **(extra or {})},
+                                 start_new_session=sys.platform != "win32")
     except OSError as exc:
         _release_term()
         return None, f"could not run: {exc}"
     try:
+        if on_start:
+            on_start(child)
         _release_term()
         return child.wait(timeout=timeout), ""
     except subprocess.TimeoutExpired:
@@ -184,18 +187,19 @@ def _kill(child) -> None:
 
 
 def _step(rec: dict, argv: list, cwd: str, timeout: float, log, what: str, *, site_knob: str, end: float,
-          deadline_knob: str = "harness/deploy_switch.py:SWITCH_DEADLINE_S") -> str:
+          deadline_knob: str = "harness/deploy_switch.py:SWITCH_DEADLINE_S", environ=None, on_start=None) -> str:
     """'' when argv exited 0, else why; a timeout is noted in rec['timed_out'] for the worker's cut."""
     left = end - time.monotonic()
     if left < timeout:
         timeout, site_knob = max(0.0, left), deadline_knob
-    rc, why = run(argv, cwd, timeout, log) if timeout > 0 else (None, TimedOut("timed out after 0 s"))
+    rc, why = (run(argv, cwd, timeout, log, environ=environ, on_start=on_start) if timeout > 0
+               else (None, TimedOut("timed out after 0 s")))
     if rc == 0:
         return ""
     if isinstance(why, TimedOut):
         rec.setdefault("timed_out", []).append({"site": site_knob, "what": what})
         if site_knob == deadline_knob:
-            why = f"ran past the switch deadline of {SWITCH_DEADLINE_S:.0f} s"
+            why = f"ran past the switch deadline of {deadline(rec):.0f} s"
     return f"{what} {why or f'exited rc {rc}'}"
 
 
@@ -248,6 +252,125 @@ def _audited(rec: dict, log, start: int | None, why: str) -> str:
     return why
 
 
+#: The environment the switch started with, before the eval home's install record joined it: the serving home's steps start from it. #2553.
+_ENV0: dict = {}
+SV_FIELDS = ("target", "previous", "stage", "outcome", "started", "deploy", "step")
+
+
+def deadline(rec: dict) -> float:
+    """What forward and, separately, the rollback may take: the switch's, and for a deploy that moves the serving home too its install and verifies."""
+    return SWITCH_DEADLINE_S + (INSTALL_TIMEOUT_S + 3 * VERIFY_TIMEOUT_S if rec.get("serving") else 0.0)
+
+
+def serving_env(sv: dict, base=None) -> dict:
+    """The environment of the serving home's launchd.sh: the switch's own, the serving install record over it, its role, home and store, no sweep override."""
+    base = (_ENV0 or os.environ) if base is None else base
+    own = read_install_env(sv["install_env"]) if sv.get("install_env") else {}
+    return {**{k: v for k, v in base.items() if k not in (*DROP_ENV, SWEEP_OVERRIDE)}, **own, **sv["env"]}
+
+
+def sv_save(sv: dict, **more) -> None:
+    """Write the serving home's record of this move; the step a dead runner left in it stays until a step ends or reap_orphan has seen it."""
+    sv.update(more)
+    out = {k: sv.get(k, "") for k in SV_FIELDS}
+    if "step" not in sv:
+        with contextlib.suppress(OSError, ValueError):
+            out["step"] = load(Path(sv["home"]) / SERVING_RECORD).get("step", "")
+    save(Path(sv["home"]) / SERVING_RECORD, out)
+
+
+def moved(sv: dict) -> bool:
+    """Whether the serving link left its previous release: a flip begun and not seen to land counts only if the link says so."""
+    if not sv or not sv.get("stage"):
+        return False
+    if sv["stage"] == "flipping":
+        return os.path.realpath(sv["link"]) != os.path.realpath(sv["previous"])
+    return True
+
+
+def reap_orphan(sv: dict) -> str:
+    """Kill the step a dead runner left behind, so a resumed run never starts a second reinstall beside it; what it did. #2553."""
+    step = sv.pop("step", None)
+    if not step:
+        with contextlib.suppress(OSError, ValueError):
+            step = load(Path(sv["home"]) / SERVING_RECORD).get("step")
+    if step:
+        with contextlib.suppress(OSError, ValueError):
+            kept = load(Path(sv["home"]) / SERVING_RECORD)
+            save(Path(sv["home"]) / SERVING_RECORD, {**kept, "step": ""})
+    step = step or {}
+    ident = step.get("identity")
+    if isinstance(ident, dict) and ident.get("pid") and sys.platform != "win32" and proc_identity.same(ident) is True:
+        with contextlib.suppress(OSError):
+            os.killpg(int(ident["pid"]), signal.SIGKILL)
+        return f"killed the orphaned {step.get('what', 'step')} (pid {ident['pid']})"
+    return ""
+
+
+def sv_step(rec: dict, sv: dict, argv: list, release, log, what: str, timeout: float, knob: str, end: float) -> str:
+    """One step of the serving home in the serving environment; its process is recorded until it ends, so a kill of the runner can find it."""
+    def seen(child) -> None:
+        sv_save(sv, step={"identity": proc_identity.identity(child.pid), "what": what})
+    why = _step(rec, argv, str(release), timeout, log, what, site_knob=knob, end=end, environ=serving_env(sv), on_start=seen)
+    sv_save(sv, step="")
+    return why
+
+
+def serving_forward(rec: dict, log, end: float) -> str:
+    """Flip the serving link to its target, reinstall its units there, verify; '' when it all passed by `end`."""
+    sv = rec["serving"]
+    sv_save(sv, stage="flipping", outcome="", started=time.time(), deploy=rec.get("id", ""))
+    try:
+        flip(Path(sv["link"]), Path(sv["target"]))
+    except BaseException:
+        sv_save(sv, stage="")
+        raise
+    sv_save(sv, stage="flipped")
+    start = _size(log)
+    why = sv_step(rec, sv, sv["install"], sv["target"], log, "serving install", INSTALL_TIMEOUT_S,
+                  "harness/deploy_switch.py:INSTALL_TIMEOUT_S", end)
+    if why:
+        return _audited(rec, log, start, why)
+    sv_save(sv, stage="installed")
+    for argv in sv["verify"]:
+        why = sv_step(rec, sv, argv, sv["target"], log, "serving " + " ".join(map(str, argv[-2:])), VERIFY_TIMEOUT_S,
+                      "harness/deploy_switch.py:VERIFY_TIMEOUT_S", end)
+        if why:
+            return why
+    sv_save(sv, stage="verified", outcome="updated")
+    return ""
+
+
+def serving_reinstall(rec: dict, log, end: float) -> str:
+    """The previous release back in the serving units; '' on success, else why. Never raises: the eval half's rollback goes on whatever this finds."""
+    sv = rec["serving"]
+    try:
+        sv_save(sv, stage="flipped back")
+        orphan = reap_orphan(sv)
+        if orphan:
+            log.write(f"--- {orphan}\n")
+        why = sv_step(rec, sv, sv["install"], sv["previous"], log, "serving rollback install", INSTALL_TIMEOUT_S,
+                      "harness/deploy_switch.py:INSTALL_TIMEOUT_S", end)
+        sv_save(sv, stage="reinstalled")
+        return why
+    except Exception as exc:  # noqa: BLE001 - a serving fault must not stop the eval home's own rollback
+        return f"serving rollback install raised {named(exc)}"
+
+
+def serving_check(rec: dict, log, end: float) -> str:
+    """The serving home's own checks on the previous release, after the eval home is back; '' on success."""
+    sv = rec["serving"]
+    try:
+        for argv in sv["verify_back"]:
+            why = sv_step(rec, sv, argv, sv["previous"], log, "serving " + " ".join(map(str, argv[-2:])) + " after rollback",
+                          VERIFY_TIMEOUT_S, "harness/deploy_switch.py:VERIFY_TIMEOUT_S", end)
+            if why:
+                return why
+    except Exception as exc:  # noqa: BLE001 - recorded as the serving home's failure
+        return f"serving check raised {named(exc)}"
+    return ""
+
+
 def forward(rec: dict, log, end: float, path=None) -> str:
     """Switch to the new release, reinstall its units, verify; '' when it all passed by `end` (monotonic)."""
     flip(Path(rec["link"]), Path(rec["release"]))
@@ -266,6 +389,10 @@ def forward(rec: dict, log, end: float, path=None) -> str:
                     site_knob="harness/deploy_switch.py:VERIFY_TIMEOUT_S", end=end)
         if why:
             return _audited(rec, log, start, why)
+    if rec.get("serving"):
+        why = serving_forward(rec, log, end)
+        if why:
+            return why
     _keep(rec, ds.VERIFIED, path)
     return ""
 
@@ -275,34 +402,51 @@ _BACK = (ds.ROLLING_BACK, ds.FLIPPED_BACK, ds.RESTORED, ds.RESTORE_FAILED, ds.RO
 
 
 def rollback(rec: dict, why: str, log, end: float, path=None) -> str:
-    """Back to the previous release, the store backup if a migration ran, its units; what the rollback itself found."""
+    """Back to the previous release in both homes that moved, the store backup if a migration ran, the units; what the rollback itself found."""
+    sv = rec.get("serving") or {}
     if rec.get("stage") not in _BACK:
         rec["rollback_why"] = why
         _keep(rec, ds.ROLLING_BACK, path)
     said = []
     if rec["stage"] == ds.ROLLING_BACK:
         flip(Path(rec["link"]), Path(rec["previous"]))
+        if moved(sv):
+            flip(Path(sv["link"]), Path(sv["previous"]))
+            sv_save(sv, stage="flipped back")
         _keep(rec, ds.FLIPPED_BACK, path)
     if rec["stage"] == ds.RESTORE_FAILED:
         flip(Path(rec["link"]), Path(rec["release"]))
+        if moved(sv):
+            flip(Path(sv["link"]), Path(sv["target"]))
+            sv_save(sv, stage="kept", outcome="kept")
         return (f"the store restore had FAILED ({rec.get('restore_failed', '')}); the link is back on "
-                f"{rec['release']} and its units stay")
+                f"{rec['release']} and its units stay{_serving_kept(rec)}")
     if rec["stage"] == ds.FLIPPED_BACK and rec.get("migrated") and rec.get("backup"):
         try:
             said.append(f"store restored from {rec['backup']} (schema {restore(Path(rec['backup']), Path(rec['db']))})")
         except Exception as exc:  # noqa: BLE001 - any failure leaves the store on the new schema, handled below
             # The previous release refuses the newer store, so the new release keeps the link and its units.
             flip(Path(rec["link"]), Path(rec["release"]))
+            if moved(sv):
+                flip(Path(sv["link"]), Path(sv["target"]))
+                sv_save(sv, stage="kept", outcome="kept")
             rec["restore_failed"] = named(exc)
             _keep(rec, ds.RESTORE_FAILED, path)
             return (f"store restore from {rec['backup']} FAILED ({named(exc)}); the store keeps the new schema, so "
-                    f"the link is back on {rec['release']} and its units stay")
+                    f"the link is back on {rec['release']} and its units stay{_serving_kept(rec)}")
         _keep(rec, ds.RESTORED, path)
     bad = ""
     if rec["stage"] in (ds.FLIPPED_BACK, ds.RESTORED):
+        # The serving home first: its lanes are what a user waits on, and it is the half that stops last. #2553.
+        late = serving_reinstall(rec, log, end) if moved(sv) else ""
+        if moved(sv):
+            said.append(f"serving home: {late or 'previous release reinstalled'}")
         bad = _step(rec, rec["rollback_install"], rec["previous"], INSTALL_TIMEOUT_S, log, "rollback install",
                     site_knob="harness/deploy_switch.py:INSTALL_TIMEOUT_S", end=end)
         said.append(bad or "previous release reinstalled")
+        bad = bad or late
+        if moved(sv) and bad:
+            sv_save(sv, stage="rollback failed" if late else "reinstalled", outcome="broken" if late else "rolled back")
         _keep(rec, ds.ROLLBACK_INSTALLED, path)
     if rec["stage"] == ds.ROLLBACK_INSTALLED and not bad and rec["verify"]:
         # The new release's verb: the previous one may predate it, and the files it moves stay moved. #1674.
@@ -310,11 +454,25 @@ def rollback(rec: dict, why: str, log, end: float, path=None) -> str:
         bad = _step(rec, rec["verify"][0], rec["previous"], VERIFY_TIMEOUT_S, log, "smoke after rollback",
                     site_knob="harness/deploy_switch.py:VERIFY_TIMEOUT_S", end=end)
         said.append(bad or "smoke passed after rollback")
+        if moved(sv):
+            late = serving_check(rec, log, end)
+            said.append(late or "serving home checks passed after rollback")
+            sv_save(sv, stage="rolled back" if not late else "rollback failed", outcome="rolled back" if not late else "broken")
+            bad = bad or late
         _keep(rec, ds.ROLLBACK_VERIFIED, path)
         if bad:
             rec["environment_broken"] = True
             said.append(f"the previous release fails too, so this machine is broken, not release {rec['sha'][:12]}")
     return "; ".join(said)
+
+
+def _serving_kept(rec: dict) -> str:
+    sv = rec.get("serving") or {}
+    if not sv:
+        return ""
+    where = "stays on" if moved(sv) else "never left"
+    return (f"; the serving home {where} {Path(sv['target'] if moved(sv) else sv['previous']).name}, and the store is on the new "
+            f"schema: fix what failed, then `soh deploy serving-update` brings the serving home to the eval home's release")
 
 
 def alert(rec: dict, message: str, log) -> None:
@@ -345,21 +503,11 @@ def _end(rec: dict) -> None:
     rec.update(stage=rec["outcome"], finished_at=time.time())
 
 
-def _serving(rec: dict, log) -> None:
-    """The serving home's update, run while the deploy still holds the queue and its record is open; a failure alerts and never undoes the eval deploy. #2553."""
-    if not rec.get("serving_update"):
-        return
-    budget = float(rec.get("serving_update_budget") or 6 * 3600.0)
-    rc, why = run(rec["serving_update"], rec["release"], budget, log, {SERVING_FOR_ENV: str(rec.get("id", ""))})
-    said = "" if rc == 0 else f"serving update {why or f'exited rc {rc}'}"
-    log.write(f"--- serving update: {said or 'done'}\n")
-    if said:
-        alert(rec, f"deploy of {rec['sha'][:12]} is live; the serving home was not updated: {said}; `soh deploy serving-update` runs it again", log)
-
-
 def switch(path: Path) -> dict:
     path = Path(path)
     rec = load(path)
+    _ENV0.clear()
+    _ENV0.update(os.environ)
     # Launchd gave this process no shell profile; every step runs in what the owner's install recorded. #1518.
     os.environ.update(read_install_env(rec["install_env"]) if rec.get("install_env") else {})
     # The record handed to the switch is the hand-off; settle hands a dead switch back with `resume` naming its stage. #1753.
@@ -381,7 +529,7 @@ def switch(path: Path) -> dict:
                 log.write(f"--- resuming deploy {rec.get('id', '')}: the switch died at {died}\n")
                 why = _resumed(rec, died)
             else:
-                why = forward(rec, log, time.monotonic() + SWITCH_DEADLINE_S, path)
+                why = forward(rec, log, time.monotonic() + deadline(rec), path)
         except Exception as exc:  # noqa: BLE001 - whatever stopped the switch, it rolls back and says why
             log.write(traceback.format_exc())
             why = f"switch failed: {named(exc)}"
@@ -389,7 +537,7 @@ def switch(path: Path) -> dict:
             rec.update(outcome=DEPLOYED, detail=f"{rec['sha'][:12]} serving from {rec['release']}")
         else:
             try:
-                done = rollback(rec, why, log, time.monotonic() + SWITCH_DEADLINE_S, path)
+                done = rollback(rec, why, log, time.monotonic() + deadline(rec), path)
                 if rec.get("restore_failed"):
                     rec.update(outcome=FAILED_FORWARD, detail=f"{why}; the rollback could not restore the store, so "
                                                               f"{rec['sha'][:12]} still serves: {done}")
@@ -405,8 +553,6 @@ def switch(path: Path) -> dict:
             # The poll never queues a NO_RETRY sha again (#1913, #1916); keep in step with deploy_retry.command.
             retry = f"; the poll will not retry it, `soh deploy now {rec['sha']}` does" if got in ds.NO_RETRY else ""
             alert(rec, f"{head}deploy of {rec['sha'][:12]} {got}: {rec['detail']}{retry}", log)
-        if rec["outcome"] == DEPLOYED:
-            _serving(rec, log)
         if not rec.get("queue_was_paused"):
             Path(rec["queue_flag"]).unlink(missing_ok=True)
         else:
@@ -414,6 +560,7 @@ def switch(path: Path) -> dict:
         _end(rec)
         save(path, rec)
         log.write(f"--- {rec['outcome']}: {rec['detail']}\n")
+    _ENV0.clear()
     return rec
 
 

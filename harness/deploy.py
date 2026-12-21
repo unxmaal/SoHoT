@@ -6,6 +6,7 @@ harness/deploy_switch.py, which outlives the worker restart. The worker settles 
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
@@ -770,7 +771,12 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
         spawn=None, now=time.time, sleep=time.sleep, with_serving: bool = False) -> int:
     """The deploy job: build, smoke, back up and migrate, then hand off the switch; HANDED_OFF, or 1 when it stopped.
 
-    with_serving: this deploy alone updates the serving home after its switch, as serving_update_after_deploy would."""
+    with_serving: this deploy's one switch moves the serving home too, and rolls both back together."""
+    with contextlib.ExitStack() as locks:
+        return _job(sha, job_id, locks, conn=conn, link=link, steps=steps, spawn=spawn, now=now, sleep=sleep, with_serving=with_serving)
+
+
+def _job(sha: str, job_id, locks, *, conn, link, steps, spawn, now, sleep, with_serving) -> int:
     spawn = spawn or spawn_switch
     from harness import memory_store as ms
     from harness import serving_update
@@ -818,6 +824,11 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
             why = install_env.problem()
             if why:
                 return stop(f"reinstall would refuse: {why}")
+            follow = with_serving and serving_update.serving_home(paths.home()) is not None
+            # A deploy that moves the serving home holds the update lock from before its build to its hand-off; waiting for a running update is here, before anything is built.
+            why = serving_update.hold(locks, paths.home(), sleep=sleep) if follow else ""
+            if why:
+                return stop(why, alert=False)
             try:
                 if not link.is_symlink():
                     previous = adopt(link)
@@ -836,9 +847,8 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
             why = _run(steps.sync, release, SYNC_TIMEOUT_S, log, site_knob="harness/deploy.py:SYNC_TIMEOUT_S")
             if why:
                 return stop(why)
-            follow = (with_serving or bool(serving_update.AFTER_DEPLOY)) and serving_update.serving_home(paths.home()) is not None
             if follow:
-                why = serving_update.deploy_problem(release, paths.home(), log, steps.serving_steps, steps.serving_checks)
+                why = serving_update.preflight(release, paths.home(), previous, _store_schema(c), log, steps.serving_steps, steps.serving_checks)
             else:
                 why = serving_update.schema_problem(_store_schema(c), wq.code_schema(release) or 0, paths.home(), sha)
             if why:
@@ -862,11 +872,14 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
                        site_knob="harness/deploy.py:SMOKE_TIMEOUT_S")
             if why:
                 return stop(f"smoke before the switch: {why}")
-            why = serving_update.ready(paths.home(), follow, steps.serving_checks, sleep=sleep)
+            # No deploy starts switching beside a running manual update; one that moves the serving home also waits for idle lanes. #2553.
+            why = serving_update.idle(steps.serving_checks or serving_update.Checks(), sleep=sleep, what="a deploy of the serving home") if follow else (
+                serving_update.hold(locks, paths.home(), sleep=sleep))
             if why:
                 return stop(why)
             # Each durable step below is recorded before it is taken, so settle can undo a death at any point. #1752.
             note = f"deploy {deploy_id} of {sha[:12]}"
+            sv_home = serving_update.serving_home(paths.home()) if follow else None
             held.append(queue_pause.paused())
             rec.update({"id": deploy_id, "sha": sha, "job_id": job_id, "link": str(link), "release": str(release),
                         "previous": str(previous), "previous_sha": previous_sha, "db": str(ms.db_path()),
@@ -875,8 +888,8 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
                         "queue_flag": str(queue_pause._pause_flag()), "install": steps.install,
                         "rollback_install": steps.install, "verify": [steps.smoke, steps.coherence],
                         "repair": steps.repair, "alert": steps.alert, "log": str(log_path),
-                        "serving_update": [*SOH, "deploy", "serving-update"] if follow else [],
-                        "serving_update_budget": serving_update.budget(),
+                        **({"serving": serving_update.move(paths.home(), sv_home, release, serving_update.previous_of(sv_home),
+                                                           steps.serving_steps or serving_update.Steps())} if follow else {}),
                         "install_env": str(install_env.path()), "stage": at[0], "outcome": "", "run_pid": os.getpid(),
                         "run_identity": proc_identity.identity(os.getpid())})
             taking(PAUSE)

@@ -1657,12 +1657,14 @@ The worker settles the job from the switch's record; each attempt is a `deploys`
 `soh deploy` and `soh morning` show. `soh deploy pause|resume|now [SHA]`.
 A split serving home (`LH_ROLE=serving`) keeps its own `deploy` link; prune never removes the release it names, and
 `soh deploy` and `soh serving` show how far behind it is. `soh deploy serving-update` moves it to the eval home's release.
-One lock covers a whole update, rollback included. Before it stops anything it reads the live gate, the install record, a loop
-running under the serving home, the store's schema, `launchd.sh probe`, the interactive, LAN and nodes checks from both releases,
-then waits for idle lanes. It flips, reinstalls and verifies, and puts the previous release back if a check fails. A deploy runs it
-itself only with `serving_update_after_deploy` 1 (off). A migrating deploy the serving release cannot read is refused once per sha;
-`soh deploy now SHA --with-serving` deploys that one release, waits for idle lanes before it migrates, and runs the update inside
-its switch while the queue is held (#2553).
+`soh deploy now SHA --with-serving` makes the deploy one switch over both homes: the eval link, its units and checks first, then the
+serving link, its units, the lane check and its smoke; any failure puts both links, the store backup and both homes' units back.
+Before it builds it waits for a running `soh deploy serving-update`; before it migrates it reads the live gate, both install records,
+that the eval install record names the split (`LH_EVAL_SPLIT=1`, so the eval watchdog never acts on the gateway beside the serving
+one), `launchd.sh probe`, the interactive (`verify`, which writes no plan), LAN and nodes checks from both serving releases, and
+waits for idle lanes. A migrating deploy the serving release cannot read is refused once per sha without the flag, naming it. `soh
+deploy serving-update` is the same move for a serving home that is behind a store the eval home already runs; it takes the lock a
+deploy holds, and refuses while a deploy is switching (#2553).
 
 A launchd job has no shell profile, so `reinstall` never reads its caller's environment (#1518).
 A manual `launchd.sh install` from the owner's shell records what it read (`HF_HOME` as `env.sh`
