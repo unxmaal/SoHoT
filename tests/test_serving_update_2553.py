@@ -475,6 +475,34 @@ def test_a_store_restore_that_fails_keeps_both_homes_on_the_new_release_and_name
     assert ds.outcome_of(rec) == ds.FAILED_FORWARD and "soh deploy serving-update" in d["detail"]
     assert world["link"].resolve() == Path(rec["release"]).resolve() and sw.sv.joinpath("deploy").resolve() == Path(rec["release"]).resolve()
     assert sw.sv.joinpath("deploy").resolve().name != "5-aaa" and _record_of(sw)["outcome"] == "kept"
+    got = _lines(world)
+    new = Path(rec["release"]).name
+    assert max(i for i, ln in enumerate(got) if ln.startswith("uninstall in 5-aaa")) < max(i for i, ln in enumerate(got) if ln.startswith(f"install in {new}"))
+    assert not any(ln.startswith("install in 5-aaa") for ln in got)
+
+
+@pytest.mark.sqlite_store
+@posix
+@pytest.mark.parametrize("stop_fails", [False, True])
+def test_the_serving_units_are_stopped_before_the_store_is_restored_under_them_and_a_failed_stop_is_said(world, tmp_path, monkeypatch, stop_fails):
+    sw = _serving_world(world, tmp_path, monkeypatch)
+    world["steps"].migrate = ["true"]
+    monkeypatch.setenv("FAIL", "smoke@new" + (" uninstall@5-aaa" if stop_fails else ""))
+    restore = deploy_switch.restore
+
+    def logged(backup, db):
+        with open(world["log"], "a", encoding="utf-8") as fh:
+            fh.write("restore\n")
+        return restore(backup, db)
+    monkeypatch.setattr(deploy_switch, "restore", logged)
+    _flagged(world)
+    got = _lines(world)
+    at = {k: [i for i, ln in enumerate(got) if ln.startswith(k)] for k in ("uninstall in 5-aaa", "restore", "install in 5-aaa")}
+    assert at["uninstall in 5-aaa"][0] < at["restore"][0] < at["install in 5-aaa"][0]
+    d = _deploys()[0]
+    assert d["outcome"] == deploy.ROLLED_BACK and "serving units stopped before the restore: " in d["detail"]
+    assert ("serving stop exited rc 1" in d["detail"]) == stop_fails and ("stopped before the restore: done" in d["detail"]) != stop_fails
+    assert sw.sv.joinpath("deploy").resolve().name == "5-aaa"
 
 
 def _record_of(sw) -> dict:
