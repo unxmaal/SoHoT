@@ -65,7 +65,7 @@ def report(get=None, sample=None) -> dict:
 
 
 def _path(name: str) -> Path:
-    return paths.home() / "nodes" / f"{name}.state.json"
+    return paths.store_owner() / "nodes" / f"{name}.state.json"
 
 
 def cached(name: str) -> dict:

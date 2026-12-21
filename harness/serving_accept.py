@@ -5,6 +5,7 @@ import contextlib
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -24,10 +25,11 @@ ACCEPT = "accept.json"
 CRITERIA = (("baseline", "every active lane's probe was green for the hour before the run"),
             ("lanes", "every active lane has a probe row through the run and the half hour after, none down"),
             ("capacity", "serving's capacity.json is still fresh and usable after the run"),
-            ("homes", "the serving home holds exactly its units and the eval home holds none it handed over"))
+            ("homes", "the serving home holds exactly its units and the eval home holds none it handed over"),
+            ("nodes", "the serving home routes every node model the eval home routes, to the same node"))
 #: What each offline break plants, and the criterion that must then fail: the check is only worth running if these are caught.
 BREAKS = {"baseline": "baseline", "probes": "lanes", "capacity": "capacity", "homes": "homes", "unloads": "unloads",
-          "clients": "clients", "watchdog": "watchdog", "store": "clients"}
+          "clients": "clients", "watchdog": "watchdog", "store": "clients", "nodes": "nodes"}
 
 
 @dataclass
@@ -38,6 +40,8 @@ class Facts:
     capacity: Callable[[float], capacity.Reading]
     homes: Callable[[], dict]
     sources: dv.Sources
+    #: {"eval": {node: [models]}, "serving": the same or None when unreadable}: what each home would route to a node. #2549.
+    nodes: Callable[[], dict] = lambda: {}
 
 
 def _row(cid: str, ok: bool, evidence: str, final: bool = True) -> dict:
@@ -107,7 +111,19 @@ def homes_split(rec: dict, facts: Facts, now: float) -> dict:
     return _row("homes", True, f"serving home: {', '.join(sorted(loaded))} loaded; the eval home holds none of {', '.join(HANDED_OVER)}")
 
 
-_JUDGES = {"baseline": baseline, "lanes": lanes_served, "capacity": capacity_fresh, "homes": homes_split}
+def nodes_routed(rec: dict, facts: Facts, now: float) -> dict:
+    got = facts.nodes()
+    unread = [k for k in ("eval", "serving") if k in got and got[k] is None]
+    if unread:
+        return _row("nodes", False, f"the {' and '.join(unread)} home's nodes.yaml could not be read, so its node models would be answered locally")
+    evals, serving = got.get("eval") or {}, got.get("serving") or {}
+    gaps = [f"{m} (node {n})" for n, models in sorted(evals.items()) for m in models if m not in (serving.get(n) or ())]
+    if gaps:
+        return _row("nodes", False, f"the serving home would route {', '.join(gaps)} locally: it reads a different nodes.yaml than the eval home")
+    return _row("nodes", True, f"the serving home routes {sum(len(m) for m in evals.values())} node model(s) on {len(evals)} node(s) as the eval home does")
+
+
+_JUDGES = {"baseline": baseline, "lanes": lanes_served, "capacity": capacity_fresh, "homes": homes_split, "nodes": nodes_routed}
 
 
 def judge(rec: dict, facts: Facts, now: float | None = None) -> dict:
@@ -170,10 +186,30 @@ def live_homes(run=subprocess.run, eval_home: Path | None = None) -> dict:
     return out
 
 
+def live_nodes(run=subprocess.run, eval_home: Path | None = None) -> dict:
+    """What each home routes to a node, each asked as its own process; a home that cannot answer is None, never empty. #2549."""
+    from harness import paths, store
+    root = Path(__file__).resolve().parents[1]
+    home = Path(eval_home) if eval_home else paths.home()
+    base = {k: v for k, v in os.environ.items() if not k.startswith(("LH_", "LOCALHARNESS"))}
+    envs = {"serving": {**base, "LH_ROLE": "serving", "LOCALHARNESS_HOME": f"{home}-serving", "LH_EVAL_HOME": str(home),
+                       store.BACKEND_ENV: store.SQLITE},
+            "eval": {**base, "LOCALHARNESS_HOME": str(home), store.BACKEND_ENV: store.SQLITE}}
+    out: dict = {}
+    for name, env in envs.items():
+        argv = [sys.executable, "-m", "harness.nodes", "routed"] + (["--serving"] if name == "serving" else [])
+        proc = run(argv, capture_output=True, text=True, env=env, timeout=60, cwd=root)
+        try:
+            out[name] = json.loads(proc.stdout.strip().splitlines()[-1]) if proc.returncode == 0 else None
+        except (ValueError, IndexError):
+            out[name] = None
+    return out
+
+
 def live_facts(conn) -> Facts:
     from harness import serving_probe
     return Facts(probe_rows=lambda: serving_probe.load(serving_probe.shipped_path()), active_lanes=serving_probe.active_lanes,
-                 capacity=lambda now: capacity.read(now), homes=live_homes, sources=dv.live_sources(conn))
+                 capacity=lambda now: capacity.read(now), homes=live_homes, sources=dv.live_sources(conn), nodes=live_nodes)
 
 
 def baseline_now(facts: Facts, now: float | None = None) -> dict:
@@ -379,6 +415,36 @@ def fake_gateway(routes: dict, loaded: dict, down: tuple = (), seen: list | None
         thread.join()
 
 
+@contextlib.contextmanager
+def _environ(**env):
+    """os.environ with each value set (None unsets) meanwhile, restored after."""
+    saved = {k: os.environ.get(k) for k in env}
+    try:
+        for k, v in env.items():
+            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        yield
+    finally:
+        for k, v in saved.items():
+            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+
+
+def _simulated_nodes(out: Path, brk: str | None) -> dict:
+    """Two homes under out with one nodes.yaml, the eval home's; each home asked what it routes. The `nodes` break leaves the serving home unaware of its eval home, as the real bug did. #2549."""
+    from harness import nodes, paths
+    homes = {"eval": Path(out) / "sim-eval", "serving": Path(out) / "sim-eval-serving"}
+    for h in homes.values():
+        h.mkdir(parents=True, exist_ok=True)
+    (homes["serving"] / "role").write_text("serving\n", encoding="utf-8")
+    (homes["eval"] / nodes.FILE).write_text("nodes:\n  - name: sim-node\n    api_base: http://sim-node.invalid:8083/v1\n"
+                                          "    engine: llama-server\n    models: [sim-model]\n", encoding="utf-8")
+    got = {}
+    for name, home in homes.items():
+        owner = str(homes["eval"]) if name == "serving" and brk != "nodes" else None
+        with paths.seated(home), _environ(**{nodes.ENV_VAR: None, paths.EVAL_HOME_ENV: owner}):
+            got[name] = nodes.routed(name == "serving")
+    return got
+
+
 def simulate(out: Path, brk: str | None = None, seen: list | None = None) -> tuple[dict, dict]:
     """Run the whole check offline: a real drill on a fake machine, fake probe rows and homes, the same judge. (report, record)."""
     if brk is not None and brk not in BREAKS:
@@ -405,12 +471,13 @@ def simulate(out: Path, brk: str | None = None, seen: list | None = None) -> tup
     serving_units = ["gateway", "interactive", "mcp", "tts", "watchdog"]
     homes = {"serving": {"want": serving_units, "loaded": serving_units},
              "eval": {"loaded": ["worker", "eval", "mlx", "watchdog"] + (["gateway"] if brk == "homes" else [])}}
+    sims = _simulated_nodes(Path(out), brk)
     stale = capacity.Reading(0, False, "capacity.json was written 700 s ago, past 600 s: serving has stopped writing it", 700.0)
     fresh = capacity.Reading(40 * 1024 ** 3, True, "40.0 GiB left over by serving, written 30 s ago", 30.0)
     src = dv.Sources(probe_rows=lambda: rows, watchdog_rows=lambda a, b: [r for r in wd if a <= r["at"] <= b],
                      job=lambda i: {"state": "pending", "reason": "contention_pause"} if i == 7 else None)
     facts = Facts(probe_rows=lambda: rows, active_lanes=lambda: list(LANES), capacity=lambda n: stale if brk == "capacity" else fresh,
-                  homes=lambda: homes, sources=src)
+                  homes=lambda: homes, sources=src, nodes=lambda: sims)
     return judge(rec, facts, now), rec
 
 

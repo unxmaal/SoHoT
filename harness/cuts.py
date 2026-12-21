@@ -31,7 +31,7 @@ def _machine_id(conn) -> int | None:
 
 
 def _spool_path():
-    return paths.home() / SPOOL
+    return paths.store_owner() / SPOOL
 
 
 def _spool(*rows: dict) -> bool:

@@ -405,7 +405,7 @@ def _told_elsewhere(call_id: str, what: str, why: str, at: float) -> dict:
 
 def spool_dir() -> Path:
     from harness import paths
-    return Path(paths.home()) / SPOOL
+    return Path(paths.store_owner()) / SPOOL
 
 
 def spool(kind: str, into: Path | None = None, **body) -> str:

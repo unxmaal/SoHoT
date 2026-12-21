@@ -987,7 +987,7 @@ ANTHROPIC_BASE_URL=http://<host>:4000 ANTHROPIC_AUTH_TOKEN="$SOHOT_GATEWAY_KEY" 
 ## Serving nodes behind the gateway
 
 Another machine can serve some of the gateway's models (#684). The list is per
-machine and never committed: `$LOCALHARNESS_HOME/nodes.yaml`, in the shape of
+machine and never committed: `$LOCALHARNESS_HOME/nodes.yaml` (the eval home's, when a serving home sits beside it), in the shape of
 `gateway/nodes.example.yaml`. Each node names an `api_base`, its `engine`, the
 model ids it holds, and where its key lives (`keychain:<service>/<account>` or
 `env:<VARIABLE>`, never the key itself). `python -m harness.nodes show` lists them.

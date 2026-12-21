@@ -80,7 +80,7 @@ def in_flight(base: str) -> int | None:
 
 def _drain_path(node: str = ""):
     from harness import paths
-    return paths.home() / "nodes" / f"{node}.draining" if node else paths.home() / DRAIN_FILE
+    return paths.store_owner() / "nodes" / f"{node}.draining" if node else paths.store_owner() / DRAIN_FILE
 
 
 def start_drain(until: float | None = None, node: str = "") -> None:
