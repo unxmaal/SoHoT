@@ -133,6 +133,17 @@ def _group(pid: int) -> int | None:
     return os.getpgid(pid)
 
 
+def alive(pid: int) -> bool | None:
+    """Whether a process has pid, a zombie included; None when this OS cannot say."""
+    try:
+        _group(int(pid))
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return None
+    return True
+
+
 def same(rec: dict) -> bool | None:
     """Whether the process a record names is still the one recorded (pid, group, start time, not a zombie); None when it cannot say."""
     if not rec.get("pid"):
