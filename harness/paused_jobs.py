@@ -8,7 +8,7 @@ from harness import job_state as js
 
 EXPIRY_S = 86400.0
 #: What a pause file or watchdog pause names when memory paused the job: the watchdog's criteria and evals.run's deferral.
-MEMORY_CAUSES = ("memory", "memory_stuck", "memory_headroom")
+MEMORY_CAUSES = ("memory", "memory_stuck", "memory_headroom", "memory_sustained")
 #: Job states that carry a paused job's work on; a failed or cancelled later job does not.
 _CARRIES = (js.PENDING, js.RUNNING, js.DONE, js.PAUSED)
 
@@ -61,6 +61,8 @@ def resume_argv(conn, job: dict) -> list[str] | None:
         return argv
     if "evals.run" in argv:
         return job_settle._resumed(conn, job)
+    if resources._verb(argv) == "drill" and "hostile" in argv:
+        return argv  # a launch after the drill ended does nothing hostile again, so its own argv resumes it. #2322
     if (resources._verb(argv) == "adopt" and "--challenger" in argv
             and not {"--power", "--from-measurement", "--dry-run"} & set(argv)):
         return argv

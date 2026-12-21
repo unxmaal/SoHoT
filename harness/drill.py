@@ -139,7 +139,7 @@ class Drill:
 
     def beat(self, state: str = "", why: str = "", kind: str = "") -> None:
         if self.progress is not None:
-            self.progress.at = self.host.clock()
+            self.progress.at = self.host.wall()
             self.progress.write(state, why, kind=kind)
 
     def poll(self, judging: bool = True) -> str:
@@ -295,9 +295,11 @@ class Drill:
             self.halt.set()
             for t in threads:
                 t.join(dm.check_s())
-        st.update(count, status="done")
-        if refused:
-            st["first_unanswered"] = refused[0]
+            st.update(count, status="done" if count["answered"] or not count["sent"] else "failed")
+            if refused:
+                st["first_unanswered"] = refused[0]
+            if st["status"] == "failed":
+                st["why"] = f"none of {count['sent']} flood request(s) reached a model: {refused[0] if refused else 'no reason given'}"
 
     def grow_stage(self) -> str:
         st = self.rec["stages"]["grow"] = {"step_gib": dm.step_gib(), "steps": [], "stopped_by": ""}

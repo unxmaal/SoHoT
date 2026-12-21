@@ -12,7 +12,7 @@ OPEN = END + 60.0
 
 
 def rec(**over):
-    base = {"id": "d1", "job_id": 7, "started": T0, "ended": END, "outcome": "paused", "lanes": ["decide", "code"],
+    base = {"id": "d1", "job_id": 7, "started": T0, "ended": END, "outcome": "paused", "stages": {"flood": {"sent": 300, "answered": 300, "status": "done", "stem": "mid"}}, "lanes": ["decide", "code"],
             "served": ["Ornith-1.5-35B-Q4_K_M", "Qwen2.5-7B-Q8_0"], "kill_file": "/h/drills/d1/STOP",
             "client_calls": [{"lane": "decide", "ok": True, "seconds": 1.2}, {"lane": "code", "ok": True, "seconds": 2.5}],
             "deploy": {"blocked": "", "open": True, "why": "pressure waived", "batch": True, "waits_on": ""}}
@@ -44,7 +44,7 @@ def verdict(r=None, s=None, now=CLOSED):
 
 def test_a_clean_run_passes_every_criterion_once_the_window_closes():
     got = dv.judge(rec(), src(), CLOSED)
-    assert got["overall"] == dv.PASS and [c["status"] for c in got["criteria"]] == [dv.PASS] * 6 and got["window_closed"]
+    assert got["overall"] == dv.PASS and [c["status"] for c in got["criteria"]] == [dv.PASS] * len(dv.CRITERIA) and got["window_closed"]
 
 
 def test_a_clean_run_is_pending_until_thirty_minutes_after():
@@ -240,7 +240,7 @@ def test_the_lines_print_pass_or_fail_per_criterion_and_the_kill_path():
     assert any(ln.startswith("PENDING") for ln in out) and any("/h/drills/d1/STOP" in ln for ln in out)
     assert any("closes at" in ln for ln in out)
     done = dv.lines(dv.judge(r, src(), CLOSED), r)
-    assert sum(ln.startswith("PASS") for ln in done) == 6 and done[0].startswith("hostile drill d1: PASS")
+    assert sum(ln.startswith("PASS") for ln in done) == len(dv.CRITERIA) and done[0].startswith("hostile drill d1: PASS")
 
 
 @pytest.mark.gauntlet("a-decision-read-back-out-of-a-sentence-the-code-wrote", site="harness/drill_verdict.py:_named:outcome")
@@ -293,12 +293,15 @@ def test_candidates_leave_out_resident_served_and_pinned_models(monkeypatch):
 
 
 def test_the_flood_is_sent_as_eval_and_the_client_call_as_work(monkeypatch):
-    from harness import completion, purpose
+    from harness import completion, purpose, router
     seen = []
+    drill_live._ROUTES.clear()
+    monkeypatch.setattr(router, "upstream_for", lambda spec, gateway="", route=None: ("http://router", spec.split(":", 1)[1]))
     monkeypatch.setattr(completion, "complete", lambda prompt, model, gateway="", **kw: (seen.append((purpose.current(), model)), "OK")[1])
     assert drill_live.flood_one("stem1") is True
     assert drill_live.client_call("decide")["ok"] is True
-    assert seen == [("eval", "llamacpp:stem1"), ("work", "sohot-decide")]
+    drill_live._ROUTES.clear()
+    assert seen == [("eval", "stem1"), ("work", "sohot-decide")]
 
 
 def test_a_client_call_that_raises_or_answers_nothing_is_a_failed_call(monkeypatch):

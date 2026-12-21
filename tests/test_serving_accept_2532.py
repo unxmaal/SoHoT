@@ -16,7 +16,7 @@ LANES = ["code", "decide", "image"]
 
 def rec(**over):
     base = {"id": "d1", "job_id": 7, "started": T0, "ended": END, "outcome": "paused", "lanes": ["decide"], "served": ["a"],
-            "kill_file": "/h/STOP", "client_calls": [{"lane": "decide", "ok": True, "seconds": 1.0}],
+            "kill_file": "/h/STOP", "stages": {"flood": {"sent": 300, "answered": 300, "status": "done", "stem": "mid"}}, "client_calls": [{"lane": "decide", "ok": True, "seconds": 1.0}],
             "deploy": {"blocked": "", "open": True, "why": "w", "batch": True, "waits_on": ""}}
     return {**base, **over}
 

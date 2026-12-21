@@ -206,9 +206,10 @@ def test_a_git_call_that_times_out_is_a_cut_and_reads_as_no_answer(monkeypatch, 
 # --- watchdog judges --------------------------------------------------------------
 
 def _eval(done=10, planned=10.0, observed=10.0, last=None, now=NIGHT, key="eval pgid 500"):
+    last = now - 60 if last is None else last
     run = {"state": "running", "done": done, "total": 100, "specs": {"a": "llamacpp:a"},
            "planned_s_per_case": {"a": planned}, "observed_s_per_case": {"a": observed},
-           "started_at": now - 3600, "last_progress_at": now - 60 if last is None else last}
+           "started_at": min(now - 3600, last), "last_progress_at": last}
     return wd.Subject("eval", key, "test", pid=500, pgid=500, elapsed_s=600.0, command="evals.run", progress=run)
 
 
