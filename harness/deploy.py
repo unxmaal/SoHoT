@@ -590,13 +590,13 @@ def _order(p: Path) -> int:
 
 
 def prune(keep: set, src: Path, room: int = 0, log=None, holding=None) -> list[str]:
-    """Remove the oldest release directories past KEEP_RELEASES less `room`, never one in keep or one a live process runs from."""
-    from harness import cuts, holders
+    """Remove the oldest release directories past KEEP_RELEASES less `room`, never one in keep, the serving home's, or one a live process runs from."""
+    from harness import cuts, holders, serving_update
     root = releases_dir()
     if not root.is_dir():
         return []
     have = sorted((p for p in root.iterdir() if p.is_dir()), key=_order)
-    keep = {Path(k).resolve() for k in keep}
+    keep = {Path(k).resolve() for k in keep} | serving_update.linked(root.parent)
     spare = [p for p in have if p.resolve() not in keep]
     drop = spare[:max(0, len(have) - max(1, KEEP_RELEASES - room))]
     held = (holding or holders.holding)(drop) if drop else {}
@@ -746,6 +746,7 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
     """The deploy job: build, smoke, back up and migrate, then hand off the switch; HANDED_OFF, or 1 when it stopped."""
     spawn = spawn or spawn_switch
     from harness import memory_store as ms
+    from harness import serving_update
     steps = steps or Steps()
     link = Path(link) if link is not None else paths.deploy_link()
     if link is None or not (link / ".git").exists():
@@ -807,6 +808,9 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
             why = _run(steps.sync, release, SYNC_TIMEOUT_S, log, site_knob="harness/deploy.py:SYNC_TIMEOUT_S")
             if why:
                 return stop(why)
+            why = serving_update.schema_problem(_store_schema(c), wq.code_schema(release) or 0, paths.home())
+            if why:
+                return stop(why)
             for name in stale:
                 log.write(f"importer {name} changed since its carried cases were written; re-importing\n")
                 why = _run([*steps.reimport, name], release, REIMPORT_TIMEOUT_S, log,
@@ -835,6 +839,7 @@ def run(sha: str, job_id=None, *, conn=None, link: Path | None = None, steps: St
                         "queue_flag": str(queue_pause._pause_flag()), "install": steps.install,
                         "rollback_install": steps.install, "verify": [steps.smoke, steps.coherence],
                         "repair": steps.repair, "alert": steps.alert, "log": str(log_path),
+                        "serving_update": [*SOH, "deploy", "serving-update"] if serving_update.AFTER_DEPLOY else [],
                         "install_env": str(install_env.path()), "stage": at[0], "outcome": "", "run_pid": os.getpid(),
                         "run_identity": proc_identity.identity(os.getpid())})
             taking(PAUSE)
@@ -1307,6 +1312,8 @@ def status(conn) -> dict:
     for d in recent_:
         if now is not None and d["id"] == now["deploy"]:
             d["view"] = now
+    from harness import serving_update
     return {"paused": paused(), "blocked": blocked(), "link": str(link) if link else "",
+            "serving_home": serving_update.report(paths.home()),
             "serving": str(link.resolve()) if link else "", "head": head_of(link) if link else "",
             "deploy": now, "recent": recent_, "jobs": wq.last_of_kind(conn, KIND, 5)}

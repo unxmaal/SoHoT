@@ -96,6 +96,12 @@ def cmd_deploy(a) -> int:
         note(f"store at schema {have}")
         emit(schema=have)
         return 0
+    if a.action == "serving-update":
+        from harness import serving_update
+        got = serving_update.update()
+        note(f"serving update {got['outcome']}: {got['detail']}")
+        emit(**got)
+        return 0 if got["outcome"] in serving_update.OK else 1
     if a.action == "run":
         if not a.sha:
             return err("soh deploy run needs the commit; the queue gives it")
@@ -111,6 +117,9 @@ def cmd_deploy(a) -> int:
          + (f" through {got['link']}" if got["link"] and got["link"] != got["serving"] else ""))
     if got["deploy"] and got["deploy"]["state"] == "split":
         note(f"deploy {got['deploy']['deploy']} {deploy.said(got['deploy'])}")
+    if got["serving_home"]:
+        from harness import serving_update
+        note(serving_update.line(got["serving_home"]))
     note(f"a deploy {'waits: ' + got['blocked'] if got['blocked'] else 'may start now'}")
     for j in got["jobs"]:
         note(f"  job {j['id']} {j['state']:9} {j['title']}" + (f": {j['note']}" if j["note"] else ""))

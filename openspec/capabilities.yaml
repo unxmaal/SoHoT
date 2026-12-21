@@ -619,6 +619,7 @@ capabilities:
       - harness/node_store_copy.py
       - harness/merge_gate.py
       - harness/commands/merge_gate.py
+      - harness/serving_update.py
 
   - name: repo-hygiene
     summary: What a public reader gets, personal setup kept out of it, stated claims, coverage, specs and the gauntlet.

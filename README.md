@@ -1655,6 +1655,10 @@ points the link back, restores the backup and alerts through `scripts/monit-aler
 first queue deploy moves the old deploy worktree to `releases/adopted-<sha>` and leaves the link.
 The worker settles the job from the switch's record; each attempt is a `deploys` row that
 `soh deploy` and `soh morning` show. `soh deploy pause|resume|now [SHA]`.
+A split serving home (`LH_ROLE=serving`) keeps its own `deploy` link; prune never removes the release it names, and
+`soh deploy` and `soh serving` show how far behind it is. `soh deploy serving-update` moves it to the eval home's release:
+every refusal a `reinstall` or its rollback could meet is read first, then it waits for idle lanes, flips, reinstalls and
+verifies, and puts the previous release back if a check fails. A deploy runs it itself only with `serving_update_after_deploy` 1 (off) (#2553).
 
 A launchd job has no shell profile, so `reinstall` never reads its caller's environment (#1518).
 A manual `launchd.sh install` from the owner's shell records what it read (`HF_HOME` as `env.sh`
