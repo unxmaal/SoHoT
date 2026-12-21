@@ -21,6 +21,8 @@ NOT_GATING = {
     "harness/merge_gate.py:VERDICT_POLL_S": "read by no verdict: how often a waiting call looks, the ETA it prints, the trees its median covers, an exit code (#2263)",
     "harness/merge_gate.py:GUESS_TREE_S": "read by no verdict: how often a waiting call looks, the ETA it prints, the trees its median covers, an exit code (#2263)",
     "harness/merge_gate.py:TIMES_KEPT": "read by no verdict: how often a waiting call looks, the ETA it prints, the trees its median covers, an exit code (#2263)",
+    "harness/merge_gate.py:KILL_GRACE_S": "how long a step's group gets to end on SIGTERM before SIGKILL; it changes when cleanup finishes, not what is cleaned (#2569)",
+    "harness/merge_gate.py:PG_START_SLACK_S": "clock slack when matching a pid to its postmaster.pid start time; a miss leaves a directory in place, never stops another process (#2569)",
 }
 
 NEVER_CUTS = {

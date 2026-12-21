@@ -1,18 +1,23 @@
 """The local merge gate: test a pull request's head merged onto main in a clean worktree and post the verdict as a commit status (#2110)."""
 from __future__ import annotations
 
+import contextlib
 import functools
 import hashlib
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
+import sys
+import threading
 import time
 from pathlib import Path
 
 from harness import deploy_guard as guard
 from harness import paths
+from harness import proc_identity
 
 #: A `--pr` call waits this long for the lock another pass holds, polling at LOCK_POLL_S, then reports the verdict its tree has. #2206
 LOCK_POLL_S = 5.0
@@ -34,6 +39,12 @@ MAKE = ("make", "PYTEST_N=6")
 TIMED_OUT = 124
 #: Passes that start a tree and die before its verdict, after which the poll stops queueing another for it. #2140
 RETRY_MAX = 3
+#: What a pass records in its gate directory so a later pass can tell it is gone, and what names a gate directory. #2569
+OWNER = "owner.json"
+_GATE_DIR = re.compile(r"^[0-9a-f]{12}$")
+#: A postmaster started within this many seconds of the time its pid file records is that postmaster.
+PG_START_SLACK_S = 5.0
+KILL_GRACE_S = 10.0
 _SEAM = re.compile(r"^\s*seam='(.+)'\s*$", re.M)
 
 
@@ -178,6 +189,23 @@ def shown(path: Path, home: Path | None = None) -> str:
         return str(path)
 
 
+def _end(proc: subprocess.Popen) -> None:
+    """Stop a step and everything it started: its group asked to end, then made to."""
+    if sys.platform == "win32":
+        proc.kill()
+    else:
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(proc.pid, sig)
+            except ProcessLookupError:
+                break
+            try:
+                proc.wait(KILL_GRACE_S)
+            except subprocess.TimeoutExpired:
+                continue
+    proc.wait()
+
+
 def _run(argv: list[str], cwd: Path, env: dict, capture: bool = False, log: Path | None = None) -> tuple[int, str]:
     from harness import cuts
     began = time.monotonic()
@@ -185,23 +213,29 @@ def _run(argv: list[str], cwd: Path, env: dict, capture: bool = False, log: Path
     if sink:
         sink.write(f"$ {' '.join(argv)}\n")
         sink.flush()
+    proc = None
     try:
         with cuts.timeout("merge_gate_step_timeout", " ".join(argv[:3])):
-            got = subprocess.run(argv, cwd=str(cwd), env=env, timeout=STEP_TIMEOUT_S, text=True,
-                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE if capture else sink,
-                                 stderr=sink)
+            proc = subprocess.Popen(argv, cwd=str(cwd), env=env, text=True, stdin=subprocess.DEVNULL,
+                                    stdout=subprocess.PIPE if capture else sink, stderr=sink,
+                                    start_new_session=sys.platform != "win32")
+            out, _ = proc.communicate(timeout=STEP_TIMEOUT_S)
     except subprocess.TimeoutExpired:
+        _end(proc)
         if sink:
             sink.write(f"-> timed out after {STEP_TIMEOUT_S:.0f}s\n")
         return TIMED_OUT, ""
+    except BaseException:
+        if proc is not None:
+            _end(proc)
+        raise
     finally:
         if sink:
             sink.close()
-    out = got.stdout or ""
     if log:
         with open(log, "a", encoding="utf-8") as f:
-            f.write(f"{out}-> rc {got.returncode} in {time.monotonic() - began:.0f}s\n")
-    return got.returncode, out
+            f.write(f"{out or ''}-> rc {proc.returncode} in {time.monotonic() - began:.0f}s\n")
+    return proc.returncode, out or ""
 
 
 def suite(work: Path, base: str, home: Path, run=None, log: Path | None = None, full: bool = True) -> tuple[str, str]:
@@ -248,9 +282,9 @@ def _clear(repo, work: Path) -> None:
     guard._git(["worktree", "prune"], repo)
 
 
-def _stop_cluster(work: Path, home: Path, log: Path | None = None) -> None:
+def _stop_cluster(work: Path, home: Path, log: Path | None = None, script: Path | None = None) -> None:
     """Stop the test Postgres a pass started under its own scratch home; never the shared one, and never a reason to fail the pass. #2216"""
-    script = work / "tree" / "scripts" / "test-pg.sh"
+    script = script or work / "tree" / "scripts" / "test-pg.sh"
     if not (home / "test-pg" / "data" / "postmaster.pid").exists() or not script.exists():
         return
     env = {k: v for k, v in _env(home).items() if not k.startswith("SOHOT_TEST_PG")}
@@ -263,15 +297,124 @@ def _stop_cluster(work: Path, home: Path, log: Path | None = None) -> None:
                 f.write(f"-> the test cluster did not stop: {exc}\n")
 
 
+def _owner_gone(work: Path) -> bool:
+    """Whether the pass that made `work` is proved gone; a directory with no record is a pass from before there were records, gone as the lock the caller holds says."""
+    try:
+        rec = json.loads((work / OWNER).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError):
+        return False
+    return isinstance(rec, dict) and proc_identity.same(rec) is False
+
+
+def _postmaster(work: Path) -> int | None:
+    """The pid of the live test Postgres whose data directory is inside `work`; 0 when none is, None when that cannot be told."""
+    try:
+        lines = (work / "home" / "test-pg" / "data" / "postmaster.pid").read_text(encoding="utf-8").splitlines()
+    except FileNotFoundError:
+        return 0
+    except OSError:
+        return None
+    try:
+        pid, data, epoch = int(lines[0]), Path(lines[1]), float(lines[2])
+    except (IndexError, ValueError):
+        return None
+    if not Path(os.path.realpath(data)).is_relative_to(work.resolve()):
+        return 0
+    alive = proc_identity.alive(pid)
+    if alive is not True:
+        return 0 if alive is False else None
+    began = proc_identity.began(pid)
+    if began is None:
+        return None
+    return pid if abs(began - epoch) <= PG_START_SLACK_S else 0
+
+
+def _mine(repo, work: Path) -> bool:
+    """Stop the test Postgres left in `work`; whether none runs there any more."""
+    pid = _postmaster(work)
+    if pid is None:
+        return False
+    if pid:
+        tree_script = work / "tree" / "scripts" / "test-pg.sh"
+        _stop_cluster(work, work / "home", script=tree_script if tree_script.exists() else Path(repo) / "scripts" / "test-pg.sh")
+        return proc_identity.alive(pid) is False
+    return True
+
+
+def _worktree_paths(repo) -> list[tuple[Path, bool]]:
+    """(path, locked) of each worktree entry the repository records."""
+    got = guard._git(["worktree", "list", "--porcelain"], repo)
+    rows: list[tuple[Path, bool]] = []
+    for line in got.stdout.splitlines():
+        if line.startswith("worktree "):
+            rows.append((Path(line[len("worktree "):]), False))
+        elif line.startswith("locked") and rows:
+            rows[-1] = (rows[-1][0], True)
+    return rows
+
+
+def collect(repo) -> list[str]:
+    """Remove what a pass killed harder than it could clean up left under the gate root: each directory whose owner is gone, its test Postgres, and the worktree entries (locked ones too) whose directory is gone. #2569
+
+    Only a pass that holds the lock calls it, so no other pass runs; a directory whose recorded owner cannot be shown dead, or whose server will not stop, stays.
+    """
+    base, done, stayed = root().resolve(), [], []
+    for work in sorted(base.iterdir()):
+        if not (work.is_dir() and _GATE_DIR.match(work.name)):
+            continue
+        if not _owner_gone(work):
+            stayed.append(work.name)
+        elif not _mine(repo, work):
+            stayed.append(work.name)
+        else:
+            guard._git(["worktree", "remove", "--force", "--force", str(work / "tree")], repo)
+            shutil.rmtree(work, ignore_errors=True)
+            done.append(work.name)
+    stale = [p for p, locked in _worktree_paths(repo) if base in p.resolve().parents and not p.exists()]
+    for p in stale:
+        guard._git(["worktree", "unlock", str(p)], repo)
+    if stale:
+        guard._git(["worktree", "prune"], repo)
+    if not done and not stale:
+        return []
+    line = f"{time.strftime('%Y-%m-%d %H:%M:%S')} collected {len(done)} abandoned gate directories ({', '.join(done) or 'none'}), {len(stale)} stale worktree entries"
+    if stayed:
+        line += f"; left {', '.join(stayed)}"
+    with open(base / "pass.log", "a", encoding="utf-8") as out:
+        out.write(line + "\n")
+    return [line]
+
+
+@contextlib.contextmanager
+def _terminable():
+    """A pass told to stop ends by raising, so the cleanup in `tested` runs; a kill nothing can catch is `collect`'s."""
+    if sys.platform == "win32" or threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    def die(signum, frame):
+        raise SystemExit(128 + signum)
+    wanted = [signal.SIGTERM, *([signal.SIGHUP] if hasattr(signal, "SIGHUP") else [])]
+    before = {n: signal.signal(n, die) for n in wanted}
+    try:
+        yield
+    finally:
+        for n, was in before.items():
+            signal.signal(n, was if was is not None else signal.SIG_DFL)
+
+
 def tested(repo, item: dict, run=None) -> tuple[str, str]:
     """Run the suite on the item's tree in a fresh worktree whose commit has base and head as parents; ('', scope) when it passed."""
     work = root() / item["head"][:12]
     _clear(repo, work)
     log_path(item["head"]).unlink(missing_ok=True)
+    work.mkdir(parents=True, exist_ok=True)
+    (work / OWNER).write_text(json.dumps(proc_identity.identity(os.getpid())), encoding="utf-8")
     commit = _out(repo, "-c", "user.name=merge-gate", "-c", "user.email=merge-gate@localhost", "commit-tree",
                   item["tree"], "-p", item["base"], "-p", item["head"], "-m", f"merge gate: {item['key']}")
-    _out(repo, "worktree", "add", "-q", "--detach", str(work / "tree"), commit)
     try:
+        _out(repo, "worktree", "add", "-q", "--detach", str(work / "tree"), commit)
         return suite(work / "tree", item["base"], work / "home", run, log_path(item["head"]), full=item["pr"] is None)
     finally:
         _stop_cluster(work, work / "home", log_path(item["head"]))
@@ -305,14 +448,15 @@ def run_pass(repo, only: int | None = None, again: bool = False, gh=None, run=No
     With `only` and `wait`, the call waits that long for the holder, and a tree the holder judged comes back as a row with `cached` set. #2206
     """
     gh = gh or (lambda argv: guard._gh(argv, cwd=str(repo)))
-    held, rows = _pass(repo, only, again, gh, run, say, wait, sleep, clock)
-    while held:
-        try:
-            _again_path().unlink()
-        except FileNotFoundError:
-            break
-        held, more = _pass(repo, None, False, gh, run, say, 0.0, sleep, clock)
-        rows += more
+    with _terminable():
+        held, rows = _pass(repo, only, again, gh, run, say, wait, sleep, clock)
+        while held:
+            try:
+                _again_path().unlink()
+            except FileNotFoundError:
+                break
+            held, more = _pass(repo, None, False, gh, run, say, 0.0, sleep, clock)
+            rows += more
     if only is not None and wait > 0 and not any((r["pr"] or {}).get("number") == only for r in rows):
         rows += _recorded(repo, only, gh, say)
     return rows
@@ -372,6 +516,10 @@ def _pass(repo, only, again, gh, run, say, wait=0.0, sleep=time.sleep, clock=tim
         if not held:
             say("another merge gate pass is running")
             return False, []
+        try:
+            collect(repo)
+        except (guard.GhError, OSError) as exc:
+            say(f"leftovers not collected: {exc}")
         rows, tried, queued, first = [], set(), set(), True
         # the open pull requests are listed again before each tree, so one that merged, closed or moved while another was tested is not
         while True:
