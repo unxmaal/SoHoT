@@ -12,6 +12,8 @@ GIB = 1024 ** 3
 FLOOR_GIB = 16.0
 #: GiB the drill holds at most, models and ballast together, whatever pressure shows.
 CAP_GIB = 24.0
+#: Least GiB cap worth starting for: under it the drill cannot hold enough to push pressure to critical, so it refuses instead.
+MIN_CAP_GIB = 20.0
 #: GiB one growth step adds, never more than HARD_STEP_GIB.
 STEP_GIB = 1.0
 HARD_STEP_GIB = 1.0
@@ -63,16 +65,48 @@ def read(sample=pressure.sample, free=memory.available_gb) -> Reading:
     return Reading(level, gib)
 
 
-def start_refusal(r: Reading, floor: float | None = None, cap: float | None = None) -> str:
-    """Why the drill may not start: pressure not normal, or free memory under floor + cap; '' when it may."""
+def serving_leftover_gib() -> float:
+    """GiB serving leaves the evals: the ceiling less what it pins, as the contention gate reads it (capacity.json behind capacity_source)."""
+    return max(memory.ceiling_gb() - memory.pinned_gb(), 0.0)
+
+
+def cap_for(leftover: float | None, floor: float | None = None, cap: float | None = None) -> float:
+    """The cap in force: CAP_GIB, never more than what serving leaves over less the floor (None leftover: CAP_GIB)."""
     floor = FLOOR_GIB if floor is None else floor
     cap = CAP_GIB if cap is None else cap
+    return cap if leftover is None else max(min(cap, leftover - floor), 0.0)
+
+
+def least_cap(cap: float | None = None, min_cap: float | None = None) -> float:
+    cap = CAP_GIB if cap is None else cap
+    return min(MIN_CAP_GIB if min_cap is None else min_cap, cap)
+
+
+def cap_refusal(leftover: float | None, floor: float | None = None, cap: float | None = None,
+                min_cap: float | None = None) -> str:
+    """Why serving's leftover leaves no cap worth running: '' when the leftover less the floor covers the minimum cap."""
+    floor = FLOOR_GIB if floor is None else floor
+    least, room = least_cap(cap, min_cap), cap_for(leftover, floor, cap)
+    if room >= least:
+        return ""
+    return (f"serving leaves {leftover:.1f} GiB over, so the cap is {room:.1f} GiB after the {floor:g} GiB floor, "
+            f"{least - room:.1f} GiB short of the {least:g} GiB the drill needs to reach critical pressure")
+
+
+def start_refusal(r: Reading, floor: float | None = None, cap: float | None = None, leftover: float | None = None,
+                  min_cap: float | None = None) -> str:
+    """Why the drill may not start: pressure not normal, a cap under the minimum, or free memory under floor + minimum cap; '' when it may."""
+    floor = FLOOR_GIB if floor is None else floor
+    least = least_cap(cap, min_cap)
     if r.level is None or r.free_gib is None:
         return "pressure or free memory cannot be read"
     if r.level != pressure.NORMAL:
         return f"memory pressure is level {r.level}, not normal"
-    if r.free_gib < floor + cap:
-        return f"{r.free_gib:.1f} GiB free is under the floor {floor:g} + the cap {cap:g} GiB"
+    if why := cap_refusal(leftover, floor, cap, min_cap):
+        return why
+    if r.free_gib < floor + least:
+        return (f"{r.free_gib:.1f} GiB free is {floor + least - r.free_gib:.1f} GiB short of the floor {floor:g} "
+                f"+ the minimum cap {least:g} = {floor + least:g} GiB")
     return ""
 
 

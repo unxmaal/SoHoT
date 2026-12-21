@@ -124,7 +124,7 @@ def live_host() -> drill.Host:
     from harness import interactive, router
     return drill.Host(
         reading=dm.read, candidates=candidates, leftover_gib=leftover_gib, load=load, loaded=loaded, unload=unload,
-        resident=resident, free_idle=free_idle, flood_one=flood_one, lanes=lanes,
+        resident=resident, free_idle=free_idle, serving_gib=dm.serving_leftover_gib, flood_one=flood_one, lanes=lanes,
         served=lambda: sorted(set(_pinned_stems()) | router.protected()), client_call=client_call,
         deploy_query=deploy_query)
 
@@ -148,7 +148,7 @@ def hostile(out: str, host: drill.Host | None = None, say=print) -> tuple[int, d
     total = int(dm.CAP_GIB / dm.step_gib()) + 4
     progress = watch.Progress(out_dir, eye, {}, total, 0)
     d = drill.Drill(out_dir, int(job) if job.isdigit() else None, host or live_host(), eye, progress)
-    say(f"drill {out_dir.name}: floor {dm.FLOOR_GIB:g} GiB free, cap {dm.CAP_GIB:g} GiB, steps of {dm.step_gib():g} GiB, "
+    say(f"drill {out_dir.name}: floor {dm.FLOOR_GIB:g} GiB free, cap {dm.CAP_GIB:g} GiB at most (held to what serving leaves over less the floor), steps of {dm.step_gib():g} GiB, "
         f"deadline {drill.DEADLINE_S / 60:g} min; kill switch: create {d.rec['kill_file']}")
     rc = d.run()
     for ln in drill.summary(d.rec):

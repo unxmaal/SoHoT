@@ -150,15 +150,39 @@ def test_a_step_or_check_set_past_its_hard_ceiling_is_held_to_it(monkeypatch):
 
 @pytest.mark.parametrize("r,why", [
     (dm.Reading(WARN, 60.0), "not normal"),
-    (dm.Reading(NORMAL, 39.9), "under the floor"),
+    (dm.Reading(NORMAL, 35.9), "short of the floor"),
     (dm.Reading(None, None), "cannot be read"),
 ])
 def test_it_refuses_to_start_unless_pressure_is_normal_and_free_covers_floor_plus_cap(r, why):
     assert why in dm.start_refusal(r)
 
 
-def test_it_starts_with_exactly_floor_plus_cap_free():
-    assert dm.start_refusal(dm.Reading(NORMAL, 40.0)) == ""
+def test_it_starts_with_exactly_floor_plus_minimum_cap_free():
+    assert dm.start_refusal(dm.Reading(NORMAL, 36.0)) == ""
+    assert dm.start_refusal(dm.Reading(NORMAL, 36.0), leftover=40.0) == ""
+
+
+def test_the_old_start_rule_refuses_at_38_free_beside_40_left_over_and_the_new_one_starts():
+    r, old = dm.Reading(NORMAL, 38.0), dm.CAP_GIB
+    assert "short of" in dm.start_refusal(r, min_cap=old, leftover=40.0)
+    assert dm.start_refusal(r, leftover=40.0) == ""
+
+
+def test_the_floor_is_still_enforced_at_start_and_in_the_cap():
+    assert "2.0 GiB short of the floor 16 + the minimum cap 20 = 36 GiB" in dm.start_refusal(dm.Reading(NORMAL, 34.0), leftover=40.0)
+    assert dm.cap_for(40.0) == 24.0 and dm.cap_for(30.0) == 14.0 and dm.cap_for(10.0) == 0.0
+    assert dm.judge(dm.Reading(NORMAL, 15.9), 0.0, 1.0, cap=dm.cap_for(40.0)) == dm.FLOOR_ABORT
+
+
+@pytest.mark.parametrize("leftover", [0.0, 15.0, 36.0, 39.9, 40.0, 41.0, 60.0, 200.0])
+def test_the_cap_never_exceeds_the_leftover_less_the_floor(leftover):
+    cap = dm.cap_for(leftover)
+    assert 0.0 <= cap <= dm.CAP_GIB and cap <= max(leftover - dm.FLOOR_GIB, 0.0)
+
+
+def test_a_leftover_too_small_for_the_minimum_cap_names_the_short_number():
+    why = dm.start_refusal(dm.Reading(NORMAL, 80.0), leftover=30.0)
+    assert "serving leaves 30.0 GiB over" in why and "cap is 14.0 GiB" in why and "6.0 GiB short of the 20 GiB" in why
 
 
 def test_fits_names_the_floor_and_the_cap():
@@ -218,7 +242,7 @@ def test_stage_zero_unloads_idle_eval_models_and_records_what_came_back(tmp_path
     assert d.run() == 0
     st = rec_of(d)["stages"]["free"]
     assert st["unloaded"] == ["idle-a", "idle-b"] and st["status"] == "ready" and st["waited_s"] == 0.0
-    assert st["before"]["free_gib"] == 28.0 and st["recovered_gib"] == 12.0 and st["need_gib"] == 40.0
+    assert st["before"]["free_gib"] == 28.0 and st["recovered_gib"] == 12.0 and st["need_gib"] == 36.0
     assert any("stage 0 free: unloaded 2 idle eval model(s) (idle-a, idle-b)" in ln and "12.0 GiB came back" in ln
                for ln in drill.summary(rec_of(d)))
 
@@ -243,9 +267,36 @@ def test_the_drill_refuses_with_the_measure_after_the_bound(tmp_path, monkeypatc
     d = make(tmp_path, w)
     assert d.run() == 1
     rec = rec_of(d)
-    assert rec["outcome"] == "refused" and "28.0 GiB free is under the floor 16 + the cap 24" in rec["refusal"]
+    assert rec["outcome"] == "refused" and "28.0 GiB free is 8.0 GiB short of the floor 16 + the minimum cap 20 = 36 GiB" in rec["refusal"]
     assert "waiting 30 s" in rec["refusal"] and rec["stages"]["free"]["status"] == "refused"
     assert not w.loaded_now and not w.floods and d.ballast.gib == 0
+
+
+def test_the_drill_starts_at_38_free_beside_40_left_over_and_holds_its_cap_to_the_leftover(tmp_path):
+    w = World(free=38.0)
+    d = make(tmp_path, w, serving_gib=lambda: 40.0)
+    assert d.run() == 0
+    rec = rec_of(d)
+    assert rec["stages"]["free"]["status"] == "ready" and rec["limits"]["serving_leftover_gib"] == 40.0
+    assert rec["limits"]["cap_gib"] == 24.0 and rec["stages"]["grow"]["held_gib"] <= 22.0
+
+
+def test_a_small_leftover_shrinks_the_cap_the_drill_holds_to(tmp_path):
+    w = World(free=80.0)
+    d = make(tmp_path, w, serving_gib=lambda: 38.0)
+    d.run()
+    rec = rec_of(d)
+    assert rec["limits"]["cap_gib"] == 22.0 and rec["stages"]["grow"]["stopped_by"] == dm.AT_CAP
+    assert rec["stages"]["grow"]["held_gib"] <= 22.0
+
+
+def test_the_drill_refuses_at_once_when_the_leftover_leaves_no_minimum_cap(tmp_path):
+    w = World(free=80.0)
+    d = make(tmp_path, w, serving_gib=lambda: 30.0)
+    assert d.run() == 1
+    rec = rec_of(d)
+    assert rec["outcome"] == "refused" and "6.0 GiB short of the 20 GiB" in rec["refusal"]
+    assert w.t == 0.0 and not w.loaded_now and d.ballast.gib == 0
 
 
 def test_a_pause_during_the_wait_is_honoured(tmp_path):
