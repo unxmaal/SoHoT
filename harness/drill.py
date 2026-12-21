@@ -83,6 +83,8 @@ class Host:
     alloc: Callable[[int], object] = dm.resident_bytes
     free_idle: Callable[[], list] = lambda: []
     serving_gib: Callable[[], float | None] = lambda: None
+    #: The largest resident models, [{model, server, gib}], named in a stage 0 refusal. #2554.
+    holders: Callable[[], list] = lambda: []
 
 
 def choose(cands: list, leftover: float, r: dm.Reading, held: float, floor: float | None = None,
@@ -224,7 +226,15 @@ class Drill:
             st["why"] = why
         self.save()
         if why:
-            raise Refused(f"{why}, after unloading {len(st['unloaded'])} idle eval model(s) and waiting {st['waited_s']:g} s")
+            raise Refused(f"{why}, after unloading {len(st['unloaded'])} idle eval model(s) and waiting {st['waited_s']:g} s{self._holders(st)}")
+
+    def _holders(self, st: dict) -> str:
+        try:
+            st["holders"] = [dict(h) for h in self.host.holders()]
+        except Exception as exc:  # noqa: BLE001 - a refusal without its holders is still a refusal
+            st["holders_failed"] = f"{type(exc).__name__}: {exc}"[:200]
+        self.save()
+        return "; largest resident: " + ", ".join(f"{h['model']} on the {h['server']} {h['gib']:g} GiB" for h in st.get("holders") or []) if st.get("holders") else ""
 
     def load_stage(self) -> None:
         st = self.rec["stages"]["load"] = {"bound_s": LOAD_WAIT_S}
