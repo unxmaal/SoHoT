@@ -8,4 +8,5 @@ NOT_GATING = {
     "harness/serving_accept.py:START": "the simulated clock's origin in the offline run; no live path reads it (#2532)",
     "harness/serving_accept.py:live_homes->run(timeout)": "bounds the read-only units listing; a timeout raises and the check fails, it never passes a home (#2532)",
     "harness/serving_accept.py:live_nodes->run(timeout)": "bounds the read-only nodes listing; a timeout raises and the check fails, it never passes a home (#2549)",
+    "harness/serving_accept.py:live_routes->run(timeout)": "bounds the read-only route listing; a timeout raises and the check fails, it never passes a home (#2552)",
 }

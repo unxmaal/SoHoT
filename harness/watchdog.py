@@ -114,6 +114,38 @@ def label() -> str:
     """The launchd label prefix of this home's units. #2418."""
     return paths.labelled(LABEL)
 
+SPLIT_ENV = "LH_EVAL_SPLIT"
+EVAL = "eval"
+#: Criteria on a unit the serving home runs (launchd.sh SERVING_HANDED_OVER); in a split only its watchdog acts on them. #2551.
+SERVING_OWNED = ("gateway_down", "gateway_degraded", "stale_mcp", "interactive_down", "tts_footprint")
+#: What both homes can see and one must do: lane probes, orphan reaping, the serving hold, capacity and fseventsd. The eval home's. #2551.
+MACHINE_WIDE = ("lane_probes", "owned_reap", "serving_hold", "capacity", "fseventsd")
+
+
+def serving_home() -> bool:
+    """This is the serving home beside its eval home. #2551."""
+    return paths.store_owner() != paths.home()
+
+
+def home_of(criterion: str) -> str:
+    """The home whose watchdog acts on a criterion once the serving role is split off: serving or eval. #2551."""
+    return paths.SERVING if criterion in SERVING_OWNED else EVAL
+
+
+def acts_here(criterion: str, serving: bool | None = None, split: bool | None = None) -> bool:
+    """Whether this home's watchdog acts on a criterion: the serving home on its units' only, the eval home on the rest once split; one home each. #2551."""
+    serving = serving_home() if serving is None else serving
+    split = os.environ.get(SPLIT_ENV) == "1" if split is None else split
+    if serving:
+        return home_of(criterion) == paths.SERVING
+    return not (split and home_of(criterion) == paths.SERVING)
+
+
+def owners() -> list[tuple[str, str]]:
+    """(criterion, acting home) for every criterion and machine-wide job once the serving role is split off. #2551."""
+    return [(c.id, home_of(c.id)) for c in CRITERIA] + [(m, EVAL) for m in MACHINE_WIDE]
+
+
 _EVAL = re.compile(r"(?:-m\s+evals\.run\b|evals/run\.py\b|(?:\bsoh|harness\.cli)\s+drill\s+hostile\b)")
 _DISCOVER = re.compile(r"(?:serve-discover\.sh|\bdiscover\b.*--loop)")
 
@@ -745,6 +777,9 @@ def judge(w: World) -> tuple[list[Finding], dict]:
     """(findings, criterion -> why it was skipped)."""
     found, skipped = [], {}
     for c in CRITERIA:
+        if not acts_here(c.id):
+            skipped[c.id] = f"the {home_of(c.id)} home's watchdog acts on this"
+            continue
         why = next((g for g in (_gap(w, n) for n in c.needs) if g), "")
         if why:
             skipped[c.id] = why
@@ -894,18 +929,11 @@ def wake(conn, probes: watchdog_observe.Probes | None = None, hands: watchdog_ha
             cuts.cut(held_knob, _HELD_WHAT[held_knob], dropped=n, conn=conn)
         for cid, why in skipped.items():
             say(f"skipped {cid}: {why}")
-        from harness import lane_probe, owned
-        for line in owned.reap(act=act):
-            say(f"{'' if act else '[dry-run] '}{line}")
-        from harness import serving_hold
-        for line in (hold or serving_hold.tick)(conn, now, act=act):
-            say(f"{'' if act else '[dry-run] '}{line}")
-        from harness import capacity
-        for line in capacity.tick(now, act=act):
-            say(f"{'' if act else '[dry-run] '}{line}")
-        from harness import fseventsd
-        for line in fseventsd.tick(now, act=act):
-            say(f"{'' if act else '[dry-run] '}{line}")
+        from harness import lane_probe
+        if serving_home():
+            say(f"left to the {EVAL} home's watchdog: {', '.join(MACHINE_WIDE)}")
+        else:
+            _machine_wide(conn, now, act, say, hold)
         for r in world.lanes or []:
             say(lane_probe.line(r))
         if "lanes" in world.gaps:
@@ -919,12 +947,25 @@ def wake(conn, probes: watchdog_observe.Probes | None = None, hands: watchdog_ha
                 "lanes": world.lanes, "down": down}
 
 
+def _machine_wide(conn, now, act, say, hold) -> None:
+    from harness import capacity, fseventsd, owned, serving_hold
+    for tick in (lambda: owned.reap(act=act), lambda: (hold or serving_hold.tick)(conn, now, act=act),
+                 lambda: capacity.tick(now, act=act), lambda: fseventsd.tick(now, act=act)):
+        for line in tick():
+            say(f"{'' if act else '[dry-run] '}{line}")
+
+
 def main(argv=None) -> int:
     import argparse
     ap = argparse.ArgumentParser(prog="soh watchdog", description=__doc__.splitlines()[0])
     ap.add_argument("--act", action="store_true", help=f"take the actions (default: dry run unless {ACT_ENV}=1)")
     ap.add_argument("--dry-run", action="store_true", help="print and record what it would do, whatever the env says")
+    ap.add_argument("--owners", action="store_true", help="print which home's watchdog acts on each criterion once split, and exit")
     a = ap.parse_args(argv)
+    if a.owners:
+        got = owners()
+        print("\n".join(f"{who} home acts on: {', '.join(c for c, w in got if w == who)}" for who in (paths.SERVING, EVAL)))
+        return 0
     return run(a)
 
 
@@ -957,4 +998,6 @@ def _beat(write) -> None:
 
 
 if __name__ == "__main__":
+    from harness import env
+    env.guard()
     raise SystemExit(main())

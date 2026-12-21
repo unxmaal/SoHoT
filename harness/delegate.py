@@ -51,7 +51,7 @@ def route(lane: str, chosen: str | None = None, via: str = "") -> tuple[str, ser
         raise Refused(f"the {lane} lane serves {spec}, which draws with an image engine "
                       f"rather than answering in text; run `soh svg` for it")
     # A lane the interactive server holds is answered there, never on the eval router. #1561.
-    pinned = None if chosen or via or methods.is_method(spec) else interactive.route(lane)
+    pinned = None if chosen or via or methods.is_method(spec) else interactive.route(lane) or interactive.route_spec(spec)
     if pinned:
         return pinned
     where = serving.route(methods.base_of(spec) or spec, via)

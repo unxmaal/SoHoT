@@ -445,6 +445,9 @@ def observe(probes: Probes, conn=None, now: float | None = None) -> World:
         world.contention = probes.contention(conn, now)
     except Exception as exc:  # noqa: BLE001 - unread contention pauses nothing this wake
         world.gaps["contention"] = f"the served lanes or the hold could not be read: {type(exc).__name__}: {exc}"[:300]
+    if wd.serving_home():
+        world.gaps["lanes"] = f"the {wd.EVAL} home's watchdog probes the lanes"
+        return world
     try:
         world.lanes = probes.lanes(conn, now)
     except Exception as exc:  # noqa: BLE001 - a probe that cannot run is a gap, never a lost wake
