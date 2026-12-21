@@ -32,7 +32,7 @@ CRITERIA = (("baseline", "every active lane's probe was green for the hour befor
 #: What each offline break plants, and the criterion that must then fail: the check is only worth running if these are caught.
 BREAKS = {"baseline": "baseline", "probes": "lanes", "capacity": "capacity", "homes": "homes", "unloads": "unloads",
           "clients": "clients", "watchdog": "watchdog", "store": "clients", "nodes": "nodes", "gateway_watch": "gateway_watch",
-          "routes": "routes"}
+          "routes": "routes", "flood": "flood"}
 
 
 @dataclass
@@ -376,6 +376,7 @@ class _Machine:
         self.paused_at: float | None = None
         self.drill: drill.Drill | None = None
         self.gateway = ""
+        self.blind = ""
 
     def held(self) -> float:
         return sum(c.n for c in list(self.chunks)) / dm.GIB + sum(m["gib"] for m in self.models if m["stem"] in self.loaded)
@@ -384,8 +385,26 @@ class _Machine:
         used = self.held()
         return dm.Reading(pressure.WARN if used >= self.warn_at else pressure.NORMAL, self.free0 - used)
 
+    def _watched(self) -> None:
+        """The real watchdog's no_progress judgement of the drill's own progress.json at this wake. #2566."""
+        from harness import watchdog as dog
+        path = self.drill.out / "progress.json"
+        if not path.exists():
+            return
+        run = json.loads(path.read_text(encoding="utf-8"))
+        now = START + self.t
+        if why := dog.unreadable_progress(run, now):
+            self.blind = self.blind or why
+            return
+        world = dog.World(now=now)
+        world.evals = [dog.Subject("eval", "eval pgid 1", "", progress=run)]
+        if found := dog._no_progress(world):
+            self.blind = self.blind or f"the no_progress criterion would stop a healthy drill: {found[0].evidence}"
+
     def sleep(self, s: float) -> None:
         self.t += s
+        if self.drill is not None and self.drill.progress is not None:
+            self._watched()
         if self.drill is not None and self.paused_at is None and self.drill.rec.get("peak") and self.reading().level == pressure.WARN:
             from evals import watch
             self.paused_at = START + self.t
@@ -416,7 +435,8 @@ class _Machine:
 
         def flood(stem: str) -> bool:
             self.t += 1.0
-            return True
+            from harness import drill_live
+            return drill_live.flood_request(self.gateway, f"llamacpp:{stem}" if self.brk == "flood" else stem)
 
         return drill.Host(reading=self.reading, candidates=lambda: list(self.models), leftover_gib=lambda: 10.0,
                           load=self.loaded.add, loaded=lambda s: s in self.loaded, unload=unload, resident=lambda: [],
@@ -479,8 +499,8 @@ def _lane_models(root: Path, brk: str | None) -> tuple[dict, dict]:
 
 
 @contextlib.contextmanager
-def fake_gateway(routes: dict, loaded: dict, down: tuple = (), seen: list | None = None):
-    """A loopback gateway: `sohot-<lane>` goes to routes[lane], and the interactive server behind it answers only the models it loaded, as LiteLLM and llama.cpp do. Yields its URL."""
+def fake_gateway(routes: dict, loaded: dict, down: tuple = (), seen: list | None = None, router=None):
+    """A loopback gateway: `sohot-<lane>` goes to routes[lane], and the interactive server behind it answers only the models it loaded, as LiteLLM and llama.cpp do; a model named in router() is answered as the eval router would, any other name refused. Yields its URL."""
     from http.server import BaseHTTPRequestHandler
 
     from harness import gateway
@@ -495,7 +515,11 @@ def fake_gateway(routes: dict, loaded: dict, down: tuple = (), seen: list | None
             alias = str(body.get("model", ""))
             lane = next((ln for ln in routes if gateway.LANE_ALIAS.format(ln) == alias), None)
             model = routes.get(lane, "")
-            if lane in down:
+            if lane is None and router is not None and alias in router():
+                code, out = 200, {"choices": [{"message": {"role": "assistant", "content": None, "reasoning_content": "Let me think."},
+                                               "finish_reason": "length"}],
+                                  "usage": {"prompt_tokens": 1, "completion_tokens": body.get("max_tokens")}, "model": alias}
+            elif lane in down:
                 code, out = 504, {"error": {"message": f"upstream of {alias} timed out"}}
             elif lane is None or model not in loaded.values():
                 code, out = 400, {"error": {"message": f"model '{model}' not found. Received Model Group={alias}"}}
@@ -506,7 +530,7 @@ def fake_gateway(routes: dict, loaded: dict, down: tuple = (), seen: list | None
             else:
                 code, out = 200, {"choices": [{"message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}],
                                   "usage": {"prompt_tokens": 1, "completion_tokens": 1}, "model": model}
-            if seen is not None:
+            if seen is not None and lane is not None:
                 seen.append((alias, model, code))
             raw = json.dumps(out).encode()
             self.send_response(code)
@@ -594,13 +618,21 @@ def simulate(out: Path, brk: str | None = None, seen: list | None = None) -> tup
     saved = (drill.FLOOD_WORKERS, drill.FLOOD_MAX)
     drill.FLOOD_WORKERS, drill.FLOOD_MAX = 1, 6
     try:
-        with fake_gateway(routes, loaded, down=("decide",) if brk == "clients" else (), seen=seen) as url:
+        with fake_gateway(routes, loaded, down=("decide",) if brk == "clients" else (), seen=seen, router=lambda: machine.loaded) as url:
             machine.gateway = url
-            d = drill.Drill(Path(out) / "simulated", 7, machine.host())
+            from evals import watch
+            home = Path(out) / "simulated"
+            home.mkdir(parents=True, exist_ok=True)
+            eye = watch.Watch(outdir=home)
+            progress = watch.Progress(home, eye, {}, 8, 0)
+            progress.started = progress.at = START
+            d = drill.Drill(home, 7, machine.host(), eye, progress)
             machine.drill = d
             d.run()
     finally:
         drill.FLOOD_WORKERS, drill.FLOOD_MAX = saved
+    if machine.blind:
+        raise RuntimeError(f"the simulated drill wrote a progress file the real watchdog judges wrongly: {machine.blind}")
     rec = json.loads((d.out / drill.RECORD).read_text(encoding="utf-8"))
     now = float(rec["ended"]) + dv.AFTER_S + 1.0
     rows = _probe_rows(machine, now)
@@ -620,11 +652,20 @@ def simulate(out: Path, brk: str | None = None, seen: list | None = None) -> tup
     stale = capacity.Reading(0, False, "capacity.json was written 700 s ago, past 600 s: serving has stopped writing it", 700.0)
     fresh = capacity.Reading(40 * 1024 ** 3, True, "40.0 GiB left over by serving, written 30 s ago", 30.0)
     src = dv.Sources(probe_rows=lambda: rows, watchdog_rows=lambda a, b: [r for r in wd if a <= r["at"] <= b],
-                     job=lambda i: {"state": "pending", "reason": "contention_pause"} if i == 7 else None)
+                     job=lambda i: _paused_job(home) if i == 7 else None)
     facts = Facts(probe_rows=lambda: rows, active_lanes=lambda: list(LANES), capacity=lambda n: stale if brk == "capacity" else fresh,
                   homes=lambda: homes, sources=src, nodes=lambda: sims,
                   watchdogs=lambda: watching, routes=lambda: lane_routes)
     return judge(rec, facts, now), rec
+
+
+def _paused_job(home: Path) -> dict:
+    """The queue row of the paused drill job as the queue's own rules leave it: resumable, or failed as needing a person. #2566."""
+    from harness import job_state as js, paused_jobs
+    argv = ["uv", "run", "soh", "drill", "hostile", "--out", str(home)]
+    if paused_jobs.resume_argv(None, {"argv": argv}) is None:
+        return {"state": js.FAILED, "reason": js.NEEDS_OWNER}
+    return {"state": js.PAUSED, "reason": js.MEMORY_PAUSE if "memory_sustained" in paused_jobs.MEMORY_CAUSES else js.CHECKPOINTED}
 
 
 def run_simulation(brk: str | None = None, out: str = "", say=print) -> tuple[dict, int]:

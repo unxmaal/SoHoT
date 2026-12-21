@@ -294,10 +294,22 @@ def _stall_limit(run: dict) -> float:
     return max([STALL_S] + [STALL_CASES * v for v in (run.get("planned_s_per_case") or {}).values() if v])
 
 
+def unreadable_progress(run: dict, now: float) -> str:
+    """Why the run's progress time cannot be a wall time of its own run, or "" when it can: before its start or in the future. #2566."""
+    last, start = run.get("last_progress_at"), run.get("started_at")
+    if last is None:
+        return ""
+    if start is not None and float(last) < float(start):
+        return f"last_progress_at {float(last):.0f} is before started_at {float(start):.0f}"
+    if float(last) > now:
+        return f"last_progress_at {float(last):.0f} is in the future of this wake, {now:.0f}"
+    return ""
+
+
 def _idle_s(run: dict, now: float) -> float | None:
-    """Seconds since the run's last finished case, less what it yielded to serving; None when it never said. #1556."""
+    """Seconds since the run's last finished case, less what it yielded to serving; None when it never said or said an impossible time. #1556, #2566."""
     last = run.get("last_progress_at") or run.get("started_at")
-    return None if last is None else now - float(last) - serve_lease.yielded_s(run, now, since_case=True)
+    return None if last is None or unreadable_progress(run, now) else now - float(last) - serve_lease.yielded_s(run, now, since_case=True)
 
 
 def _replanned(run: dict, now: float) -> tuple[float, float | None]:
@@ -929,6 +941,9 @@ def wake(conn, probes: watchdog_observe.Probes | None = None, hands: watchdog_ha
             cuts.cut(held_knob, _HELD_WHAT[held_knob], dropped=n, conn=conn)
         for cid, why in skipped.items():
             say(f"skipped {cid}: {why}")
+        for s in world.evals:
+            if why := unreadable_progress(s.progress or {}, now):
+                say(f"unreadable progress for {s.key}, not judged for stalls: {why}")
         from harness import lane_probe
         if serving_home():
             say(f"left to the {EVAL} home's watchdog: {', '.join(MACHINE_WIDE)}")
