@@ -270,6 +270,7 @@ _hf_root() {
 }
 
 # The watchdog acts and files issues and the review files only once the owner sets these; a value given once is kept. #814, #1149.
+# A serving home with no value of its own takes the eval home's, so its watchdog acts when the owner's does. #2551.
 # An interactive node's server listens on the LAN with a key and pins only its lanes. #1562.
 _watchdog_env() {
   local var val vars
@@ -286,12 +287,28 @@ _watchdog_env() {
       printf '%s\n' "$val" > "$LH_HOME/$var"
     elif [ -f "$LH_HOME/$var" ]; then
       val="$(tr -d '[:space:]' < "$LH_HOME/$var")"
+    elif [ "$1" = watchdog ] && [ "$LH_ROLE" = serving ] && [ -f "$EVAL_HOME/$var" ]; then
+      val="$(tr -d '[:space:]' < "$EVAL_HOME/$var")"
     fi
     if [ -n "$val" ]; then
       printf '    <key>%s</key><string>%s</string>\n' "$var" "$val"
     fi
   done
+  # An eval watchdog that knows the serving role is split off leaves the serving units' criteria to it. #2551.
+  if [ "$1" = watchdog ] && [ "$LH_ROLE" != serving ] && [ "${LH_EVAL_SPLIT:-}" = 1 ]; then
+    printf '    <key>LH_EVAL_SPLIT</key><string>1</string>\n'
+  fi
   return 0
+}
+
+# A home's watchdog mode as its plist carries it: the shell's (serving only), else the first directory's file, else the second's; dry-run unless 1. #2551.
+_wd_mode() {
+  local dir v=""
+  for dir in "$@"; do
+    [ -f "$dir/LH_WATCHDOG_ACT" ] && { v="$(tr -d '[:space:]' < "$dir/LH_WATCHDOG_ACT")"; break; }
+  done
+  [ "$#" -gt 1 ] && [ -n "${LH_WATCHDOG_ACT:-}" ] && v="$LH_WATCHDOG_ACT"
+  [ "$v" = 1 ] && echo 1 || echo dry-run
 }
 
 usage() {
@@ -855,7 +872,7 @@ _reload() {
 
 # What an install of the serving home would do, read from this script's own answers and launchd's read-only `print`; nothing is written, loaded or stopped. #2532, #2322.
 dry_run() {
-  local service state lanes self="./scripts/launchd.sh" refused="" own="LH_ROLE=serving LOCALHARNESS_HOME=$LH_HOME LH_EVAL_HOME=$EVAL_HOME"
+  local service state lanes watchdog_owners self="./scripts/launchd.sh" refused="" own="LH_ROLE=serving LOCALHARNESS_HOME=$LH_HOME LH_EVAL_HOME=$EVAL_HOME"
   [ "$LH_ROLE" = serving ] || { echo "dry-run shows the serving home's install: give it LH_ROLE=serving, LOCALHARNESS_HOME and LH_EVAL_HOME" >&2; exit 2; }
   if [ "$LH_HOME" != "$EVAL_HOME-serving" ]; then
     refused="install would be refused by the live gate: the serving home must be $EVAL_HOME-serving, not $LH_HOME"
@@ -888,6 +905,13 @@ dry_run() {
   echo "  nodes file, serving home  $serving_nodes (the node record, drain and reach files, gateway mark and key file, limit cuts and delegation spools are the eval home's too)"
   echo "  shared by both homes on purpose: $SHARED_MACHINE"
   echo "  interactive.json is written by the serving home's interactive server, in the eval home: $EVAL_HOME/interactive.json (the eval home's readers find it there)"
+  echo
+  echo "watchdog (acts only where LH_WATCHDOG_ACT=1; anything else is a dry run that only reports)"
+  echo "  eval home     act=$(_wd_mode "$EVAL_HOME")"
+  echo "  serving home  act=$(_wd_mode "$LH_HOME" "$EVAL_HOME")"
+  watchdog_owners="$(cd "$REPO" && PYTHONDONTWRITEBYTECODE=1 LOCALHARNESS_HOME="$LH_HOME" LH_EVAL_HOME="$EVAL_HOME" python3 -m harness.watchdog --owners 2>/dev/null)"
+  [ -n "$watchdog_owners" ] && printf '%s\n' "$watchdog_owners" | sed 's/^/  /'
+  echo "  each criterion has one acting home; the other skips it, so nothing is acted on or filed twice"
   echo
   echo "units the serving home installs (label prefix $PREFIX, the eval home keeps $EVAL_PREFIX)"
   for service in $(units); do

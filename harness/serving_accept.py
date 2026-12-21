@@ -26,10 +26,13 @@ CRITERIA = (("baseline", "every active lane's probe was green for the hour befor
             ("lanes", "every active lane has a probe row through the run and the half hour after, none down"),
             ("capacity", "serving's capacity.json is still fresh and usable after the run"),
             ("homes", "the serving home holds exactly its units and the eval home holds none it handed over"),
-            ("nodes", "the serving home routes every node model the eval home routes, to the same node"))
+            ("nodes", "the serving home routes every node model the eval home routes, to the same node"),
+            ("gateway_watch", "exactly one installed watchdog acts on a dead gateway: a mode set, its gateway unit loaded there"),
+            ("routes", "every served lane resolves to the same server from both homes, and none to the eval router while the interactive server holds its model"))
 #: What each offline break plants, and the criterion that must then fail: the check is only worth running if these are caught.
 BREAKS = {"baseline": "baseline", "probes": "lanes", "capacity": "capacity", "homes": "homes", "unloads": "unloads",
-          "clients": "clients", "watchdog": "watchdog", "store": "clients", "nodes": "nodes"}
+          "clients": "clients", "watchdog": "watchdog", "store": "clients", "nodes": "nodes", "gateway_watch": "gateway_watch",
+          "routes": "routes"}
 
 
 @dataclass
@@ -42,6 +45,10 @@ class Facts:
     sources: dv.Sources
     #: {"eval": {node: [models]}, "serving": the same or None when unreadable}: what each home would route to a node. #2549.
     nodes: Callable[[], dict] = lambda: {}
+    #: {"eval": env, "serving": env}: each home's installed watchdog plist environment, None where none is installed. #2551.
+    watchdogs: Callable[[], dict] = lambda: {}
+    #: {"eval": {lane: {spec, base, model}}, "serving": the same or None, "router": eval router url, "pinned": [stems]}. #2552.
+    routes: Callable[[], dict] = lambda: {}
 
 
 def _row(cid: str, ok: bool, evidence: str, final: bool = True) -> dict:
@@ -123,7 +130,52 @@ def nodes_routed(rec: dict, facts: Facts, now: float) -> dict:
     return _row("nodes", True, f"the serving home routes {sum(len(m) for m in evals.values())} node model(s) on {len(evals)} node(s) as the eval home does")
 
 
-_JUDGES = {"baseline": baseline, "lanes": lanes_served, "capacity": capacity_fresh, "homes": homes_split, "nodes": nodes_routed}
+def watchdog_acts(env: dict, criterion: str, serving: bool) -> bool:
+    """Whether a watchdog with this plist environment acts on a criterion: its mode is 1 and its home owns the criterion. #2551."""
+    from harness import watchdog as wd
+    return wd.acting(env) and wd.acts_here(criterion, serving=serving, split=env.get(wd.SPLIT_ENV) == "1")
+
+
+def gateway_watched(rec: dict, facts: Facts, now: float) -> dict:
+    from harness import watchdog as wd
+    installed, homes = facts.watchdogs(), facts.homes()
+    acting, why = [], []
+    for name in ("serving", "eval"):
+        env = installed.get(name)
+        if env is None:
+            why.append(f"the {name} home has no watchdog installed")
+        elif "gateway" not in ((homes.get(name) or {}).get("loaded") or ()):
+            why.append(f"the {name} home has no gateway unit loaded")
+        elif not wd.acting(env):
+            why.append(f"the {name} home's watchdog is a dry run ({wd.ACT_ENV} is not 1 in its plist)")
+        elif not watchdog_acts(env, "gateway_down", name == "serving"):
+            why.append(f"the {name} home's watchdog leaves gateway_down to the other home")
+        else:
+            acting.append(name)
+    if len(acting) == 1:
+        return _row("gateway_watch", True, f"the {acting[0]} home's watchdog alone acts on gateway_down")
+    if acting:
+        return _row("gateway_watch", False, "both homes' watchdogs would act on gateway_down: a dead gateway would be restarted and filed twice")
+    return _row("gateway_watch", False, "no installed watchdog would act on gateway_down: " + "; ".join(why))
+
+
+def routes_agreed(rec: dict, facts: Facts, now: float) -> dict:
+    got = facts.routes()
+    unread = [k for k in ("eval", "serving") if not got.get(k)]
+    if unread:
+        return _row("routes", False, f"the {' and '.join(unread)} home's lane routes could not be read")
+    evals, serving, router, pinned = got["eval"], got["serving"], got.get("router"), set(got.get("pinned") or ())
+    apart = [f"{lane} ({(evals.get(lane) or {}).get('base')} from the eval home, {(serving.get(lane) or {}).get('base')} from the serving home)"
+             for lane in sorted(set(evals) | set(serving)) if evals.get(lane) != serving.get(lane)]
+    wrong = [f"{lane} ({r.get('model')})" for lane, r in sorted(serving.items()) if r.get("base") == router and r.get("model") in pinned]
+    if apart or wrong:
+        return _row("routes", False, "; ".join(([f"the homes route {', '.join(apart)} apart"] if apart else [])
+                                               + ([f"{', '.join(wrong)} sent from the serving home to the eval router while the interactive server holds the model"] if wrong else [])))
+    return _row("routes", True, f"{len(serving)} served lanes go to the same server from both homes, none to the eval router that the interactive server holds")
+
+
+_JUDGES = {"baseline": baseline, "lanes": lanes_served, "capacity": capacity_fresh, "homes": homes_split, "nodes": nodes_routed,
+           "gateway_watch": gateway_watched, "routes": routes_agreed}
 
 
 def judge(rec: dict, facts: Facts, now: float | None = None) -> dict:
@@ -206,10 +258,63 @@ def live_nodes(run=subprocess.run, eval_home: Path | None = None) -> dict:
     return out
 
 
+def live_watchdogs(agents: Path | None = None) -> dict:
+    """Each home's installed watchdog plist environment, None where no plist is installed. #2551."""
+    import plistlib
+    from harness import watchdog as wd
+    agents = Path(agents) if agents else Path.home() / "Library" / "LaunchAgents"
+    out: dict = {}
+    for name, label in (("eval", wd.LABEL), ("serving", f"{wd.LABEL}-serving")):
+        try:
+            out[name] = dict(plistlib.loads((agents / f"{label}.watchdog.plist").read_bytes()).get("EnvironmentVariables") or {})
+        except (OSError, ValueError):
+            out[name] = None
+    return out
+
+
+def routes_here() -> dict:
+    """Where every served lane goes from this home, and the stems the interactive server pins. #2552."""
+    from harness import delegate, interactive, serving
+    out: dict = {}
+    for lane in ("agent", *delegate.LANES):
+        try:
+            spec, where = delegate.route(lane)
+            out[lane] = {"spec": spec, "base": serving.bare(where.base), "model": where.model}
+        except Exception as exc:  # noqa: BLE001 - a lane that cannot resolve is one the homes disagree on
+            out[lane] = {"error": f"{type(exc).__name__}: {exc}"[:200]}
+    return {"lanes": out, "router": serving.bare(serving.LLAMACPP_URL), "pinned": sorted(e["stem"] for e in interactive.pinned().values())}
+
+
+def live_routes(run=subprocess.run, eval_home: Path | None = None) -> dict:
+    """Each home asked as its own process where its served lanes go; a home that cannot answer is None. #2552."""
+    from harness import gateway, paths, store
+    root = Path(__file__).resolve().parents[1]
+    home = Path(eval_home) if eval_home else paths.home()
+    base = {k: v for k, v in os.environ.items() if not k.startswith(("LH_", "LOCALHARNESS"))}
+    base.pop(store.BACKEND_ENV, None)
+    envs = {"serving": {**base, "LH_ROLE": "serving", "LOCALHARNESS_HOME": f"{home}-serving", "LH_EVAL_HOME": str(home),
+                       paths.SHARED_ENV: " ".join(paths.SHARED_NAMES)},
+            "eval": {**base, "LOCALHARNESS_HOME": str(home)}}
+    out: dict = {}
+    for name, env in envs.items():
+        config = Path(env["LOCALHARNESS_HOME"]) / "deploy" / "gateway" / "config.yaml"
+        if config.exists():
+            env[gateway.ENV_VAR] = str(config)
+        proc = run([sys.executable, "-m", "harness.serving_accept", "routes"], capture_output=True, text=True, env=env, timeout=120, cwd=root)
+        try:
+            out[name] = json.loads(proc.stdout.strip().splitlines()[-1]) if proc.returncode == 0 else None
+        except (ValueError, IndexError):
+            out[name] = None
+    got = {k: (v or {}).get("lanes") for k, v in out.items()}
+    seen = next((v for v in out.values() if v), {})
+    return {**got, "router": seen.get("router"), "pinned": seen.get("pinned") or []}
+
+
 def live_facts(conn) -> Facts:
     from harness import serving_probe
     return Facts(probe_rows=lambda: serving_probe.load(serving_probe.shipped_path()), active_lanes=serving_probe.active_lanes,
-                 capacity=lambda now: capacity.read(now), homes=live_homes, sources=dv.live_sources(conn), nodes=live_nodes)
+                 capacity=lambda now: capacity.read(now), homes=live_homes, sources=dv.live_sources(conn), nodes=live_nodes,
+                 watchdogs=live_watchdogs, routes=live_routes)
 
 
 def baseline_now(facts: Facts, now: float | None = None) -> dict:
@@ -428,6 +533,35 @@ def _environ(*pairs: tuple[str, str | None]):
             os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
 
 
+def _simulated_routes(out: Path, brk: str | None) -> dict:
+    """Two homes under out beside one interactive plan, the eval home's, pinning the model every lane serves; each asked where every served lane goes. The `routes` break answers as before #2552: a lane with no pin of its own stays on the eval router."""
+    import contextlib as cl
+    from unittest import mock
+    from harness import delegate, interactive, paths, serving
+    stem = "sim-served-q4"
+    entry = {"stem": stem, "ctx": 8192, "spec": f"llamacpp:{stem}", "served": f"llamacpp:{stem}"}
+    plan = {"url": "http://127.0.0.1:18083", "lanes": {"code": entry}}
+    homes = {"eval": Path(out) / "sim-eval", "serving": Path(out) / "sim-eval-serving"}
+    for h in homes.values():
+        h.mkdir(parents=True, exist_ok=True)
+    (homes["serving"] / "role").write_text("serving\n", encoding="utf-8")
+    (homes["eval"] / interactive.PLAN_NAME).write_text(json.dumps(plan), encoding="utf-8")
+    held = lambda lane, get=None: {**entry, "url": plan["url"]} if lane in plan["lanes"] else None  # noqa: E731
+    got = {}
+    with cl.ExitStack() as stack:
+        stack.enter_context(mock.patch.object(delegate, "lane_model", lambda lane, chosen=None: f"llamacpp:{stem}"))
+        stack.enter_context(mock.patch.object(interactive, "holds", held))
+        if brk == "routes":
+            stack.enter_context(mock.patch.object(interactive, "route_spec", lambda *a, **k: None))
+        for name, home in homes.items():
+            owner = str(homes["eval"]) if name == "serving" else None
+            shared = " ".join(paths.SHARED_NAMES) if name == "serving" else None
+            with paths.seated(home), _environ((paths.EVAL_HOME_ENV, owner), (paths.SHARED_ENV, shared), (paths.MACHINE_ENV, None)):
+                got[name] = {lane: {"spec": spec, "base": serving.bare(where.base), "model": where.model}
+                             for lane in ("agent", *delegate.LANES) for spec, where in [delegate.route(lane)]}
+    return {**got, "router": serving.bare(serving.LLAMACPP_URL), "pinned": [stem]}
+
+
 def _simulated_nodes(out: Path, brk: str | None) -> dict:
     """Two homes under out with one nodes.yaml, the eval home's; each home asked what it routes. The `nodes` break leaves the serving home unaware of its eval home, as the real bug did. #2549."""
     from harness import nodes, paths
@@ -472,12 +606,18 @@ def simulate(out: Path, brk: str | None = None, seen: list | None = None) -> tup
     homes = {"serving": {"want": serving_units, "loaded": serving_units},
              "eval": {"loaded": ["worker", "eval", "mlx", "watchdog"] + (["gateway"] if brk == "homes" else [])}}
     sims = _simulated_nodes(Path(out), brk)
+    from harness import watchdog as dog
+    mode = {dog.ACT_ENV: "1"}
+    # The `gateway_watch` break leaves the serving watchdog without the owner's mode, as the real plist was. #2551.
+    watching = {"eval": {**mode, dog.SPLIT_ENV: "1"}, "serving": {} if brk == "gateway_watch" else dict(mode)}
+    lane_routes = _simulated_routes(Path(out), brk)
     stale = capacity.Reading(0, False, "capacity.json was written 700 s ago, past 600 s: serving has stopped writing it", 700.0)
     fresh = capacity.Reading(40 * 1024 ** 3, True, "40.0 GiB left over by serving, written 30 s ago", 30.0)
     src = dv.Sources(probe_rows=lambda: rows, watchdog_rows=lambda a, b: [r for r in wd if a <= r["at"] <= b],
                      job=lambda i: {"state": "pending", "reason": "contention_pause"} if i == 7 else None)
     facts = Facts(probe_rows=lambda: rows, active_lanes=lambda: list(LANES), capacity=lambda n: stale if brk == "capacity" else fresh,
-                  homes=lambda: homes, sources=src, nodes=lambda: sims)
+                  homes=lambda: homes, sources=src, nodes=lambda: sims,
+                  watchdogs=lambda: watching, routes=lambda: lane_routes)
     return judge(rec, facts, now), rec
 
 
@@ -491,3 +631,12 @@ def run_simulation(brk: str | None = None, out: str = "", say=print) -> tuple[di
     for ln in lines(report, rec):
         say(ln)
     return report, 1 if report["overall"] == FAIL else 0
+
+
+if __name__ == "__main__":
+    from harness import env
+    env.guard()
+    if sys.argv[1:] == ["routes"]:
+        print(json.dumps(routes_here()))
+        raise SystemExit(0)
+    raise SystemExit("usage: python -m harness.serving_accept routes")
