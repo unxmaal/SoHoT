@@ -1,5 +1,6 @@
 """A hostile eval at critical memory pressure holding the GPU does not hold up serving's deploy, and it is the one stopped. #2322."""
-import os
+import subprocess
+import sys
 import time
 
 import pytest
@@ -24,19 +25,32 @@ class Recording(Hands):
         return wd.Said("recorded, not signalled")
 
 
-def _hostile() -> dict:
-    """A running eval job that holds the gpu class; this process stands in for it."""
+@pytest.fixture(scope="module")
+def _left_over():
+    """A process an earlier test left under this worker, older than any test here: the deploy must not mistake it for the eval's. #2543."""
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(300)"])
+    time.sleep(2.5)
+    yield child
+    child.kill()
+    child.wait()
+
+
+@pytest.fixture
+def hostile(_left_over):
+    """A running eval job that holds the gpu class; a process this test started stands in for it, not the worker. #2543."""
     job = _gpu()
     assert wq._claim(job, wq.log_dir() / f"{job['id']}.log")
-    job_procs._pid_file(job["id"]).write_text(str(os.getpid()), encoding="utf-8")
-    return job
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(300)"], start_new_session=True)
+    job_procs._pid_file(job["id"]).write_text(str(child.pid), encoding="utf-8")
+    yield job
+    child.kill()
+    child.wait()
 
 
 @posix
 @pytest.mark.sqlite_store
-def test_a_deploy_starts_beside_a_hostile_eval_at_critical_pressure(warn, monkeypatch):
+def test_a_deploy_starts_beside_a_hostile_eval_at_critical_pressure(warn, hostile, monkeypatch):
     warn["p"] = CRITICAL
-    hostile = _hostile()
     job = _deploy(time.time())
     now = time.time()
     ok, why = wq.gate(now=now)
