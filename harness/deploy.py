@@ -590,13 +590,13 @@ def _order(p: Path) -> int:
 
 
 def prune(keep: set, src: Path, room: int = 0, log=None, holding=None) -> list[str]:
-    """Remove the oldest release directories past KEEP_RELEASES less `room`, never one in keep or one a live process runs from."""
-    from harness import cuts, holders
+    """Remove the oldest release directories past KEEP_RELEASES less `room`, never one in keep, the serving home's, or one a live process runs from."""
+    from harness import cuts, holders, serving_release
     root = releases_dir()
     if not root.is_dir():
         return []
     have = sorted((p for p in root.iterdir() if p.is_dir()), key=_order)
-    keep = {Path(k).resolve() for k in keep}
+    keep = {Path(k).resolve() for k in keep} | serving_release.linked(root.parent)
     spare = [p for p in have if p.resolve() not in keep]
     drop = spare[:max(0, len(have) - max(1, KEEP_RELEASES - room))]
     held = (holding or holders.holding)(drop) if drop else {}
@@ -1307,6 +1307,8 @@ def status(conn) -> dict:
     for d in recent_:
         if now is not None and d["id"] == now["deploy"]:
             d["view"] = now
+    from harness import serving_release
     return {"paused": paused(), "blocked": blocked(), "link": str(link) if link else "",
+            "serving_home": serving_release.report(paths.home()),
             "serving": str(link.resolve()) if link else "", "head": head_of(link) if link else "",
             "deploy": now, "recent": recent_, "jobs": wq.last_of_kind(conn, KIND, 5)}
