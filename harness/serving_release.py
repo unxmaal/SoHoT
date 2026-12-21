@@ -13,14 +13,20 @@ SUFFIX = "-serving"
 OPEN = ("", "kept", "broken")
 
 
+class Unreadable(OSError):
+    """The serving home's role file is there and cannot be read, so whether a serving home exists is unknown; callers act on the safe side."""
+
+
 def serving_home(eval_home: Path | str | None = None) -> Path | None:
-    """The serving home installed beside `eval_home` (its role file says serving and it has a deploy link), else None."""
+    """The serving home installed beside `eval_home` (its role file says serving and it has a deploy link), else None; Unreadable when the role file cannot be read."""
     eval_home = Path(eval_home) if eval_home else paths.store_owner()
     home = eval_home.with_name(eval_home.name + SUFFIX)
     try:
         said = (home / "role").read_text(encoding="utf-8").strip()
-    except OSError:
+    except (FileNotFoundError, NotADirectoryError):
         return None
+    except (OSError, UnicodeDecodeError) as exc:
+        raise Unreadable(f"{home / 'role'} cannot be read: {exc}") from exc
     link = home / "deploy"
     return home if said == paths.SERVING and (link.is_symlink() or link.exists()) else None
 
@@ -79,16 +85,20 @@ def layout(home: Path) -> str:
     return "checkout" if (link / ".git").exists() else "missing"
 
 
+class CountFailed(Exception):
+    """git could not say how many commits apart two shas are; None from _commits_behind means there is nothing to count."""
+
+
 def _commits_behind(ran_sha: str, live: Path, live_sha: str) -> int | None:
-    """Commits the eval home's live release has that `ran_sha` does not, read where both are reachable (a worktree shares its repo's objects)."""
+    """Commits the eval home's live release has that `ran_sha` does not, read where both are reachable (a worktree shares its repo's objects); None when a sha is unknown."""
     if not ran_sha or not live_sha:
         return None
     try:
         got = subprocess.run(["git", "-C", str(live), "rev-list", "--count", f"{ran_sha}..{live_sha}"], capture_output=True,
                              text=True, timeout=30, check=True)
         return int(got.stdout.strip())
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return None
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        raise CountFailed(f"{type(exc).__name__}: {exc}"[:200]) from exc
 
 
 def report(eval_home: Path | str | None = None) -> dict | None:
@@ -96,20 +106,31 @@ def report(eval_home: Path | str | None = None) -> dict | None:
 
     A link is compared by release, a checkout by commit: its directory is never one of the releases."""
     eval_home = Path(eval_home) if eval_home else paths.store_owner()
-    home = serving_home(eval_home)
+    try:
+        home = serving_home(eval_home)
+    except Unreadable as exc:
+        return {"unreadable": str(exc)}
     if home is None:
         return None
     ran, live = release_of(home / "deploy"), release_of(eval_home / "deploy")
     sha, live_sha = _head(ran), _head(live)
+    kind = layout(home)
+    counted, why = None, ""
+    if sha != live_sha:
+        try:
+            counted = _commits_behind(sha, live, live_sha)
+        except CountFailed as exc:
+            why = str(exc)
     rec = record(home)
-    return {"home": str(home), "release": str(ran), "sha": sha, "live": str(live), "live_sha": live_sha, "layout": layout(home),
-            "behind": behind(ran, live),
-            "behind_commits": None if sha == live_sha else _commits_behind(sha, live, live_sha),
+    return {"home": str(home), "release": str(ran), "sha": sha, "live": str(live), "live_sha": live_sha, "layout": kind,
+            "behind": behind(ran, live), "behind_commits": counted, "behind_error": why,
             "current": ran == live or bool(sha and sha == live_sha),
             "interrupted": rec if rec and rec.get("stage") and not rec.get("outcome") else None}
 
 
 def line(rep: dict) -> str:
+    if rep.get("unreadable"):
+        return f"serving home: {rep['unreadable']}, so whether one exists is unknown and prune keeps every release"
     kind = rep.get("layout", "link")
     what = f"a checkout at {rep['sha'][:12] or 'unknown'}" if kind == "checkout" else f"{Path(rep['release']).name} ({rep['sha'][:12] or 'unknown'})"
     out = f"serving home runs {what}, "
@@ -118,7 +139,10 @@ def line(rep: dict) -> str:
         out += f"the commit the eval home serves ({live})" if kind == "checkout" else "the release the eval home serves"
     elif kind == "checkout":
         n = rep.get("behind_commits")
-        out += (f"{n} commit(s) behind the eval home's {live}" if n else f"not the eval home's {live}")
+        if rep.get("behind_error"):
+            out += f"not the eval home's {live}, and how far behind could not be counted ({rep['behind_error']})"
+        else:
+            out += (f"{n} commit(s) behind the eval home's {live}" if n else f"not the eval home's {live}")
         out += ": soh serving link makes it a link the deploy switch can move"
     else:
         n = rep["behind"]

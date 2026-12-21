@@ -622,7 +622,13 @@ def prune(keep: set, src: Path, room: int = 0, log=None, holding=None) -> list[s
     if not root.is_dir():
         return []
     have = sorted((p for p in root.iterdir() if p.is_dir()), key=_order)
-    keep = {Path(k).resolve() for k in keep} | serving_release.linked(root.parent)
+    try:
+        keep = {Path(k).resolve() for k in keep} | serving_release.linked(root.parent)
+    except serving_release.Unreadable as exc:
+        if log is not None:
+            log.write(f"kept every release: {exc}\n")
+        cuts.cut("harness/deploy.py:KEEP_RELEASES", f"no release pruned: {exc}", kept=len(have), dropped=0)
+        return []
     spare = [p for p in have if p.resolve() not in keep]
     drop = spare[:max(0, len(have) - max(1, KEEP_RELEASES - room))]
     held = (holding or holders.holding)(drop) if drop else {}
