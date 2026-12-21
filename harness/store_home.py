@@ -20,7 +20,10 @@ def claimed(conn, mid) -> str | None:
 
 def refused(conn, home=None) -> str:
     """Why this home's worker may not work this store, or '' once this home holds the machine's claim."""
-    from harness import memory_store as ms, monitor
+    from harness import memory_store as ms, monitor, paths
+    if home is None and paths.role() == paths.SERVING:
+        return (f"refused: the serving home {_home()} works the eval home's store without the claim; "
+                f"queue and deploy settle run from the eval home")
     here, mid = _home(home), ms.remember_machine(conn)
     key = f"{KEY}{mid}"
     conn.execute("INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)", (key, here))

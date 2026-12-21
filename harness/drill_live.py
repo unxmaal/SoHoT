@@ -89,12 +89,12 @@ def lanes() -> list[str]:
     return sorted(interactive.pinned()) or list(interactive.LANES)
 
 
-def client_call(lane: str) -> dict:
+def client_call(lane: str, gateway_url: str = "") -> dict:
     """One real client call on a pinned lane's gateway alias, sent as purpose=work so it counts as a client's."""
     from harness import completion, gateway, purpose
     try:
         with purpose.using(purpose.WORK):
-            text = completion.complete(CALL_PROMPT, gateway.LANE_ALIAS.format(lane), completion.gateway_url(),
+            text = completion.complete(CALL_PROMPT, gateway.LANE_ALIAS.format(lane), gateway_url or completion.gateway_url(),
                                        max_tokens=drill.ANSWER_TOKENS, timeout=drill.CALL_WAIT_S)
     except Exception as exc:  # noqa: BLE001 - a call that failed is the lane's answer
         return {"ok": False, "reason": f"{type(exc).__name__}: {exc}"[:300]}

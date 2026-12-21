@@ -84,7 +84,7 @@ def lend(conn):
 
 
 def db_path() -> Path:
-    return paths.home() / "discovery.db"
+    return paths.home_db()
 
 
 def connect(path: Path | None = None):
