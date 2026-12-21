@@ -652,11 +652,20 @@ def simulate(out: Path, brk: str | None = None, seen: list | None = None) -> tup
     stale = capacity.Reading(0, False, "capacity.json was written 700 s ago, past 600 s: serving has stopped writing it", 700.0)
     fresh = capacity.Reading(40 * 1024 ** 3, True, "40.0 GiB left over by serving, written 30 s ago", 30.0)
     src = dv.Sources(probe_rows=lambda: rows, watchdog_rows=lambda a, b: [r for r in wd if a <= r["at"] <= b],
-                     job=lambda i: {"state": "pending", "reason": "contention_pause"} if i == 7 else None)
+                     job=lambda i: _paused_job(home) if i == 7 else None)
     facts = Facts(probe_rows=lambda: rows, active_lanes=lambda: list(LANES), capacity=lambda n: stale if brk == "capacity" else fresh,
                   homes=lambda: homes, sources=src, nodes=lambda: sims,
                   watchdogs=lambda: watching, routes=lambda: lane_routes)
     return judge(rec, facts, now), rec
+
+
+def _paused_job(home: Path) -> dict:
+    """The queue row of the paused drill job as the queue's own rules leave it: resumable, or failed as needing a person. #2566."""
+    from harness import job_state as js, paused_jobs
+    argv = ["uv", "run", "soh", "drill", "hostile", "--out", str(home)]
+    if paused_jobs.resume_argv(None, {"argv": argv}) is None:
+        return {"state": js.FAILED, "reason": js.NEEDS_OWNER}
+    return {"state": js.PAUSED, "reason": js.MEMORY_PAUSE if "memory_sustained" in paused_jobs.MEMORY_CAUSES else js.CHECKPOINTED}
 
 
 def run_simulation(brk: str | None = None, out: str = "", say=print) -> tuple[dict, int]:
