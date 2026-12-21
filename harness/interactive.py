@@ -392,10 +392,23 @@ def route(lane: str, get=None, config=None) -> tuple[str, serving.Route] | None:
     held = holds(lane, get)
     if not held:
         return None
-    spec = held["served"]
+    return held["served"], _held_route(held, held["served"])
+
+
+def _held_route(held: dict, spec: str) -> serving.Route:
     _, _, opts = spec.partition(",")
-    return spec, serving.Route(held["url"], held["stem"], serving._sampling(opts, spec),
-                               serving.template_options(opts, spec))
+    return serving.Route(held["url"], held["stem"], serving._sampling(opts, spec), serving.template_options(opts, spec))
+
+
+def route_spec(spec: str, get=None) -> tuple[str, serving.Route] | None:
+    """(spec, Route) on the interactive server for a lane it pins none of, when a pinned lane's resident model is `spec`'s: one copy of it, not a second on the eval router. #2552."""
+    stem = serving.router_stem(spec)
+    if not stem or windowed():
+        return None
+    for lane, entry in pinned().items():
+        if entry.get("stem") == stem and (held := holds(lane, get)):
+            return spec, _held_route(held, spec)
+    return None
 
 
 def node_of(where, config=None) -> str:

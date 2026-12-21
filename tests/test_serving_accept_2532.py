@@ -38,12 +38,18 @@ UNITS = ["gateway", "interactive", "mcp", "tts", "watchdog"]
 HOMES = {"serving": {"want": UNITS, "loaded": UNITS}, "eval": {"loaded": ["worker", "eval", "mlx", "watchdog"]}}
 
 
+WATCHDOGS = {"eval": {"LH_WATCHDOG_ACT": "1", "LH_EVAL_SPLIT": "1"}, "serving": {"LH_WATCHDOG_ACT": "1"}}
+ROUTES = {"eval": {"agent": {"spec": "s", "base": "http://x:1", "model": "m"}}, "serving": {"agent": {"spec": "s", "base": "http://x:1", "model": "m"}},
+          "router": "http://x:2", "pinned": ["m"]}
+
+
 def facts(rows=None, cap=FRESH, homes=HOMES, wd=None):
     rows = probes() if rows is None else rows
     wd = [{"at": T0 + 600, "criterion": "c", "subject": "job 7", "action": a, "dry_run": 0, "outcome": "x", "result": "acted", "job_id": 7}
           for a in ("pause", "stop")] if wd is None else wd
     src = dv.Sources(probe_rows=lambda: rows, watchdog_rows=lambda a, b: wd, job=lambda i: {"state": "pending", "reason": "r"})
-    return sa.Facts(probe_rows=lambda: rows, active_lanes=lambda: LANES, capacity=lambda now: cap, homes=lambda: homes, sources=src)
+    return sa.Facts(probe_rows=lambda: rows, active_lanes=lambda: LANES, capacity=lambda now: cap, homes=lambda: homes, sources=src,
+                    watchdogs=lambda: WATCHDOGS, routes=lambda: ROUTES)
 
 
 def by(report):

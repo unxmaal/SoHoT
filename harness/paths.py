@@ -251,8 +251,9 @@ def scratch_env(where: Path) -> dict[str, str]:
 
 
 def unbound_scratch() -> bool:
-    """LOCALHARNESS_HOME was set by hand to a home that is not live, with no machine home bound to it. #1867"""
-    return bool(os.environ.get(ENV_VAR)) and not os.environ.get(MACHINE_ENV) and not is_live(home() / "discovery.db")
+    """LOCALHARNESS_HOME was set by hand to a home that is not live, with no machine home bound to it; the serving home beside its eval home is not one. #1867, #2552"""
+    return (bool(os.environ.get(ENV_VAR)) and not os.environ.get(MACHINE_ENV) and not is_live(home() / "discovery.db")
+            and store_owner() == home())
 
 
 def _sub(name: str) -> Path:
