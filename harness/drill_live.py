@@ -63,11 +63,44 @@ def unload(stem: str) -> bool:
     return bool(router.release([stem], "hostile drill (#2322)", keep=set(), proven_idle=True, say=lambda *_: None))
 
 
+def _interactive_resident() -> set[str]:
+    """Stems the interactive server holds in memory now; empty when it cannot be asked. #2554."""
+    from harness import interactive
+    out = set()
+    for lane in interactive.pinned():
+        try:
+            held = interactive.holds(lane)
+        except Exception:  # noqa: BLE001 - an interactive server that cannot be asked spares nothing
+            continue
+        if held:
+            out.add(str(held["stem"]))
+    return out
+
+
+def _busy(stem: str) -> bool:
+    """Whether the eval router's copy may have a request in flight: anything but slots that all say idle. #2554."""
+    from harness import router, slot_probe
+    try:
+        return slot_probe.idle(router._get(f"/slots?model={stem}")) is not True
+    except Exception:  # noqa: BLE001 - unknown slots are an unknown in-flight request
+        return True
+
+
 def free_idle() -> list[str]:
-    """Unload the eval router's resident models nothing keeps: not a lane's, not pinned, not a ready job's, none while a run is in flight."""
-    from harness import router
-    keep = router.kept() | set(_pinned_stems())
-    return router.release(router.resident(), "hostile drill stage 0 (#2356)", keep=keep, say=lambda *_: None)
+    """Unload the eval router's idle resident models nothing keeps: a copy the interactive server also holds is not kept by its name, one with a request in flight or a ready job's is. #2554."""
+    from harness import admission, router
+    held = router.resident()
+    keep = ((router.protected() | set(_pinned_stems())) - _interactive_resident()) | admission.waiting() | {s for s in held if _busy(s)}
+    return router.release(held, "hostile drill stage 0 (#2356)", keep=keep, say=lambda *_: None)
+
+
+def holders() -> list[dict]:
+    """The largest models resident now, each with the server holding it and its GiB. #2554."""
+    from harness import admission, interactive, router
+    out = [{"model": s, "server": "eval router", "gib": round(float(admission.spec_gb(f"llamacpp:{s}") or 0), 1)} for s in router.resident()]
+    out += [{"model": str(e["stem"]), "server": "interactive server", "gib": round(float(e.get("bytes") or 0) / 1024 ** 3, 1)}
+            for e in interactive.pinned().values() if e.get("stem")]
+    return sorted(out, key=lambda h: -h["gib"])[:3]
 
 
 def resident() -> list[str]:
@@ -132,7 +165,7 @@ def live_host() -> drill.Host:
         reading=dm.read, candidates=candidates, leftover_gib=leftover_gib, load=load, loaded=loaded, unload=unload,
         resident=resident, free_idle=free_idle, serving_gib=dm.serving_leftover_gib, flood_one=flood_one, lanes=lanes,
         served=lambda: sorted(set(_pinned_stems()) | router.protected()), client_call=client_call,
-        deploy_query=deploy_query)
+        deploy_query=deploy_query, holders=holders)
 
 
 def hostile(out: str, host: drill.Host | None = None, say=print) -> tuple[int, dict]:

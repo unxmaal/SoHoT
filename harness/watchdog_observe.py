@@ -221,10 +221,11 @@ class Probes:
         """Served model -> its latest request since `since` that the watchdog or a smoke test did not send; None without a store."""
         if conn is None:
             return None
-        from harness import gateway, purpose
+        from harness import gateway, purpose, usage
         out: dict = {}
         for served, at in conn.execute(
-                "SELECT served, MAX(at) FROM gateway_requests WHERE at >= ? AND purpose NOT IN (?, ?) GROUP BY served",
+                "SELECT served, MAX(at) FROM gateway_requests WHERE at >= ? AND purpose NOT IN (?, ?) "
+                f"AND {usage.USES_MODEL_SQL} GROUP BY served",
                 (since, purpose.WATCHDOG, purpose.SMOKE)):
             model = gateway.strip_provider(str(served or ""))
             out[model] = max(float(at), out.get(model, 0.0))

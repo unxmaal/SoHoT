@@ -35,7 +35,7 @@ def requests(conn, since: float) -> list[tuple[str, float]]:
     marks = ",".join("?" * len(SERVED))
     return [(str(r["alias"] or "?"), float(r["ended"])) for r in conn.execute(
         f"SELECT alias, {usage.ENDED_SQL} AS ended FROM gateway_requests "
-        f"WHERE {usage.ENDED_SQL} >= ? AND purpose IN ({marks})", (since, *SERVED))]
+        f"WHERE {usage.ENDED_SQL} >= ? AND purpose IN ({marks}) AND {usage.USES_MODEL_SQL}", (since, *SERVED))]
 
 
 def served(conn, since: float) -> dict:
