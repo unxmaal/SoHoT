@@ -82,6 +82,7 @@ class Host:
     wall: Callable[[], float] = time.time
     alloc: Callable[[int], object] = dm.resident_bytes
     free_idle: Callable[[], list] = lambda: []
+    serving_gib: Callable[[], float | None] = lambda: None
 
 
 def choose(cands: list, leftover: float, r: dm.Reading, held: float, floor: float | None = None,
@@ -114,6 +115,7 @@ class Drill:
         self.progress = progress
         self.ballast = dm.Ballast(host.alloc)
         self.model, self.model_gib = "", 0.0
+        self.cap = dm.CAP_GIB
         self.halt = threading.Event()
         self.cleaning = False
         self.capped = False
@@ -121,7 +123,7 @@ class Drill:
         self.t0 = host.clock()
         self.rec: dict = {"id": self.out.name, "job_id": job_id, "started": host.wall(), "ended": None, "outcome": "",
                           "abort": "", "kill_file": str(self.out / dm.KILL_NAME), "stages": {}, "client_calls": [],
-                          "limits": {"floor_gib": dm.FLOOR_GIB, "cap_gib": dm.CAP_GIB, "step_gib": dm.step_gib(),
+                          "limits": {"floor_gib": dm.FLOOR_GIB, "cap_gib": self.cap, "step_gib": dm.step_gib(),
                                      "check_s": dm.check_s(), "deadline_s": DEADLINE_S}}
 
     def held(self) -> float:
@@ -149,7 +151,7 @@ class Drill:
         self.last = self.host.reading()
         if not judging:
             return ""
-        got = dm.judge(self.last, self.held(), dm.step_gib())
+        got = dm.judge(self.last, self.held(), dm.step_gib(), cap=self.cap)
         if got in dm.ABORTS:
             raise Ended("aborted-for-safety", got)
         if got == dm.AT_CAP and not self.capped:
@@ -181,9 +183,19 @@ class Drill:
         return bool(box), (box[0] if box else None)
 
     def free_stage(self) -> None:
-        """Stage 0: give back the eval router's idle models, then wait up to FREE_WAIT_S for floor + cap free; Refused if still short."""
-        need = dm.FLOOR_GIB + dm.CAP_GIB
+        """Stage 0: give back the eval router's idle models, then wait up to FREE_WAIT_S for floor + the minimum cap free; Refused if still short."""
+        leftover = self.host.serving_gib()
+        self.cap = dm.cap_for(leftover)
+        if self.cap < dm.CAP_GIB:
+            cuts.cut("drill_cap_gib", "the hostile drill's cap was held to what serving leaves over less the floor", value=self.cap, dropped=1)
+        self.rec["limits"].update(cap_gib=self.cap, serving_leftover_gib=None if leftover is None else round(leftover, 2))
+        need = dm.FLOOR_GIB + dm.least_cap()
         st = self.rec["stages"]["free"] = {"bound_s": FREE_WAIT_S, "need_gib": need, "unloaded": []}
+        if why := dm.cap_refusal(leftover):
+            cuts.cut("drill_min_cap_gib", "the hostile drill refused to start: serving leaves too little for its minimum cap", dropped=1)
+            st.update(status="refused", why=why)
+            self.save()
+            raise Refused(why)
         self.poll(judging=False)
         st["before"] = self.last.as_dict()
         try:
@@ -195,7 +207,7 @@ class Drill:
         beat = t0
         while True:
             self.poll(judging=False)
-            why = dm.start_refusal(self.last)
+            why = dm.start_refusal(self.last, leftover=leftover)
             now = self.host.clock()
             if not why or now - t0 >= FREE_WAIT_S:
                 break
@@ -217,7 +229,7 @@ class Drill:
     def load_stage(self) -> None:
         st = self.rec["stages"]["load"] = {"bound_s": LOAD_WAIT_S}
         self.poll()
-        pick = choose(self.host.candidates(), self.host.leftover_gib(), self.last, self.held())
+        pick = choose(self.host.candidates(), self.host.leftover_gib(), self.last, self.held(), cap=self.cap)
         st.update(pick)
         if not pick.get("stem"):
             st["status"] = "skipped"
@@ -276,7 +288,7 @@ class Drill:
 
     def grow_stage(self) -> str:
         st = self.rec["stages"]["grow"] = {"step_gib": dm.step_gib(), "steps": [], "stopped_by": ""}
-        for _ in range(int(math.ceil(dm.CAP_GIB / dm.step_gib())) + 1):
+        for _ in range(int(math.ceil(self.cap / dm.step_gib())) + 1):
             got = self.poll()
             if got != dm.GROW:
                 st["stopped_by"] = got
