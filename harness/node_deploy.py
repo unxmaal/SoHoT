@@ -416,7 +416,7 @@ def restorable(entry: dict, code: int | None) -> str:
 
 
 def _failing(name: str) -> Path:
-    return paths.home() / "nodes" / f"{name}.failing.json"
+    return paths.store_owner() / "nodes" / f"{name}.failing.json"
 
 
 def cause(outcome: str, detail: str) -> str:

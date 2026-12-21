@@ -11,7 +11,7 @@ FILE = "gateway-degraded"
 
 def path() -> Path:
     from harness import paths
-    return paths.home() / FILE
+    return paths.store_owner() / FILE
 
 
 def mark(reason: str, now: float | None = None) -> Path:

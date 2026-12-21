@@ -74,7 +74,7 @@ def platform_store(platform: str | None = None, which=shutil.which):
     if (platform == "darwin" and which("security")
             and os.environ.get(STORE_ENV) != "file"):
         return Keychain()
-    return FileStore(paths.home() / FILE_NAME)
+    return FileStore(paths.store_owner() / FILE_NAME)
 
 
 def default_store():

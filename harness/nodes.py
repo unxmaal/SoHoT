@@ -1,9 +1,10 @@
 """Serving nodes: another machine's server, tried first for the models it holds, the gateway's own copy after. #684.
 
-The list is per machine and never committed: $LOCALHARNESS_HOME/nodes.yaml. gateway/nodes.example.yaml shows it.
+The list is per machine and never committed: nodes.yaml in the store owner's home (the eval home, for a serving home). gateway/nodes.example.yaml shows it.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import shlex
@@ -29,7 +30,7 @@ FALLBACK_KEY = "fallback_for"
 NO_LOCAL_COPY = "this machine has no copy of"
 #: A node's preset tags each model with the sha256 of the file it serves, so its /v1/models names it. #1683.
 DIGEST_TAG = "sha256:"
-#: The Studio's record of what each node reported, in $LOCALHARNESS_HOME; nodes.yaml stays the owner's.
+#: The Studio's record of what each node reported, beside nodes.yaml; nodes.yaml stays the owner's.
 RECORD = "node-digests.json"
 #: How long reading a node's /v1/models for its digests may take; its own timeout covers a cold reply.
 DIGEST_TIMEOUT_S = 10.0
@@ -126,11 +127,12 @@ def unidentified(node: Node) -> str:
             f"no machine; run `python -m harness.nodes fingerprint` on the node and paste the line")
 
 
-def path(environ=None) -> Path:
+def path(environ=None, serving: bool | None = None) -> Path:
+    """The machine's one nodes.yaml: in store_owner(), so a serving home beside an eval home reads the eval home's. #2549, #2322."""
     environ = os.environ if environ is None else environ
     from harness import paths
     raw = (environ.get(ENV_VAR) or "").strip()
-    return Path(raw).expanduser() if raw else paths.home() / FILE
+    return Path(raw).expanduser() if raw else paths.store_owner(serving) / FILE
 
 
 def _number(raw: dict, key: str, default: float, where: str) -> float:
@@ -243,6 +245,11 @@ def _all(file=None) -> list[Node]:
 def load(file=None) -> list[Node]:
     """This machine's serving nodes, parked ones left out; [] when it has no nodes.yaml."""
     return [n for n in _all(file) if not n.parked]
+
+
+def routed(serving: bool | None = None) -> dict[str, list[str]]:
+    """Each routed node's models as the home that is serving (or this one) reads them; {} when it reads no nodes. #2549."""
+    return {n.name: list(n.models) for n in load(path(serving=serving))}
 
 
 def parked(file=None) -> list[Node]:
@@ -549,7 +556,7 @@ def tag_digests(rows: list[dict], environ=None, knows=None) -> list[dict]:
 def record_path() -> Path:
     """The node-reported digests the Studio records itself, beside nodes.yaml and never in it. #1683."""
     from harness import paths
-    return paths.home() / RECORD
+    return paths.store_owner() / RECORD
 
 
 def _records() -> dict:
@@ -689,6 +696,10 @@ def main(argv=None) -> int:
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("exports", help="shell exports of each node's Keychain key, for serve-gateway.sh")
     sub.add_parser("show", help="the nodes this machine routes to")
+    w = sub.add_parser("path", help="the nodes.yaml this home reads")
+    w.add_argument("--serving", action="store_true", help="as the serving home beside an eval home would")
+    r = sub.add_parser("routed", help="JSON of each routed node's models, as this home reads them")
+    r.add_argument("--serving", action="store_true", help="as the serving home beside an eval home would")
     sub.add_parser("check", help="fail each node with no machine fingerprint or a sha256 its node contradicts")
     sub.add_parser("fingerprint", help="this machine's fingerprint, for `machine:` where it serves as a node")
     d = sub.add_parser("digest", help="models lines with each GGUF's sha256, for nodes.yaml where it serves as a node")
@@ -703,6 +714,12 @@ def main(argv=None) -> int:
     if args.cmd == "digest":
         for line in digest_lines(args.models):
             print(line)
+        return 0
+    if args.cmd == "path":
+        print(path(serving=True if args.serving else None))
+        return 0
+    if args.cmd == "routed":
+        print(json.dumps(routed(True if args.serving else None)))
         return 0
     nodes = load()
     rested = [n.name for n in parked()] if args.cmd in ("check", "show", "smoke") else []

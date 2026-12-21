@@ -11,7 +11,7 @@ DOWN, UP = "down", "up"
 
 def path() -> Path:
     from harness import paths
-    return paths.home() / "nodes" / "reach.jsonl"
+    return paths.store_owner() / "nodes" / "reach.jsonl"
 
 
 def record(node: str, state: str, why: str = "", at: float | None = None, where: Path | None = None,

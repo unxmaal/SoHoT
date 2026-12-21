@@ -868,6 +868,9 @@ dry_run() {
   eval_rows="$(cd "$REPO" && env -u LH_ROLE PYTHONDONTWRITEBYTECODE=1 LOCALHARNESS_HOME="$EVAL_HOME" python3 -m harness.store --probe-rows 2>&1 | tail -1)"
   serving_rows="$(cd "$REPO" && PYTHONDONTWRITEBYTECODE=1 LOCALHARNESS_HOME="$LH_HOME" LH_EVAL_HOME="$EVAL_HOME" python3 -m harness.store --serving --probe-rows 2>&1 | tail -1)"
   [ "$eval_rows" = "$serving_rows" ] || refused="${refused:+$refused; }the homes would keep probe rows apart (eval home: ${eval_rows:-unresolved}; serving home: ${serving_rows:-unresolved}): soh serving would see none"
+  eval_nodes="$(cd "$REPO" && env -u LH_ROLE PYTHONDONTWRITEBYTECODE=1 LOCALHARNESS_HOME="$EVAL_HOME" python3 -m harness.nodes path 2>&1 | tail -1)"
+  serving_nodes="$(cd "$REPO" && PYTHONDONTWRITEBYTECODE=1 LOCALHARNESS_HOME="$LH_HOME" LH_EVAL_HOME="$EVAL_HOME" python3 -m harness.nodes path --serving 2>&1 | tail -1)"
+  [ "$eval_nodes" = "$serving_nodes" ] || refused="${refused:+$refused; }the homes would read different nodes files (eval home: ${eval_nodes:-unresolved}; serving home: ${serving_nodes:-unresolved}): the serving gateway would route no node model to its node"
   lanes="${INTERACTIVE_LANES:-}"
   [ -z "$lanes" ] && [ -f "$LH_HOME/INTERACTIVE_LANES" ] && lanes="$(tr -d '[:space:]' < "$LH_HOME/INTERACTIVE_LANES")"
   lanes="$(printf '%s' "${lanes:-decide,extract,code}" | tr ',' ' ')"
@@ -881,6 +884,8 @@ dry_run() {
   if [ -e "$DEPLOY/.git" ]; then echo "  release link  $DEPLOY (exists)"; else echo "  release link  $DEPLOY (install creates it from origin/main)"; fi
   echo "  probe rows, eval home     $eval_rows"
   echo "  probe rows, serving home  $serving_rows (the shipped rows, yielders, cuts and reloads are the eval home's)"
+  echo "  nodes file, eval home     $eval_nodes"
+  echo "  nodes file, serving home  $serving_nodes (the node record, drain and reach files, gateway mark and key file, limit cuts and delegation spools are the eval home's too)"
   echo "  shared by both homes on purpose: $SHARED_MACHINE"
   echo "  interactive.json is written by the serving home's interactive server, in the eval home: $EVAL_HOME/interactive.json (the eval home's readers find it there)"
   echo
