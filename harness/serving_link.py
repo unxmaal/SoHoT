@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Callable
 
 from harness import deploy, deploy_switch, holders, paths, serving_update
-from harness.serving_release import layout, release_of, serving_home
+from harness.serving_release import layout, release_of
 
 CHECKOUT = "deploy.checkout"
 RECORD = "serving-link.json"
@@ -100,7 +100,9 @@ def link(eval_home: Path | str | None = None, *, checks=None, steps=None, tools:
     read first; where it cannot be shown, the serving units are reinstalled on the link (`reinstall`) so none keeps a path into the other tree."""
     eval_home = Path(eval_home) if eval_home else paths.store_owner()
     checks, steps, tools = checks or serving_update.Checks(), steps or serving_update.Steps(), tools or Tools()
-    home = serving_home(eval_home)
+    home, bad = serving_update.home_or_why(eval_home)
+    if bad:
+        return _refuse(bad)
     if home is None:
         return {"outcome": serving_update.NONE, "detail": f"no serving home beside {eval_home}: nothing to link"}
     try:
@@ -196,7 +198,9 @@ def undo(eval_home: Path | str | None = None, *, tools: Tools | None = None, ste
     """Put the kept checkout back, while the link still names the commit it is on; nothing else changes."""
     eval_home = Path(eval_home) if eval_home else paths.store_owner()
     tools, steps, checks = tools or Tools(), steps or serving_update.Steps(), checks or serving_update.Checks()
-    home = serving_home(eval_home)
+    home, bad = serving_update.home_or_why(eval_home)
+    if bad:
+        return _refuse(bad)
     if home is None:
         return {"outcome": serving_update.NONE, "detail": "no serving home: nothing to undo"}
     try:
@@ -222,7 +226,9 @@ def drop_checkout(eval_home: Path | str | None = None, *, checks=None) -> dict:
     """Delete the kept checkout, once a move has verified on the link, it is clean and no process runs from it."""
     eval_home = Path(eval_home) if eval_home else paths.store_owner()
     checks = checks or serving_update.Checks()
-    home = serving_home(eval_home)
+    home, bad = serving_update.home_or_why(eval_home)
+    if bad:
+        return _refuse(bad)
     if home is None:
         return {"outcome": serving_update.NONE, "detail": "no serving home: nothing to drop"}
     try:

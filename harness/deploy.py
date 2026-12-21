@@ -830,9 +830,9 @@ def _job(sha: str, job_id, locks, *, conn, link, steps, spawn, now, sleep, with_
             why = install_env.problem()
             if why:
                 return stop(f"reinstall would refuse: {why}")
-            follow = with_serving and serving_update.serving_home(paths.home()) is not None
             # Every deploy holds the update lock from before its build to its hand-off, so no switch starts beside a manual update; the wait for a running one is here, before anything is built or spent. #2553.
             why = serving_update.hold(locks, paths.home(), sleep=sleep)
+            follow = not why and with_serving and serving_update.serving_home(paths.home()) is not None
             if not why and follow:
                 why = serving_update.layout_problem(serving_update.serving_home(paths.home()))
             if why:

@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from test_deploy_1506 import _Done, _commit, _deploys, _git, _queue, _schema, _worker_runs, alerts, posix, world  # noqa: F401
 
-from harness import deploy, deploy_switch, interactive, paths, proc_identity, serving_release, serving_update
+from harness import deploy, deploy_switch, interactive, paths, proc_identity, serving_link, serving_release, serving_update
 from harness import deploy_state as ds
 from harness import memory_store as ms
 from harness import workqueue as wq
@@ -837,3 +837,198 @@ def test_the_status_line_names_an_interrupted_move_and_the_command(split):
     deploy_switch.sv_save({"home": str(split.sv), "target": str(split.new), "previous": str(split.old), "stage": "flipped", "outcome": ""})
     said = serving_release.line(serving_release.report(split.ev))
     assert "soh deploy serving-update" in said and "stopped at flipped" in said
+
+
+# --- the live serving `deploy` is a git worktree launchd.sh made, not a link ---
+
+def _g(cwd, *args) -> str:
+    return subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True, text=True).stdout.strip()
+
+
+@pytest.fixture
+def real(tmp_path, monkeypatch):
+    """Releases and the serving `deploy` as launchd.sh makes them (git worktree add --detach of one repo), serving on the oldest commit."""
+    src = tmp_path / "src"
+    subprocess.run(["git", "init", "-q", "-b", "main", str(src)], check=True)
+    _g(src, "config", "user.email", "t@example.invalid")
+    _g(src, "config", "user.name", "t")
+    shas = []
+    for n in (1, 2, 3):
+        (src / "scripts").mkdir(exist_ok=True)
+        (src / "scripts" / "launchd.sh").write_text(f"#!/bin/bash\n# LH_EVAL_SPLIT {n}\n", encoding="utf-8")
+        (src / "harness" / "memory_store").mkdir(parents=True, exist_ok=True)
+        (src / "harness" / "memory_store" / "schema.py").write_text(f"SCHEMA_VERSION = {SCHEMA}\n", encoding="utf-8")
+        _g(src, "add", "-A")
+        _g(src, "commit", "-q", "-m", f"c{n}")
+        shas.append(_g(src, "rev-parse", "HEAD"))
+    ev = paths.home()
+    sv = ev.with_name(ev.name + "-serving")
+    sv.mkdir()
+    (sv / "role").write_text("serving\n", encoding="utf-8")
+    rels = []
+    for n, sha in enumerate(shas, 5):
+        rel = ev / "releases" / f"{n}-{sha[:12]}"
+        rel.parent.mkdir(exist_ok=True)
+        _g(src, "worktree", "add", "-q", "--detach", str(rel), sha)
+        (rel / ".venv" / "bin").mkdir(parents=True)
+        (rel / ".venv" / "bin" / "python").write_text("", encoding="utf-8")
+        rels.append(rel)
+    _point(ev / "deploy", rels[2])
+    _g(src, "worktree", "add", "-q", "--detach", str(sv / "deploy"), shas[0])
+    steps, checks, calls, log, script = _plant(tmp_path, monkeypatch)
+    return types.SimpleNamespace(src=src, ev=ev, sv=sv, shas=shas, rels=rels, steps=steps, checks=checks, calls=calls, log=log,
+                                 lines=lambda: log.read_text(encoding="utf-8").splitlines() if log.exists() else [],
+                                 tools=serving_link.Tools(freeze=lambda root: ("home", {"pkg==1"})))
+
+
+def test_a_flip_over_a_real_directory_refuses_without_touching_it_or_leaving_a_temporary_link(real):
+    before = (real.sv / "deploy" / ".git").read_text(encoding="utf-8")
+    with pytest.raises(deploy_switch.NotALink):
+        deploy_switch.flip(real.sv / "deploy", real.rels[2])
+    assert (real.sv / "deploy" / ".git").read_text(encoding="utf-8") == before and not (real.sv / "deploy").is_symlink()
+    assert [p.name for p in real.sv.iterdir() if p.name.startswith(".deploy")] == []
+
+
+def test_a_manual_update_of_a_checkout_is_refused_before_anything_runs_and_leaves_no_record_or_link(real):
+    got = serving_update.update(real.ev, steps=real.steps, checks=real.checks)
+    assert got["outcome"] == serving_update.REFUSED and "soh serving link" in got["detail"] and "checkout" in got["detail"]
+    assert real.lines() == [] and not (real.sv / deploy_switch.SERVING_RECORD).exists()
+    assert (real.sv / "deploy" / ".git").exists() and not (real.sv / "deploy").is_symlink()
+    assert [p.name for p in real.sv.iterdir() if p.name.startswith(".deploy")] == []
+
+
+@pytest.mark.sqlite_store
+@posix
+def test_a_flagged_deploy_on_a_checkout_is_refused_before_its_build_and_nothing_changes(world, tmp_path, monkeypatch):
+    sw = _serving_world(world, tmp_path, monkeypatch)
+    (sw.sv / "deploy").unlink()
+    _git(world["link"], "worktree", "add", "-q", "--detach", str(sw.sv / "deploy"), world["first"])
+    before = sorted(p.name for p in deploy.releases_dir().iterdir()) if deploy.releases_dir().is_dir() else []
+    _, ran = _flagged(world)
+    d = _deploys()[0]
+    assert ran["state"] == wq.FAILED and d["outcome"] == deploy.FAILED and "soh serving link" in d["detail"]
+    assert (sorted(p.name for p in deploy.releases_dir().iterdir()) if deploy.releases_dir().is_dir() else []) == before
+    assert not world["log"].exists() and _schema() == ms.SCHEMA_VERSION and not wq.paused()
+
+
+# --- soh serving link: one reversible step to a link, a kept checkout, and a guarded drop ---
+
+darwin = pytest.mark.skipif(sys.platform != "darwin", reason="the atomic exchange of a directory and a link is macOS's")
+
+
+@darwin
+def test_the_conversion_swaps_in_one_step_keeps_the_checkout_and_leaves_the_sha_and_the_link_right(real):
+    _g(real.sv / "deploy", "checkout", "-q", "--detach", real.shas[2])
+    got = serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)
+    assert got["outcome"] == serving_link.LINKED, got
+    assert (real.sv / "deploy").is_symlink() and (real.sv / "deploy").resolve() == real.rels[2].resolve()
+    keep = real.sv / "deploy.checkout"
+    assert keep.is_dir() and not keep.is_symlink() and _g(keep, "rev-parse", "HEAD") == real.shas[2]
+    assert _g(keep, "status", "--porcelain", "--untracked-files=no") == "" and str(keep) in _g(real.src, "worktree", "list")
+    assert {ln.split(" in ")[0] for ln in real.lines()} == {"audit", "lanes"}
+    assert json.loads((real.sv / serving_link.RECORD).read_text(encoding="utf-8"))["state"] == "linked"
+    rep = serving_release.report(real.ev)
+    assert rep["layout"] == "link" and rep["current"]
+
+
+@darwin
+def test_the_swap_never_leaves_deploy_missing(real):
+    seen = []
+    real_swap = serving_link.swap
+
+    def watching(a, b):
+        real_swap(a, b)
+        seen.append(((real.sv / "deploy").exists(), (real.sv / "deploy").is_symlink()))
+    real.tools.swap = watching
+    _g(real.sv / "deploy", "checkout", "-q", "--detach", real.shas[2])
+    assert serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)["outcome"] == serving_link.LINKED
+    assert seen == [(True, True)]
+
+
+@darwin
+@pytest.mark.parametrize("why", ["dirty", "no release at the commit", "deploy switching", "gate", "loop", "kept already there"])
+def test_a_conversion_that_would_lose_something_is_refused_before_anything_moves(real, why):
+    _g(real.sv / "deploy", "checkout", "-q", "--detach", real.shas[2])
+    if why == "dirty":
+        (real.sv / "deploy" / "scripts" / "launchd.sh").write_text("edited\n", encoding="utf-8")
+    elif why == "no release at the commit":
+        _g(real.sv / "deploy", "commit", "-q", "--allow-empty", "-m", "own")
+    elif why == "deploy switching":
+        real.checks.deploying = lambda: "deploy 9 is switching the eval home"
+    elif why == "gate":
+        real.checks.gate = lambda _h: "the live gate refuses"
+    elif why == "loop":
+        real.checks.loops = lambda _h: [{"what": "discover loop"}]
+    else:
+        (real.sv / "deploy.checkout").mkdir()
+    got = serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)
+    assert got["outcome"] == serving_link.REFUSED, got
+    assert not (real.sv / "deploy").is_symlink() and (real.sv / "deploy" / ".git").exists() and real.lines() == []
+
+
+@darwin
+def test_venvs_that_differ_refuse_the_conversion_and_reinstall_puts_the_units_on_the_link_instead(real):
+    _g(real.sv / "deploy", "checkout", "-q", "--detach", real.shas[2])
+    real.tools.freeze = lambda root: ("home", {"pkg==1"} if root.name == "deploy" else {"pkg==2"})
+    got = serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)
+    assert got["outcome"] == serving_link.REFUSED and "--reinstall" in got["detail"] and not (real.sv / "deploy").is_symlink()
+    real.tools.freeze = lambda root: "uv is not here"
+    assert serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)["outcome"] == serving_link.REFUSED
+    ok = serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools, reinstall=True, clock=lambda: 0.0, sleep=lambda _s: None)
+    assert ok["outcome"] == serving_link.LINKED and [ln.split(" in ")[0] for ln in real.lines()] == ["install", "audit", "lanes"]
+
+
+@darwin
+def test_a_conversion_whose_check_fails_is_undone_and_the_checkout_is_the_deploy_again(real, monkeypatch):
+    _g(real.sv / "deploy", "checkout", "-q", "--detach", real.shas[2])
+    monkeypatch.setenv("FAIL", "audit@" + real.rels[2].name)
+    got = serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)
+    assert got["outcome"] == serving_link.FAILED and "undone" in got["detail"]
+    assert (real.sv / "deploy" / ".git").exists() and not (real.sv / "deploy").is_symlink() and not (real.sv / "deploy.checkout").exists()
+    assert _g(real.sv / "deploy", "rev-parse", "HEAD") == real.shas[2] and str(real.sv / "deploy") in _g(real.src, "worktree", "list")
+    assert serving_release.report(real.ev)["layout"] == "checkout"
+
+
+@darwin
+def test_undo_puts_the_checkout_back_only_while_the_link_is_on_its_commit(real):
+    _g(real.sv / "deploy", "checkout", "-q", "--detach", real.shas[2])
+    serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)
+    _point(real.sv / "deploy", real.rels[1])
+    got = serving_link.undo(real.ev, tools=real.tools, steps=real.steps, checks=real.checks)
+    assert got["outcome"] == serving_link.REFUSED and "has moved" in got["detail"] and (real.sv / "deploy").is_symlink()
+    _point(real.sv / "deploy", real.rels[2])
+    got = serving_link.undo(real.ev, tools=real.tools, steps=real.steps, checks=real.checks)
+    assert got["outcome"] == serving_link.UNDONE and (real.sv / "deploy" / ".git").exists() and not (real.sv / "deploy").is_symlink()
+    assert not (real.sv / "deploy.checkout").exists() and serving_release.report(real.ev)["layout"] == "checkout"
+
+
+@darwin
+def test_drop_checkout_refuses_until_a_move_verified_on_the_link_it_is_clean_and_nothing_runs_from_it(real, monkeypatch):
+    _g(real.sv / "deploy", "checkout", "-q", "--detach", real.shas[2])
+    serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)
+    keep = real.sv / "deploy.checkout"
+    monkeypatch.setattr(serving_link.holders, "holding", lambda dirs: {})
+    got = serving_link.drop_checkout(real.ev, checks=real.checks)
+    assert got["outcome"] == serving_link.REFUSED and "no move of the serving home has verified" in got["detail"] and keep.exists()
+    _point(real.sv / "deploy", real.rels[1])
+    assert serving_update.update(real.ev, steps=real.steps, checks=real.checks)["outcome"] == serving_update.UPDATED
+    (keep / "scripts" / "launchd.sh").write_text("edited\n", encoding="utf-8")
+    assert "local edits" in serving_link.drop_checkout(real.ev, checks=real.checks)["detail"] and keep.exists()
+    _g(keep, "checkout", "-q", "--", "scripts/launchd.sh")
+    monkeypatch.setattr(serving_link.holders, "holding", lambda dirs: {keep: ["pid 7 python (cwd)"]})
+    assert "a process runs from" in serving_link.drop_checkout(real.ev, checks=real.checks)["detail"] and keep.exists()
+    monkeypatch.setattr(serving_link.holders, "holding", lambda dirs: None)
+    assert "cannot tell" in serving_link.drop_checkout(real.ev, checks=real.checks)["detail"] and keep.exists()
+    monkeypatch.setattr(serving_link.holders, "holding", lambda dirs: {})
+    assert serving_link.drop_checkout(real.ev, checks=real.checks)["outcome"] == serving_link.DROPPED and not keep.exists()
+
+
+@darwin
+def test_a_manual_update_works_on_a_converted_home(real):
+    _g(real.sv / "deploy", "checkout", "-q", "--detach", real.shas[1])
+    _point(real.ev / "deploy", real.rels[1])
+    assert serving_link.link(real.ev, checks=real.checks, steps=real.steps, tools=real.tools)["outcome"] == serving_link.LINKED
+    _point(real.ev / "deploy", real.rels[2])
+    real.log.unlink(missing_ok=True)
+    got = serving_update.update(real.ev, steps=real.steps, checks=real.checks)
+    assert got["outcome"] == serving_update.UPDATED and (real.sv / "deploy").resolve() == real.rels[2].resolve()

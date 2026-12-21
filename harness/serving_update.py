@@ -17,7 +17,7 @@ except ImportError:  # Windows runs no launchd, so no serving home to lock
     fcntl = None
 
 from harness import cuts, deploy, deploy_switch, paths, store
-from harness.serving_release import behind, layout as serving_layout, line, linked, previous_of, record, release_of as _release, report, serving_home  # noqa: F401
+from harness.serving_release import Unreadable, behind, layout as serving_layout, line, linked, previous_of, record, release_of as _release, report, serving_home  # noqa: F401
 
 #: How long a wait for a running update, or for the gateway and the machine lock to go idle, lasts before it refuses with nothing stopped.
 IDLE_WAIT_S = 900.0
@@ -57,9 +57,20 @@ def running(eval_home: Path | str) -> bool:
         return True
 
 
+def home_or_why(eval_home: Path | str | None = None) -> tuple[Path | None, str]:
+    """The serving home and '', or None and why it cannot be told (the role file is there and unreadable): nothing moves on a guess."""
+    try:
+        return serving_home(eval_home), ""
+    except Unreadable as exc:
+        return None, f"{exc}, so whether a serving home exists is unknown; nothing was changed"
+
+
 def hold(stack: contextlib.ExitStack, eval_home: Path | str, clock=time.monotonic, sleep=time.sleep) -> str:
     """Take the lock into `stack`, waiting for a running update as long as one can run; '' once held, else why not. A machine without a serving home takes none."""
-    if serving_home(eval_home) is None:
+    home, bad = home_or_why(eval_home)
+    if bad:
+        return bad
+    if home is None:
         return ""
     end = clock() + deploy_switch.deadline({"serving": 1}) + IDLE_WAIT_S
     while True:
@@ -385,7 +396,10 @@ def update(eval_home: Path | str | None = None, *, steps: Steps | None = None, c
            clock=time.monotonic, sleep=time.sleep, say=print) -> dict:
     """Move the serving home to the eval home's release: refusals and idleness first, then flip, reinstall, verify, or back."""
     eval_home = Path(eval_home) if eval_home else paths.store_owner()
-    if serving_home(eval_home) is None:
+    home, bad = home_or_why(eval_home)
+    if bad:
+        return {"outcome": REFUSED, "detail": bad}
+    if home is None:
         return {"outcome": NONE, "detail": f"no serving home beside {eval_home}: nothing to update"}
     old = _term_handlers()
     try:
