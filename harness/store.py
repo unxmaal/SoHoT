@@ -852,6 +852,10 @@ def where(serving: bool | None = None) -> str:
 
 
 def _main(argv: list[str]) -> int:
+    if "--probe-rows" in argv:
+        from harness import serving_probe
+        print(serving_probe.shipped_path(True if "--serving" in argv else None))
+        return 0
     print(where(True if "--serving" in argv else None))
     return 0
 

@@ -411,10 +411,10 @@ def stale(rows: list, current: str) -> str:
     return "probe copy is stale: its rows carry digest %s, the deployed harness/serving_probe.py is %s; on the probe machine run %s (no sudo)" % (got, current, REFRESH_STEP)
 
 
-def shipped_path() -> Path:
+def shipped_path(serving: bool | None = None) -> Path:
     """Where the serving machine keeps the rows shipped to it."""
     from harness import paths
-    return paths.home() / "serving" / "rows.jsonl"
+    return paths.serving_dir(serving) / "rows.jsonl"
 
 
 def append(path: Path, rows: list) -> None:

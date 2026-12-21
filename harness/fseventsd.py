@@ -33,7 +33,7 @@ RATE_WINDOW_S = 6 * 3600.0
 
 def path() -> Path:
     from harness import paths
-    return paths.home() / "serving" / NAME
+    return paths.serving_dir() / NAME
 
 
 def grade(rss_bytes: int) -> str:
@@ -169,7 +169,7 @@ SESSIONS_NOTE = "running Claude Code sessions lose file watching until restarted
 
 def restarts_path() -> Path:
     from harness import paths
-    return paths.home() / "serving" / RESTARTS_NAME
+    return paths.serving_dir() / RESTARTS_NAME
 
 
 def restarts(since: float = 0.0, file: Path | None = None) -> list[dict]:
