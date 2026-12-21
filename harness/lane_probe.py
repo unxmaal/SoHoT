@@ -28,6 +28,8 @@ CLAIMS_FORMAT = {"type": "json_schema", "json_schema": {"name": "claims", "stric
 #: Reply tokens a probe allows; the schema lanes write JSON, so they need more than "OK".
 MAX_TOKENS = {"decide": 20, "claims": 100}
 MAX_TOKENS_DEFAULT = 8
+#: The chat-template kwargs that turn a hybrid thinking model's reasoning off; a probe and the drill's client call send them. #2564.
+NO_THINKING = {"enable_thinking": False}
 #: Seconds a probe waits before it reads as slow; the 35B code and agent lanes get longer than the small ones.
 TIMEOUT_S = {"code": 60.0, "agent": 60.0, "claims": 60.0}
 TIMEOUT_DEFAULT_S = 30.0
@@ -60,7 +62,7 @@ def request(lane: str, model: str) -> dict:
         lane, (PROMPT, None))
     body = {"model": model, "max_tokens": max_tokens(lane), "temperature": 0,
             "messages": [{"role": "user", "content": prompt}],
-            "chat_template_kwargs": {"enable_thinking": False}}
+            "chat_template_kwargs": dict(NO_THINKING)}
     if fmt:
         body["response_format"] = fmt
     return body
