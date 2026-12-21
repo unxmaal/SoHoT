@@ -82,7 +82,7 @@ def _plant(tmp_path, monkeypatch):
 
     steps = serving_update.Steps(probe=argv("probe"), interactive=argv("interactive"), interactive_old=argv("interactive-old"),
                                  lan=argv("lan"), nodes=argv("nodes"), install=argv("install"), audit=argv("audit"),
-                                 lanes=argv("lanes"), smoke=argv("smoke"), alert=argv("alert"))
+                                 lanes=argv("lanes"), smoke=argv("smoke"), alert=argv("alert"), uninstall=argv("uninstall"))
     calls = []
 
     def seen(name, value):
@@ -352,7 +352,7 @@ def test_a_flagged_deploy_is_one_switch_eval_first_then_serving_and_no_sweep_ove
     new = Path(rec["release"]).name
     got = [ln.split(" link=")[0] for ln in _lines(world)]
     eval_at, serving_at = got.index(f"reinstall {new}"), got.index(f"install in {new}")
-    assert eval_at < got.index(f"smoke {new} after") < serving_at < got.index(f"audit in {new}") < got.index(f"lanes in {new}")
+    assert eval_at < serving_at < got.index(f"smoke {new} after") < got.index(f"audit in {new}") < got.index(f"lanes in {new}")
     assert sw.sv.joinpath("deploy").resolve().name == new
     assert all("sweep=1" not in ln for ln in _lines(world) if ln.startswith(("install in", "audit in", "lanes in")))
     assert json.loads((sw.sv / deploy_switch.SERVING_RECORD).read_text(encoding="utf-8"))["outcome"] == "updated"
@@ -382,7 +382,7 @@ BROKEN_INSTALL = {"scripts/launchd.sh": 'echo "reinstall $(basename "$(pwd -P)")
 LIVE_SMOKE = {"fail-smoke-live": "x\n"}
 STAGES = {
     "eval install": (BROKEN_INSTALL, "", False),
-    "eval smoke": (LIVE_SMOKE, "", False),
+    "eval smoke": (LIVE_SMOKE, "", True),
     "serving install": ({}, "install@new", True),
     "serving audit": ({}, "audit@new", True),
     "serving lanes": ({}, "lanes@new", True),
@@ -655,7 +655,7 @@ def test_a_deploy_waits_for_a_running_update_before_it_builds_and_goes_on_when_i
 
 
 def test_a_deploy_that_finds_an_update_still_running_after_the_wait_stops_with_nothing_changed(split):
-    clock = iter(range(0, 100_000, 400))
+    clock = iter(range(0, 10_000_000, 4000))
     with ExitStack() as outer, ExitStack() as locks:
         outer.enter_context(serving_update.exclusive(split.ev))
         why = serving_update.hold(locks, split.ev, clock=lambda: float(next(clock)), sleep=lambda _s: None)
@@ -668,6 +668,7 @@ def test_a_deploy_that_finds_an_update_still_running_after_the_wait_stops_with_n
 def test_a_deploy_does_not_start_switching_during_a_manual_update_flagged_or_not(world, tmp_path, monkeypatch, flagged):
     sw = _serving_world(world, tmp_path, monkeypatch)
     monkeypatch.setattr(serving_update, "IDLE_WAIT_S", 0.0)
+    monkeypatch.setattr(deploy_switch, "deadline", lambda rec: 0.0)
     switched = []
     with serving_update.exclusive(paths.home()):
         if flagged:

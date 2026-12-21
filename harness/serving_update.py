@@ -17,7 +17,7 @@ except ImportError:  # Windows runs no launchd, so no serving home to lock
     fcntl = None
 
 from harness import cuts, deploy, deploy_switch, paths, store
-from harness.serving_release import behind, line, linked, previous_of, record, release_of as _release, report, serving_home  # noqa: F401
+from harness.serving_release import behind, layout as serving_layout, line, linked, previous_of, record, release_of as _release, report, serving_home  # noqa: F401
 
 #: How long a wait for a running update, or for the gateway and the machine lock to go idle, lasts before it refuses with nothing stopped.
 IDLE_WAIT_S = 900.0
@@ -58,19 +58,26 @@ def running(eval_home: Path | str) -> bool:
 
 
 def hold(stack: contextlib.ExitStack, eval_home: Path | str, clock=time.monotonic, sleep=time.sleep) -> str:
-    """Take the lock into `stack`, waiting for a running update; '' once held, else why not. A machine without a serving home takes none."""
+    """Take the lock into `stack`, waiting for a running update as long as one can run; '' once held, else why not. A machine without a serving home takes none."""
     if serving_home(eval_home) is None:
         return ""
-    end = clock() + IDLE_WAIT_S
+    end = clock() + deploy_switch.deadline({"serving": 1}) + IDLE_WAIT_S
     while True:
         try:
             stack.enter_context(exclusive(eval_home))
             return ""
         except Busy as exc:
             if clock() >= end:
-                cuts.cut("harness/serving_update.py:IDLE_WAIT_S", "a deploy waiting for a running serving update", kept=0, dropped=1)
-                return f"{exc} and still was after {IDLE_WAIT_S:.0f} s; nothing was changed, and the deploy can be queued again"
+                return f"{exc} and still was after the longest an update can take; nothing was changed, and the deploy can be queued again"
             sleep(POLL_S)
+
+
+def layout_problem(home: Path) -> str:
+    """Why the serving link cannot be moved: its `deploy` is a checkout, not a link into the eval home's releases. #2553."""
+    if serving_layout(home) == "link":
+        return ""
+    return (f"the serving home's {home / 'deploy'} is a {serving_layout(home)}, not a link into the eval home's releases, so a switch cannot "
+            f"move it: run `soh serving link` once (reversible) to make it one")
 
 
 def _built(release: Path) -> bool:
@@ -196,6 +203,8 @@ class Steps:
     lan: list = field(default_factory=lambda: ["bash", "scripts/lan-probe.sh"])
     nodes: list = field(default_factory=lambda: ["uv", "run", "--no-sync", "python", "-m", "harness.nodes", "check"])
     install: list = field(default_factory=lambda: ["bash", "scripts/launchd.sh", "reinstall"])
+    #: Before a store restore: the serving units on the new release stop writing and drop their locks. reinstall puts them back.
+    uninstall: list = field(default_factory=lambda: ["bash", "scripts/launchd.sh", "uninstall"])
     audit: list = field(default_factory=lambda: ["bash", "scripts/launchd.sh", "audit-units"])
     lanes: list = field(default_factory=lambda: [*deploy.SOH, "serving", "--adopted"])
     smoke: list = field(default_factory=lambda: ["bash", "scripts/smoke.sh"])
@@ -226,6 +235,10 @@ def plan(eval_home: Path, checks: Checks, target: Path | None = None, have: int 
         return p
     p.link = p.home / "deploy"
     p.target, p.previous = (_release(target) if target else _release(eval_home / "deploy")), previous_of(p.home)
+    bad = layout_problem(p.home)
+    if bad:
+        p.why.append(bad)
+        return p
     if p.target.parent != eval_home / "releases":
         p.why.append(f"the eval home's deploy link names {p.target}, not a release under {eval_home / 'releases'}")
     elif not _built(p.target):
@@ -299,7 +312,7 @@ def role_env(eval_home: Path, home: Path) -> dict:
 def move(eval_home: Path, home: Path, target: Path, previous: Path, steps: Steps) -> dict:
     """The serving half of a switch record: where its link goes and what runs there, forward and back."""
     return {"home": str(home), "link": str(home / "deploy"), "target": str(target), "previous": str(previous),
-            "install": steps.install, "verify": [steps.audit, steps.lanes, steps.smoke], "verify_back": [steps.audit, steps.smoke],
+            "install": steps.install, "stop": steps.uninstall, "verify": [steps.audit, steps.lanes, steps.smoke], "verify_back": [steps.audit, steps.smoke],
             "install_env": str(home / deploy_switch.INSTALL_ENV), "env": role_env(eval_home, home), "stage": "", "outcome": ""}
 
 
@@ -310,10 +323,15 @@ def _probe(argv: list, cwd: Path, log, environ: dict) -> tuple[int | None, str]:
     return rc, why
 
 
-def _probes(releases, steps: Steps, log, environ: dict) -> str:
-    """'' when launchd.sh probe, the interactive check, the LAN probe and the nodes check pass, read-only, from each release, else why."""
+def _probes(releases, steps: Steps, log, environ: dict, store_from=None) -> str:
+    """'' when launchd.sh probe, the interactive check, the LAN probe and the nodes check pass, read-only, from each release, else why.
+
+    The interactive check opens the store, which a release ahead of it would try to migrate and the live-store guard refuses (LiveStoreRefused,
+    on SQLite and Postgres alike); it runs only from the releases in `store_from`."""
     for where in releases:
         for argv in (steps.probe, steps.interactive, steps.lan, steps.nodes):
+            if argv is steps.interactive and store_from is not None and where not in store_from:
+                continue
             rc, why = _probe(argv, where, log, environ)
             if argv is steps.interactive and rc == 2:
                 rc, why = _probe(steps.interactive_old, where, log, environ)
@@ -339,7 +357,11 @@ def preflight(release: Path, eval_home: Path | str, previous: Path, have: int, l
             why.append(split)
     if why:
         return "the serving home would not survive this deploy: " + "; ".join(why)
-    got = _probes((p.target, p.previous), steps, log, deploy_switch.serving_env({"env": role_env(eval_home, p.home), "install_env": str(p.home / deploy_switch.INSTALL_ENV)}))
+    from harness import workqueue as wq
+    # A migrating release meets the store only after its migration; its own check is the reinstall's, and a failure there rolls back.
+    reads = (p.previous,) if (wq.code_schema(p.target) or 0) > have else (p.target, p.previous)
+    got = _probes((p.target, p.previous), steps, log, deploy_switch.serving_env({"env": role_env(eval_home, p.home), "install_env": str(p.home / deploy_switch.INSTALL_ENV)}),
+                  store_from=reads)
     return f"the serving home would not survive this deploy: {got}" if got else ""
 
 

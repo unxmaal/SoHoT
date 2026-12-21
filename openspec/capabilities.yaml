@@ -621,6 +621,7 @@ capabilities:
       - harness/commands/merge_gate.py
       - harness/serving_update.py
       - harness/serving_release.py
+      - harness/serving_link.py
 
   - name: repo-hygiene
     summary: What a public reader gets, personal setup kept out of it, stated claims, coverage, specs and the gauntlet.

@@ -825,8 +825,10 @@ def _job(sha: str, job_id, locks, *, conn, link, steps, spawn, now, sleep, with_
             if why:
                 return stop(f"reinstall would refuse: {why}")
             follow = with_serving and serving_update.serving_home(paths.home()) is not None
-            # A deploy that moves the serving home holds the update lock from before its build to its hand-off; waiting for a running update is here, before anything is built.
-            why = serving_update.hold(locks, paths.home(), sleep=sleep) if follow else ""
+            # Every deploy holds the update lock from before its build to its hand-off, so no switch starts beside a manual update; the wait for a running one is here, before anything is built or spent. #2553.
+            why = serving_update.hold(locks, paths.home(), sleep=sleep)
+            if not why and follow:
+                why = serving_update.layout_problem(serving_update.serving_home(paths.home()))
             if why:
                 return stop(why, alert=False)
             try:
@@ -872,9 +874,7 @@ def _job(sha: str, job_id, locks, *, conn, link, steps, spawn, now, sleep, with_
                        site_knob="harness/deploy.py:SMOKE_TIMEOUT_S")
             if why:
                 return stop(f"smoke before the switch: {why}")
-            # No deploy starts switching beside a running manual update; one that moves the serving home also waits for idle lanes. #2553.
-            why = serving_update.idle(steps.serving_checks or serving_update.Checks(), sleep=sleep, what="a deploy of the serving home") if follow else (
-                serving_update.hold(locks, paths.home(), sleep=sleep))
+            why = serving_update.idle(steps.serving_checks or serving_update.Checks(), sleep=sleep, what="a deploy of the serving home") if follow else ""
             if why:
                 return stop(why)
             # Each durable step below is recorded before it is taken, so settle can undo a death at any point. #1752.
