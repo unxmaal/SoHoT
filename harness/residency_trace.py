@@ -103,9 +103,11 @@ def requests(conn, since: float, until: float) -> tuple[list[tuple], dict]:
     from harness import gateway, usage
     marks = ", ".join("?" * len(SKIPPED_PURPOSES))
     out, left = [], {"skipped_purpose": 0, "failed": 0, "hosted": 0}
-    for at, served, total, purpose, error in conn.execute(
-            f"SELECT at, served, total_s, purpose, error_class FROM gateway_requests WHERE at >= ? AND at <= ? "
-            f"ORDER BY at", (since, until)):
+    for at, served, total, purpose, error, call_type in conn.execute(
+            f"SELECT at, served, total_s, purpose, error_class, call_type FROM gateway_requests WHERE at >= ? "
+            f"AND at <= ? ORDER BY at", (since, until)):
+        if not usage.uses_model(call_type):
+            continue
         if purpose in SKIPPED_PURPOSES:
             left["skipped_purpose"] += 1
         elif error:
