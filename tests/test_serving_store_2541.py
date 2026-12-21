@@ -84,6 +84,7 @@ def _dry(tmp_path, python3=None):
     import shells
     from tests.test_serving_dryrun_2532 import GEN, _env
     env = _env(tmp_path, LH_ROLE="serving", LOCALHARNESS_HOME=str(tmp_path / "eval-serving"), LH_EVAL_HOME=str(tmp_path / "eval"))
+    env = {k: v for k, v in env.items() if not k.startswith("PG")}
     if python3:
         fake = tmp_path / "fakebin" / "python3"
         fake.write_text(python3, encoding="utf-8")

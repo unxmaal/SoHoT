@@ -309,10 +309,9 @@ def _lane_models(root: Path, brk: str | None) -> tuple[dict, dict]:
     for h in (eval_home, serving):
         h.mkdir(parents=True, exist_ok=True)
     (serving / "role").write_text(f"{paths.SERVING}\n", encoding="utf-8")
-    keep = {k: os.environ.get(k) for k in (paths.ENV_VAR, paths.EVAL_HOME_ENV, store.BACKEND_ENV)}
+    keep = {k: os.environ.get(k) for k in (paths.EVAL_HOME_ENV, store.BACKEND_ENV)}
 
     def planned(home: Path, adopting: bool) -> dict:
-        os.environ[paths.ENV_VAR] = str(home)
         with paths.seated(home):
             conn = ms.connect()
             try:
