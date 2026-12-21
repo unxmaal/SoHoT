@@ -46,7 +46,7 @@ ANSWERED, REFUSED, BESIDE = "answered", "refused", "beside"
 
 
 def _dir(name: str) -> Path:
-    d = paths.home() / "serving" / name
+    d = paths.serving_dir() / name
     d.mkdir(parents=True, exist_ok=True)
     return d
 

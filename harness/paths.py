@@ -90,6 +90,11 @@ def store_owner(serving: bool | None = None) -> Path:
     return home()
 
 
+def serving_dir(serving: bool | None = None) -> Path:
+    """Where the machine-wide serving state (probe rows, yielders, cuts, beside marks, reloads, fseventsd readings) lives: under store_owner(), so both homes of a split machine see one copy. #2545, #2322."""
+    return store_owner(serving) / SERVING
+
+
 def home_db() -> Path:
     """The SQLite file of the store this home works, in store_owner(). #2541."""
     return store_owner() / "discovery.db"

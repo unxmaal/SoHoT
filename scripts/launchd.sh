@@ -865,6 +865,9 @@ dry_run() {
   if [ -z "$eval_store" ] || [ "$eval_store" != "$serving_store" ]; then
     refused="${refused:+$refused; }the homes would work different stores (eval home: ${eval_store:-unresolved}; serving home: ${serving_store:-unresolved}): the serving home must use the eval home's store"
   fi
+  eval_rows="$(cd "$REPO" && env -u LH_ROLE PYTHONDONTWRITEBYTECODE=1 LOCALHARNESS_HOME="$EVAL_HOME" python3 -m harness.store --probe-rows 2>&1 | tail -1)"
+  serving_rows="$(cd "$REPO" && PYTHONDONTWRITEBYTECODE=1 LOCALHARNESS_HOME="$LH_HOME" LH_EVAL_HOME="$EVAL_HOME" python3 -m harness.store --serving --probe-rows 2>&1 | tail -1)"
+  [ "$eval_rows" = "$serving_rows" ] || refused="${refused:+$refused; }the homes would keep probe rows apart (eval home: ${eval_rows:-unresolved}; serving home: ${serving_rows:-unresolved}): soh serving would see none"
   lanes="${INTERACTIVE_LANES:-}"
   [ -z "$lanes" ] && [ -f "$LH_HOME/INTERACTIVE_LANES" ] && lanes="$(tr -d '[:space:]' < "$LH_HOME/INTERACTIVE_LANES")"
   lanes="$(printf '%s' "${lanes:-decide,extract,code}" | tr ',' ' ')"
@@ -876,6 +879,8 @@ dry_run() {
   echo "  store, eval home     $eval_store"
   echo "  store, serving home  $serving_store (the machine's one store: no claim, no queue or deploy settle from this home)"
   if [ -e "$DEPLOY/.git" ]; then echo "  release link  $DEPLOY (exists)"; else echo "  release link  $DEPLOY (install creates it from origin/main)"; fi
+  echo "  probe rows, eval home     $eval_rows"
+  echo "  probe rows, serving home  $serving_rows (the shipped rows, yielders, cuts and reloads are the eval home's)"
   echo "  shared by both homes on purpose: $SHARED_MACHINE"
   echo "  interactive.json is written by the serving home's interactive server, in the eval home: $EVAL_HOME/interactive.json (the eval home's readers find it there)"
   echo

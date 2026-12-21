@@ -66,7 +66,7 @@ def _mark(released: dict[str, float]) -> None:
 
 
 def reloads_path():
-    return paths.home() / "serving" / "reloads.jsonl"
+    return paths.serving_dir() / "reloads.jsonl"
 
 
 def reloads(since: float = 0.0, path=None) -> list[dict]:
