@@ -5433,7 +5433,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-12-19T19:11:01Z",
+ "generated_at": "2026-12-21T12:30:45Z",
  "knobs": [],
  "lane": {
   "cases": 584,
@@ -5473,7 +5473,7 @@
   "pass_rate": 0.906,
   "serves": "mflux:dev",
   "serves_model": "mflux:dev",
-  "stale": false
+  "stale": true
  },
  "since": 0
 }
