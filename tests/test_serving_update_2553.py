@@ -1115,3 +1115,60 @@ def test_a_switch_killed_inside_the_serving_half_is_resumed_and_rolls_both_homes
     assert "serving home" in done["detail"]
     assert json.loads((sw.sv / deploy_switch.SERVING_RECORD).read_text(encoding="utf-8"))["outcome"] == "rolled back"
     assert [ln for ln in _lines(world) if ln.startswith("install in")][-1].startswith("install in 5-aaa")
+
+
+# --- B3: the interactive check opens the store, which a release ahead of it cannot do before its migration ---
+
+def test_the_real_interactive_check_from_a_release_ahead_of_the_live_store_is_refused_by_the_live_store_guard(tmp_path):
+    home = tmp_path / "home" / "localharness"
+    (home / "rel" / ".git").mkdir(parents=True)
+    (home / "deploy").symlink_to("rel")
+    c = sqlite3.connect(home / "discovery.db")
+    c.execute("CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT)")
+    c.execute("INSERT INTO meta VALUES('schema', ?)", (str(ms.SCHEMA_VERSION - 1),))
+    c.commit()
+    c.close()
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("LOCALHARNESS", "SOHOT", "LH_"))} | {"HOME": str(tmp_path / "home")}
+    got = subprocess.run([sys.executable, "-m", "harness.interactive", "verify"], cwd=REPO, env=env, capture_output=True, text=True, timeout=120)
+    assert got.returncode != 0 and "LiveStoreRefused" in got.stderr and "is not the deploy checkout" in got.stderr
+    c = sqlite3.connect(home / "discovery.db")
+    assert c.execute("SELECT value FROM meta WHERE key='schema'").fetchone()[0] == str(ms.SCHEMA_VERSION - 1)
+    c.close()
+
+
+def test_a_migrating_deploys_preflight_reads_the_store_only_from_the_release_that_can_open_it(split, tmp_path):
+    ahead = _release(split.root, "8-eee", SCHEMA + 1)
+    with open(tmp_path / "pf.log", "w", encoding="utf-8") as log:
+        assert serving_update.preflight(ahead, split.ev, split.old, SCHEMA, log, split.steps, split.checks) == ""
+    assert _steps_of(split) == ["probe in 8-eee", "lan in 8-eee", "nodes in 8-eee", *PREFLIGHT("5-aaa")]
+
+
+def test_an_update_after_an_interrupted_one_and_another_eval_deploy_goes_back_to_the_release_that_verified(split, monkeypatch):
+    real_step = deploy_switch.sv_step
+
+    def dies(*_a, **_k):
+        raise KeyboardInterrupt()
+    monkeypatch.setattr(deploy_switch, "sv_step", dies)
+    with pytest.raises(KeyboardInterrupt):
+        serving_update.update(split.ev, steps=split.steps, checks=split.checks)
+    monkeypatch.setattr(deploy_switch, "sv_step", real_step)
+    newer = _release(split.root, "8-ddd")
+    _point(split.ev / "deploy", newer)
+    assert split.serving() == "7-bbb" and serving_release.previous_of(split.sv).name == "5-aaa"
+    monkeypatch.setenv("FAIL", "audit@new")
+    got = serving_update.update(split.ev, steps=split.steps, checks=split.checks)
+    assert got["outcome"] == serving_update.ROLLED_BACK and split.serving() == "5-aaa", got
+    assert [s for s in _steps_of(split) if s.startswith("install in")][-1] == "install in 5-aaa"
+
+
+def test_a_deploy_waits_out_an_update_that_runs_longer_than_the_old_fifteen_minute_wait_and_spends_no_retry(split):
+    outer, now = ExitStack(), [0.0]
+    outer.enter_context(serving_update.exclusive(split.ev))
+
+    def sleep(s):
+        now[0] += 100.0
+        if now[0] >= 1800.0:
+            outer.close()
+    with ExitStack() as locks:
+        assert serving_update.hold(locks, split.ev, clock=lambda: now[0], sleep=sleep) == ""
+    assert now[0] >= 1800.0 > serving_update.IDLE_WAIT_S
