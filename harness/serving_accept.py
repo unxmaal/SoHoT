@@ -640,7 +640,7 @@ def _simulated_nodes(out: Path, brk: str | None) -> dict:
 
 
 def _simulated_lease(out: Path, brk: str | None) -> tuple[int | None, frozenset]:
-    """The drill job's gpu lease with a repair command waiting in the serving home beside it, whose generation.lock is not the eval home's when the serving env does not share it; (rc, flags) of the job's exit if its lease was lost, else (None, empty). The `lease` break plants an older release's mark and no lease flag. #2588."""
+    """The drill job's gpu lease with a repair command waiting in the serving home beside it, whose generation.lock is the eval home's, or its own under the `lease` break, as before #2590; (rc, flags) of the job's exit if its lease was lost, else (None, empty). The `lease` break plants an older release's mark and no lease flag. #2588."""
     from unittest import mock
     from harness import exclusive, item_lease, job_procs, memory_store as ms, paths, resources, store
     from harness import workqueue as wq
@@ -651,6 +651,8 @@ def _simulated_lease(out: Path, brk: str | None) -> tuple[int | None, frozenset]
     base = [(store.BACKEND_ENV, "sqlite"), (paths.MACHINE_ENV, None), (paths.SHARED_ENV, None), (exclusive.HELD_ENV, None),
             (exclusive.LEASE_ENV, None), (wq.JOB_ENV, None)]
     lost = []
+    own = str(homes["serving"])
+    unshared = [(paths.MACHINE_ENV, own), (paths.MACHINE_FOR_ENV, own)] if brk == "lease" else []
     with contextlib.ExitStack() as stack:
         stack.enter_context(mock.patch.object(exclusive, "_beating", lambda lease_id: threading.Event()))
         stack.enter_context(mock.patch.object(exclusive.os, "kill", lambda pid, sig: lost.append(sig)))
@@ -672,7 +674,7 @@ def _simulated_lease(out: Path, brk: str | None) -> tuple[int | None, frozenset]
                         conn.commit()
                     finally:
                         conn.close()
-                with _environ((paths.ENV_VAR, str(homes["serving"])), (paths.EVAL_HOME_ENV, str(homes["eval"])), *base):
+                with _environ((paths.ENV_VAR, str(homes["serving"])), (paths.EVAL_HOME_ENV, str(homes["eval"])), *base, *unshared):
                     conn = ms.connect()
                     try:
                         exclusive._reap(conn)
