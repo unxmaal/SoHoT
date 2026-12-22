@@ -29,14 +29,9 @@ def _pinned_stems() -> list[str]:
 
 
 def lane_routed(config=None) -> set[str]:
-    """Stems the served gateway config routes a sohot-<lane> alias or its fallback to; a model-id or nickname alias is not a lane route. #2595."""
-    from harness import gateway, nodes
-    data = gateway.load(gateway.serving_path(config))
-    entries = data.get("model_list") or []
-    names = {gateway.LANE_ALIAS.format(lane) for lane in gateway.TEXT_LANES}
-    names |= {str(e.get("model_name")) for e in entries if e.get(nodes.FALLBACK_KEY) in names}
-    return {gateway.strip_provider(str((e.get("litellm_params") or {}).get("model", "")))
-            for e in entries if e.get("model_name") in names} - {""}
+    """Stems the served gateway config routes a sohot-<lane> alias or its fallback to. #2595."""
+    from harness import gateway
+    return gateway.lane_routed(config)
 
 
 def served_stems(config=None) -> list[str]:

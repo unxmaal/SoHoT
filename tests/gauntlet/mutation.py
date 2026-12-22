@@ -162,7 +162,8 @@ LEFT_OUT = {
         "test_interactive_node_1562.py", "test_pinned_incumbent_1578.py", "test_tts_footprint_1671.py",
         "test_scratch_home_serving_1711.py", "test_scratch_home_flag_1867.py", "test_router_relist_2018.py",
         "test_owner_buttons_2138.py", "test_lane_served_2334.py", "test_drill_verdict_2322.py", "test_hostile_drill_2322.py",
-        "test_drill_stage0_2554.py", "test_serving_route_2552.py", "test_drill_flood_2567.py"),
+        "test_drill_stage0_2554.py", "test_serving_route_2552.py", "test_drill_flood_2567.py",
+        "test_lane_held_2597.py"),
 }
 
 # Tests that parse harness source, list the repo with git or run a serve script; under mutmut they fail unmutated.
