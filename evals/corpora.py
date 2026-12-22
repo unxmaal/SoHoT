@@ -30,7 +30,6 @@ import yaml
 
 from harness import env
 
-DEFAULT_ROOT = env.beside() / "corpora" / "LibriSpeech"
 DEFAULT_OUT = Path(__file__).resolve().parent / "cases" / "stt"
 DOWNLOAD = "https://www.openslr.org/resources/12/test-clean.tar.gz"
 
@@ -42,10 +41,14 @@ class Utterance:
     transcript: str
 
 
-def librispeech(root: str | Path = DEFAULT_ROOT, limit: int | None = None,
+def default_root() -> Path:
+    return env.corpora() / "LibriSpeech"
+
+
+def librispeech(root: str | Path | None = None, limit: int | None = None,
                 seed: int = 1) -> list[Utterance]:
     """Every utterance under `root`, or a seeded sample of `limit` of them."""
-    root = Path(root)
+    root = Path(root) if root else default_root()
     if not root.exists():
         raise FileNotFoundError(
             f"no corpus at {root}. Fetch it from openslr:\n"
@@ -106,7 +109,7 @@ def write_cases(utterances: list[Utterance], out: str | Path = DEFAULT_OUT,
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="evals.corpora", description=__doc__)
-    ap.add_argument("--root", default=str(DEFAULT_ROOT))
+    ap.add_argument("--root", default="")
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     ap.add_argument("--limit", type=int, default=40,
                     help="utterances to sample; 0 for all 2620")

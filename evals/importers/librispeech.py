@@ -95,7 +95,7 @@ def supersede(entries, root: Path = CASES) -> None:
 def default_cache() -> Path:
     import os
     from harness import env
-    return Path(os.environ.get("LIBRISPEECH_CACHE") or env.beside() / "corpora" / "librispeech-rows")
+    return Path(os.environ.get("LIBRISPEECH_CACHE") or env.corpora() / "librispeech-rows")
 
 
 def fetch() -> list[dict]:

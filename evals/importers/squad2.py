@@ -56,7 +56,7 @@ def verified(blob: bytes) -> dict:
 def load(cache: Path | None = None) -> dict:
     """The dev set from the cache if it holds the pinned bytes, else downloaded into it."""
     from harness import env
-    cache = Path(cache) if cache else env.beside() / "corpora" / "squad2"
+    cache = Path(cache) if cache else env.corpora() / "squad2"
     path = cache / "dev-v2.0.json"
     if path.is_file():
         try:

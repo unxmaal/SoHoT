@@ -91,6 +91,11 @@ def beside() -> Path:
     return Path(configured()).resolve().parent
 
 
+def corpora() -> Path:
+    """LH_CORPORA, else beside the weights root: scripts/audition.sh reads the same."""
+    return Path(os.environ.get("LH_CORPORA") or beside() / "corpora")
+
+
 def _anchor(path: str) -> Path | None:
     """The nearest ancestor that exists, since the target may not yet."""
     p = Path(path)
