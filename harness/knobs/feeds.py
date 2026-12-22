@@ -4,6 +4,8 @@ from harness.knobs.base import _k
 KNOBS = [
     _k("feed_unreachable_retries", ["harness/feeds.py:UNREACHABLE_RETRIES"], [0, 1, 2, 4],
        note="retries for a feed host that did not answer at all; a 429 gets feeds.RETRIES (#704)"),
+    _k("idea_search_budget", ["harness/gh_search.py:BUDGET"], [0, 4, 8, 16],
+       note="GitHub search requests one idea sweep sends; cached answers are free and a spent budget defers the rest of the searches (#2510)"),
     _k("idea_sources_max_new", ["harness/idea_sources.py:MAX_NEW"], [4, 8, 16],
        note="new ideas one source records per read; the rest wait for the next read (#2510)"),
     _k("papers_description_chars", ["harness/papers.py:DESCRIPTION_CHARS", "harness/posts.py:DESCRIPTION_CHARS"], [300, 600, 1500],

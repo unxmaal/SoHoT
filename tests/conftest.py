@@ -815,7 +815,9 @@ def _no_real_registry(monkeypatch):
     # Nor an arXiv or release-notes listing: the sweep is handed a fixture. #2517.
     from harness import idea_sources
     monkeypatch.setattr(idea_sources, "_fetch", refuse)
-    # The Claude Code changelog and the GitHub harness searches are read through that same seam. #2510.
+    # The Claude Code changelog is read through that same seam; the GitHub searches go through gh_search._gh. #2510.
+    from harness import gh_search
+    monkeypatch.setattr(gh_search, "_gh", lambda path: refuse(path))
     # Nor reddit's token or OAuth host: a fixture fetcher is passed instead. #2247.
     from harness import reddit
     monkeypatch.setattr(reddit, "_fetch", lambda url, *a, **k: refuse(url))
