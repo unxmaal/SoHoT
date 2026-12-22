@@ -1,4 +1,6 @@
 """#2576: non-model candidates hold the majority of the measure window, models are capped and weighed by cost, the split is logged."""
+import sqlite3
+
 import pytest
 
 from harness import model_cost, nonmodel_share
@@ -120,12 +122,52 @@ def test_weigh_lifts_a_ceiling_for_a_strong_prior_and_for_the_owner(conn, monkey
     assert model_cost.weigh(conn, "org/Big-70B", 30.0, rate=1e9).lifted == "owner request"
 
 
-def test_a_fetched_model_has_no_fetch_left_to_pay(conn):
+def _download(conn, name, machine):
+    pid = conn.execute("SELECT id FROM proposals WHERE name = ?", (name,)).fetchone()[0]
+    conn.execute("INSERT INTO downloads (proposal_id, repo, kind, path, origin, bytes, complete, state, machine_id, started_at, finished_at) "
+                 "VALUES (?, ?, 'hub', '/x', 'fetch', 1000, 1, 'complete', ?, 0, 10)", (pid, name, machine))
+
+
+def _other(conn):
+    return ms.remember_machine(conn, {"fingerprint": "Mac14,12/macOS/arm64", "hw_model": "Mac14,12", "os": "macOS", "arch": "arm64"})
+
+
+SCOPE = "a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null"
+
+
+@pytest.mark.gauntlet(SCOPE, site="harness/model_cost.py:fetched:downloads")
+def test_a_fetched_model_has_no_fetch_left_to_pay_only_on_the_machine_that_holds_it(conn):
     _proposal(conn, "org/Big-70B", 80)
-    pid = conn.execute("SELECT id FROM proposals WHERE name = 'org/Big-70B'").fetchone()[0]
-    conn.execute("INSERT INTO downloads (proposal_id, repo, kind, path, origin, bytes, complete, state) "
-                 "VALUES (?, 'org/Big-70B', 'hub', '/x', 'fetch', 1, 1, 'complete')", (pid,))
+    here = ms.remember_machine(conn)
+    _download(conn, "org/Big-70B", _other(conn))
+    assert not model_cost.fetched(conn, "org/Big-70B")
+    _download(conn, "org/Big-70B", here)
     assert model_cost.fetched(conn, "org/Big-70B") and model_cost.weigh(conn, "org/Big-70B", 5.0, rate=1e6).fetch_min == 0.0
+
+
+@pytest.mark.gauntlet(SCOPE, site="harness/model_cost.py:fetch_bps:downloads")
+def test_the_fetch_rate_reads_this_machines_downloads_not_another_machines(conn):
+    _proposal(conn, "org/Big-70B", 80)
+    here = ms.remember_machine(conn)
+    _download(conn, "org/Big-70B", _other(conn))
+    assert model_cost.fetch_bps(conn) == model_cost.FETCH_BPS
+    _download(conn, "org/Big-70B", here)
+    assert model_cost.fetch_bps(conn) == pytest.approx(100.0)
+
+
+@pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/model_cost.py:size_gb:except")
+def test_a_failed_size_read_is_not_the_same_as_a_listing_with_no_size(conn):
+    _proposal(conn, "org/Unsized", 0)
+    nothing = model_cost.weigh(conn, "org/Unsized", None)
+    assert nothing.size_gb is None and nothing.unread == "" and "size unknown" in nothing.line()
+
+    class Broken:
+        def execute(self, *a, **k):
+            raise sqlite3.OperationalError("no such table: proposals")
+    failed = model_cost.weigh(Broken(), "org/Unsized", None)
+    assert failed.size_gb is None and "OperationalError" in failed.unread and "size unreadable" in failed.line()
+    with pytest.raises(sqlite3.OperationalError):
+        model_cost.size_gb(Broken(), "org/Unsized")
 
 
 def test_the_ceilings_are_registered_knobs():

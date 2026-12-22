@@ -32,6 +32,8 @@ class Cost:
     knobs: tuple = ()
     #: Why an over-ceiling model is measured anyway: "strong prior ..." or "owner request"; "" if nothing lifts it.
     lifted: str = ""
+    #: Why the weights' size could not be read, "" when it was read or the listing holds none.
+    unread: str = ""
 
     @property
     def minutes(self) -> float:
@@ -42,7 +44,7 @@ class Cost:
         return bool(self.over) and not self.lifted
 
     def line(self) -> str:
-        size = f"{self.size_gb:.0f} GB" if self.size_gb else "size unknown"
+        size = f"{self.size_gb:.0f} GB" if self.size_gb else (f"size unreadable ({self.unread})" if self.unread else "size unknown")
         gpu = f"{self.gpu_min:.0f}" if self.gpu_min else "unpriced"
         return f"{self.name}: {size}, fetch {self.fetch_min:.0f} min, GPU {gpu} min"
 
@@ -53,20 +55,19 @@ def owner_asked(name: str) -> bool:
 
 
 def size_gb(conn, name: str) -> float | None:
-    """Weights the registry listing sized for `name`, in GB; None unknown."""
-    try:
-        got = conn.execute("SELECT size_bytes FROM proposals WHERE name = ? OR resolved = ? ORDER BY id LIMIT 1", (name, name)).fetchone()
-    except _STORE_ERRORS:
-        return None
+    """Weights the registry listing sized for `name`, in GB; None when the listing holds none; a failed read raises."""
+    got = conn.execute("SELECT size_bytes FROM proposals WHERE name = ? OR resolved = ? ORDER BY id LIMIT 1", (name, name)).fetchone()
     size = int((got[0] if got else 0) or 0)
     return size / GIB if size > 0 else None
 
 
 def fetched(conn, name: str) -> bool:
-    """Whether a complete download of `name` is on disk, so its fetch is not still to pay for."""
+    """Whether a complete download of `name` is on this machine's disk, so its fetch is not still to pay for."""
+    from harness import machine_scope
     try:
+        here, args = machine_scope.here(conn, "downloads.mine", "d.machine_id")
         got = conn.execute("SELECT 1 FROM downloads d JOIN proposals p ON p.id = d.proposal_id WHERE (p.name = ? OR p.resolved = ?) "
-                           "AND d.complete = 1 AND d.state <> 'removed' LIMIT 1", (name, name)).fetchone()
+                           f"AND d.complete = 1 AND d.state <> 'removed' AND {here} LIMIT 1", (name, name, *args)).fetchone()
     except _STORE_ERRORS:
         return False
     return got is not None
@@ -74,9 +75,11 @@ def fetched(conn, name: str) -> bool:
 
 def fetch_bps(conn) -> float:
     """Bytes a second the last finished fetches ran at (median), FETCH_BPS when the store holds none."""
+    from harness import machine_scope
     try:
+        here, args = machine_scope.here(conn, "downloads.mine")
         rows = conn.execute("SELECT bytes, started_at, finished_at FROM downloads WHERE origin = 'fetch' AND bytes > 0 "
-                            "AND finished_at > started_at AND state <> 'removed' ORDER BY id DESC LIMIT 50").fetchall()
+                            f"AND finished_at > started_at AND state <> 'removed' AND {here} ORDER BY id DESC LIMIT 50", args).fetchall()
     except _STORE_ERRORS:
         return FETCH_BPS
     rates = [r[0] / (r[2] - r[1]) for r in rows if r[1] is not None and r[2] is not None]
@@ -85,7 +88,11 @@ def fetch_bps(conn) -> float:
 
 def weigh(conn, name: str, gpu_min: float | None, posterior: float | None = None, rate: float | None = None) -> Cost:
     """`name`'s size, fetch minutes (none once fetched) and GPU minutes, which ceiling it is over, and what lifts that."""
-    gb = size_gb(conn, name)
+    unread = ""
+    try:
+        gb = size_gb(conn, name)
+    except _STORE_ERRORS as exc:
+        gb, unread = None, f"{type(exc).__name__}: {exc}"[:120]
     rate = fetch_bps(conn) if rate is None else rate
     fetch = 0.0 if gb is None or fetched(conn, name) else gb * GIB / max(rate, 1.0) / 60.0
     over, knobs = [], []
@@ -100,7 +107,7 @@ def weigh(conn, name: str, gpu_min: float | None, posterior: float | None = None
         lifted = "owner request"
     elif over and posterior is not None and posterior >= STRONG_POSTERIOR:
         lifted = f"strong prior, screen posterior {posterior:.2f}"
-    return Cost(name, gb, fetch, gpu_min, "; ".join(over), tuple(knobs), lifted)
+    return Cost(name, gb, fetch, gpu_min, "; ".join(over), tuple(knobs), lifted, unread)
 
 
 def record_refused(conn, refused: list, kept: int) -> None:
