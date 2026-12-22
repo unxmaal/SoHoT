@@ -79,6 +79,7 @@ UNTIL = {
     "policy": "a model type the pinned transformers ships natively (remote_code.native_types)",
     "package": "a distribution installed in a runner venv (runner_gaps.has_package)",
     "plan": "a GGUF stem the recorded llama-server plan serves (context.planned)",
+    "declared": "a GitHub repo a harness declaration installs (harness_intake.declared_sources)",
 }
 
 
@@ -198,6 +199,13 @@ def until_met(until: str, facts: dict | None = None) -> bool:
             return bool(want) and want in (facts.get("planned") or ())
         from harness import context
         return bool(want) and context.planned(want)
+    if key == "declared":
+        # A source repo is no weights; it is measured once a declaration in harnesses.yaml installs it. #2587.
+        have = facts.get("declared")
+        if have is None:
+            from harness import harness_intake
+            have = harness_intake.declared_sources()
+        return bool(want) and want.strip().lower() in have
     if key == "commit_after":
         seen = (facts.get("last_commit") or "").strip()
         # STRING COMPARISON IS CORRECT FOR ISO-8601 AND ONLY FOR IT, so both

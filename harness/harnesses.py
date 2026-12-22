@@ -55,6 +55,20 @@ class Declared:
     cross: bool = False
     #: A workflow runner's prompts; empty for any other runner.
     workflow: dict = field(default_factory=dict, compare=False)
+    #: Each fix that makes an earlier decline of this harness's crossings wrong; the loop reopens what predates it.
+    reopen: tuple = field(default=(), compare=False)
+
+
+@dataclass(frozen=True)
+class Reopen:
+    """Declines of a harness's crossings decided before `before` (an ISO-8601 instant) are reopened, for `why`."""
+    before: str
+    why: str
+
+    def at(self) -> float:
+        from datetime import datetime, timezone
+        got = datetime.fromisoformat(self.before.replace("Z", "+00:00"))
+        return (got if got.tzinfo else got.replace(tzinfo=timezone.utc)).timestamp()
 
 
 def cost_of(metrics: dict, wall_s: float, cloud: bool) -> Cost:
@@ -142,6 +156,22 @@ def _workflow_row(name: str, row: dict) -> dict:
     return dict(got)
 
 
+def _reopens(name: str, row: dict) -> tuple:
+    """A harness's reopen entries, each an instant that parses and a reason that says what was fixed."""
+    out = []
+    for item in row.get("reopen") or []:
+        item = item if isinstance(item, dict) else {}
+        entry = Reopen(str(item.get("before") or ""), str(item.get("why") or "").strip())
+        try:
+            entry.at()
+        except ValueError:
+            raise ValueError(f"{name}: reopen.before {entry.before!r} must be an ISO-8601 instant such as 2026-12-22T14:50:40Z") from None
+        if not entry.why:
+            raise ValueError(f"{name}: a reopen names why the earlier declines were wrong")
+        out.append(entry)
+    return tuple(sorted(out, key=lambda e: e.at()))
+
+
 def from_row(row: dict, where: str = "a harness") -> Declared:
     """The declaration a row describes; ValueError naming the row for anything that would not run or not reproduce."""
     name = str(row.get("name") or "").strip()
@@ -167,7 +197,7 @@ def from_row(row: dict, where: str = "a harness") -> Declared:
     if not set(lanes) <= set(RUNNER_LANES.get(runner, LANES)):
         raise ValueError(f"{name}: runner {runner} drives {', '.join(RUNNER_LANES.get(runner, LANES))}, not {', '.join(lanes)}")
     return Declared(name, str(row.get("note") or ""), source, pin, lanes, bool(row.get("control")), runner, external,
-                    bool(row.get("cross")), workflow)
+                    bool(row.get("cross")), workflow, _reopens(name, row))
 
 
 def load(path: Path = DECLARATIONS) -> list[Declared]:
