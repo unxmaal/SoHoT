@@ -19,7 +19,7 @@ from harness import deploy_guard as guard
 from harness import paths
 from harness import proc_identity
 
-#: One `git worktree add` or `remove` of the gate's tree; a full checkout under load outran the 60 s network timeout. #2578
+#: One `git worktree add` or `remove` of the gate's tree; a full checkout under load outran the network timeout. #2578
 WORKTREE_TIMEOUT_S = 1800.0
 
 #: A `--pr` call waits this long for the lock another pass holds, polling at LOCK_POLL_S, then reports the verdict its tree has. #2206
