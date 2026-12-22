@@ -394,19 +394,40 @@ def _move(conn, h: dict | None, to: str, writer: str, kind: str = "", now: float
     if marks:
         key = f"{LOCKED}{int(h['id'])}"
         if to == LOADING:
-            conn.execute("INSERT OR IGNORE INTO meta (key, value) VALUES (?, '1')", (key,))
+            from harness import proc_identity
+            conn.execute("DELETE FROM meta WHERE key = ?", (key,))
+            mark = {**proc_identity.identity(os.getpid()), "lock": str(_on_machine(lock_path))}
+            conn.execute("INSERT INTO meta (key, value) VALUES (?, ?)", (key, json.dumps(mark)))
         else:
             conn.execute("DELETE FROM meta WHERE key = ?", (key,))
         conn.commit()
     return item_lease.row(conn, h["id"])
 
 
+def _marks(conn) -> dict[int, str]:
+    """The gpu leases this release moved to loading inside generation.lock and has not moved back, each with the loader that marked it. #1952, #2588."""
+    if conn is None:
+        return {}
+    rows = conn.execute("SELECT key, value FROM meta WHERE key LIKE ?", (LOCKED + "%",)).fetchall()
+    return {int(r["key"][len(LOCKED):]): r["value"] for r in rows}
+
+
 def _locked(conn) -> set[int]:
     """The gpu leases this release moved to loading inside generation.lock and has not moved back. #1952."""
-    if conn is None:
-        return set()
-    rows = conn.execute("SELECT key FROM meta WHERE key LIKE ?", (LOCKED + "%",)).fetchall()
-    return {int(r["key"][len(LOCKED):]) for r in rows}
+    return set(_marks(conn))
+
+
+def _loader_gone(mark: str) -> bool | None:
+    """Whether the process that marked a job lease loading is gone, when the lock the marker held is not the lock this process sees; None when that lock is ours, or an older mark names none, so the lock itself says. #2588."""
+    from harness import job_procs, proc_identity
+    try:
+        rec = json.loads(mark)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(rec, dict) or not rec.get("pid") or rec.get("lock") == str(_on_machine(lock_path)):
+        return None
+    same = proc_identity.same(rec)
+    return not (same or (same is None and job_procs.alive(int(rec["pid"]))))
 
 
 def _lapsed(conn, now: float) -> list[dict]:
@@ -478,11 +499,12 @@ def _reap(conn) -> None:
 
 
 def _stale_loading(conn) -> list[dict]:
-    """The job gpu leases marked loading inside generation.lock; whoever holds the lock knows their loader is gone. #1952."""
+    """The job gpu leases marked loading whose loader is gone; the caller holds generation.lock, which an older mark's loader would hold. #1952, #2588."""
     from harness import item_lease, resources
-    marked = _locked(conn)
+    marked = _marks(conn)
     return [h for h in item_lease.unreleased(conn, resources.GPU)
-            if h["id"] in marked and h.get("job_id") is not None and state_of(h) == LOADING]
+            if h["id"] in marked and h.get("job_id") is not None and state_of(h) == LOADING
+            and _loader_gone(marked[h["id"]]) is not False]
 
 
 def _mend(conn) -> None:
@@ -522,7 +544,7 @@ def _outside(leases: list[dict]) -> bool:
 def gpu_holder(as_is: bool = False) -> dict:
     """The holder record of the model-loading process on this machine's gpu lease, {} when none holds it; as_is from another checkout reads the live store unmigrated. #1619, #1719."""
     with (_as_is() if as_is and _elsewhere() else _machine()) as conn:
-        return _holder(_gpu_leases(conn), _locked(conn))
+        return _holder(_gpu_leases(conn), _marks(conn))
 
 
 class Unread(RuntimeError):
@@ -550,14 +572,17 @@ def _as_is():
         conn.close()
 
 
-def _holder(leases: list[dict], locked: set[int] = frozenset()) -> dict:
+def _holder(leases: list[dict], locked=None) -> dict:
     """Who holds the GPU, from the lease row; the holder record adds to it only when it names that lease. #1732."""
     from harness import job_procs
+    locked = locked if isinstance(locked, dict) else dict.fromkeys(locked or (), "1")
     for h in leases:
         if not h.get("state"):
             continue
-        if h["id"] in locked and h.get("job_id") is not None and not _taken(paths.machine_home() / "queue" / LOCK):
-            continue  # left loading by a loader that died, so only reserved until the next take mends it. #1952.
+        gone = _loader_gone(locked[h["id"]]) if h["id"] in locked else False
+        if h["id"] in locked and h.get("job_id") is not None and (
+                gone if gone is not None else not _taken(paths.machine_home() / "queue" / LOCK)):
+            continue  # left loading by a loader that died, so only reserved until the next take mends it. #1952, #2588.
         rec = holder()
         lapsed = {"lapsed": True} if state_of(h) == LAPSED else {}
         if rec.get("lease") == h["id"] and rec.get("pid") and job_procs.alive(int(rec["pid"])):
@@ -598,6 +623,8 @@ def _lost(why: str) -> None:
     """Stop this holder: its lease is gone or about to lapse, and the GPU must not have two. #1732."""
     print(f"gpu lease lost ({why}); stopping this process so no second one takes the GPU under it",
           file=sys.stderr, flush=True)
+    from harness import job_procs
+    job_procs.lease_lost()
     os.kill(os.getpid(), signal.SIGTERM)
 
 
