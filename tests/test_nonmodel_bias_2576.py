@@ -132,10 +132,6 @@ def _other(conn):
     return ms.remember_machine(conn, {"fingerprint": "Mac14,12/macOS/arm64", "hw_model": "Mac14,12", "os": "macOS", "arch": "arm64"})
 
 
-SCOPE = "a-shared-store-query-with-no-scope-or-a-scope-with-its-own-idea-of-null"
-
-
-@pytest.mark.gauntlet(SCOPE, site="harness/model_cost.py:fetched:downloads")
 def test_a_fetched_model_has_no_fetch_left_to_pay_only_on_the_machine_that_holds_it(conn):
     _proposal(conn, "org/Big-70B", 80)
     here = ms.remember_machine(conn)
@@ -145,7 +141,6 @@ def test_a_fetched_model_has_no_fetch_left_to_pay_only_on_the_machine_that_holds
     assert model_cost.fetched(conn, "org/Big-70B") and model_cost.weigh(conn, "org/Big-70B", 5.0, rate=1e6).fetch_min == 0.0
 
 
-@pytest.mark.gauntlet(SCOPE, site="harness/model_cost.py:fetch_bps:downloads")
 def test_the_fetch_rate_reads_this_machines_downloads_not_another_machines(conn):
     _proposal(conn, "org/Big-70B", 80)
     here = ms.remember_machine(conn)
@@ -155,7 +150,6 @@ def test_the_fetch_rate_reads_this_machines_downloads_not_another_machines(conn)
     assert model_cost.fetch_bps(conn) == pytest.approx(100.0)
 
 
-@pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/model_cost.py:size_gb:except")
 def test_a_failed_size_read_is_not_the_same_as_a_listing_with_no_size(conn):
     _proposal(conn, "org/Unsized", 0)
     nothing = model_cost.weigh(conn, "org/Unsized", None)
