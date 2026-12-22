@@ -214,12 +214,14 @@ def test_a_bad_query_file_is_one_failed_row_and_the_other_sources_are_still_read
     assert "arxiv-cs-cl-se" in got and not any(s.startswith(("harness-search-", "tool-search-")) for s in got)
 
 
+@pytest.mark.gauntlet("an-effect-reachable-from-a-run-that-is-not-the-live-deploy", site="harness/gh_search.py:_gh:_gh")
 def test_the_default_runner_goes_through_the_refuse_seam_and_asks_no_one(conn, tmp_path):
     q = query()
     got = {t.source: t for t in ideas.sweep(conn, listings=[source(q)], cache_dir=tmp_path, pacer=ideas.Pacer(sleep=lambda s: None), now=NOW)}
     assert "a test asked a real registry" in got[q.source].error and not names(conn, "harness:%")
 
 
+@pytest.mark.gauntlet("an-effect-reachable-from-a-run-that-is-not-the-live-deploy", site="harness/gh_search.py:client.runner:_gh")
 def test_every_request_waits_its_turn_at_the_pacer(tmp_path, monkeypatch):
     waits, sent = [], []
 

@@ -163,7 +163,6 @@ def test_the_default_sources_include_the_changelog_the_harness_releases_and_sear
     assert searches and all(s.url.startswith(API + "search/repositories?q=") and s.query for s in searches)
 
 
-@pytest.mark.gauntlet("an-effect-reachable-from-a-run-that-is-not-the-live-deploy", site="harness/idea_sources.py:_fetch")
 def test_a_test_that_reaches_the_default_fetch_for_any_new_source_is_refused():
     for src in (CHANGELOG, AIDER):
         with pytest.raises(RuntimeError, match="a test asked a real registry"):
