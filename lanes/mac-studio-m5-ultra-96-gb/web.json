@@ -4266,7 +4266,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-12-17T02:21:36Z",
+ "generated_at": "2026-12-22T12:07:43Z",
  "knobs": [],
  "lane": {
   "cases": 1305,
@@ -4299,7 +4299,7 @@
   "pass_rate": 0.624,
   "serves": "mlx-community/Qwen3-4B-Instruct-2507-4bit",
   "serves_model": "mlx-community/Qwen3-4B-Instruct-2507-4bit; family Qwen/Qwen3-4B-Instruct-2507, 4B params, 4bit, by mlx-community",
-  "stale": false
+  "stale": true
  },
  "since": 0
 }
