@@ -4495,7 +4495,7 @@
    "runs": 2
   }
  ],
- "generated_at": "2026-12-17T02:21:37Z",
+ "generated_at": "2026-12-22T12:07:45Z",
  "knobs": [],
  "lane": {
   "cases": 923,
@@ -4523,7 +4523,7 @@
   "pass_rate": null,
   "serves": "mlx-community/Qwen2.5-7B-Instruct-4bit",
   "serves_model": "mlx-community/Qwen2.5-7B-Instruct-4bit; 7B params, 4bit, by mlx-community",
-  "stale": false
+  "stale": true
  },
  "since": 0
 }
