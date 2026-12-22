@@ -12,6 +12,8 @@ KNOBS = [
        note="One step of the local merge gate (the suite, the Postgres suite, one module's mutation run) is cut and fails the verdict after this long; ci.yml gives its longest job 60 minutes (#2110)"),
     _k("merge_gate_wait", ["harness/merge_gate.py:WAIT_S", "harness/merge_gate.py:run_pass(wait)", "harness/merge_gate.py:_pass(wait)"], [3600.0, 7200.0, 14400.0], unit="s",
        note="how long a --pr call waits for the lock another pass holds (#2206)"),
+    _k("merge_gate_worktree_timeout", ["harness/merge_gate.py:WORKTREE_TIMEOUT_S"], [900.0, 1800.0, 3600.0], unit="s",
+       note="Deadline of one git worktree add or remove of the gate's tree, owned by the pass that runs it; cut, the add is cleared and tried once more, then the pass posts error. A full checkout under load outran the 60 s network timeout (#2578)"),
 ]
 
 NOT_GATING = {
