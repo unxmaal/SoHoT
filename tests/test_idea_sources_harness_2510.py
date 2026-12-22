@@ -1,11 +1,13 @@
 """Claude Code workflow changes and agent harnesses as proposals through the idea sources (#2510 slice 2)."""
 from __future__ import annotations
 
+import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 
-from harness import claude_news, feeds, idea_sources as ideas
+from harness import claude_news, feeds, gh_search, github, idea_sources as ideas
 from harness import memory_store as ms
 
 FIX = Path(__file__).resolve().parent / "fixtures" / "ideas"
@@ -13,9 +15,23 @@ CHANGELOG = ideas.IdeaSource("claude-code-changelog", claude_news.CHANGELOG_URL,
 AIDER = ideas.IdeaSource("harness-release-aider", "https://github.com/Aider-AI/aider/releases.atom", kind="harness-releases", repo="Aider-AI/aider")
 MINI = ideas.IdeaSource("harness-release-mini-swe-agent", "https://github.com/SWE-agent/mini-swe-agent/releases.atom",
                         kind="harness-releases", repo="SWE-agent/mini-swe-agent")
-SEARCH = ideas.IdeaSource("harness-search-coding-agent", "https://api.github.com/search/repositories?q=topic:coding-agent", kind="search")
-FILES = {CHANGELOG.url: "claude_code_changelog.md", AIDER.url: "release_aider.xml", MINI.url: "release_mini_swe_agent.xml",
-         SEARCH.url: "github_search_coding_agent.json"}
+NOW = datetime(2026, 12, 22, tzinfo=timezone.utc).timestamp()
+QUERY = gh_search.Query("coding-agent", "topic:coding-agent", "harness", 500, 90, licenses=("mit",))
+SEARCH = ideas.IdeaSource(QUERY.source, QUERY.url, kind="search", query=QUERY)
+FILES = {CHANGELOG.url: "claude_code_changelog.md", AIDER.url: "release_aider.xml", MINI.url: "release_mini_swe_agent.xml"}
+API = "https://api.github.com/"
+
+
+def gh_client(tmp_path, files=None, budget=8):
+    served = {SEARCH.url.removeprefix(API): "github_search_coding_agent.json", **(files or {})}
+    calls = []
+
+    def runner(path):
+        calls.append(path)
+        return (FIX / served[path]).read_text(encoding="utf-8")
+    client = github.Client(cache=tmp_path / "gh", ttl_hours=12, runner=runner, budget=budget)
+    client.calls = calls
+    return client
 
 
 class Served:
@@ -35,6 +51,9 @@ def conn():
 
 
 def sweep(conn, tmp_path, listings, fetch=None, **kw):
+    if any(s.kind == "search" for s in listings):
+        kw.setdefault("now", NOW)
+        kw.setdefault("gh", gh_client(tmp_path))
     return ideas.sweep(conn, listings=list(listings), fetch=fetch or Served(), cache_dir=tmp_path, pacer=ideas.Pacer(sleep=lambda s: None), **kw)
 
 
@@ -95,17 +114,18 @@ def test_a_page_that_is_no_changelog_is_the_sources_failure_and_is_not_cached(co
 
 def test_a_repo_found_by_search_is_one_harness_proposal_and_a_declared_one_is_a_duplicate(conn, tmp_path):
     got = by(sweep(conn, tmp_path, [SEARCH]))["harness-search-coding-agent"]
-    assert (got.read, got.new, got.duplicate, got.proposal) == (2, 1, 1, "harness")
+    assert (got.read, got.new, got.duplicate, got.filtered, got.requests, got.proposal) == (4, 1, 1, 2, 1, "harness")
     r = rows(conn, "harness:%")
     assert [(x["name"], x["category"], x["lane"], x["lane_source"], x["url"]) for x in r] == [
         ("harness:openhands/openhands", "tool", "agent", "tag", "https://github.com/OpenHands/OpenHands")]
 
 
 def test_a_fork_an_archived_repo_and_an_error_body_are_no_listing():
-    got = [i.name for i in ideas.parse_search((FIX / "github_search_coding_agent.json").read_text(encoding="utf-8"))]
-    assert got == ["harness:openhands/openhands", "harness:swe-agent/mini-swe-agent"]
+    got = gh_search.parse(json.loads((FIX / "github_search_coding_agent.json").read_text(encoding="utf-8")), QUERY, NOW)
+    assert [i.name for i in got] == ["harness:openhands/openhands", "harness:swe-agent/mini-swe-agent"]
+    assert got.why == {"fork": 1, "archived": 1}
     with pytest.raises(feeds.FeedError):
-        ideas.parse_search((FIX / "github_search_error.json").read_text(encoding="utf-8"))
+        gh_search.parse(json.loads((FIX / "github_search_error.json").read_text(encoding="utf-8")), QUERY, NOW)
 
 
 def test_a_harness_repo_is_one_proposal_however_many_releases_and_reads(conn, tmp_path):
@@ -139,14 +159,16 @@ def test_the_default_sources_include_the_changelog_the_harness_releases_and_sear
     assert got["claude-code-changelog"].kind == "changelog"
     assert {"harness-release-mini-swe-agent", "harness-release-aider", "harness-release-OpenHands", "harness-release-SWE-agent"} <= set(got)
     searches = [s for s in got.values() if s.kind == "search"]
-    assert searches and all(s.url.startswith("https://api.github.com/search/repositories?q=topic:") for s in searches)
+    assert {"harness-search-coding-agent", "harness-search-swe-bench"} <= set(got)
+    assert searches and all(s.url.startswith(API + "search/repositories?q=") and s.query for s in searches)
 
 
-@pytest.mark.gauntlet("an-effect-reachable-from-a-run-that-is-not-the-live-deploy", site="harness/idea_sources.py:_fetch:_gh")
 def test_a_test_that_reaches_the_default_fetch_for_any_new_source_is_refused():
-    for src in (CHANGELOG, SEARCH, AIDER):
+    for src in (CHANGELOG, AIDER):
         with pytest.raises(RuntimeError, match="a test asked a real registry"):
             ideas._fetch(src.url)
+    with pytest.raises(RuntimeError, match="a test asked a real registry"):
+        gh_search._gh("search/repositories?q=topic:coding-agent")
 
 
 def test_a_sweep_with_the_default_fetch_asks_no_one_and_records_each_source_failed(conn, tmp_path):

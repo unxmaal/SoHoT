@@ -19,13 +19,10 @@ RELEASE_REPOS = ("ggml-org/llama.cpp", "ml-explore/mlx", "ml-explore/mlx-lm", "B
 MAX_NEW = 8
 #: Agent harnesses whose releases are read: a repo becomes one harness proposal, its releases its sightings.
 HARNESS_REPOS = ("SWE-agent/mini-swe-agent", "Aider-AI/aider", "OpenHands/OpenHands", "SWE-agent/SWE-agent")
-#: GitHub repository searches for agent harnesses and tools, sorted by recent push.
-HARNESS_SEARCHES = ("topic:coding-agent stars:>500", "topic:swe-bench stars:>100")
-SEARCH_API = "https://api.github.com/search/repositories?q={q}&sort=updated&order=desc&per_page=20"
 #: Newest Claude Code changelog versions whose workflow entries are read.
 CHANGELOG_VERSIONS = 5
 #: How a proposal that is no technique is named and told apart; both are proposed in the tool category.
-HARNESS, WORKFLOW = "harness", "workflow"
+HARNESS, WORKFLOW, TOOL = "harness", "workflow", "tool"
 HARNESS_LANE = "agent"
 #: Seconds between two requests to one host; arXiv asks for three.
 MIN_GAP_S = 3.0
@@ -43,17 +40,20 @@ class IdeaSource:
     kind: str = "atom"
     #: The GitHub repo a harness-releases source is about.
     repo: str = ""
+    #: The configured gh_search.Query a search source runs.
+    query: object = None
 
 
-def sources() -> list[IdeaSource]:
-    from harness import claude_news
+def sources(searches=None) -> list[IdeaSource]:
+    """Every source; the GitHub searches are the configured queries unless a list is given."""
+    from harness import claude_news, gh_search
+    searches = gh_search.load() if searches is None else searches
     return ([IdeaSource("arxiv-cs-cl-se", ARXIV_API)]
             + [IdeaSource("release-" + repo.split("/")[1], RELEASES.format(repo=repo), label=repo.split("/")[1]) for repo in RELEASE_REPOS]
             + [IdeaSource("claude-code-changelog", claude_news.CHANGELOG_URL, kind="changelog")]
             + [IdeaSource("harness-release-" + repo.split("/")[1], RELEASES.format(repo=repo), kind="harness-releases", repo=repo)
                for repo in HARNESS_REPOS]
-            + [IdeaSource("harness-search-" + re.sub(r"[^a-z0-9]+", "-", q.split()[0].split(":")[1]),
-                          SEARCH_API.format(q=q.replace(" ", "+")), kind="search") for q in HARNESS_SEARCHES])
+            + [IdeaSource(q.source, q.url, kind="search", query=q) for q in searches])
 
 
 @dataclass
@@ -77,6 +77,9 @@ class Tally:
     skipped: int = 0
     error: str = ""
     deferred: bool = False
+    #: Repos a search read and dropped for stars, age, licence or being a fork or archived, and the requests it sent.
+    filtered: int = 0
+    requests: int = 0
     proposal: str = ""
     seen: list = field(default_factory=list)
     #: Why the source is retired and was not read, "" while it is read.
@@ -118,27 +121,6 @@ def _harness_idea(repo: str, title: str, url: str, summary: str) -> Idea:
     return Idea(title=title, url=url, summary=summary, proposal=HARNESS, name=f"harness:{repo}")
 
 
-def parse_search(text: str) -> list[Idea]:
-    """Repositories of a GitHub search as harness ideas; an error body, or a fork or archived repo, is no listing."""
-    from harness import feeds
-    try:
-        body = json.loads(text)
-    except ValueError as exc:
-        raise feeds.FeedError(f"not a search result: {exc}") from exc
-    items = body.get("items") if isinstance(body, dict) else None
-    if not isinstance(items, list):
-        raise feeds.FeedError(f"not a search result: {str(body)[:120]}")
-    out = []
-    for r in items:
-        if not isinstance(r, dict) or r.get("fork") or r.get("archived") or not r.get("full_name") or not r.get("html_url"):
-            continue
-        about = " ".join(str(r.get("description") or "").split())
-        topics = " ".join(r.get("topics") or [])
-        out.append(_harness_idea(r["full_name"].lower(), f"{r['full_name']}: {about}" if about else r["full_name"], r["html_url"],
-                                 f"{about} Topics: {topics}".strip()))
-    return out
-
-
 def parse_changelog(text: str) -> list[Idea]:
     """The workflow-changing entries of the newest changelog versions as workflow ideas."""
     from harness import claude_news, feeds
@@ -157,8 +139,6 @@ def parse_changelog(text: str) -> list[Idea]:
 
 def parse_listing(src: IdeaSource, text: str) -> list[Idea]:
     """The source's text as ideas, by how its kind is read."""
-    if src.kind == "search":
-        return parse_search(text)
     if src.kind == "changelog":
         return parse_changelog(text)
     ideas = parse(text)
@@ -190,14 +170,12 @@ def _labelled(ideas: list, src: IdeaSource) -> list:
 
 
 def _fetch(url: str) -> str:
-    """One request: a GitHub search goes through gh's own login, any other URL through feeds.fetch. Refused in tests."""
-    from harness import feeds, github
-    if url.startswith("https://api.github.com/"):
-        return github._gh(url.removeprefix("https://api.github.com/"))
+    """One request through feeds.fetch. Refused in tests."""
+    from harness import feeds
     return feeds.fetch(url)
 
 
-EXTENSION = {"search": "json", "changelog": "md"}
+EXTENSION = {"changelog": "md"}
 
 
 def read_listing(src: IdeaSource, fetch=None, cache_dir: Path | None = None, pacer: Pacer | None = None,
@@ -265,7 +243,8 @@ def seen_of(idea: Idea, source: str):
     """One idea as a technique sighting in the shape papers.proposal writes."""
     from harness import feeds, papers
     from harness import memory_store as ms
-    lane = HARNESS_LANE if idea.proposal else papers.lane_of(idea.title, idea.summary)
+    lane = (papers.lane_of(idea.title, idea.summary) if idea.proposal == TOOL
+            else HARNESS_LANE if idea.proposal else papers.lane_of(idea.title, idea.summary))
     name = name_of(idea.url, idea)
     if len(f"{idea.title}. {idea.summary}") > papers.DESCRIPTION_CHARS:
         from harness import cuts
@@ -287,7 +266,10 @@ def read_source(conn, src: IdeaSource, known: Known, ideas: list, now: float) ->
     """Record each idea of one listing that is new; a repeat by name adds its sighting, a repeat by URL or title is skipped."""
     from harness import cuts
     from harness import memory_store as ms
-    tally = Tally(src.name, read=len(ideas), proposal={"harness-releases": HARNESS, "search": HARNESS, "changelog": WORKFLOW}.get(src.kind, ""))
+    dropped = getattr(ideas, "dropped", 0)
+    proposal = src.query.proposes if src.query is not None and src.query.proposes != "technique" else ""
+    tally = Tally(src.name, read=len(ideas) + dropped, filtered=dropped,
+                  proposal=proposal or {"harness-releases": HARNESS, "changelog": WORKFLOW}.get(src.kind, ""))
     fresh = []
     for idea in ideas:
         seen = seen_of(idea, src.name)
@@ -311,15 +293,22 @@ def read_source(conn, src: IdeaSource, known: Known, ideas: list, now: float) ->
 
 
 def sweep(conn, listings=None, fetch=None, cache_dir: Path | None = None, pacer: Pacer | None = None,
-          now: float | None = None) -> list[Tally]:
-    """Read every idea source once; a failed or rate-limited source is its row and its tally, never the sweep's."""
-    from harness import feeds
+          now: float | None = None, gh=None) -> list[Tally]:
+    """Read every idea source once; a failed or rate-limited source is its row and its tally, never the sweep's. The GitHub searches share `gh`, one budgeted client."""
+    from harness import feeds, gh_search, github, idea_yield
     from harness import memory_store as ms
+    from harness import paths
     now = time.time() if now is None else float(now)
-    from harness import idea_yield
     known = Known(conn)
     out = []
-    listings = sources() if listings is None else listings
+    try:
+        listings = sources() if listings is None else listings
+    except ValueError as exc:
+        out.append(Tally("gh-search-config", error=str(exc)[:200]))
+        listings = sources(searches=())
+    if gh is None and any(s.kind == "search" for s in listings):
+        gh = gh_search.client(Path(cache_dir or (paths.home() / "cache" / "ideas")) / "github", pacer or PACER)
+    halted = ""
     retired = idea_yield.settle(conn, listings, now)
     yields = idea_yield.measure(conn, now)
     for src in listings:
@@ -327,15 +316,25 @@ def sweep(conn, listings=None, fetch=None, cache_dir: Path | None = None, pacer:
         if src.name in retired:
             out.append(Tally(src.name, retired=retired[src.name], yielded=shown))
             continue
+        spent = gh.spent if gh is not None else 0
         try:
-            ideas = read_listing(src, fetch=fetch, cache_dir=cache_dir, pacer=pacer, now=now)
+            if src.kind == "search":
+                if halted:
+                    raise feeds.RateLimitedFeed(halted)
+                ideas = gh_search.read(src.query, gh, now)
+            else:
+                ideas = read_listing(src, fetch=fetch, cache_dir=cache_dir, pacer=pacer, now=now)
         except Exception as exc:  # noqa: BLE001 - one source's failure is its row
-            limited = isinstance(exc, feeds.RateLimitedFeed)
+            limited = isinstance(exc, feeds.RateLimitedFeed) or (src.kind == "search" and gh_search.limited(exc))
+            if src.kind == "search" and limited and not halted and not isinstance(exc, github.BudgetError):
+                halted = f"an earlier search was refused: {str(exc)[:120]}"
             ms.record_source(conn, src.name, kind=KIND, url=src.url, ok=False, error=str(exc)[:300], at=now, deferred=limited)
-            out.append(Tally(src.name, error=str(exc)[:200], deferred=limited, yielded=shown))
+            out.append(Tally(src.name, error=str(exc)[:200], deferred=limited, yielded=shown,
+                             requests=(gh.spent - spent) if gh is not None else 0))
             continue
         got = read_source(conn, src, known, ideas, now)
         got.yielded = shown
+        got.requests = (gh.spent - spent) if gh is not None else 0
         out.append(got)
         ms.record_source(conn, src.name, kind=KIND, url=src.url, at=now)
     return out
@@ -349,4 +348,6 @@ def line(t: Tally) -> str:
         return f"  {t.source}: {'deferred' if t.deferred else 'failed'}: {t.error}"
     return (f"  {t.source}: {t.read} read, {t.new} new, {t.duplicate} duplicate, {t.routed} routed to a lane"
             + (f", {t.skipped} without a lane or topic" if t.skipped else "")
+            + (f", {t.filtered} filtered by stars, age or licence" if t.filtered else "")
+            + (f", {t.requests} request(s)" if t.requests else "")
             + (f" ({t.proposal} proposals)" if t.proposal else ""))
