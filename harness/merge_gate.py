@@ -25,7 +25,14 @@ WORKTREE_TIMEOUT_S = 1800.0
 #: A `--pr` call waits this long for the lock another pass holds, polling at LOCK_POLL_S, then reports the verdict its tree has. #2206
 LOCK_POLL_S = 5.0
 WAIT_S = 14400.0
+#: The least a step is given; a step with no history gets exactly this. #2606
 STEP_TIMEOUT_S = 3600.0
+#: The most a step is given, whatever its history says. #2606
+STEP_CEILING_S = 14400.0
+#: A step is given this many times the longest of its recent passing runs. #2606
+STEP_MARGIN = 3.0
+#: How many passing runs of each step are kept to size its budget from. #2606
+STEP_HISTORY = 10
 MAIN_WAIT_S = 3600.0
 CONTEXT = guard.GATE
 #: Who a queued pass says asked for it; one waits or runs at a time.
@@ -39,7 +46,6 @@ FINAL = (SUCCESS, FAILURE)
 DESCRIPTION_MAX = 140
 #: The suite's xdist workers on a machine that is doing other work. #1722
 MAKE = ("make", "PYTEST_N=6")
-TIMED_OUT = 124
 #: Passes that start a tree and die before its verdict, after which the poll stops queueing another for it. #2140
 RETRY_MAX = 3
 #: What a pass records in its gate directory so a later pass can tell it is gone, and what names a gate directory. #2569
@@ -62,6 +68,10 @@ STILL_QUEUED = 75
 
 class GateError(RuntimeError):
     pass
+
+
+class StepTimeout(GateError):
+    """A step ran past its budget: the tree was not tested, which is not the same as the tree failing. #2606"""
 
 
 def root() -> Path:
@@ -215,9 +225,54 @@ def _end(proc: subprocess.Popen) -> None:
     proc.wait()
 
 
+def _step_name(argv: list[str]) -> str:
+    """A step as its history and its status name it: its words without the settings (`make test-postgres`)."""
+    return " ".join([w for w in argv if "=" not in w and not w.startswith("-")][:3])
+
+
+def _steps_path() -> Path:
+    return root() / "steps.json"
+
+
+def step_times() -> dict[str, list[float]]:
+    """Wall seconds of the last passing runs of each step this machine ran, oldest first."""
+    try:
+        got = json.loads(_steps_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(got, dict):
+        return {}
+    return {k: [float(x) for x in v if isinstance(x, (int, float))] for k, v in got.items() if isinstance(v, list)}
+
+
+def _stepped(name: str, seconds: float) -> None:
+    from harness import atomic_file, cuts
+    rows = step_times()
+    kept = [*rows.get(name, []), round(seconds)]
+    if len(kept) > STEP_HISTORY:
+        cuts.cut("merge_gate_step_history", f"older passing runs of {name}", kept=STEP_HISTORY, dropped=len(kept) - STEP_HISTORY)
+    rows[name] = kept[-STEP_HISTORY:]
+    tmp = _steps_path().with_suffix(".tmp")
+    tmp.write_text(json.dumps(rows, sort_keys=True), encoding="utf-8")
+    atomic_file.replace(tmp, _steps_path())
+
+
+def step_budget(name: str) -> float:
+    """Seconds `name` may run: STEP_MARGIN times its longest recent passing run, held between STEP_TIMEOUT_S and STEP_CEILING_S. #2606"""
+    from harness import cuts
+    seen = step_times().get(name) or []
+    want = STEP_MARGIN * max(seen) if seen else 0.0
+    ceiling = max(STEP_CEILING_S, STEP_TIMEOUT_S)
+    if want > ceiling:
+        cuts.cut("merge_gate_step_ceiling", f"the budget of {name}", kept=int(ceiling), dropped=int(want - ceiling))
+    return max(STEP_TIMEOUT_S, min(want, ceiling))
+
+
 def _run(argv: list[str], cwd: Path, env: dict, capture: bool = False, log: Path | None = None) -> tuple[int, str]:
     from harness import cuts
     began = time.monotonic()
+    name = _step_name(argv)
+    budget = step_budget(name)
     sink = open(log, "a", encoding="utf-8") if log else None
     if sink:
         sink.write(f"$ {' '.join(argv)}\n")
@@ -228,12 +283,12 @@ def _run(argv: list[str], cwd: Path, env: dict, capture: bool = False, log: Path
             proc = subprocess.Popen(argv, cwd=str(cwd), env=env, text=True, stdin=subprocess.DEVNULL,
                                     stdout=subprocess.PIPE if capture else sink, stderr=sink,
                                     start_new_session=sys.platform != "win32")
-            out, _ = proc.communicate(timeout=STEP_TIMEOUT_S)
+            out, _ = proc.communicate(timeout=budget)
     except subprocess.TimeoutExpired:
         _end(proc)
         if sink:
-            sink.write(f"-> timed out after {STEP_TIMEOUT_S:.0f}s\n")
-        return TIMED_OUT, ""
+            sink.write(f"-> timed out after {budget:.0f}s\n")
+        raise StepTimeout(f"{name} timed out after {budget:.0f}s") from None
     except BaseException:
         if proc is not None:
             _end(proc)
@@ -241,9 +296,12 @@ def _run(argv: list[str], cwd: Path, env: dict, capture: bool = False, log: Path
     finally:
         if sink:
             sink.close()
+    took = time.monotonic() - began
     if log:
         with open(log, "a", encoding="utf-8") as f:
-            f.write(f"{out or ''}-> rc {proc.returncode} in {time.monotonic() - began:.0f}s\n")
+            f.write(f"{out or ''}-> rc {proc.returncode} in {took:.0f}s\n")
+    if proc.returncode == 0:
+        _stepped(name, took)
     return proc.returncode, out or ""
 
 

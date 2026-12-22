@@ -8,8 +8,14 @@ KNOBS = [
        note="Main's tip is tested after the open pull requests until its commit is this old; then it goes first, so the newest main commit has a whole-suite verdict within this plus one tree and its own run (#2303)"),
     _k("merge_gate_retries", ["harness/merge_gate.py:RETRY_MAX"], [3], unit="passes",
        note="Passes that start a tree and die before its verdict before the deploy poll stops queueing another for it; the Needs-you button still can (#2140)"),
+    _k("merge_gate_step_ceiling", ["harness/merge_gate.py:STEP_CEILING_S"], [7200, 14400, 21600], unit="s",
+       note="The most one step of the local merge gate is given, whatever its recent runs say (#2606)"),
+    _k("merge_gate_step_history", ["harness/merge_gate.py:STEP_HISTORY"], [5, 10, 20], unit="runs",
+       note="How many passing runs of each step the gate keeps to size its next budget from (#2606)"),
+    _k("merge_gate_step_margin", ["harness/merge_gate.py:STEP_MARGIN"], [2.0, 3.0, 4.0], unit="x",
+       note="A step is given this many times the longest of its recent passing runs, between the floor and the ceiling; a full-suite Postgres run under load took over twice its quiet time (#2606)"),
     _k("merge_gate_step_timeout", ["harness/merge_gate.py:STEP_TIMEOUT_S"], [3600.0], unit="s",
-       note="One step of the local merge gate (the suite, the Postgres suite, one module's mutation run) is cut and fails the verdict after this long; ci.yml gives its longest job 60 minutes (#2110)"),
+       note="The least one step of the local merge gate (the suite, the Postgres suite, one module's mutation run) is given before it is cut; a step cut posts error, not failure (#2110) (#2606)"),
     _k("merge_gate_wait", ["harness/merge_gate.py:WAIT_S", "harness/merge_gate.py:run_pass(wait)", "harness/merge_gate.py:_pass(wait)"], [3600.0, 7200.0, 14400.0], unit="s",
        note="how long a --pr call waits for the lock another pass holds (#2206)"),
     _k("merge_gate_worktree_timeout", ["harness/merge_gate.py:WORKTREE_TIMEOUT_S"], [900.0, 1800.0, 3600.0], unit="s",
@@ -28,5 +34,6 @@ NOT_GATING = {
 }
 
 NEVER_CUTS = {
+    "harness/merge_gate.py:STEP_MARGIN": "only sizes the budget that merge_gate_step_timeout cuts at, and that cut is recorded there (#2606)",
     "harness/merge_gate.py:MAIN_WAIT_S": "only orders main's tip ahead of the pull requests once it is that old; no tree is cut or dropped by it (#2303)",
 }
