@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from evals import watch
-from harness import incumbent_down, lanes, methods, repo_gate
+from harness import incumbent_down, lanes, methods, nonmodel_share, repo_gate
 from harness.commands import discover as discover_cmd
 from harness.commands import measure as measure_cmd
 from harness.commands import screen as screen_cmd
@@ -761,13 +761,19 @@ def _by_family(store, rows: list[dict], sweep, room=None, slots=None, say=print)
 
 
 def _by_share(store, queue: list[dict], want: str, sweep, say=print) -> list[dict]:
-    """The non-model rows, paused ones first, take their reserved share of the measure window at the head; each slot, and each row passed over, said. #2511."""
-    from harness import ceiling, measure_gain, nonmodel_share, power
+    """The non-model rows, paused ones first, take the majority of the measure window at the head; models keep to the rest unless over a cost ceiling. #2511, #2576."""
+    from harness import ceiling, measure_gain, model_cost, nonmodel_share, paused, power
     if not queue:
         return queue
     left = sweep.remaining() if sweep is not None else power.SWEEP_CEILING_H * 3600 * (1 - ceiling.SCREEN_FRACTION)
     ctx = measure_gain.context(store)
-    plan = nonmodel_share.reserve(queue, left, lambda r: measure_gain.score(ctx, r, want).minutes, conn=store)
+    rate = model_cost.fetch_bps(store)
+
+    def weigh(row):
+        got = measure_gain.score(ctx, row, want)
+        return model_cost.weigh(store, row.get("name", ""), got.minutes, got.posterior, rate)
+    resumed = {p["proposal"] or p["challenger"] for p in paused.waiting(store)}
+    plan = nonmodel_share.reserve(queue, left, lambda r: measure_gain.score(ctx, r, want).minutes, conn=store, weigh=weigh, exempt=resumed)
     for line in plan.lines():
         say(f"  {line}")
         if sweep is not None:
@@ -815,6 +821,8 @@ def _measure_all(a, fresh: list[dict], sweep, failed: list, rc: int = 0, room=No
     headroom = headroom or measure_cmd.headroom_gb
     queue = _servable_lanes(fresh, getattr(a, "lane", ""), sweep, refusal)
     total, i, tight = len(queue), 0, False
+    import time
+    split, clock = nonmodel_share.Split(), getattr(sweep, "clock", time.time)
     while queue:
         # A run the deploy paused set sweep.halted; the sweep yields here rather than ending. #1675.
         _yield_point("measure")
@@ -852,7 +860,9 @@ def _measure_all(a, fresh: list[dict], sweep, failed: list, rc: int = 0, room=No
             print(f"  {why}", flush=True)
             continue
         _beat("measure", candidate=row.get("name", ""), item=i, items=total)
+        began = clock()
         got = measure_cmd._measure_and_adopt(repo_gate.args_for(a, row), row, sweep)
+        split.add(row, clock() - began)
         if got == watch.PAUSED and paused is not None:
             paused.append(row.get("name", ""))
         # A paused pair resumes next sweep; it is not a failed step. #1374.
@@ -873,7 +883,16 @@ def _measure_all(a, fresh: list[dict], sweep, failed: list, rc: int = 0, room=No
             # A queue job is one comparison, looked at until it decides or pauses; the next job takes the rest. #2111, #2167.
             sweep.more = not squeezed and (bool(queue) or got == watch.PAUSED)
             break
+    _say_split(split, sweep)
     return rc
+
+
+def _say_split(split, sweep) -> None:
+    """The time this cycle's measurements took by candidate kind, in the job log and the sweep's lines. #2576."""
+    line = split.line()
+    print(f"  {line}", flush=True)
+    if sweep is not None:
+        sweep.lines.append(line)
 
 
 def _short_of_room(room: float, waiting: int) -> str:

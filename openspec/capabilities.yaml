@@ -95,6 +95,7 @@ capabilities:
       - harness/backlog_trim.py
       - harness/queue_value.py
       - harness/nonmodel_share.py
+      - harness/model_cost.py
 
   - name: screen
     summary: The rung between a ranked queue and a measurement, and the queue's ranking by what is worth learning.
