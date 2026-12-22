@@ -469,6 +469,9 @@ def _report(a, failed: list) -> int:
             print(line)
         for line in _methods_lines(_cross_methods(store, want)):
             print(line)
+        from harness import harness_intake
+        for line in harness_intake.lines(harness_intake.intake(store)):
+            print(line)
         rows, _ = _queueable(store, want)
         if want:
             print(f"\n(scoped to the {want} lane: {len(rows)} candidate(s))")

@@ -17,7 +17,7 @@ _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 #: What an external harness's argv template may name; each is filled per case.
 PLACEHOLDERS = ("task", "model", "api_base", "steps", "context", "trajectory", "work", "bin", "temperature", "max_tokens")
-TRAJECTORY_FORMATS = ("mini-swe-agent",)
+TRAJECTORY_FORMATS = ("mini-swe-agent", "gptme-json")
 
 
 @dataclass(frozen=True)
