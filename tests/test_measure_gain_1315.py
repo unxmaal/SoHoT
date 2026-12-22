@@ -7,6 +7,12 @@ from harness import measure_gain, measure_replay, nonmodel_share
 from harness import memory_store as ms
 from harness.commands import loop
 
+
+@pytest.fixture(autouse=True)
+def _no_share(monkeypatch):
+    from harness import nonmodel_share
+    monkeypatch.setattr(nonmodel_share, "SHARE", 0.0)
+
 NOW = 2_000_000_000.0
 DAY = 86400.0
 INC = "llamacpp:Ornith-1.5-35B-Q4_K_M"

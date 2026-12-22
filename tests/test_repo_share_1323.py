@@ -8,6 +8,12 @@ from harness.commands import measure as measure_cmd
 from tests.test_measure_gain_1315 import DAY, NOW, paired_run
 
 
+@pytest.fixture(autouse=True)
+def _no_share(monkeypatch):
+    from harness import nonmodel_share
+    monkeypatch.setattr(nonmodel_share, "SHARE", 0.0)
+
+
 @pytest.fixture
 def conn(tmp_path):
     c = ms.connect()

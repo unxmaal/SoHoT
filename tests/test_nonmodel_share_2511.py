@@ -1,4 +1,4 @@
-"""#2511: a reserved share of each cycle's measure window goes to non-model candidates and returns to models when unused."""
+"""#2511: a reserved share of each cycle's measure window goes to non-model candidates; without the model cap (#2576) it returns to models when unused."""
 import pytest
 
 from harness import measure_gain, measure_replay, nonmodel_share
@@ -28,31 +28,31 @@ def _price(minutes=120.0):
 
 def test_a_queue_of_models_alone_is_unchanged():
     rows = [_model(n) for n in (7, 9, 27)]
-    plan = nonmodel_share.reserve(rows, WINDOW, _price())
+    plan = nonmodel_share.reserve(rows, WINDOW, _price(), cap=False)
     assert plan.queue == rows and not plan.reserved and not plan.passed
     assert "returns to models" in plan.lines()[0]
 
 
 def test_a_method_takes_the_head_and_models_keep_their_order():
     rows = [_model(7), _model(9), _method("best-of:3")]
-    plan = nonmodel_share.reserve(rows, WINDOW, _price())
+    plan = nonmodel_share.reserve(rows, WINDOW, _price(), cap=False)
     assert _names(plan.queue) == [_method("best-of:3")["name"], _model(7)["name"], _model(9)["name"]]
     assert [(r["name"], kind) for r, kind, _ in plan.reserved] == [(_method("best-of:3")["name"], "method")]
 
 
 def test_the_share_is_spent_by_minutes_and_the_rest_are_passed_over_in_place():
     rows = [_model(7), _method("plan"), _method("deepen"), _model(9)]
-    plan = nonmodel_share.reserve(rows, WINDOW, _price(), share=0.25)
+    plan = nonmodel_share.reserve(rows, WINDOW, _price(), share=0.25, cap=False)
     assert _names(plan.queue) == [rows[1]["name"], rows[0]["name"], rows[2]["name"], rows[3]["name"]]
     assert [r["name"] for r, _ in plan.passed] == [rows[2]["name"]]
     assert any("passed over" in x and rows[2]["name"] in x for x in plan.lines())
-    wide = nonmodel_share.reserve(rows, 360 * 60.0, _price(), share=0.5)
+    wide = nonmodel_share.reserve(rows, 360 * 60.0, _price(), share=0.5, cap=False)
     assert [r["name"] for r, _, _ in wide.reserved] == [rows[1]["name"], rows[2]["name"]]
 
 
 def test_a_share_the_methods_do_not_use_returns_to_models():
     rows = [_model(7), _method("plan")]
-    plan = nonmodel_share.reserve(rows, 360 * 60.0, _price(10.0), share=0.5)
+    plan = nonmodel_share.reserve(rows, 360 * 60.0, _price(10.0), share=0.5, cap=False)
     assert plan.unused_s == pytest.approx(360 * 60 * 0.5 - 600)
     assert any("returned to models" in x for x in plan.lines())
     assert _names(plan.queue)[1:] == [_model(7)["name"]]
@@ -60,7 +60,7 @@ def test_a_share_the_methods_do_not_use_returns_to_models():
 
 def test_a_zero_share_reserves_nothing():
     rows = [_model(7), _method("plan")]
-    plan = nonmodel_share.reserve(rows, WINDOW, _price(), share=0.0)
+    plan = nonmodel_share.reserve(rows, WINDOW, _price(), share=0.0, cap=False)
     assert plan.queue == rows and [r["name"] for r, _ in plan.passed] == [rows[1]["name"]]
 
 
@@ -68,7 +68,7 @@ def test_a_new_kind_declared_by_predicate_joins_the_share(monkeypatch):
     monkeypatch.setattr(nonmodel_share, "KINDS", dict(nonmodel_share.KINDS))
     nonmodel_share.declare("harness", lambda row: row.get("kind") == "harness")
     rows = [_model(7), {"name": "wf-triage", "lane": "code", "kind": "harness"}]
-    plan = nonmodel_share.reserve(rows, WINDOW, _price())
+    plan = nonmodel_share.reserve(rows, WINDOW, _price(), cap=False)
     assert [(r["name"], kind) for r, kind, _ in plan.reserved] == [("wf-triage", "harness")]
     assert nonmodel_share.kind_of(_model(7)) == ""
 
@@ -99,6 +99,7 @@ def _queue(conn, rows, monkeypatch, said):
 def test_the_measure_step_puts_a_method_at_the_head_and_says_the_slot(conn, priced, monkeypatch):
     rows = [_model(27), _model(9), _method("best-of:3")]
     said: list[str] = []
+    monkeypatch.setattr(nonmodel_share, "SHARE", 0.25)
     got = _queue(conn, rows, monkeypatch, said)
     assert got[0]["name"] == _method("best-of:3")["name"]
     assert sorted(_names(got)) == sorted(_names(rows))
@@ -112,7 +113,7 @@ def test_the_measure_step_with_models_only_keeps_the_gain_order(conn, priced, mo
     base = _names(_queue(conn, rows, monkeypatch, said))
     monkeypatch.setattr(nonmodel_share, "SHARE", 0.25)
     assert _names(_queue(conn, rows, monkeypatch, said)) == base
-    assert any("returns to models" in s for s in said)
+    assert any("stays idle" in s for s in said)
 
 
 def test_measure_order_shows_the_reserved_slot(conn, priced, monkeypatch):
@@ -155,6 +156,7 @@ def test_a_method_is_priced_off_its_own_history_in_score(conn, priced):
 def test_a_method_passed_over_for_lack_of_share_is_a_cut_not_a_drop(conn, priced, monkeypatch):
     from harness import cuts
     rows = [_model(27), _method("best-of:3"), _method("plan")]
+    monkeypatch.setattr(nonmodel_share, "SHARE", 0.25)
     got = _queue(conn, rows, monkeypatch, [])
     assert sorted(_names(got)) == sorted(_names(rows))
     cut = conn.execute(f"SELECT dropped, kept FROM {cuts.TABLE} WHERE knob = ?", (nonmodel_share.KNOB,)).fetchall()
