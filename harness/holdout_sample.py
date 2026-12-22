@@ -404,8 +404,10 @@ def queue_once(words: list[str], title: str, resource: str, conn=None, cwd=None)
             conn.close()
 
 
-def draft_pr(source: str, *, run=subprocess.run, repo: Path | None = None) -> dict:
+def draft_pr(source: str, *, run=None, repo: Path | None = None) -> dict:
     """Run the agent for a proposed source in its own worktree off origin/main; it opens a draft PR and never merges."""
+    if run is None:
+        run = subprocess.run
     from harness import paths
     got = next((r for r in proposals() if r["source"] == source), None)
     if got is None:

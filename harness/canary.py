@@ -272,8 +272,10 @@ def child_env(home: Path) -> dict:
     return {**os.environ, **paths.scratch_env(home), exclusive.HELD_ENV: "1", load_log.SERVING_ENV: serving}
 
 
-def run_plant(plant: Plant, home: Path, run=subprocess.run, say=print, prior: dict | None = None) -> dict:
+def run_plant(plant: Plant, home: Path, run=None, say=print, prior: dict | None = None) -> dict:
     """Seed `home`, run the plant's steps in it, and read back what it decided."""
+    if run is None:
+        run = subprocess.run
     from harness import memory_store as ms
     if paths.is_live(home / "discovery.db") or home.resolve() == paths.home().resolve():
         raise RuntimeError(f"{home} is the live home; the canary runs only in an isolated one")
@@ -342,8 +344,10 @@ def turn(now: float | None = None) -> None:
         print(f"{time.strftime('%H:%M:%S')} queued the weekly canary as job {got['id']}, due {got['not_before']}", flush=True)
 
 
-def run(plants=PLANTS, run=subprocess.run, now=time.time, say=print, replays=()) -> dict:
+def run(plants=PLANTS, run=None, now=time.time, say=print, replays=()) -> dict:
     """Every replay on stored rows, then every plant in its own isolated home; one receipt. The queue gives it its turn."""
+    if run is None:
+        run = subprocess.run
     from harness import exclusive
     bad = [why for why in map(unsafe, plants) if why]
     if bad:

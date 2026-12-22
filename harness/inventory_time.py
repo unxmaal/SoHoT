@@ -543,8 +543,10 @@ def load_sample(path: Path = SAMPLE) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
 
-def gh_items(run=subprocess.run, limit: int = 5000) -> tuple[list, list]:
+def gh_items(run=None, limit: int = 5000) -> tuple[list, list]:
     """(PRs, issues) from GitHub through the gh CLI."""
+    if run is None:
+        run = subprocess.run
     def ask(argv):
         got = run(argv, capture_output=True, text=True, timeout=600)
         if got.returncode:

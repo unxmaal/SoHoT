@@ -89,8 +89,12 @@ def ccusage_argv(since_day: str, version: str) -> list[str]:
             "--offline", "--since", since_day.replace("-", "")]
 
 
-def cloud(since_day: str, runner=subprocess.run, which=shutil.which, versions: Path | None = None) -> dict:
+def cloud(since_day: str, runner=None, which=None, versions: Path | None = None) -> dict:
     """Claude Code tokens per day from the pinned ccusage; {available: False, why} when it cannot run."""
+    if runner is None:
+        runner = subprocess.run
+    if which is None:
+        which = shutil.which
     version = pin("CCUSAGE_PIN", versions).split("==")[-1]
     out = {"source": f"ccusage@{version}", "mode": "calculate --offline"}
     if not which("npx"):
@@ -411,8 +415,12 @@ def watts(sample: dict) -> float | None:
     return next((v for v in got if v > 0), got[0] if got else None)
 
 
-def macmon_version(runner=subprocess.run, which=shutil.which) -> str | None:
+def macmon_version(runner=None, which=None) -> str | None:
     """The installed macmon's version, None when it is absent or says nothing."""
+    if runner is None:
+        runner = subprocess.run
+    if which is None:
+        which = shutil.which
     if not which("macmon"):
         return None
     try:
@@ -423,8 +431,12 @@ def macmon_version(runner=subprocess.run, which=shutil.which) -> str | None:
     return m.group(0) if m else None
 
 
-def sample_power(runner=subprocess.run, which=shutil.which, now=None, path: Path | None = None) -> dict:
+def sample_power(runner=None, which=None, now=None, path: Path | None = None) -> dict:
     """One macmon reading appended to $LOCALHARNESS_HOME/ledger/power.jsonl."""
+    if runner is None:
+        runner = subprocess.run
+    if which is None:
+        which = shutil.which
     if not which("macmon"):
         return {"ok": False, "why": "macmon is not installed (brew install macmon)"}
     try:

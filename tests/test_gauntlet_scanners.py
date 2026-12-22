@@ -3,6 +3,8 @@
 import textwrap
 from pathlib import Path
 
+import pytest
+
 from gauntlet import scanners as gscanners
 
 from tests import tree_cache
@@ -455,3 +457,30 @@ def test_transaction_scoped_state_a_balanced_lock_and_other_assignments_are_left
 def test_no_harness_module_changes_a_session_outside_set_local():
     _fail_with(tree_cache.scan_tree(REPO, scanners.session_state, gscanners.is_python),
                "a pooled connection is reused: use SET LOCAL, a transaction-scoped lock or ON COMMIT DROP (#2212)")
+
+
+@pytest.mark.parametrize("bad", [
+    "import subprocess\ndef f(run=subprocess.run):\n    return run\n",
+    "import subprocess as sp\ndef f(*, run=sp.check_output):\n    return run\n",
+    "from subprocess import run\ndef f(runner=run):\n    return runner\n",
+    "import shutil\nclass C:\n    def __init__(self, which=shutil.which):\n        self.which = which\n",
+    "import subprocess\ng = lambda run=subprocess.call: run\n",
+])
+def test_a_default_bound_to_a_process_or_path_call_is_found(bad):
+    assert len(scanners.early_bound_calls(bad, "harness/x.py")) == 1, bad
+
+
+def test_a_process_or_path_call_looked_up_when_called_is_left_alone():
+    innocent = ("import subprocess, shutil, time\nfrom subprocess import PIPE\n"
+                "def f(run=None, which=None, sleep=time.sleep, out=PIPE):\n"
+                "    run = run or subprocess.run\n    return run, (which or shutil.which)\n"
+                "def g(run=subprocess.CalledProcessError):\n    return run\n"
+                "def h(run=lambda: subprocess.run):\n    return run\n")
+    _quiet_then_fires(scanners.early_bound_calls, innocent,
+                      "def k(run=subprocess.run):\n    return run\n", "harness/x.py")
+
+
+def test_no_default_argument_binds_a_process_or_path_call_at_import():
+    _fail_with(tree_cache.scan_tree(REPO, scanners.early_bound_calls, gscanners.is_python),
+               "a stub or refusal of subprocess.run in force when the module is first imported stays in the default; "
+               "default to None and look the call up inside the function (#2563, #2559)")

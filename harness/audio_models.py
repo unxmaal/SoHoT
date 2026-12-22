@@ -90,8 +90,10 @@ def release_spec(spec: str, why: str, **kw) -> bool:
     return bool(model) and release(model, why, **kw)
 
 
-def footprint_gib(pid: int, run=subprocess.run) -> float | None:
+def footprint_gib(pid: int, run=None) -> float | None:
     """`vmmap --summary`'s physical footprint of `pid` in GiB; None when it cannot be read."""
+    if run is None:
+        run = subprocess.run
     try:
         got = run(["vmmap", "--summary", str(pid)], capture_output=True, text=True, timeout=FOOTPRINT_TIMEOUT_S)
     except (OSError, subprocess.SubprocessError):

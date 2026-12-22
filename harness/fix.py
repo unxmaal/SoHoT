@@ -270,9 +270,11 @@ def counted(tokens: dict) -> int:
     return sum(int(tokens.get(k) or 0) for k in ledger.CLOUD_COUNTED)
 
 
-def ask_plan(prompt: str, ws: Path, model: str = PLAN_MODEL, run=subprocess.run,
+def ask_plan(prompt: str, ws: Path, model: str = PLAN_MODEL, run=None,
              timeout: float = PLAN_TIMEOUT_S) -> dict:
     """One claude -p call on the subscription in the workspace, read-only tools: its text and tokens."""
+    if run is None:
+        run = subprocess.run
     from evals.runners.claude_code import result_of
     from harness import cuts, headless
     argv = ["claude", "-p", "--model", model, "--output-format", "json", "--strict-mcp-config",
@@ -290,9 +292,11 @@ def ask_plan(prompt: str, ws: Path, model: str = PLAN_MODEL, run=subprocess.run,
     return {"text": str(body.get("result") or ""), "tokens": tokens_of(body), "is_error": bool(body.get("is_error"))}
 
 
-def headless_executor(alias: str, gateway: str, key: str, tag: str, run=subprocess.run,
+def headless_executor(alias: str, gateway: str, key: str, tag: str, run=None,
                       timeout: float = EXEC_TIMEOUT_S):
     """The local step: claude -p on `alias` under `soh headless`'s profile, each request tagged with the call id."""
+    if run is None:
+        run = subprocess.run
     from evals import headless as hl
     from harness import cuts, headless, purpose
 

@@ -772,6 +772,29 @@ def stub_bindings(text, rel, stubs=None):
                   for line, why in sorted(found)]
 
 
+#: Process and PATH calls a test stubs or refuses; a default naming one keeps whatever was in force when the module loaded. #2563
+LATE_BOUND = frozenset({("subprocess", n) for n in ("run", "check_output", "check_call", "call", "getoutput", "getstatusoutput")}
+                       | {("shutil", "which")})
+
+
+def early_bound_calls(text, rel, names=LATE_BOUND):
+    """A default argument that names subprocess.run, shutil.which or the like: bound at import, so a stub then in force stays. #2563."""
+    tree, out = _parse(text, rel)
+    if tree is None:
+        return out
+    mod = _module_of(rel)
+    aliases = _import_aliases(tree.body, mod, Path(rel).name == "__init__.py")
+    found = set()
+    for fn in ast.walk(tree):
+        if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            for d in fn.args.defaults + [k for k in fn.args.kw_defaults if k is not None]:
+                dotted = _dotted(d, aliases, mod)
+                if dotted and tuple(dotted.rsplit(".", 1)) in names:
+                    found.add((d.lineno, ast.unparse(d)))
+    return out + [f"{rel}:{line}: binds {what} as a default, so a stub or refusal in force at first import stays; "
+                  "default to None and look it up when called" for line, what in sorted(found)]
+
+
 #: The only modules that may download from the hub, and why each may; a candidate's weights only through fetching. #2015.
 DOWNLOAD_SITES = {
     "harness/fetching.py": "the test's own fetch: a screen, measurement or confirmation fetches what it runs",

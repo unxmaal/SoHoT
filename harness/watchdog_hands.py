@@ -23,8 +23,10 @@ def fingerprint(f: Finding) -> str:
     return hashlib.sha256(f"{f.criterion}|{s.kind}|{what}".encode()).hexdigest()[:16]
 
 
-def desktop(title: str, message: str, subtitle: str = "", run=subprocess.run, platform: str | None = None) -> str:
+def desktop(title: str, message: str, subtitle: str = "", run=None, platform: str | None = None) -> str:
     """One macOS desktop notification through osascript; the outcome string. #818, #867."""
+    if run is None:
+        run = subprocess.run
     from harness import watchdog as wd
     platform = platform or sys.platform
     if platform != "darwin":
@@ -60,8 +62,10 @@ MACHINE_ACTS = frozenset({"file", "pause", "stop", "reap", "unload", "restart"})
 class Hands:
     """The fixed action set. Each returns an outcome string for the store row."""
 
-    def __init__(self, reader: ProgressFiles | None = None, run=subprocess.run, environ=None, say=print,
+    def __init__(self, reader: ProgressFiles | None = None, run=None, environ=None, say=print,
                  platform: str | None = None):
+        if run is None:
+            run = subprocess.run
         self.reader = reader or watchdog_observe.ProgressFiles()
         self.run = run
         self.environ = os.environ if environ is None else environ

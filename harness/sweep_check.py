@@ -42,9 +42,11 @@ def parse_launchctl(text: str) -> dict:
             "signal": got.get("last terminating signal", "")}
 
 
-def launchd(service: str = SERVICE, run=subprocess.run, platform: str | None = None,
+def launchd(service: str = SERVICE, run=None, platform: str | None = None,
             uid: int | None = None) -> dict | None:
     """The discover unit as launchd sees it; None where there is no launchd."""
+    if run is None:
+        run = subprocess.run
     if (platform or sys.platform) != "darwin":
         return None
     getuid = getattr(os, "getuid", None)

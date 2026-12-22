@@ -119,8 +119,10 @@ def read_env(path: Path) -> dict:
     return out
 
 
-def mount_point(path: str, run=subprocess.run) -> str:
+def mount_point(path: str, run=None) -> str:
     """The mount point of the filesystem holding `path` (or its nearest existing parent), as df names it."""
+    if run is None:
+        run = subprocess.run
     where = Path(os.path.abspath(path))
     while not where.exists() and where != where.parent:
         where = where.parent
@@ -135,8 +137,10 @@ def mount_point(path: str, run=subprocess.run) -> str:
     return volume.volume_of(str(path))
 
 
-def models_volume(data: str, run=subprocess.run) -> str | None:
+def models_volume(data: str, run=None) -> str | None:
     """The weights root's volume when it is not the system Data volume, mounted or not."""
+    if run is None:
+        run = subprocess.run
     from harness import env, volume
     vol = volume.volume_of(env.configured())
     if Path(vol) == Path(vol).parent:
@@ -146,8 +150,10 @@ def models_volume(data: str, run=subprocess.run) -> str | None:
     return vol
 
 
-def job_path(which=shutil.which) -> str:
+def job_path(which=None) -> str:
     """PATH for monit's actions: uv, monit, the notifier and docker wherever they are installed, then the system's."""
+    if which is None:
+        which = shutil.which
     dirs = [os.path.dirname(p) for p in (which("uv"), which("monit"), which("terminal-notifier"), which("docker"))
             if p]
     dirs += ["/usr/bin", "/bin", "/usr/sbin", "/sbin"]
@@ -171,8 +177,10 @@ def watched_services(agents: Path | None = None) -> list[tuple[str, int]]:
             if (where / f"{volume.prefix()}.{unit}.plist").is_file() and (name not in SPEECH or audio.speech_enabled())]
 
 
-def spec_here(run=subprocess.run) -> dict:
+def spec_here(run=None) -> dict:
     """What this machine's config is rendered from."""
+    if run is None:
+        run = subprocess.run
     from harness import fetching, store_service
     home = paths.home()
     data = mount_point(str(home), run=run)
@@ -255,8 +263,10 @@ def guarded(argv: list[str], lib: Path, **env: str) -> list[str]:
     return ["/usr/bin/env", f"DYLD_INSERT_LIBRARIES={lib}", *(f"{k}={v}" for k, v in env.items()), *argv]
 
 
-def guard(monit: str, home: Path | None = None, run=subprocess.run) -> Path:
+def guard(monit: str, home: Path | None = None, run=None) -> Path:
     """Build the guard into the home and prove dyld loads it into this monit; InstallError otherwise."""
+    if run is None:
+        run = subprocess.run
     lib = guard_path(home)
     lib.parent.mkdir(parents=True, exist_ok=True)
     new, probe = lib.with_name(lib.name + ".new"), lib.with_name(lib.name + ".probe")
@@ -306,14 +316,20 @@ def write_rc(text: str, home: Path | None = None) -> Path:
     return rc
 
 
-def syntax(monit: str, rc: Path, run=subprocess.run) -> str:
+def syntax(monit: str, rc: Path, run=None) -> str:
     """'' when `monit -t` accepts the config, else what it said."""
+    if run is None:
+        run = subprocess.run
     got = run([monit, "-t", "-c", str(rc)], capture_output=True, text=True, timeout=CLI_TIMEOUT_S)
     return "" if got.returncode == 0 else (got.stdout + got.stderr).strip()[-600:]
 
 
-def install(run=subprocess.run, which=shutil.which, platform: str | None = None, sleep=time.sleep) -> dict:
+def install(run=None, which=None, platform: str | None = None, sleep=time.sleep) -> dict:
     """Render this machine's config, check it, and load monit under launchd. The webhook is never written."""
+    if run is None:
+        run = subprocess.run
+    if which is None:
+        which = shutil.which
     if (platform or sys.platform) != "darwin":
         raise InstallError("soh monitor install is macOS-only: it loads a launchd agent")
     if not live_home():
@@ -388,8 +404,10 @@ def env_mode_problem(home: Path | None = None) -> str:
     return ""
 
 
-def summary(monit: str, rc: Path, run=subprocess.run) -> tuple[bool, list[str]]:
+def summary(monit: str, rc: Path, run=None) -> tuple[bool, list[str]]:
     """(running, monit summary lines) from the daemon through its socket."""
+    if run is None:
+        run = subprocess.run
     try:
         got = run([monit, "-c", str(rc), "summary"], capture_output=True, text=True, timeout=CLI_TIMEOUT_S)
     except (OSError, subprocess.SubprocessError) as exc:
@@ -408,8 +426,12 @@ def _refused() -> str:
     return f"gpu work refused since {when}: {got.get('reason') or 'the store is unreachable'}"
 
 
-def status(run=subprocess.run, which=shutil.which, expected: str | None = None) -> dict:
+def status(run=None, which=None, expected: str | None = None) -> dict:
     """Is monit installed, running and on the config install would write now; is the webhook set."""
+    if run is None:
+        run = subprocess.run
+    if which is None:
+        which = shutil.which
     monit, rc = which("monit"), rc_path()
     out = {"installed": bool(monit), "rc": str(rc), "current": None, "running": False, "summary": [],
            "webhook": webhook_set(), "problems": []}
@@ -449,8 +471,12 @@ def status(run=subprocess.run, which=shutil.which, expected: str | None = None) 
     return out
 
 
-def desktop(title: str, message: str, run=subprocess.run, which=shutil.which, platform: str | None = None) -> str:
+def desktop(title: str, message: str, run=None, which=None, platform: str | None = None) -> str:
     """terminal-notifier when installed; the watchdog's osascript notice when it is absent or fails."""
+    if run is None:
+        run = subprocess.run
+    if which is None:
+        which = shutil.which
     from harness import watchdog, watchdog_hands
     platform = platform or sys.platform
     tn = which("terminal-notifier") if platform == "darwin" else None
@@ -770,8 +796,12 @@ def reconcile(passing: set[str], home: Path | None = None, clock=time.time) -> l
     return out
 
 
-def morning(since: float, run=subprocess.run, which=shutil.which, home: Path | None = None) -> dict:
+def morning(since: float, run=None, which=None, home: Path | None = None) -> dict:
     """The brief's monitor section: monit's summary and the alerts in the window."""
+    if run is None:
+        run = subprocess.run
+    if which is None:
+        which = shutil.which
     monit, rc = which("monit"), rc_path(home)
     out = {"alerts": alerts(since, home), "summary": [], "why": ""}
     if not monit:

@@ -373,8 +373,10 @@ def _launchctl(unit: str, run, platform: str | None):
     return sweep_check.launchd(service=unit, run=run, platform=platform)
 
 
-def gather_units(conn, home: Path, root: Path, since: float, run=subprocess.run, agents: Path | None = None,
+def gather_units(conn, home: Path, root: Path, since: float, run=None, agents: Path | None = None,
                  platform: str | None = None) -> list[dict]:
+    if run is None:
+        run = subprocess.run
     from harness import volume
     agents = agents or agents_dir()
     out = []
@@ -707,10 +709,12 @@ def build(src: dict, min_models: int = MIN_MODELS, slow_share: float = SLOW_SHAR
                       "unreadable": local.get("unreadable", 0)}}
 
 
-def gather(conn, home: Path, now: float, since: float | None = None, kinds=KINDS, run=subprocess.run,
+def gather(conn, home: Path, now: float, since: float | None = None, kinds=KINDS, run=None,
            root: Path | None = None, junit: str = "", ci: bool = True, ci_cache: Path | None = None,
            agents: Path | None = None, platform: str | None = None, exam_of=None) -> dict:
     """What each kind needs, read from the store (read-only), the logs, launchd, CI and git; a source that cannot be read says why."""
+    if run is None:
+        run = subprocess.run
     root = root or paths.REPO
     src: dict = {"now": now, "unavailable": {}}
     first = _rows(conn, "SELECT MIN(first_seen) AS t FROM machines")

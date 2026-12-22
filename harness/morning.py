@@ -709,8 +709,10 @@ def headline(r: dict, facts: str, ask=_ask) -> dict:
     return {"text": got, "by": "model", "why": ""}
 
 
-def notify(r: dict, text: str, run=subprocess.run, platform: str | None = None) -> str | None:
+def notify(r: dict, text: str, run=None, platform: str | None = None) -> str | None:
     """A desktop notification when something needs a person (#818 path); None on a quiet night."""
+    if run is None:
+        run = subprocess.run
     if not r["needs"]:
         return None
     from harness import watchdog_hands

@@ -8,8 +8,10 @@ import sys
 RESTART_TIMEOUT_S = 300.0
 
 
-def restart(name: str, run=subprocess.run, platform: str | None = None) -> dict:
+def restart(name: str, run=None, platform: str | None = None) -> dict:
     """{rc, line}: `launchd.sh restart NAME` for a unit launchd.sh installs; nothing runs for another name or off macOS."""
+    if run is None:
+        run = subprocess.run
     from harness import install_env, paths
     platform = platform or sys.platform
     script = paths.REPO / "scripts" / "launchd.sh"

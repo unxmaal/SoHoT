@@ -150,9 +150,11 @@ def argv(model: str, local: bool, binary: str = "claude") -> list[str]:
     return cmd + ["--bare"] if local else cmd
 
 
-def run_task(task: Task, model: str, env: dict, local: bool, execute=subprocess.run,
+def run_task(task: Task, model: str, env: dict, local: bool, execute=None,
              clock=time.time) -> dict:
     """Run one task in a fresh copy of its files and grade what it leaves behind."""
+    if execute is None:
+        execute = subprocess.run
     alias = model.removeprefix(CONTROL_PREFIX)
     with tempfile.TemporaryDirectory(prefix=f"soh-headless-{task.name}-") as tmp:
         work = Path(tmp) / "work"
