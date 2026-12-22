@@ -205,6 +205,8 @@ class World:
     mlx_held: str | None = None
     #: Models a lane, an adoption or a gateway alias serves; None when unreadable.
     protected: set | None = None
+    #: Stems a sohot-<lane> alias routes to on a server the eval home owns, read from the served config; None when unreadable. #2597.
+    lane_held: set | None = field(default_factory=set)
     gateway_up: bool | None = None
     #: serve-gateway.sh's mark that the gateway serves the base config, plus why the served one cannot be built now. #2132.
     gateway_degraded: dict | None = None
@@ -585,7 +587,11 @@ def unload_after(now: float) -> float:
 
 def _idle_unload(w: World) -> list[Finding]:
     limit, out = unload_after(w.now), []
+    if w.lane_held is None:
+        return out
     for m in w.served:
+        if m["model"] in w.lane_held:
+            continue
         since = w.idle_since.get(f"{m['server']}:{m['model']}")
         if m["in_flight"] is not False or since is None or w.now - since < limit:
             continue
