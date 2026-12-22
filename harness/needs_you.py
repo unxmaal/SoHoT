@@ -310,7 +310,7 @@ RECOVERED_BY, DEPLOYED_BY, WINDOW_BY, SUPERSEDED_BY, SYNCED_BY = "recovered", "d
 CLOSE = {"disk": RECOVERED_BY, "disk-pause": RECOVERED_BY, "disk-held": RECOVERED_BY, "volume": RECOVERED_BY,
          "volume-low": RECOVERED_BY, "memory": RECOVERED_BY, "service": RECOVERED_BY, "store": RECOVERED_BY,
          "store-backup": RECOVERED_BY, "queue-stale": RECOVERED_BY, "gateway-degraded": RECOVERED_BY,
-         "deploy": DEPLOYED_BY, "gpu-refused": WINDOW_BY, "needs-you": SYNCED_BY, "recovered": RECOVERED_BY}
+         "deploy": DEPLOYED_BY, "gpu-refused": WINDOW_BY, "readings-disagree": WINDOW_BY, "needs-you": SYNCED_BY, "recovered": RECOVERED_BY}
 #: The services a `service` alert names that no monit check watches; each says what closes its alert.
 SERVICE_CLOSE = {"queue": WINDOW_BY, "interactive": WINDOW_BY, "screen": RECOVERED_BY, "gateway-switch": RECOVERED_BY}
 #: needs-you keys whose alert a newer alert for the same resource replaces.
@@ -341,7 +341,7 @@ def closed(a: dict, found: list[dict], now: float, deployed_at: float | None = N
         if any(b.get("service") == target and float(b.get("at") or 0) > at for b in found):
             return f"a newer {target} alert replaces it"
         return ""
-    window = kind == "gpu-refused" or (kind == "service" and SERVICE_CLOSE.get(svc) == WINDOW_BY)
+    window = kind in ("gpu-refused", "readings-disagree") or (kind == "service" and SERVICE_CLOSE.get(svc) == WINDOW_BY)
     if not window:
         return ""
     if now - at > STOP_WINDOW_S:

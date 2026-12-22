@@ -474,17 +474,23 @@ def _on_gpu(w: World, s: Subject) -> bool:
 
 def _contention(w: World) -> list[Finding]:
     """A batch job holding the GPU while an owner hold is in force or a client was served since it started. #1509."""
-    from harness import contention
+    from harness import agree, contention
     c, out = w.contention, []
     for s in w.top:
         if s.orphan or s.elapsed_s is None or not _on_gpu(w, s) or not contention.batch(s.detail):
             continue
         since = w.now - s.elapsed_s
         # A client the eval already yielded to was served; pausing for it too would hold measurement twice. #1558.
-        seen = [(a, at) for a, at in c["requests"]
-                if at >= since and not any(serve_lease.during_yield(r, at, w.now) for r in s.runs())]
-        if c["hold"] is None and not seen:
+        def unyielded(rows):
+            return [(a, at) for a, at in rows if at >= since and not any(serve_lease.during_yield(r, at, w.now) for r in s.runs())]
+        seen = unyielded(c["requests"])
+        reached = unyielded(c["reached"]) if c.get("reached") is not None else None
+        busy = agree.served_lanes(len(seen), None if reached is None else len(reached))
+        agree.report(busy, "watchdog contention")
+        if c["hold"] is None and not busy.halt:
             continue
+        if not busy.halt:
+            seen = []
         by: dict = {}
         for a, _ in seen:
             by[a] = by.get(a, 0) + 1
@@ -533,9 +539,9 @@ def _idle_model(w: World) -> list[Finding]:
 
 def _memory_state(w: World) -> tuple[dict, bool, bool]:
     """(evidence, swapping or critical, warn without either)."""
-    from harness import pressure
+    from harness import agree, pressure
     level = getattr(w.pressure, "level", None)
-    swapping = w.swap_per_min is not None and w.swap_per_min > SWAPOUT_MAX_PER_MIN
+    swapping = agree.swapping(w.swap_per_min, SWAPOUT_MAX_PER_MIN, level).halt
     critical = level is not None and level >= pressure.CRITICAL
     ev = {"pressure_level": level, "swapouts_per_min": None if w.swap_per_min is None else round(w.swap_per_min),
           "limit_per_min": SWAPOUT_MAX_PER_MIN}
@@ -544,6 +550,8 @@ def _memory_state(w: World) -> tuple[dict, bool, bool]:
 
 def _memory(w: World) -> list[Finding]:
     from harness import pressure
+    from harness import agree
+    agree.report(agree.swapping(w.swap_per_min, SWAPOUT_MAX_PER_MIN, getattr(w.pressure, "level", None)), "watchdog memory")
     ev, trouble, _ = _memory_state(w)
     out = [Finding("memory", s, ev) for s in w.top if not s.orphan] if trouble else []
     level = ev["pressure_level"]
@@ -648,8 +656,13 @@ def spare(w: World) -> list[dict]:
 
 def _sustained(w: World) -> dict | None:
     """The evidence when memory has sat at warn for WARN_SUSTAINED wakes with nothing idle, else None. #1482."""
+    from harness import agree
     ev, _, warn = _memory_state(w)
     if not warn or w.warn_samples is None or "served" in w.gaps or w.warn_samples + 1 < WARN_SUSTAINED or idle(w):
+        return None
+    short = agree.memory_pressure(w.pressure)
+    agree.report(short, "watchdog memory_sustained")
+    if not short.halt:
         return None
     return {**ev, "samples": w.warn_samples + 1, "limit_samples": WARN_SUSTAINED, "spare": spare(w)}
 

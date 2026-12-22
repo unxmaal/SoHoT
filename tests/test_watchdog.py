@@ -256,7 +256,7 @@ def test_memory_trips_on_swap_growth_between_wakes(tmp_path):
     fake = owned_eval(tmp_path)
     fake._pressure = Pressure(swapouts=1000)
     assert ids(judged(fake, NIGHT - 60)[1], "memory") == []
-    fake._pressure = Pressure(swapouts=1000 + int(wd.SWAPOUT_MAX_PER_MIN) * 2)
+    fake._pressure = Pressure(level=2, alarming=True, swapouts=1000 + int(wd.SWAPOUT_MAX_PER_MIN) * 2)
     assert ids(judged(fake, NIGHT)[1], "memory") == ["job 0007"]
     fake._pressure = Pressure(swapouts=1000 + int(wd.SWAPOUT_MAX_PER_MIN) * 2 + 10)
     assert ids(judged(fake, NIGHT + 60)[1], "memory") == []

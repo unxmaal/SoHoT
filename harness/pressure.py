@@ -29,6 +29,7 @@ class Pressure:
     level: int | None = None
     swapouts: int | None = None
     wired_gb: float | None = None
+    available_gb: float | None = None
 
     @property
     def known(self) -> bool:
@@ -81,6 +82,21 @@ def wired_gb(vm_stat_output: str) -> float | None:
     return None if pages is None else round(pages * page / 1024 ** 3, 2)
 
 
+def available_gb(vm_stat_output: str) -> float | None:
+    """Free, inactive, speculative and purgeable pages, in GB: what macOS hands over without paging. #2577."""
+    page, total, seen = 16384, 0, False
+    for line in vm_stat_output.splitlines():
+        if "page size of" in line:
+            digits = [w for w in line.split() if w.isdigit()]
+            if digits:
+                page = int(digits[0])
+        key, _, value = line.partition(":")
+        value = value.strip().rstrip(".")
+        if key in ("Pages free", "Pages inactive", "Pages speculative", "Pages purgeable") and value.isdigit():
+            total, seen = total + int(value), True
+    return round(total * page / 1024 ** 3, 2) if seen else None
+
+
 def sample(sysctl=_sysctl, vm_stat=_vm_stat, linux=None) -> Pressure:
     """Every signal this platform offers. Readers injected for the tests."""
     got: dict[str, int | None] = {}
@@ -91,9 +107,10 @@ def sample(sysctl=_sysctl, vm_stat=_vm_stat, linux=None) -> Pressure:
         linux = _linux_signals if _is_linux() else dict
     if not any(v is not None for v in got.values()):
         got.update(linux())
+    out = vm_stat()
     return Pressure(free_pct=got.get("free_pct"), level=got.get("level"),
                     swapouts=got.get("swapouts"),
-                    wired_gb=wired_gb(vm_stat()))
+                    wired_gb=wired_gb(out), available_gb=available_gb(out))
 
 
 def _is_linux() -> bool:

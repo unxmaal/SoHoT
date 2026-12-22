@@ -12,6 +12,7 @@ capabilities:
       - harness/hold.py
       - harness/commands/hold.py
       - harness/contention.py
+      - harness/agree.py
       - harness/commands/gate.py
       - harness/resources.py
       - harness/executors.py

@@ -68,7 +68,7 @@ RECOVERED = "recovered"
 DISK_HELD = "disk-held"
 DISK_KINDS = ("disk", "disk-pause", DISK_HELD)
 KINDS = DISK_KINDS + ("volume", "volume-low", "memory", "service", "deploy", "store", "store-backup", "gpu-refused",
-                           "queue-stale", "gateway-degraded", "needs-you", RECOVERED)
+                           "queue-stale", "gateway-degraded", "needs-you", "readings-disagree", RECOVERED)
 #: (monit name, launchd unit, port variable, the launcher's default port): read as scripts/serve-*.sh read them.
 SERVICES = (("gateway", "gateway", "GATEWAY_PORT", 4000), ("mlx", "mlx", "MLX_PORT", 8081),
             ("tts", "tts", "TTS_PORT", 8890))
