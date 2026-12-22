@@ -880,3 +880,85 @@ def test_the_log_says_what_each_stage_did_and_what_it_skipped(tmp_path):
     assert "stage 1 load: mid 12.0 GiB loaded" in text and "skipped big" in text and "floor" in text
     assert "stage 2 flood: sent 6, answered 6" in text and "stage 3 grow: held 18.0 GiB" in text and "stopped by warn" in text
     assert "released" in text and "soh drill report log" in text
+
+
+# --- the real discovery path: a launched process, its argv and its cwd (#2592) ----
+
+_STUB = textwrap.dedent('''
+    import contextlib, sys, time
+    from pathlib import Path
+    from harness import drill, drill_live, drill_memory as dm, exclusive, pressure
+    from harness import cli
+
+    release = Path(sys.argv[0]).with_name("release")
+
+    def sleep(s):
+        if release.exists():
+            raise SystemExit(0)
+        time.sleep(0.05)
+
+    host = drill.Host(
+        reading=lambda: dm.Reading(pressure.NORMAL, 1.0), candidates=lambda: [], leftover_gib=lambda: 0.0,
+        load=lambda s: None, loaded=lambda s: False, unload=lambda s: True, resident=lambda: [], flood_one=lambda s: True,
+        lanes=lambda: [], served=lambda: [], client_call=lambda l: {}, deploy_query=lambda: {}, sleep=sleep)
+    drill_live.live_host = lambda: host
+    exclusive.held = lambda *a, **k: contextlib.nullcontext()
+    raise SystemExit(cli.main(sys.argv[1:]))
+''')
+
+
+def _launch_drill(tmp_path, out_arg, monkeypatch):
+    home, rel = tmp_path / "home", tmp_path / "releases" / "298-x"
+    rel.mkdir(parents=True)
+    (home / "drills").mkdir(parents=True)
+    stub = tmp_path / "bin" / "soh"
+    stub.parent.mkdir()
+    stub.write_text(_STUB, encoding="utf-8")
+    root = str(Path(__file__).resolve().parent.parent)
+    env = {**os.environ, "LOCALHARNESS_HOME": str(home), "PYTHONPATH": root}
+    proc = subprocess.Popen([sys.executable, str(stub), "drill", "hostile", *out_arg], cwd=rel, env=env,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    monkeypatch.setenv("LOCALHARNESS_HOME", str(home))
+    return proc, home, stub
+
+
+@posix
+@pytest.mark.parametrize("out_arg", [["--out", "hostile-rel"], []], ids=["relative out", "no out"])
+def test_the_watchdog_finds_the_progress_file_of_a_launched_drill_from_its_real_argv(tmp_path, monkeypatch, out_arg):
+    proc, home, stub = _launch_drill(tmp_path, out_arg, monkeypatch)
+    try:
+        deadline = time.time() + 60
+        while time.time() < deadline and not list((home / "drills").glob("*/progress.json")):
+            assert proc.poll() is None, "the stand-in drill ended before it wrote progress"
+            time.sleep(0.1)
+        listed = watchdog_observe.Probes().processes()
+        mine = [p for p in listed if p.pid == proc.pid]
+        assert mine and wd._EVAL.search(mine[0].command), mine
+        runs = watchdog_observe.Probes().progress(mine)
+        assert [r["pid"] for r in runs] == [proc.pid]
+
+        class Probes(watchdog_observe.Probes):
+            def launchd_pid(self, service):
+                return None
+
+        world = watchdog_observe.observe(Probes())
+        assert any(e.progress and e.progress.get("pid") == proc.pid for e in world.evals)
+    finally:
+        (stub.parent / "release").write_text("x", encoding="utf-8")
+        try:
+            proc.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+
+
+@posix
+def test_a_relative_drill_out_resolves_where_the_drill_writes_it(tmp_path, monkeypatch):
+    from evals import watch
+    monkeypatch.setenv("LOCALHARNESS_HOME", str(tmp_path))
+    out = drill_live.run_dir("hostile-rel")
+    out.mkdir(parents=True)
+    watch.Progress(out, watch.Watch(outdir=out), {}, 30, 0).write()
+    command = "/venv/bin/python /venv/bin/soh drill hostile --out hostile-rel"
+    found = watchdog_observe.ProgressFiles(roots=[tmp_path / "none"]).runs([wd.Proc(os.getpid(), 1, os.getpgid(0), 5.0, command)])
+    assert [r["_dir"] for r in found] == [str(out)]

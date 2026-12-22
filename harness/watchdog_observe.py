@@ -273,8 +273,8 @@ class ProgressFiles:
     def _roots(self) -> list[Path]:
         if self.roots is not None:
             return [Path(r) for r in self.roots]
-        from harness import paths
-        return [paths.runs()]
+        from harness import drill_live, paths
+        return [paths.runs(), drill_live.drills_dir()]
 
     def runs(self, evals: list[Proc] = ()) -> list[dict]:
         found = {p for root in self._roots() if root.is_dir() for p in root.glob(f"*/{self.NAME}")}
@@ -282,6 +282,9 @@ class ProgressFiles:
             m = re.search(r"--out[= ](\S+)", proc.command)
             if m and Path(m.group(1)).is_absolute():
                 found.add(Path(m.group(1)) / self.NAME)
+            elif m and re.search(r"\bdrill\s+hostile\b", proc.command):
+                from harness import drill_live
+                found.add(drill_live.run_dir(m.group(1)) / self.NAME)
         out = []
         from harness import run_state
         for path in sorted(found):
