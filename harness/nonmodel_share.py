@@ -1,6 +1,7 @@
 """The majority of each cycle's measure window for non-model candidates; models get the rest, capped, and no unused share (#2511, #2576)."""
 from __future__ import annotations
 
+import datetime
 from dataclasses import dataclass, field
 
 from harness import cuts, harnesses, methods, model_cost, power
@@ -43,6 +44,7 @@ class Plan:
     models: list = field(default_factory=list)
     refused: list = field(default_factory=list)
     past_cap: list = field(default_factory=list)
+    refused_nonmodel: list = field(default_factory=list)
 
     def lines(self) -> list[str]:
         """What the reserved slots hold, what is left to compete, what the model cap kept and cut, what goes back to models."""
@@ -56,6 +58,7 @@ class Plan:
         out += [f"  reserved: {r.get('name', '')} ({kind}, {s / 60:.0f} min)" for r, kind, s in self.reserved]
         if self.unused_s > 0 and self.reserved:
             out.append(f"  {'left idle' if self.capped else 'returned to models'}: {self.unused_s / 60:.0f} min of the share unused")
+        out += [f"  {kind_of(r)} refused: {c.line()}; {c.over}; needs a strong prior or an owner ask (soh owner-ask)" for r, c in self.refused_nonmodel]
         out += [f"  passed over, share spent: {r.get('name', '')} ({kind}), "
                 f"{'follows the reserved rows, ahead of models' if self.capped else 'competes with models by its own key'}"
                 for r, kind in self.passed]
@@ -81,10 +84,14 @@ def reserve(rows: list[dict], window_s: float, spend, share: float | None = None
     share = min(max(SHARE if share is None else float(share), 0.0), 1.0)
     window_s = max(float(window_s), 0.0)
     left, slice_s = share * window_s, power.BUDGET_MIN * 60
-    reserved, passed = [], []
+    reserved, passed, refused_nonmodel = [], [], []
     for row in rows:
         kind = kind_of(row)
         if not kind:
+            continue
+        cost = weigh(row) if cap and share > 0 and weigh is not None else None
+        if cost is not None and cost.refused and row.get("name", "") not in exempt:
+            refused_nonmodel.append((row, cost))
             continue
         if left <= 0:
             passed.append((row, kind))
@@ -96,11 +103,13 @@ def reserve(rows: list[dict], window_s: float, spend, share: float | None = None
     if passed and conn is not None:
         cuts.cut("measure_nonmodel_share", f"{len(passed)} non-model row(s) passed over for lack of share, left in the queue", value=share,
                  kept=len(reserved), dropped=len(passed), conn=conn)
-    taken = {id(r) for r, _, _ in reserved}
+    if refused_nonmodel and conn is not None:
+        model_cost.record_refused(conn, [c for _, c in refused_nonmodel], len(reserved), "non-model row(s)")
+    taken = {id(r) for r, _, _ in reserved} | {id(r) for r, _ in refused_nonmodel}
     if not cap or share <= 0:
         queue = [r for r, _, _ in reserved] + [r for r in rows if id(r) not in taken]
         return Plan(queue, window_s, share, reserved, passed, max(left, 0.0))
-    plan = Plan([], window_s, share, reserved, passed, max(left, 0.0), capped=True)
+    plan = Plan([], window_s, share, reserved, passed, max(left, 0.0), capped=True, refused_nonmodel=refused_nonmodel)
     model_left = (1.0 - share) * window_s
     for row in rows:
         if id(row) in taken or kind_of(row):
@@ -139,10 +148,36 @@ class Split:
         total = sum(self.seconds.values())
         return sum(v for k, v in self.seconds.items() if k != "model") / total if total else 0.0
 
-    def line(self, share: float | None = None) -> str:
+    def line(self, share: float | None = None, scope: str = "this cycle") -> str:
         share = SHARE if share is None else share
         total = sum(self.seconds.values())
+        head = "measure split achieved" if scope == "this cycle" else f"measure split achieved {scope}"
         if not total:
-            return f"measure split achieved: nothing measured this cycle (non-model target {share:.0%}, {KNOB})"
+            return f"{head}: nothing measured {scope} (non-model target {share:.0%}, {KNOB})"
         parts = ", ".join(f"{k} {v / 60:.0f} min ({v / total:.0%})" for k, v in sorted(self.seconds.items(), key=lambda kv: -kv[1]))
-        return f"measure split achieved: {parts}; non-model {self.nonmodel():.0%} against the {share:.0%} target ({KNOB})"
+        return f"{head}: {parts}; non-model {self.nonmodel():.0%} against the {share:.0%} target ({KNOB})"
+
+
+#: meta key prefix of the seconds a night's measurements took, one row per night and kind.
+NIGHT_KEY = "measure_split:"
+#: Hours a night's label trails the clock, so one night from evening to morning is one label.
+NIGHT_SHIFT_H = 12
+
+
+def night_of(ts: float) -> str:
+    """The local date a night is filed under: the clock `NIGHT_SHIFT_H` hours back, so 23:00 and 07:00 share a label."""
+    return (datetime.datetime.fromtimestamp(ts) - datetime.timedelta(hours=NIGHT_SHIFT_H)).date().isoformat()
+
+
+def record_night(conn, split: "Split", ts: float) -> tuple[str, "Split"]:
+    """Add this cycle's seconds to its night's total in the store; the night's label and the running split across queue jobs. #2584."""
+    night = night_of(ts)
+    total = Split()
+    for kind, seconds in split.seconds.items():
+        key = f"{NIGHT_KEY}{night}:{kind}"
+        got = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, repr(float(got[0] if got else 0.0) + seconds)))
+    conn.commit()
+    for key, value in conn.execute("SELECT key, value FROM meta WHERE key LIKE ?", (f"{NIGHT_KEY}{night}:%",)):
+        total.seconds[key.rpartition(":")[2]] = float(value)
+    return night, total
