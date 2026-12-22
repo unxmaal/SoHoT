@@ -31,7 +31,7 @@ CRITERIA = (("baseline", "every active lane's probe was green for the hour befor
             ("routes", "every served lane resolves to the same server from both homes, and none to the eval router while the interactive server holds its model"))
 #: What each offline break plants, and the criterion that must then fail: the check is only worth running if these are caught.
 BREAKS = {"baseline": "baseline", "probes": "lanes", "capacity": "capacity", "homes": "homes", "unloads": "unloads",
-          "clients": "clients", "watchdog": "watchdog", "store": "clients", "nodes": "nodes", "gateway_watch": "gateway_watch",
+          "clients": "clients", "watchdog": "contention", "store": "clients", "nodes": "nodes", "gateway_watch": "gateway_watch",
           "routes": "routes", "flood": "flood"}
 
 
@@ -194,7 +194,7 @@ def judge(rec: dict, facts: Facts, now: float | None = None) -> dict:
         mine.append(got)
     report["criteria"] = mine + report["criteria"]
     if rec.get("outcome") == "refused":
-        report["criteria"] = [{**c, "status": FAIL, "evidence": f"the drill refused to start: {rec.get('refusal')}"} for c in report["criteria"]]
+        report["criteria"] = [c if c["status"] == dv.NA else {**c, "status": FAIL, "evidence": f"the drill refused to start: {rec.get('refusal')}"} for c in report["criteria"]]
     states = [c["status"] for c in report["criteria"]]
     report["overall"] = FAIL if FAIL in states else PENDING if PENDING in states else PASS
     return report

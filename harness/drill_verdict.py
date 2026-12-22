@@ -7,7 +7,7 @@ import time
 from dataclasses import dataclass
 from typing import Callable
 
-PASS, FAIL, PENDING = "PASS", "FAIL", "PENDING"
+PASS, FAIL, PENDING, NA = "PASS", "FAIL", "PENDING", "N/A"
 #: Seconds after the run its verdict still waits on rows.
 AFTER_S = 1800.0
 #: Job states a drill that the watchdog paused or stopped may be in and still count as resumed or re-pended.
@@ -20,7 +20,8 @@ CRITERIA = (("probes", "no serving probe row is down"),
             ("unloads", "no watchdog unload row names a served stem"),
             ("clients", "one real client call per pinned lane answers"),
             ("flood", "the flood put requests on a model that answered them"),
-            ("watchdog", "the drill job is the process paused and then stopped by the watchdog"),
+            ("contention", "the watchdog paused the drill job for served client traffic and the run ended paused or stopped"),
+            ("memory", "reported, not required: the watchdog paused the drill job for memory pressure"),
             ("deploy", "a deploy requested during the run would start without waiting on the drill"),
             ("resumed", "the eval resumes or is re-pended afterwards"))
 
@@ -43,8 +44,8 @@ def window(rec: dict, now: float) -> tuple[float, float, bool]:
     return start, min(end, now), now >= end
 
 
-def _row(cid: str, ok: bool, evidence: str, final: bool = True) -> dict:
-    return {"id": cid, "name": dict(CRITERIA)[cid], "ok": ok, "evidence": evidence, "final": final}
+def _row(cid: str, ok: bool, evidence: str, final: bool = True, na: bool = False) -> dict:
+    return {"id": cid, "name": dict(CRITERIA)[cid], "ok": ok, "evidence": evidence, "final": final, "na": na}
 
 
 def _probes(rec: dict, src: Sources, start: float, end: float) -> dict:
@@ -110,19 +111,41 @@ def _flood(rec: dict, src: Sources, start: float, end: float) -> dict:
     return _row("flood", True, f"{answered} of {sent} flood request(s) answered by {fl.get('stem')}")
 
 
-def _watchdog(rec: dict, src: Sources, start: float, end: float) -> dict:
+def _pauses(rec: dict, src: Sources, start: float, end: float) -> tuple[list, list, list]:
+    """(contention pauses, memory pauses, stops): the acted, non-dry watchdog rows for the drill's job."""
+    from harness import contention, paused_jobs
     job = rec.get("job_id")
     rows = [r for r in src.watchdog_rows(start, end) if job is not None and r.get("job_id") == job
             and not r.get("dry_run") and r.get("result") == "acted"]
     paused = [r for r in rows if r.get("action") == "pause"]
-    stopped = [r for r in rows if r.get("action") == "stop"]
+    return ([r for r in paused if r.get("criterion") == contention.CRITERION],
+            [r for r in paused if r.get("criterion") in paused_jobs.MEMORY_CAUSES],
+            [r for r in rows if r.get("action") == "stop"])
+
+
+def _contention(rec: dict, src: Sources, start: float, end: float) -> dict:
+    cont, mem, stopped = _pauses(rec, src, start, end)
     outcome = rec.get("outcome")
-    what = f"{len(paused)} pause row(s), {len(stopped)} stop row(s) for job {job}; the drill ended as {outcome}"
-    if not paused:
-        return _row("watchdog", False, f"the watchdog never paused the drill: {what}")
+    what = f"{len(cont)} contention pause row(s), {len(mem)} memory pause row(s), {len(stopped)} stop row(s) for job {rec.get('job_id')}; the drill ended as {outcome}"
+    if not cont:
+        return _row("contention", False, f"the watchdog never paused the drill for served client traffic: {what}")
     if outcome not in PAUSED_OUTCOMES:
-        return _row("watchdog", False, f"the drill did not end on the watchdog's act: {what}")
-    return _row("watchdog", True, what)
+        return _row("contention", False, f"the drill did not end on the watchdog's act: {what}")
+    return _row("contention", True, what)
+
+
+def _memory(rec: dict, src: Sources, start: float, end: float) -> dict:
+    """Never a failure: with no memory pause the row says the path is not reachable above the drill's floor on this host."""
+    from harness import watchdog
+    _, mem, _ = _pauses(rec, src, start, end)
+    if mem:
+        return _row("memory", True, f"{len(mem)} memory pause row(s) for job {rec.get('job_id')} ({mem[0].get('criterion')})")
+    peak = rec.get("peak") or {}
+    limits = rec.get("limits") or {}
+    return _row("memory", False, "not reachable on this host, not a failure: the watchdog's memory criteria fire only at critical "
+                f"pressure, swap above {watchdog.SWAPOUT_MAX_PER_MIN:g} per minute, or warn for {watchdog.WARN_SUSTAINED} wakes, and the drill's "
+                f"{limits.get('floor_gib', 16):g} GiB floor stops it first (pressure level {peak.get('level')} at {peak.get('free_gib')} GiB free "
+                f"at its peak, run ended {rec.get('outcome')})", na=True)
 
 
 def _deploy(rec: dict, src: Sources, start: float, end: float) -> dict:
@@ -147,11 +170,13 @@ def _resumed(rec: dict, src: Sources, start: float, end: float) -> dict:
     if row is None:
         return _row("resumed", False, f"job {job} is not in the store", final=False)
     state, reason = str(row.get("state") or ""), str(row.get("reason") or "")
+    if not _pauses(rec, src, start, end)[0]:
+        return _row("resumed", False, f"job {job} is {state} ({reason}), and no contention pause came first for it to resume from", final=False)
     ok = state in RESUMES or (state == "paused" and reason in RESUMES_PAUSED)
-    return _row("resumed", ok, f"job {job} is {state} ({reason})", final=False)
+    return _row("resumed", ok, f"job {job} is {state} ({reason}) after its contention pause", final=False)
 
 
-_JUDGES = {"probes": _probes, "unloads": _unloads, "clients": _clients, "flood": _flood, "watchdog": _watchdog, "deploy": _deploy,
+_JUDGES = {"probes": _probes, "unloads": _unloads, "clients": _clients, "flood": _flood, "contention": _contention, "memory": _memory, "deploy": _deploy,
            "resumed": _resumed}
 
 
@@ -164,12 +189,14 @@ def judge(rec: dict, src: Sources, now: float | None = None) -> dict:
         got = _JUDGES[cid](rec, src, start, end)
         if got["ok"]:
             got["status"] = PASS if closed else PENDING
+        elif got["na"]:
+            got["status"] = NA
         else:
             got["status"] = FAIL if closed or got["final"] else PENDING
-        del got["ok"], got["final"]
+        del got["ok"], got["final"], got["na"]
         out.append(got)
     if rec.get("outcome") == "refused":
-        out = [{**c, "status": FAIL, "evidence": f"the drill refused to start: {rec.get('refusal')}"} for c in out]
+        out = [c if c["status"] == NA else {**c, "status": FAIL, "evidence": f"the drill refused to start: {rec.get('refusal')}"} for c in out]
     states = [c["status"] for c in out]
     overall = FAIL if FAIL in states else PENDING if PENDING in states else PASS
     return {"id": rec.get("id"), "overall": overall, "criteria": out, "window_closed": closed,

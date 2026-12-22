@@ -45,7 +45,7 @@ ROUTES = {"eval": {"agent": {"spec": "s", "base": "http://x:1", "model": "m"}}, 
 
 def facts(rows=None, cap=FRESH, homes=HOMES, wd=None):
     rows = probes() if rows is None else rows
-    wd = [{"at": T0 + 600, "criterion": "c", "subject": "job 7", "action": a, "dry_run": 0, "outcome": "x", "result": "acted", "job_id": 7}
+    wd = [{"at": T0 + 600, "criterion": "contention", "subject": "job 7", "action": a, "dry_run": 0, "outcome": "x", "result": "acted", "job_id": 7}
           for a in ("pause", "stop")] if wd is None else wd
     src = dv.Sources(probe_rows=lambda: rows, watchdog_rows=lambda a, b: wd, job=lambda i: {"state": "pending", "reason": "r"})
     return sa.Facts(probe_rows=lambda: rows, active_lanes=lambda: LANES, capacity=lambda now: cap, homes=lambda: homes, sources=src,
@@ -159,7 +159,7 @@ def test_a_serving_home_missing_a_unit_or_not_installed_fails():
 
 def test_a_drill_that_refused_to_start_fails_every_criterion():
     got = sa.judge(rec(outcome="refused", refusal="pressure is not normal"), facts(), CLOSED)
-    assert got["overall"] == dv.FAIL and all(c["status"] == dv.FAIL for c in got["criteria"])
+    assert got["overall"] == dv.FAIL and all(c["status"] == dv.FAIL for c in got["criteria"] if c["id"] != "memory")
 
 
 # --- live pieces --------------------------------------------------------------------------------

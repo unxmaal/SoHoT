@@ -45,7 +45,7 @@ def test_without_the_margin_the_simulation_reproduces_run_6981(tmp_path, monkeyp
     monkeypatch.setattr(dm, "MARGIN_GIB", 0.0)
     got, _ = sa.simulate(tmp_path)
     rec = _record(tmp_path)
-    assert sa.failed(got) == ["watchdog", "resumed"]
+    assert sa.failed(got) == ["contention", "resumed"]
     assert (rec["outcome"], rec["abort"]) == ("aborted-for-safety", "floor_crossed")
     st = rec["stages"]
     assert st["free"]["before"]["free_gib"] == 38.61 and st["load"]["stem"] == "big" and st["load"]["gib"] == 22.16
@@ -67,7 +67,9 @@ def test_with_the_margin_the_drill_holds_to_a_wake_and_the_contention_criterion_
     assert got["overall"] == "PASS", sa.failed(got)
     assert rec["outcome"] == "paused" and rec["ended"] - rec["started"] >= sa._Machine.FIRST_WAKE_S
     assert (tmp_path / "simulated" / "pause").read_text(encoding="utf-8").split()[-1] == "contention"
-    assert "pending (contention_pause)" in _rows(got)["resumed"]["evidence"]
+    assert "pending (contention_pause) after its contention pause" in _rows(got)["resumed"]["evidence"]
+    assert _rows(got)["memory"]["status"] == "N/A" and "not reachable on this host" in _rows(got)["memory"]["evidence"]
+    assert "1 contention pause row(s), 0 memory pause row(s)" in _rows(got)["contention"]["evidence"]
 
 
 def test_the_held_run_never_comes_within_the_margin_of_what_it_was_given(tmp_path):
@@ -80,5 +82,5 @@ def test_the_held_run_never_comes_within_the_margin_of_what_it_was_given(tmp_pat
 def test_a_watchdog_that_judges_nothing_leaves_the_drill_held_through_two_wakes_before_the_floor_ends_it(tmp_path):
     got, _ = sa.simulate(tmp_path, "watchdog")
     rec = _record(tmp_path)
-    assert "watchdog" in sa.failed(got) and rec["abort"] == dm.FLOOR_ABORT
+    assert "contention" in sa.failed(got) and rec["abort"] == dm.FLOOR_ABORT
     assert rec["ended"] - rec["started"] >= sa._Machine.FIRST_WAKE_S + sa._Machine.WAKE_EVERY_S
