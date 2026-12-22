@@ -28,6 +28,22 @@ def _pinned_stems() -> list[str]:
     return sorted({str(e.get("stem")) for e in interactive.pinned().values() if e.get("stem")})
 
 
+def lane_routed(config=None) -> set[str]:
+    """Stems the served gateway config routes a sohot-<lane> alias or its fallback to; a model-id or nickname alias is not a lane route. #2595."""
+    from harness import gateway, nodes
+    data = gateway.load(gateway.serving_path(config))
+    entries = data.get("model_list") or []
+    names = {gateway.LANE_ALIAS.format(lane) for lane in gateway.TEXT_LANES}
+    names |= {str(e.get("model_name")) for e in entries if e.get(nodes.FALLBACK_KEY) in names}
+    return {gateway.strip_provider(str((e.get("litellm_params") or {}).get("model", "")))
+            for e in entries if e.get("model_name") in names} - {""}
+
+
+def served_stems(config=None) -> list[str]:
+    """What serving routes to: the interactive server's pinned stems and every stem a lane alias reaches. #2595."""
+    return sorted(set(_pinned_stems()) | lane_routed(config))
+
+
 def candidates() -> list[dict]:
     """Router models that are not resident, not served by a lane and not pinned, each with the GiB loading it costs."""
     from harness import admission, router
@@ -177,11 +193,10 @@ def deploy_query() -> dict:
 
 
 def live_host() -> drill.Host:
-    from harness import interactive, router
     return drill.Host(
         reading=dm.read, candidates=candidates, leftover_gib=leftover_gib, load=load, loaded=loaded, unload=unload,
         resident=resident, free_idle=free_idle, serving_gib=dm.serving_leftover_gib, flood_one=flood_one, lanes=lanes,
-        served=lambda: sorted(set(_pinned_stems()) | router.protected()), client_call=client_call,
+        served=served_stems, client_call=client_call,
         deploy_query=deploy_query, holders=holders)
 
 
