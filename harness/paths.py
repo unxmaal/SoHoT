@@ -22,6 +22,7 @@ stderr are different things and only one of them is worth keeping.
 """
 from __future__ import annotations
 
+import hashlib
 import itertools
 import os
 from contextlib import contextmanager
@@ -220,6 +221,23 @@ def eval_home(scratch: Path | None = None, *, live: bool = False, reads_live: bo
                                   f"scratch home unless told to write the live one (--live-home)")
         return home()
     return scratch_home(Path(scratch) if scratch else Path(tempfile.mkdtemp(prefix="soh-eval-")))
+
+
+def is_live_release() -> bool:
+    """Does this code run from the release the deploy link names; False when no link can be read, the safe side. #2603"""
+    deploy = deploy_checkout()
+    return deploy is not None and deploy == REPO
+
+
+def scratch_unless_live(opt_in: bool = False) -> Path | None:
+    """Fall into this checkout's scratch home when the home is the live one and this is not the live release; None when it stays. #2603"""
+    if opt_in or not is_live(home() / "discovery.db") or is_live_release():
+        return None
+    where = REPO / "tmp" / "scratch-home"
+    try:
+        return scratch_home(where)
+    except OSError:
+        return scratch_home(Path(tempfile.gettempdir()) / f"soh-scratch-{hashlib.sha1(str(REPO).encode()).hexdigest()[:10]}")
 
 
 class NoMachineHome(RuntimeError):
