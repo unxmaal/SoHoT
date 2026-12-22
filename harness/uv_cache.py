@@ -10,6 +10,8 @@ import threading
 import time
 from pathlib import Path
 
+from harness import disk_capacity
+
 LSOF_TIMEOUT_S = 60.0
 
 ENV_MAX_AGE_S = 172800
@@ -108,7 +110,7 @@ def prune_at(cache: Path, popen=None) -> dict:
     last = text.strip().splitlines()[-1:]
     if proc.returncode != 0:
         return {"skipped": f"uv cache prune exited {proc.returncode}: {last}"}
-    got = {"bytes": removed_bytes(text), "free": shutil.disk_usage(cache).free}
+    got = {"bytes": removed_bytes(text), "free": disk_capacity.free_bytes(cache)}
     return got if got["bytes"] is not None else {**got, "summary": last[0] if last else ""}
 
 

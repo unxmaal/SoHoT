@@ -26,8 +26,9 @@ from __future__ import annotations
 
 import contextlib
 import os
-import shutil
 from pathlib import Path
+
+from harness import disk_capacity
 
 READ_PROBE_S = 15.0
 
@@ -107,7 +108,7 @@ def free_gb(path: str) -> int:
     if anchor is None:
         return 0
     try:
-        return shutil.disk_usage(anchor).free // (1024 ** 3)
+        return disk_capacity.free_bytes(anchor) // (1024 ** 3)
     except OSError:
         return 0
 

@@ -59,8 +59,9 @@ def test_disk_floors_come_from_their_knobs_and_only_the_alert_recovers(tmp_path,
         assert "#1485" in k.note or "KB " in k.note or "owner" in k.note
     monkeypatch.setattr(monitor, "DISK_ALERT_GIB", 70)
     lines = monitor.render(_spec(tmp_path)).splitlines()
-    alert = next(ln for ln in lines if "space free < 70 GB" in ln)
-    pause = next(ln for ln in lines if "space free < 25 GB" in ln)
+    assert any("monit-disk.sh" in ln and ln.rstrip().endswith("70 25\" with timeout 30 seconds") for ln in lines)
+    alert = next(ln for ln in lines if ln.strip().startswith("if status != 0") and "monit-alert.sh disk\"" in ln)
+    pause = next(ln for ln in lines if ln.strip().startswith("if status = 2"))
     assert "monit-alert.sh disk\"" in alert
     assert "recovered" in alert and "monit-alert.sh disk-pause\"" in pause and "recovered" not in pause
 

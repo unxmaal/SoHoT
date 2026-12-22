@@ -220,6 +220,16 @@ def _no_backlog_trim(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_purgeable_read(request, monkeypatch):
+    """No test starts swift to read macOS's purgeable space unless it sets USES_PURGEABLE_READ; df is the reading. #2575."""
+    from harness import disk_capacity
+    disk_capacity._seen.clear()
+    if getattr(request.module, "USES_PURGEABLE_READ", False):
+        return
+    monkeypatch.setattr(disk_capacity, "important_bytes", lambda path, **kw: None)
+
+
+@pytest.fixture(autouse=True)
 def _no_reverse_dns(monkeypatch):
     """A reverse lookup costs ~35 s on check-macos; build servers from harness.loopback. #711."""
     def refuse(name=""):
