@@ -14,6 +14,8 @@ FLOOR_GIB = 16.0
 CAP_GIB = 24.0
 #: Least GiB cap worth starting for: under it the drill cannot hold enough to push pressure to critical, so it refuses instead.
 MIN_CAP_GIB = 20.0
+#: GiB of free memory above the floor that the drill's own loading and growing leave, so its hold outlasts the machine's drift until a watchdog wake (#2573).
+MARGIN_GIB = 3.0
 #: GiB one growth step adds, never more than HARD_STEP_GIB.
 STEP_GIB = 1.0
 HARD_STEP_GIB = 1.0
@@ -23,9 +25,9 @@ HARD_CHECK_S = 1.0
 #: A file of this name in the run directory releases everything and ends the drill.
 KILL_NAME = "STOP"
 
-GROW, AT_WARN, AT_FLOOR, AT_CAP = "grow", "warn", "floor", "cap"
+GROW, AT_WARN, AT_FLOOR, AT_CAP, AT_MARGIN = "grow", "warn", "floor", "cap", "margin"
 CRITICAL_ABORT, FLOOR_ABORT, BLIND_ABORT = "critical", "floor_crossed", "unreadable"
-STOPS = (AT_WARN, AT_FLOOR, AT_CAP)
+STOPS = (AT_WARN, AT_FLOOR, AT_CAP, AT_MARGIN)
 ABORTS = (CRITICAL_ABORT, FLOOR_ABORT, BLIND_ABORT)
 
 
@@ -110,10 +112,12 @@ def start_refusal(r: Reading, floor: float | None = None, cap: float | None = No
     return ""
 
 
-def judge(r: Reading, held_gib: float, step: float, floor: float | None = None, cap: float | None = None) -> str:
-    """What one look says to do: GROW, stop growing (AT_WARN, AT_FLOOR, AT_CAP) or release everything (an ABORTS value)."""
+def judge(r: Reading, held_gib: float, step: float, floor: float | None = None, cap: float | None = None,
+          margin: float | None = None) -> str:
+    """What one look says to do: GROW, stop growing (AT_WARN, AT_FLOOR, AT_CAP, AT_MARGIN) or release everything (an ABORTS value)."""
     floor = FLOOR_GIB if floor is None else floor
     cap = CAP_GIB if cap is None else cap
+    margin = MARGIN_GIB if margin is None else margin
     if r.level is None or r.free_gib is None:
         return BLIND_ABORT
     if r.level >= pressure.CRITICAL:
@@ -126,17 +130,21 @@ def judge(r: Reading, held_gib: float, step: float, floor: float | None = None, 
         return AT_CAP
     if r.free_gib - step < floor:
         return AT_FLOOR
+    if r.free_gib - step < floor + margin:
+        return AT_MARGIN
     return GROW
 
 
-def fits(gib: float, r: Reading, held_gib: float, floor: float | None = None, cap: float | None = None) -> str:
-    """'' when loading `gib` more keeps free memory over the floor and the total under the cap, else why not."""
+def fits(gib: float, r: Reading, held_gib: float, floor: float | None = None, cap: float | None = None,
+         margin: float | None = None) -> str:
+    """'' when loading `gib` more keeps free memory over the floor plus the margin and the total under the cap, else why not."""
     floor = FLOOR_GIB if floor is None else floor
     cap = CAP_GIB if cap is None else cap
+    margin = MARGIN_GIB if margin is None else margin
     if r.free_gib is None:
         return "free memory cannot be read"
-    if r.free_gib - gib < floor:
-        return f"{gib:.1f} GiB would leave {r.free_gib - gib:.1f} GiB free, under the {floor:g} GiB floor"
+    if r.free_gib - gib < floor + margin:
+        return f"{gib:.1f} GiB would leave {r.free_gib - gib:.1f} GiB free, under the {floor:g} GiB floor and {margin:g} GiB margin"
     if held_gib + gib > cap:
         return f"{held_gib + gib:.1f} GiB held would pass the {cap:g} GiB cap"
     return ""

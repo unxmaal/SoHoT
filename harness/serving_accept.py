@@ -31,7 +31,7 @@ CRITERIA = (("baseline", "every active lane's probe was green for the hour befor
             ("routes", "every served lane resolves to the same server from both homes, and none to the eval router while the interactive server holds its model"))
 #: What each offline break plants, and the criterion that must then fail: the check is only worth running if these are caught.
 BREAKS = {"baseline": "baseline", "probes": "lanes", "capacity": "capacity", "homes": "homes", "unloads": "unloads",
-          "clients": "clients", "watchdog": "watchdog", "store": "clients", "nodes": "nodes", "gateway_watch": "gateway_watch",
+          "clients": "clients", "watchdog": "contention", "store": "clients", "nodes": "nodes", "gateway_watch": "gateway_watch",
           "routes": "routes", "flood": "flood"}
 
 
@@ -194,7 +194,7 @@ def judge(rec: dict, facts: Facts, now: float | None = None) -> dict:
         mine.append(got)
     report["criteria"] = mine + report["criteria"]
     if rec.get("outcome") == "refused":
-        report["criteria"] = [{**c, "status": FAIL, "evidence": f"the drill refused to start: {rec.get('refusal')}"} for c in report["criteria"]]
+        report["criteria"] = [c if c["status"] == dv.NA else {**c, "status": FAIL, "evidence": f"the drill refused to start: {rec.get('refusal')}"} for c in report["criteria"]]
     states = [c["status"] for c in report["criteria"]]
     report["overall"] = FAIL if FAIL in states else PENDING if PENDING in states else PASS
     return report
@@ -369,27 +369,31 @@ class _Chunk:
 
 
 class _Machine:
-    """A fake machine on a fake clock: held memory lowers free memory, pressure follows thresholds, and the eval's watchdog pauses the drill at warn."""
+    """A fake machine on a fake clock with the numbers of drill hostile-20261221-164021 (#2573): memory drifts down, pressure stays normal until free memory is under warn_free, and the real watchdog criteria judge the drill at each wake."""
+
+    WAKE_EVERY_S, FIRST_WAKE_S, WARN_FREE_GIB = 300.0, 277.0, 10.0
 
     def __init__(self, brk: str | None):
         self.t, self.brk = 0.0, brk
-        self.free0, self.warn_at = 48.0, 18.0
+        self.free0, self.drift_per_s = 38.61, 0.005
         self.chunks: weakref.WeakSet = weakref.WeakSet()
         self.loaded: set[str] = set()
-        self.models = [{"stem": "big", "gib": 30.0}, {"stem": "mid", "gib": 12.0}]
+        self.models = [{"stem": "big", "gib": 22.16, "resident_gib": 21.63}, {"stem": "mid", "gib": 12.0}]
         self.calls: list[str] = []
+        self.served: list[tuple[str, float]] = []
         self.watchdog: list[dict] = []
         self.paused_at: float | None = None
+        self.next_wake = self.FIRST_WAKE_S
         self.drill: drill.Drill | None = None
         self.gateway = ""
         self.blind = ""
 
     def held(self) -> float:
-        return sum(c.n for c in list(self.chunks)) / dm.GIB + sum(m["gib"] for m in self.models if m["stem"] in self.loaded)
+        return sum(c.n for c in list(self.chunks)) / dm.GIB + sum(m.get("resident_gib", m["gib"]) for m in self.models if m["stem"] in self.loaded)
 
     def reading(self) -> dm.Reading:
-        used = self.held()
-        return dm.Reading(pressure.WARN if used >= self.warn_at else pressure.NORMAL, self.free0 - used)
+        free = self.free0 - self.held() - self.drift_per_s * self.t
+        return dm.Reading(pressure.WARN if free < self.WARN_FREE_GIB else pressure.NORMAL, free)
 
     def _watched(self) -> None:
         """The real watchdog's no_progress judgement of the drill's own progress.json at this wake. #2566."""
@@ -407,20 +411,38 @@ class _Machine:
         if found := dog._no_progress(world):
             self.blind = self.blind or f"the no_progress criterion would stop a healthy drill: {found[0].evidence}"
 
+    def _wake(self) -> None:
+        """One watchdog wake: the real memory and contention criteria over what the drill and the machine show now; a finding pauses the drill. #2573."""
+        from evals import watch
+        from harness import watchdog as dog
+        path = self.drill.out / "progress.json"
+        if self.paused_at is not None or not path.exists():
+            return
+        now = START + self.t
+        run = json.loads(path.read_text(encoding="utf-8"))
+        who = dog.Subject("job", "job 7", "the drill's queue job", pid=7, pgid=7, elapsed_s=self.t, progress=run, job_id=7,
+                          detail={"requested_by": ""})
+        read = self.reading()
+        world = dog.World(now=now, top=[who], evals=[who], gpu=who.key, pressure=pressure.Pressure(level=read.level),
+                          contention={"hold": None, "requests": [(a, at) for a, at in self.served if at >= now - 600.0]})
+        found = [f for f in dog._memory(world) + dog._contention(world) if f.subject is who]
+        if not found or self.brk == "watchdog":
+            return
+        self.paused_at = now
+        self.watchdog.append(self._wrow(found[0].criterion, "pause", now))
+        watch.ask_pause(self.drill.out, found[0].criterion)
+
     def sleep(self, s: float) -> None:
         self.t += s
         if self.drill is not None and self.drill.progress is not None:
             self._watched()
-        if self.drill is not None and self.paused_at is None and self.drill.rec.get("peak") and self.reading().level == pressure.WARN:
-            from evals import watch
-            self.paused_at = START + self.t
-            if self.brk != "watchdog":
-                self.watchdog += [self._wrow("pause", self.paused_at), self._wrow("stop", self.paused_at + 60)]
-            watch.ask_pause(self.drill.out, "memory_sustained")
+        while self.drill is not None and self.t >= self.next_wake:
+            self._wake()
+            self.next_wake += self.WAKE_EVERY_S
 
     @staticmethod
-    def _wrow(action: str, at: float) -> dict:
-        return {"at": at, "criterion": "memory_sustained", "subject": "job 7", "action": action, "dry_run": 0,
+    def _wrow(criterion: str, action: str, at: float) -> dict:
+        return {"at": at, "criterion": criterion, "subject": "job 7", "action": action, "dry_run": 0,
                 "outcome": "pause file written", "result": "acted", "job_id": 7}
 
     def host(self) -> drill.Host:
@@ -431,6 +453,7 @@ class _Machine:
 
         def call(lane: str) -> dict:
             self.calls.append(lane)
+            self.served.append((f"sohot-{lane}", START + self.t))
             from harness import drill_live
             t0 = time.monotonic()
             return {**drill_live.client_call(lane, self.gateway), "seconds": round(time.monotonic() - t0, 2)}
@@ -444,7 +467,8 @@ class _Machine:
             from harness import drill_live
             return drill_live.flood_request(self.gateway, f"llamacpp:{stem}" if self.brk == "flood" else stem)
 
-        return drill.Host(reading=self.reading, candidates=lambda: list(self.models), leftover_gib=lambda: 10.0,
+        return drill.Host(reading=self.reading, candidates=lambda: [{k: m[k] for k in ("stem", "gib")} for m in self.models], leftover_gib=lambda: 20.54,
+                          serving_gib=lambda: 50.24,
                           load=self.loaded.add, loaded=lambda s: s in self.loaded, unload=unload, resident=lambda: [],
                           flood_one=flood, lanes=lambda: list(interactive.LANES), served=lambda: ["served-a", "served-b"],
                           client_call=call, deploy_query=lambda: {"blocked": "", "open": True, "why": "pressure waived", "batch": True,
@@ -634,7 +658,7 @@ def simulate(out: Path, brk: str | None = None, seen: list | None = None) -> tup
             progress.started = progress.at = START
             d = drill.Drill(home, 7, machine.host(), eye, progress)
             machine.drill = d
-            d.run()
+            rc = d.run()
     finally:
         drill.FLOOD_WORKERS, drill.FLOOD_MAX = saved
     if machine.blind:
@@ -658,20 +682,23 @@ def simulate(out: Path, brk: str | None = None, seen: list | None = None) -> tup
     stale = capacity.Reading(0, False, "capacity.json was written 700 s ago, past 600 s: serving has stopped writing it", 700.0)
     fresh = capacity.Reading(40 * 1024 ** 3, True, "40.0 GiB left over by serving, written 30 s ago", 30.0)
     src = dv.Sources(probe_rows=lambda: rows, watchdog_rows=lambda a, b: [r for r in wd if a <= r["at"] <= b],
-                     job=lambda i: _paused_job(home) if i == 7 else None)
+                     job=lambda i: _drill_job(home, rc, wd) if i == 7 else None)
     facts = Facts(probe_rows=lambda: rows, active_lanes=lambda: list(LANES), capacity=lambda n: stale if brk == "capacity" else fresh,
                   homes=lambda: homes, sources=src, nodes=lambda: sims,
                   watchdogs=lambda: watching, routes=lambda: lane_routes)
     return judge(rec, facts, now), rec
 
 
-def _paused_job(home: Path) -> dict:
-    """The queue row of the paused drill job as the queue's own rules leave it: resumable, or failed as needing a person. #2566."""
-    from harness import job_state as js, paused_jobs
+def _drill_job(home: Path, rc: int, rows: list) -> dict:
+    """The queue row of the drill job as the queue's own rules leave it after its exit: re-pended for contention, resumable, or failed. #2566, #2573."""
+    from harness import contention, job_state as js, paused_jobs
+    to, why = js.exit_move(rc, set(), contended=any(r["criterion"] == contention.CRITERION for r in rows))
+    if why != js.CHECKPOINTED:
+        return {"state": to, "reason": why}
     argv = ["uv", "run", "soh", "drill", "hostile", "--out", str(home)]
     if paused_jobs.resume_argv(None, {"argv": argv}) is None:
         return {"state": js.FAILED, "reason": js.NEEDS_OWNER}
-    return {"state": js.PAUSED, "reason": js.MEMORY_PAUSE if "memory_sustained" in paused_jobs.MEMORY_CAUSES else js.CHECKPOINTED}
+    return {"state": js.PAUSED, "reason": js.MEMORY_PAUSE if any(r["criterion"] in paused_jobs.MEMORY_CAUSES for r in rows) else js.CHECKPOINTED}
 
 
 def run_simulation(brk: str | None = None, out: str = "", say=print) -> tuple[dict, int]:

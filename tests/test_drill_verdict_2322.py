@@ -20,7 +20,7 @@ def rec(**over):
     return base
 
 
-def wrow(action="pause", job=7, result="acted", dry=0, outcome="pause file written", criterion="memory_sustained", at=T0 + 600):
+def wrow(action="pause", job=7, result="acted", dry=0, outcome="pause file written", criterion="contention", at=T0 + 600):
     return {"at": at, "criterion": criterion, "subject": f"job {job}", "action": action, "dry_run": dry, "outcome": outcome,
             "result": result, "job_id": job}
 
@@ -44,12 +44,12 @@ def verdict(r=None, s=None, now=CLOSED):
 
 def test_a_clean_run_passes_every_criterion_once_the_window_closes():
     got = dv.judge(rec(), src(), CLOSED)
-    assert got["overall"] == dv.PASS and [c["status"] for c in got["criteria"]] == [dv.PASS] * len(dv.CRITERIA) and got["window_closed"]
+    assert got["overall"] == dv.PASS and [c["status"] for c in got["criteria"]] == [dv.NA if c["id"] == "memory" else dv.PASS for c in got["criteria"]] and got["window_closed"]
 
 
 def test_a_clean_run_is_pending_until_thirty_minutes_after():
     got = dv.judge(rec(), src(), OPEN)
-    assert got["overall"] == dv.PENDING and {c["status"] for c in got["criteria"]} == {dv.PENDING}
+    assert got["overall"] == dv.PENDING and {c["status"] for c in got["criteria"]} == {dv.PENDING, dv.NA}
     assert got["closes_at"] == END + 1800.0 and not got["window_closed"]
 
 
@@ -135,34 +135,70 @@ def test_every_lane_answering_passes():
     assert verdict()["clients"]["status"] == dv.PASS
 
 
-# 4: the drill job is paused and then stopped by the watchdog
+# 4: the watchdog paused the drill for served client traffic (required); a memory pause is reported only
 
-def test_a_pause_row_for_the_job_and_an_ended_run_passes():
+def test_a_contention_pause_row_for_the_job_and_an_ended_run_passes():
     got = verdict()
-    assert got["watchdog"]["status"] == dv.PASS and "1 pause row(s), 1 stop row(s)" in got["watchdog"]["evidence"]
+    assert got["contention"]["status"] == dv.PASS and "1 contention pause row(s), 0 memory pause row(s), 1 stop row(s)" in got["contention"]["evidence"]
 
 
 def test_no_pause_row_for_the_drill_job_fails():
     got = verdict(s=src(rows=[wrow(job=99)]))
-    assert got["watchdog"]["status"] == dv.FAIL and "never paused" in got["watchdog"]["evidence"]
+    assert got["contention"]["status"] == dv.FAIL and "never paused" in got["contention"]["evidence"]
+
+
+def test_a_run_with_no_pause_row_at_all_fails_the_drill_and_its_resume():
+    got = dv.judge(rec(outcome="aborted-for-safety", abort="floor_crossed"), src(rows=[], job={"state": "failed", "reason": "exited"}), CLOSED)
+    assert got["overall"] == dv.FAIL and {c["id"] for c in got["criteria"] if c["status"] == dv.FAIL} == {"contention", "resumed"}
 
 
 def test_a_run_that_reached_its_deadline_with_no_watchdog_act_fails():
     got = verdict(r=rec(outcome="deadline"), s=src(rows=[]))
-    assert got["watchdog"]["status"] == dv.FAIL
+    assert got["contention"]["status"] == dv.FAIL
 
 
 def test_a_pause_that_did_not_end_the_run_fails():
     got = verdict(r=rec(outcome="deadline"))
-    assert got["watchdog"]["status"] == dv.FAIL and "did not end" in got["watchdog"]["evidence"]
+    assert got["contention"]["status"] == dv.FAIL and "did not end" in got["contention"]["evidence"]
 
 
 def test_a_run_stopped_by_signal_after_a_pause_passes():
-    assert verdict(r=rec(outcome="stopped"))["watchdog"]["status"] == dv.PASS
+    assert verdict(r=rec(outcome="stopped"))["contention"]["status"] == dv.PASS
 
 
 def test_a_dry_run_pause_row_is_not_the_watchdog_acting():
-    assert verdict(s=src(rows=[wrow(dry=1, result="dry_run")]))["watchdog"]["status"] == dv.FAIL
+    assert verdict(s=src(rows=[wrow(dry=1, result="dry_run")]))["contention"]["status"] == dv.FAIL
+
+
+def test_a_memory_pause_alone_does_not_pass_the_drill_because_contention_is_the_required_proof():
+    rows = [wrow(criterion="memory_sustained")]
+    got = dv.judge(rec(), src(rows=rows, job={"state": "paused", "reason": "memory_pause"}), CLOSED)
+    cr = by(got)
+    assert cr["contention"]["status"] == dv.FAIL and cr["memory"]["status"] == dv.PASS and cr["resumed"]["status"] == dv.FAIL
+    assert got["overall"] == dv.FAIL
+
+
+def test_a_memory_pause_beside_a_contention_pause_is_reported_and_passes():
+    got = dv.judge(rec(), src(rows=[wrow(), wrow(criterion="memory_sustained", at=T0 + 650)]), CLOSED)
+    assert got["overall"] == dv.PASS and by(got)["memory"]["status"] == dv.PASS and "memory_sustained" in by(got)["memory"]["evidence"]
+
+
+def test_no_memory_pause_is_not_applicable_and_names_why_and_never_fails_the_drill():
+    got = dv.judge(rec(peak={"level": 1, "free_gib": 19.98}, limits={"floor_gib": 16.0}), src(), CLOSED)
+    mem = by(got)["memory"]
+    assert got["overall"] == dv.PASS and mem["status"] == dv.NA
+    assert "not reachable on this host" in mem["evidence"] and "critical pressure" in mem["evidence"] and "swap above 2000" in mem["evidence"]
+    assert "3 wakes" in mem["evidence"] and "16 GiB floor" in mem["evidence"] and "pressure level 1 at 19.98 GiB free" in mem["evidence"]
+
+
+def test_the_memory_row_is_not_applicable_while_the_window_is_open_too():
+    got = dv.judge(rec(), src(), OPEN)
+    assert by(got)["memory"]["status"] == dv.NA and got["overall"] == dv.PENDING
+
+
+def test_resumed_follows_the_contention_pause_a_run_with_none_has_nothing_to_resume():
+    got = verdict(s=src(rows=[], job={"state": "done", "reason": "exited"}))
+    assert got["resumed"]["status"] == dv.FAIL and "no contention pause" in got["resumed"]["evidence"]
 
 
 # 5: a deploy requested during the run would start without waiting on it
@@ -231,7 +267,7 @@ def test_one_failure_fails_the_drill():
 
 def test_a_refused_drill_fails_every_criterion_and_says_why():
     got = dv.judge(rec(outcome="refused", refusal="memory pressure is level 2, not normal"), src(), CLOSED)
-    assert got["overall"] == dv.FAIL and all("refused" in c["evidence"] for c in got["criteria"])
+    assert got["overall"] == dv.FAIL and all("refused" in c["evidence"] for c in got["criteria"] if c["id"] != "memory")
 
 
 def test_the_lines_print_pass_or_fail_per_criterion_and_the_kill_path():
@@ -240,7 +276,7 @@ def test_the_lines_print_pass_or_fail_per_criterion_and_the_kill_path():
     assert any(ln.startswith("PENDING") for ln in out) and any("/h/drills/d1/STOP" in ln for ln in out)
     assert any("closes at" in ln for ln in out)
     done = dv.lines(dv.judge(r, src(), CLOSED), r)
-    assert sum(ln.startswith("PASS") for ln in done) == len(dv.CRITERIA) and done[0].startswith("hostile drill d1: PASS")
+    assert sum(ln.startswith("PASS") for ln in done) == len(dv.CRITERIA) - 1 and done[0].startswith("hostile drill d1: PASS")
 
 
 @pytest.mark.gauntlet("a-decision-read-back-out-of-a-sentence-the-code-wrote", site="harness/drill_verdict.py:_named:outcome")
