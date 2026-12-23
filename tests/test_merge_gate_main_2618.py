@@ -12,7 +12,7 @@ from tests.test_merge_gate_2206 import Clock, held  # noqa: F401 - the fixture
 
 
 def _ns(**kw):
-    ns = dict(pr=None, main=False, repo="x", again=False, queue=False, wait=None, foreground=False, stats=False, last=30)
+    ns = dict(pr=None, main=False, repo="x", again=False, queue=False, wait=None, foreground=False, stats=False, last=30, first=False)
     return argparse.Namespace(**{**ns, **kw})
 
 
