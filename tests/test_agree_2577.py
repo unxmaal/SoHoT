@@ -217,3 +217,53 @@ def test_only_the_declared_files_write_a_queue_pause_or_pause_all():
     declared = {g.where.split(":")[0] for g in agree.GATES}
     assert writers <= declared | {"harness/queue_pause.py"}, (
         f"{writers - declared - {'harness/queue_pause.py'}} pauses work: declare it in harness/agree.py GATES")
+
+
+def disagreeing(first="first", second="second"):
+    bad, good = agree.Reading(first, True, "bad"), agree.Reading(second, False, "good")
+    return agree.decide("g", bad, good)
+
+
+def silence_memory():
+    agree._told.clear()
+
+
+@pytest.mark.gauntlet("a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates", site="harness/agree.py:_due")
+def test_the_alert_window_is_keyed_by_where_both_measures_and_the_clock(alerts, monkeypatch):
+    base = disagreeing()
+    assert agree.report(base, "here", NOW)
+    silence_memory()
+    assert not agree.report(base, "here", NOW + 1)
+    for other, where in ((disagreeing("other", "second"), "here"), (disagreeing("first", "other"), "here"),
+                         (base, "there")):
+        silence_memory()
+        assert agree.report(other, where, NOW + 2), (other.first.measure, other.second.measure, where)
+    silence_memory()
+    assert agree.report(base, "here", NOW + agree.REALERT_S)
+    monkeypatch.setattr(agree, "REALERT_S", 10.0)
+    silence_memory()
+    assert agree.report(base, "here", NOW + agree.REALERT_S + 11)
+
+
+@pytest.mark.gauntlet("a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates", site="harness/agree.py:_due")
+def test_a_stored_alert_time_ahead_of_the_clock_does_not_mute_the_alert(alerts, monkeypatch, tmp_path):
+    call = disagreeing()
+    assert agree.report(call, "here", NOW + 10 * agree.REALERT_S)
+    silence_memory()
+    assert agree.report(call, "here", NOW)
+    assert not agree.report(call, "here", NOW + 1)
+
+
+@pytest.mark.gauntlet("a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates", site="harness/agree.py:_due")
+def test_the_alert_window_is_kept_per_state_home(alerts, monkeypatch, tmp_path):
+    from harness import paths
+    monkeypatch.undo()
+    sent = []
+    monkeypatch.setattr(agree, "send", lambda where, text: sent.append(where))
+    call = disagreeing()
+    for name in ("one", "two"):
+        monkeypatch.setattr(agree, "_told", {})
+        monkeypatch.setenv(paths.ENV_VAR, str(tmp_path / name))
+        assert agree.report(call, "here", NOW)
+        assert (tmp_path / name / agree.STATE).exists()
+    assert sent == ["here", "here"]

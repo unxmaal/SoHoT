@@ -106,7 +106,7 @@ def _due(key: str, now: float) -> bool:
         seen = {}
     if not isinstance(seen, dict):
         seen = {}
-    if now - float(seen.get(key, 0.0) or 0.0) < REALERT_S:
+    if 0 <= now - float(seen.get(key, 0.0) or 0.0) < REALERT_S:
         return False
     seen[key] = now
     with contextlib.suppress(OSError):
@@ -133,7 +133,7 @@ def report(call: Call, where: str = "", now: float | None = None) -> bool:
         return False
     now = time.time() if now is None else now
     key = f"{where or call.gate}:{call.first.measure}|{call.second.measure}"
-    if now - _told.get(key, 0.0) < REALERT_S:
+    if 0 <= now - _told.get(key, 0.0) < REALERT_S:
         return False
     _told[key] = now
     with contextlib.suppress(Exception):
