@@ -891,8 +891,6 @@ def _say_split(split, sweep, now: float | None = None) -> None:
     """The time this cycle's measurements took by candidate kind, and the night's running total across queue jobs. #2576, #2584."""
     lines = [split.line()]
     if now is not None and split.seconds:
-        import sqlite3
-
         from harness import memory_store as ms
         from harness import store
         try:
@@ -902,7 +900,7 @@ def _say_split(split, sweep, now: float | None = None) -> None:
             finally:
                 conn.close()
             lines.append(total.line(scope=f"for the night of {night}"))
-        except (store.Error, sqlite3.Error) as exc:
+        except store.Error as exc:
             lines.append(f"measure split for the night not stored: {type(exc).__name__}: {exc}"[:200])
     for line in lines:
         print(f"  {line}", flush=True)

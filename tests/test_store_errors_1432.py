@@ -57,7 +57,7 @@ def _calls(node, attrs, owners, bare=False):
 
 
 def _broad(h) -> bool:
-    return h.type is None or any(n in ast.unparse(h.type) for n in ("Exception", "sqlite3.Error"))
+    return h.type is None or any(n in ast.unparse(h.type) for n in ("Exception", "sqlite3.Error", "store.Error"))
 
 
 def _loud(h) -> bool:
