@@ -2,6 +2,8 @@
 from harness.knobs.base import _k
 
 KNOBS = [
+    _k("merge_gate_age_cap", ["harness/merge_gate.py:AGE_CAP_S"], [7200.0, 10800.0, 21600.0], unit="s",
+       note="A pull request that has waited this long is tested in order of age whatever it selects, so shortest-first never starves a long suite (#2614)"),
     _k("merge_gate_call_wait", ["harness/merge_gate.py:CALL_WAIT_S"], [240, 480, 540], unit="s",
        note="how long a --pr call waits for its verdict before it reports the queue position and returns; an agent's tool call is cut at 600 s (#2263)"),
     _k("merge_gate_main_wait", ["harness/merge_gate.py:MAIN_WAIT_S"], [1800.0, 3600.0, 7200.0], unit="s",
@@ -29,4 +31,5 @@ NOT_GATING = {
 
 NEVER_CUTS = {
     "harness/merge_gate.py:MAIN_WAIT_S": "only orders main's tip ahead of the pull requests once it is that old; no tree is cut or dropped by it (#2303)",
+    "harness/merge_gate.py:AGE_CAP_S": "only orders pull requests that waited this long ahead of shorter ones; no tree is cut or dropped by it (#2614)",
 }

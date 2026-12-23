@@ -54,7 +54,7 @@ class Hub:
 
 
 @pytest.fixture
-def world(tmp_path):
+def world(tmp_path, monkeypatch):
     """origin with main at A, a clone to work in and one to judge from; pr() opens one, squash() merges onto main."""
     origin, work, live = tmp_path / "origin.git", tmp_path / "work", tmp_path / "live"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
@@ -68,6 +68,7 @@ def world(tmp_path):
     _git(work, "push", "-q", "origin", "HEAD:main")
     subprocess.run(["git", "clone", "-q", str(origin), str(live)], check=True)
     hub = Hub()
+    monkeypatch.setattr(mg, "selected", lambda repo, files: None)
 
     def pr(n: int, files: dict, on: str = "", **more) -> str:
         _git(work, "checkout", "-q", "--detach", on or _git(work, "rev-parse", "HEAD"))
