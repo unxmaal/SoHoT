@@ -3,12 +3,11 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import sys
 import time
 from pathlib import Path
 
-from harness import proc_identity
+from harness import disk_capacity, proc_identity
 
 #: The env var a script sets to its own pid, so a pause it takes is lifted once that pid is gone.
 HOLDER_ENV = "LH_QUEUE_HOLDER"
@@ -66,14 +65,15 @@ def disk_of(body: str) -> dict | None:
 
 def free_gib(path: str) -> float | None:
     try:
-        return round(shutil.disk_usage(path).free / 1024 ** 3, 1)
+        os.stat(path)
+        return disk_capacity.free_gib(path)
     except OSError:
         return None
 
 
 def free_said(path: str) -> str:
     free = free_gib(path)
-    return f"{path} unreadable, so it stays paused" if free is None else f"{free} GiB free on {path}"
+    return f"{path} unreadable, so it stays paused" if free is None else f"{free} GiB free on {path} ({disk_capacity.says(path)})"
 
 
 def resume_gib() -> int:
@@ -92,7 +92,8 @@ def _gone(body: str) -> str | None:
     if free is not None and free >= resume_gib():
         from harness import cuts
         cuts.cut("harness/monitor.py:DISK_RESUME_GIB", f"disk pause lifted at {free} GiB free on {disk['path']}")
-        return f"{disk['path']} has {free} GiB free, at least {resume_gib()} GiB"
+        split = disk_capacity.disagreement(disk["path"], resume_gib())
+        return f"{disk['path']} has {free} GiB free, at least {resume_gib()} GiB" + (f"; {split}" if split else "")
     return None
 
 

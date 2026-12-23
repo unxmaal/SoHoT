@@ -3,13 +3,12 @@ from __future__ import annotations
 
 import json
 import re
-import shutil
 import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from harness import cuts, download_state, downloads, knobs, queue_value, store
+from harness import cuts, disk_capacity, download_state, downloads, knobs, queue_value, store
 from harness import memory_store as ms
 from harness import rank
 from harness import egress, lanes, mirror, reasons, refetch, screen, variants
@@ -159,7 +158,7 @@ def free_bytes(path: str | Path | None = None) -> int:
     target = Path(path) if path else env.weights_home()
     while not target.exists() and target != target.parent:
         target = target.parent
-    return shutil.disk_usage(target).free
+    return disk_capacity.free_bytes(target)
 
 
 def disk_floor(environ=None) -> int:
@@ -170,9 +169,13 @@ def disk_floor(environ=None) -> int:
 
 def no_room(what: str, size: int, *, free: int | None = None, floor: int | None = None) -> str:
     """Why `size` more bytes would take the weights volume under the floor, or ''; a refusal is a cut. #2011."""
+    from harness import env
     floor = disk_floor() if floor is None else floor
     have = free_bytes() if free is None else free
     if have - size >= floor:
+        split = disk_capacity.disagreement(env.weights_home(), (floor + size) / GIB) if free is None else ""
+        if split:
+            cuts.cut("disk_floor", f"{what}: {split}", value=floor, kept=1)
         return ""
     cuts.cut("disk_floor", f"{what}: download refused at the disk floor", value=floor, kept=0, dropped=1)
     return (f"{size / GIB:.1f} GiB would leave under the {floor / GIB:.0f} GiB floor "

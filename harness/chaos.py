@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, NamedTuple
 
-from harness import data_roots, fetching, paths, reasons, screen, store
+from harness import data_roots, disk_capacity, fetching, paths, reasons, screen, store
 from harness import memory_store as ms
 
 CONFIRM_FLAG = "--yes-break-things"
@@ -337,7 +337,7 @@ def fetch_first(conn, **kw) -> list[dict]:
 
 @dataclass
 class DiskFill:
-    free: Callable = field(default=lambda p: shutil.disk_usage(p).free)
+    free: Callable = field(default=lambda p: disk_capacity.free_bytes(p))
     fill: Callable = field(default=fill)
     fill_bytes: int = 64 * MIB
     size: int = MIB
