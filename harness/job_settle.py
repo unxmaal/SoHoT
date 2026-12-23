@@ -44,7 +44,7 @@ def _settle_exit(job: dict, rc, conn=None) -> bool:
             to, why = js.exit_move(rc, flags - {js.ITEM_FLAG}, handed, contended)
         if why == js.DEPLOY_STOP:
             queue_pause._repend_stopped(c, job)
-        elif why in (js.DEPLOY_PAUSE, js.SERVING_PAUSE, js.CONTENTION_PAUSE):
+        elif why in (js.DEPLOY_PAUSE, js.SERVING_PAUSE, js.CONTENTION_PAUSE, js.LEASE_LOST):
             _repend(c, job, why)
         elif why == js.NEXT_ITEM:
             _next_item(c, job, argv)
@@ -127,7 +127,8 @@ def _repend(c, job: dict, why: str) -> bool:
         return moved
     argv = resumed or list(job["argv"])
     note = {js.DEPLOY_PAUSE: "paused for a deploy at {}; resumes after it",
-            js.SERVING_PAUSE: "paused for a client's waiting job at {}; resumes after it"}.get(
+            js.SERVING_PAUSE: "paused for a client's waiting job at {}; resumes after it",
+            js.LEASE_LOST: "stopped at {} when its gpu lease went from under it; resumes under a new one"}.get(
         why, "paused for contention at {}; resumes when the contention gate opens").format(job.get("finished"))
     moved = js.move(c, job["id"], js.RUNNING, js.PENDING, why, note, finished_at=wq._epoch(job.get("finished")) or time.time(),
                     rc=job.get("rc"), argv=json.dumps(argv))

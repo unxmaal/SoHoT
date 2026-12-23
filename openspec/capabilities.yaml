@@ -96,6 +96,7 @@ capabilities:
       - harness/backlog_trim.py
       - harness/queue_value.py
       - harness/nonmodel_share.py
+      - harness/model_cost.py
 
   - name: screen
     summary: The rung between a ranked queue and a measurement, and the queue's ranking by what is worth learning.
@@ -175,6 +176,7 @@ capabilities:
       - harness/labs.py
       - harness/idea_sources.py
       - harness/idea_yield.py
+      - harness/gh_search.py
 
   - name: discovery-loop
     summary: The nightly sweep chaining the tiers, its heartbeat, its sweep check and where each proposal waits.
@@ -344,6 +346,7 @@ capabilities:
       - harness/winners.py
       - harness/harnesses.py
       - evals/harness_jail.py
+      - harness/harness_intake.py
 
   - name: route-trial
     summary: Request-routing trial arms per lane run paired against the lane's alias.

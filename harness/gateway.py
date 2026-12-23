@@ -127,11 +127,13 @@ def served(config=None, defaults=None, nodes=None) -> dict:
     added = []
     from harness import interactive, methods
     held = interactive.pinned()
+    from harness import lanes as _lanes
     for lane in TEXT_LANES:
-        if lane in held:
-            # A pinned lane is answered by the interactive server, which evals never load into. #1561.
+        # A pinned lane is answered by the interactive server, which evals never load into; so is a lane that serves a pinned lane's model. #1561, #2597.
+        pin = held.get(lane) or held.get(_lanes.follows(lane))
+        if pin:
             added.append({"model_name": LANE_ALIAS.format(lane), serving.ENGINE_KEY: serving.LLAMACPP,
-                          "litellm_params": interactive.params(held[lane])})
+                          "litellm_params": interactive.params(pin)})
             continue
         spec = defaults.get(lane) or ""
         try:
@@ -167,6 +169,28 @@ def served(config=None, defaults=None, nodes=None) -> dict:
             nodes = []
     routed = _nodes.route({**data, "model_list": entries + added}, nodes)
     return {**routed, "model_list": [_capped(e, routed) for e in routed["model_list"]]}
+
+
+def lane_routes(config=None) -> list[tuple[str, str]]:
+    """(stem, server base) for each sohot-<lane> alias and each fallback of one in the served config the gateway reads; a model-id or nickname alias is not a lane route. #2595."""
+    from harness import nodes, serving
+    entries = load(serving_path(config)).get("model_list") or []
+    names = {LANE_ALIAS.format(lane) for lane in TEXT_LANES}
+    names |= {str(e.get("model_name")) for e in entries if e.get(nodes.FALLBACK_KEY) in names}
+    out = []
+    for e in entries:
+        if e.get("model_name") in names:
+            params = e.get("litellm_params") or {}
+            stem = strip_provider(str(params.get("model", "")))
+            if stem:
+                out.append((stem, serving.bare(str(params.get("api_base", "")))))
+    return out
+
+
+def lane_routed(config=None, off: str = "") -> set[str]:
+    """The stems lane_routes names, less those on the server at `off`: with the serving-owned server there, what an eval home's server holds for serving. #2597."""
+    from harness import serving
+    return {stem for stem, base in lane_routes(config) if not off or base != serving.bare(off)}
 
 
 def _capped(entry: dict, data=None) -> dict:

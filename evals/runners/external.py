@@ -86,6 +86,12 @@ def fill(text: str, values: dict) -> str:
     return re.sub(r"\{(\w+)\}", lambda m: str(values[m.group(1)]) if m.group(1) in values else m.group(0), text)
 
 
+def _text(content) -> str:
+    if isinstance(content, list):
+        return "".join(str(b.get("text") or "") for b in content if isinstance(b, dict))
+    return str(content or "")
+
+
 def parse_trajectory(data: dict, fmt: str) -> tuple[list, str, str]:
     """(lane-shaped steps, the final submission, why it stopped) from a mini-swe-agent trajectory."""
     if fmt != "mini-swe-agent":
@@ -113,7 +119,47 @@ def parse_trajectory(data: dict, fmt: str) -> tuple[list, str, str]:
     info = data.get("info") or {}
     status = str(info.get("exit_status") or "")
     stopped = {"Submitted": "answered", "LimitsExceeded": "step cap", "TimeExceeded": "time cap"}.get(status, status or "ended")
-    return steps, str(info.get("submission") or ""), stopped
+    final = str(info.get("submission") or "")
+    if not final and stopped == "answered":
+        # The submit command prints nothing after its marker, so the answer is the message that ran it.
+        final = next((_text(m.get("content")) for m in reversed(messages) if m.get("role") == "assistant"), "")
+    return steps, final, stopped
+
+
+def parse_gptme(text: str) -> tuple[list, str, str]:
+    """(lane-shaped steps, the final answer, why it stopped) from gptme's JSON-lines output; anything that is not a message is its own log."""
+    msgs = []
+    for line in text.splitlines():
+        try:
+            m = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(m, dict) and m.get("type") == "message":
+            msgs.append(m)
+    steps = []
+    for i, m in enumerate(msgs):
+        if m.get("role") != "assistant":
+            continue
+        usage = ((m.get("metadata") or {}).get("usage")) or {}
+        nxt = msgs[i + 1] if i + 1 < len(msgs) else {}
+        ran = nxt.get("role") == "system"
+        rec = {"step": len(steps) + 1, "calls": ([{"name": "shell", "parsed": True, "schema_ok": True, "real": True, "valid": True,
+                                                  "ok": "error" not in _text(nxt.get("content")).lower()}] if ran else [])}
+        for key, src in (("prompt_tokens", "input_tokens"), ("completion_tokens", "output_tokens")):
+            if isinstance(usage.get(src), int):
+                rec[key] = usage[src]
+        steps.append(rec)
+    if not steps:
+        raise ValueError("no assistant message in the output")
+    final = next(_text(m.get("content")) for m in reversed(msgs) if m.get("role") == "assistant")
+    return steps, final, "answered"
+
+
+def read_run(fmt: str, work: Path) -> tuple[list, str, str]:
+    """The run's steps, final answer and stop, from the file its format is written to: trajectory.json, or the harness's own output."""
+    if fmt == "gptme-json":
+        return parse_gptme((work / "harness.log").read_text(encoding="utf-8", errors="replace"))
+    return parse_trajectory(json.loads((work / "trajectory.json").read_text(encoding="utf-8")), fmt)
 
 
 class ExternalRunner(BaseRunner):
@@ -178,8 +224,7 @@ class ExternalRunner(BaseRunner):
                 raise RunnerError(f"{self.declared.name} timed out after {timeout:g}s", failure_class=reasons.TIMEOUT,
                                   limit=knobs.limit("agent_case_timeout_s", timeout, "s"))
             try:
-                steps, final, stopped = parse_trajectory(json.loads(Path(values["trajectory"]).read_text(encoding="utf-8")),
-                                                         ext["format"])
+                steps, final, stopped = read_run(ext["format"], work)
             except (OSError, ValueError) as exc:
                 raise RunnerError(f"{self.declared.name} exited {rc} with no readable trajectory: {tail.strip()[-300:]}",
                                   failure_class=reasons.HARNESS_ERROR) from exc

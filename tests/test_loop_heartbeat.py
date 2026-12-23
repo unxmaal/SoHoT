@@ -148,6 +148,8 @@ def test_the_spend_beats_each_candidate_it_measures(monkeypatch, clock):
     from harness.commands import discover as discover_cmd
     from harness.commands import loop, measure as measure_cmd
     seen = []
+    from harness import nonmodel_share
+    monkeypatch.setattr(nonmodel_share, "SHARE", 0.0)
     monkeypatch.setattr(loop, "_reopen_retests", lambda now=None: [])
     monkeypatch.setattr(loop, "_reverify", lambda: {})
     monkeypatch.setattr(disk, "sweep", lambda *a, **k: None)
