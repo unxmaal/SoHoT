@@ -49,6 +49,9 @@ def min_free_gb(environ=None) -> int:
     except ValueError:
         return HF_MIN_FREE_GB
 
+
+_floor = min_free_gb
+
 #: Where weights land when nobody says otherwise. Inside the checkout, so it
 #: exists on every machine, needs no drive letter and no mount, and is the same
 #: answer on every machine, needing no drive letter and no mount. Gitignored.
@@ -214,13 +217,13 @@ def _refusal(path: str, min_free_gb: int, record: bool) -> tuple[str, str]:
     return "", ""
 
 
-def usable(path: str, min_free_gb: int = HF_MIN_FREE_GB) -> bool:
+def usable(path: str, min_free_gb: int | None = None) -> bool:
     """Whether weights may be written here: problem() has nothing to say."""
-    return not problem(path, min_free_gb)
+    return not problem(path, _floor() if min_free_gb is None else min_free_gb)
 
 
 def resolve(root: str | None = None,
-            min_free_gb: int = HF_MIN_FREE_GB) -> str | None:
+            min_free_gb: int | None = None) -> str | None:
     """The weights location, or None if it is not usable.
 
     One location, checked. Not a search: a search is how the wrong disk gets
@@ -232,7 +235,7 @@ def resolve(root: str | None = None,
 
 
 def guard(stream=None, environ=None, root: str | None = None,
-          min_free_gb: int = HF_MIN_FREE_GB) -> str | None:
+          min_free_gb: int | None = None) -> str | None:
     """apply() plus the warning, for every entry point that spawns a generator.
 
     ONE IMPLEMENTATION BECAUSE THERE ARE SEVERAL CALLERS. `lh` had this inline
@@ -243,9 +246,10 @@ def guard(stream=None, environ=None, root: str | None = None,
     """
     import sys as _sys
 
+    environ = os.environ if environ is None else environ
+    min_free_gb = _floor(environ) if min_free_gb is None else min_free_gb
     got = apply(environ=environ, root=root, min_free_gb=min_free_gb)
     if got is None:
-        environ = os.environ if environ is None else environ
         tried = environ.get("HF_HOME") or (root if root is not None else environ.get(ROOT_VAR)) or configured()
         print(f"warning: no usable weights location: {problem(tried, min_free_gb, record=False) or tried}; "
               "set HF_ROOT or HF_HOME", file=stream if stream is not None else _sys.stderr)
@@ -253,13 +257,14 @@ def guard(stream=None, environ=None, root: str | None = None,
 
 
 def apply(environ=None, root: str | None = None,
-          min_free_gb: int = HF_MIN_FREE_GB) -> str | None:
+          min_free_gb: int | None = None) -> str | None:
     """Put HF_HOME in `environ` if it is not already there. Returns what it is.
 
     Returns None rather than guessing when nothing is usable: a wrong HF_HOME
     is worse than none, because huggingface_hub will happily fill it.
     """
     environ = os.environ if environ is None else environ
+    min_free_gb = _floor(environ) if min_free_gb is None else min_free_gb
     # Cached weights should not depend on the network. mlx_lm.server issues a
     # HEAD to huggingface.co on every model switch even for local files, so a
     # wifi blip turns into a model "failure" mid-run.
