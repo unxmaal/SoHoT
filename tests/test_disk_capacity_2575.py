@@ -17,12 +17,14 @@ REPO = Path(__file__).resolve().parents[1]
 
 @pytest.fixture
 def disk(monkeypatch, tmp_path):
-    """df and the important-usage reading, in GiB; important None is a platform or a read with no second reading."""
+    """df and the important-usage reading, in GiB; important None is a platform with no second reading, "unread" a read that failed."""
     got = {"df": 27.0, "important": 156.0, "swift": 0}
     monkeypatch.setattr(dc.shutil, "disk_usage", lambda p: Usage(1000 * GIB, 0, int(got["df"] * GIB)))
 
     def read(path, **kw):
         got["swift"] += 1
+        if got["important"] == "unread":
+            raise dc.Unreadable("swift failed")
         return None if got["important"] is None else int(got["important"] * GIB)
     monkeypatch.setattr(dc, "important_bytes", read)
     monkeypatch.setattr(dc, "REUSE_S", 0.0)
@@ -78,14 +80,37 @@ def _raise(exc):
     ("linux", lambda *a, **k: pytest.fail("swift run off macOS"), None),
     ("win32", lambda *a, **k: pytest.fail("swift run off macOS"), None),
     ("darwin", _out(0, "168927065756\n"), 168927065756),
-    ("darwin", _out(1, ""), None),
-    ("darwin", _out(0, "-1\n"), None),
-    ("darwin", _out(0, "nonsense\n"), None),
-    ("darwin", _raise(subprocess.TimeoutExpired("swift", 20)), None),
-    ("darwin", _raise(FileNotFoundError("swift")), None),
 ])
 def test_the_important_usage_read_by_platform(platform, run, want):
     assert dc.important_bytes("/", run=run, platform=platform) == want
+
+
+@pytest.mark.parametrize("run", [
+    _out(1, ""), _out(0, "-1\n"), _out(0, "nonsense\n"),
+    _raise(subprocess.TimeoutExpired("swift", 20)), _raise(FileNotFoundError("swift")),
+])
+def test_a_failed_important_usage_read_is_not_the_none_of_a_platform_without_one(run):
+    assert dc.important_bytes("/", run=lambda *a, **k: pytest.fail("swift run off macOS"), platform="linux") is None
+    with pytest.raises(dc.Unreadable):
+        dc.important_bytes("/", run=run, platform="darwin")
+
+
+def test_a_failed_read_reaches_the_reading_and_the_line_apart_from_no_second_reading(disk):
+    disk["important"] = None
+    assert dc.reading(disk["path"])["unread"] is False and "no second reading" in dc.says(disk["path"])
+    dc._seen.clear()
+    disk["important"] = "unread"
+    got = dc.reading(disk["path"])
+    assert got["unread"] is True and got["important"] is None and got["free"] == 27 * GIB
+    assert "failed" in dc.says(disk["path"]) and "no second reading" not in dc.says(disk["path"])
+
+
+def test_a_failed_read_is_reused_for_the_reuse_window(disk, monkeypatch):
+    monkeypatch.setattr(dc, "REUSE_S", 600.0)
+    disk["important"] = "unread"
+    dc.reading(disk["path"])
+    dc.reading(disk["path"])
+    assert disk["swift"] == 1
 
 
 def test_the_swift_call_reads_the_important_usage_key_of_the_path():

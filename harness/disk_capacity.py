@@ -21,7 +21,11 @@ let u = URL(fileURLWithPath: CommandLine.arguments[1])
 let v = try u.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
 print(v.volumeAvailableCapacityForImportantUsage ?? -1)
 """
-_seen: dict[str, tuple[float, int | None]] = {}
+_seen: dict[str, tuple[float, int | None, bool]] = {}
+
+
+class Unreadable(Exception):
+    """macOS's reading was asked for and could not be had, which is not the same as there being none to ask for."""
 
 
 def _anchor(path: str | Path) -> Path:
@@ -32,40 +36,46 @@ def _anchor(path: str | Path) -> Path:
 
 
 def important_bytes(path: str | Path, run=None, platform: str | None = None) -> int | None:
-    """Bytes macOS will grant an important write on `path`'s volume, purgeable space included; None off macOS or when unread. #2575."""
+    """Bytes macOS will grant an important write on `path`'s volume, purgeable space included; None off macOS, Unreadable when swift fails. #2575."""
     if (sys.platform if platform is None else platform) != "darwin":
         return None
     try:
         out = (run or subprocess.run)([SWIFT, "-", str(path)], input=_SOURCE, capture_output=True, text=True,
                                       timeout=SWIFT_TIMEOUT_S)
         value = int(out.stdout.split()[0]) if out.returncode == 0 and out.stdout.split() else -1
-    except (OSError, subprocess.SubprocessError, ValueError):
-        return None
-    return value if value >= 0 else None
+    except (OSError, subprocess.SubprocessError, ValueError) as e:
+        raise Unreadable(f"swift read of {path}: {e}") from e
+    if value < 0:
+        raise Unreadable(f"swift read of {path} gave no capacity")
+    return value
 
 
-def _purgeable(anchor: Path, df: int, clock=time.monotonic) -> int | None:
-    """Bytes macOS's reading is over df's (negative when under), reused for REUSE_S; df is re-read every time so a write shows at once."""
+def _purgeable(anchor: Path, df: int, clock=time.monotonic) -> tuple[int | None, bool]:
+    """(bytes macOS's reading is over df's, negative when under, or None; whether macOS was asked and could not be read), reused for REUSE_S; df is re-read every time so a write shows at once."""
     key, stamp = str(anchor), clock()
     if key not in _seen or stamp - _seen[key][0] >= REUSE_S:
-        important = important_bytes(anchor)
-        _seen[key] = (stamp, None if important is None else important - df)
-    return _seen[key][1]
+        try:
+            important = important_bytes(anchor)
+        except Unreadable:
+            _seen[key] = (stamp, None, True)
+        else:
+            _seen[key] = (stamp, None if important is None else important - df, False)
+    return _seen[key][1], _seen[key][2]
 
 
 def reading(path: str | Path) -> dict:
-    """df and macOS's important-usage free bytes for `path`'s volume (None when unread), and "free", what a floor judges.
+    """df and macOS's important-usage free bytes for `path`'s volume (None when none), "unread" when macOS was asked and failed, and "free", what a floor judges.
 
     A floor halts only when both readings are under it, so "free" is the larger; under the hard floor df alone counts. #2575, #2577.
     """
     anchor = _anchor(path)
     df = shutil.disk_usage(anchor).free
     if df < PURGEABLE_FLOOR_GIB * GIB:
-        return {"df": df, "important": None, "free": df, "source": "df"}
-    purgeable = _purgeable(anchor, df)
+        return {"df": df, "important": None, "unread": False, "free": df, "source": "df"}
+    purgeable, unread = _purgeable(anchor, df)
     important = None if purgeable is None else df + purgeable
     more = max(purgeable or 0, 0)
-    return {"df": df, "important": important, "free": df + more, "source": "important" if more else "df"}
+    return {"df": df, "important": important, "unread": unread, "free": df + more, "source": "important" if more else "df"}
 
 
 def free_bytes(path: str | Path) -> int:
@@ -80,6 +90,8 @@ def free_gib(path: str | Path) -> float:
 def says(path: str | Path) -> str:
     """Both readings in words, or df's alone and why there is no second."""
     got = reading(path)
+    if got["unread"]:
+        return f"{got['df'] / GIB:.1f} GiB free by df, macOS important-usage reading failed"
     if got["important"] is None:
         return f"{got['df'] / GIB:.1f} GiB free by df, no second reading"
     return f"{got['df'] / GIB:.1f} GiB free by df, {got['important'] / GIB:.1f} GiB by macOS important-usage"
