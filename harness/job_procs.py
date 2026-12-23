@@ -42,6 +42,11 @@ def _serving_flag(job_id) -> Path:
     return _pids() / f"{wq.label(job_id)}.serving"
 
 
+def _lease_flag(job_id) -> Path:
+    from harness import workqueue as wq
+    return _pids() / f"{wq.label(job_id)}.lease"
+
+
 def _stop_flag(job_id) -> Path:
     from harness import workqueue as wq
     return _pids() / f"{wq.label(job_id)}.stopped"
@@ -51,7 +56,7 @@ def _flag_files(job_id) -> dict:
     """job_state flag name -> its file beside the job's pid file."""
     return {js.CANCEL_FLAG: _cancel_flag(job_id), js.STOP_FLAG: _stop_flag(job_id),
             js.ITEM_FLAG: _item_flag(job_id), js.DEPLOY_FLAG: _deploy_flag(job_id),
-            js.SERVING_FLAG: _serving_flag(job_id)}
+            js.SERVING_FLAG: _serving_flag(job_id), js.LEASE_FLAG: _lease_flag(job_id)}
 
 
 def _flags(job_id) -> frozenset:
@@ -245,6 +250,19 @@ def item_ended(environ=None) -> bool:
     if key is None:
         return False
     _item_flag(key).write_text(time.strftime(wq._STAMP), encoding="utf-8")
+    return True
+
+
+def lease_lost(environ=None) -> bool:
+    """Mark that this queued job is stopping because its gpu lease went from under it, so the worker re-pends it, not fails it. #2588."""
+    from harness import workqueue as wq
+    key = wq._key((environ if environ is not None else os.environ).get(wq.JOB_ENV, ""))
+    if key is None:
+        return False
+    try:
+        _lease_flag(key).write_text(time.strftime(wq._STAMP), encoding="utf-8")
+    except OSError:
+        return False
     return True
 
 
