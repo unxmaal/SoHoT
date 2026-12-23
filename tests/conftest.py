@@ -791,6 +791,19 @@ def _free_disk_is_pinned(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _a_child_with_its_own_env_keeps_the_free_disk_pin(monkeypatch):
+    """A child given an explicit env does not inherit the pin above; it gets HF_MIN_FREE_GB=0 unless the test sets one. #2612."""
+    real = subprocess.Popen.__init__
+
+    def init(self, *args, **kw):
+        env = kw.get("env")
+        if env is not None and all(isinstance(k, str) for k in env) and "HF_MIN_FREE_GB" not in env:
+            kw["env"] = {**env, "HF_MIN_FREE_GB": "0"}
+        real(self, *args, **kw)
+    monkeypatch.setattr(subprocess.Popen, "__init__", init)
+
+
+@pytest.fixture(autouse=True)
 def _no_real_uv_prune(monkeypatch, tmp_path_factory):
     """No disk sweep prunes the runner's own uv cache: it points at an empty scratch path unless a test passes run. #2049."""
     from harness import uv_cache

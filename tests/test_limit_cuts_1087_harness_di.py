@@ -281,10 +281,10 @@ def test_an_h3_clip_under_the_minimum_frames_is_a_cut():
 def test_a_weights_location_short_of_free_space_is_a_cut(tmp_path, monkeypatch):
     from harness import env
     monkeypatch.setattr(env, "free_gb", lambda path: env.HF_MIN_FREE_GB)
-    assert env.usable(str(tmp_path))
+    assert env.usable(str(tmp_path), env.HF_MIN_FREE_GB)
     assert _cuts() == []
     monkeypatch.setattr(env, "free_gb", lambda path: env.HF_MIN_FREE_GB - 1)
-    assert not env.usable(str(tmp_path))
+    assert not env.usable(str(tmp_path), env.HF_MIN_FREE_GB)
     assert _knobs() == ["harness/env.py:HF_MIN_FREE_GB"]
 
 
