@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from harness import exclusive, paths
+from tests import conftest
 from tests.test_serving_shared_2418 import homes  # noqa: F401  (the fixture)
 
 REPO = Path(__file__).resolve().parents[1]
@@ -53,7 +54,7 @@ def test_a_serving_process_without_the_plist_environment_sees_the_eval_homes_hol
     holder = _eval_holder(eval_home)
     try:
         out = subprocess.run([sys.executable, "-c", _SEES], env=_env(serving, **{paths.EVAL_HOME_ENV: str(eval_home)}),
-                             capture_output=True, text=True, timeout=60)
+                             capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
         assert out.returncode == 0, out.stderr
         seen = json.loads(out.stdout.strip().splitlines()[-1])
     finally:

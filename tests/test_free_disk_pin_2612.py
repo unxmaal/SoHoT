@@ -5,12 +5,13 @@ import subprocess
 import sys
 
 from harness import env
+from tests import conftest
 
 SHOW = "import os; print(os.environ.get('HF_MIN_FREE_GB', 'unset'))"
 
 
 def _child(**environ) -> str:
-    got = subprocess.run([sys.executable, "-c", SHOW], env={"PATH": "/usr/bin:/bin", **environ}, capture_output=True, text=True, timeout=60)
+    got = subprocess.run([sys.executable, "-c", SHOW], env={"PATH": "/usr/bin:/bin", **environ}, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     return got.stdout.strip()
 
 
