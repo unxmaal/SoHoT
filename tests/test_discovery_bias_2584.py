@@ -75,7 +75,7 @@ def test_the_measure_step_gates_a_non_model_row_on_a_large_base(conn, monkeypatc
     monkeypatch.delenv(model_cost.OWNER_ENV, raising=False)
     monkeypatch.setattr(measure_gain, "context", lambda s: None)
     _proposal(conn, "Ornith-1.5-35B-Q4_K_M", model_cost.MAX_GB + 10)
-    monkeypatch.setattr(measure_gain, "score", lambda ctx, row, want: SimpleNamespace(minutes=30.0, posterior=None))
+    monkeypatch.setattr(measure_gain, "score", lambda ctx, row, want: SimpleNamespace(minutes=30.0, posterior=None, bounded=False))
     got = loop_cmd._by_share(conn, [_method("best-of:3"), _model(7)], "code", None, say=lambda *a: None)
     assert [r["name"] for r in got] == [_model(7)["name"]]
 
@@ -163,3 +163,33 @@ def test_two_queue_jobs_log_one_cumulative_night_line(monkeypatch, capsys):
     assert last and "method 20 min (67%)" in last[0] and "model 10 min (33%)" in last[0]
     assert "non-model 67% against the 75% target" in last[0]
     assert "measure split achieved for the night" in capsys.readouterr().out
+
+
+def test_a_price_at_the_whole_reply_budget_is_a_bound_not_a_cost_for_a_method(conn, monkeypatch):
+    monkeypatch.delenv(model_cost.OWNER_ENV, raising=False)
+    spec = _method("best-of:3")["name"]
+    huge = model_cost.MAX_MIN * 50
+    assert model_cost.weigh_spec(conn, spec, huge, rate=1e9).refused
+    got = model_cost.weigh_spec(conn, spec, huge, rate=1e9, bounded=True)
+    assert not got.refused and got.gpu_min == huge
+    _proposal(conn, "Ornith-1.5-35B-Q4_K_M", model_cost.MAX_GB + 10)
+    assert model_cost.weigh_spec(conn, spec, huge, rate=1e9, bounded=True).refused
+
+
+def test_measure_gain_marks_a_cold_price_as_a_bound_and_a_measured_one_as_a_cost(conn, monkeypatch):
+    from harness import measure_gain
+    from harness.commands import measure as measure_cmd
+    from harness import adopt, holdout, screen
+    monkeypatch.setattr(holdout, "for_lane", lambda lane: SimpleNamespace(holdout=[1] * 10))
+    monkeypatch.setattr(adopt, "default_for", lambda lane, typed, conn=None: INC)
+    monkeypatch.setattr(screen, "candidate_for", lambda lane, name, attaches="", conn=None: name)
+    row = _method("best-of:3")
+
+    def priced(source):
+        return lambda store, lane, inc, spec: (None, 60.0, 2.0, {"incumbent_source": source, "challenger_source": "incumbent"})
+    for source, bound in (("estimated", True), ("floor", True), ("measured", False)):
+        monkeypatch.setattr(measure_cmd, "priced", priced(source))
+        mins, why = measure_gain.minutes(conn, row, "code")
+        assert mins == pytest.approx(20.0) and (why == measure_gain.BOUND_WHY) is bound
+    gain = measure_gain.score(measure_gain.Context(conn), row, "code")
+    assert gain.bounded is False

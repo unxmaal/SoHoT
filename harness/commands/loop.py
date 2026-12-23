@@ -771,7 +771,7 @@ def _by_share(store, queue: list[dict], want: str, sweep, say=print) -> list[dic
 
     def weigh(row):
         got = measure_gain.score(ctx, row, want)
-        return model_cost.weigh_spec(store, row.get("name", ""), got.minutes, got.posterior, rate)
+        return model_cost.weigh_spec(store, row.get("name", ""), got.minutes, got.posterior, rate, got.bounded)
     resumed = {p["proposal"] or p["challenger"] for p in paused.waiting(store)}
     plan = nonmodel_share.reserve(queue, left, lambda r: measure_gain.score(ctx, r, want).minutes, conn=store, weigh=weigh, exempt=resumed)
     for line in plan.lines():

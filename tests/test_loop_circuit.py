@@ -323,9 +323,6 @@ def test_a_method_crossed_with_the_incumbent_climbs_the_same_ladder(world, monke
     # #1315's gain order would too: with no evidence, the one-call model is the cheaper measurement.
     from harness.commands import loop as loop_cmd
     monkeypatch.setattr(loop_cmd, "_by_gain", lambda store, rows, want, say=print, gated=None: rows)
-    # #2584 gates a method by its GPU minutes; a cold store prices best-of past the ceiling, and this test is the ladder, not the gate.
-    from harness import model_cost
-    monkeypatch.setattr(model_cost, "MAX_MIN", 1e9)
     loop("--top", "5")
     assert adopted() == {"code": CHALLENGER}
     for spec in (f"plan:{INCUMBENT_UPSTREAM}", f"best-of:3:{INCUMBENT_UPSTREAM}",
