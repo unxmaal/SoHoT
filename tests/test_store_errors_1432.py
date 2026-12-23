@@ -20,9 +20,11 @@ SAYS = {"print", "note", "err", "say", "warn"}
 #: "file:function" -> why a broad except around opening this home's store there answers quietly.
 QUIET = {
     "harness/usage.py:record": "a usage row is written beside a generation and must never fail it; False says so",
+    "harness/commands/loop.py:_say_split": "the night's total is a line in the log; a store that will not answer is said in that line, which the loop prints",
 }
 #: "file:function" -> why it may call ms.connect() itself inside a broad except: it writes, so a lend never reaches it.
 WRITERS = {
+    "harness/commands/loop.py:_say_split": "adds this cycle's seconds to the night's total; a store that refuses leaves the night unrecorded, and the line says so",
     "harness/commands/gguf_aux.py:_stamp": "marks the rows of GGUFs it moved aside removed; a store that refuses leaves them for the absent scan",
     "harness/serve_lease.py:_leases": "takes, beats and releases a delegation's lease; a store that will not answer leaves serving unleased",
     "harness/delegations.py:record": "records a delegation outcome",

@@ -617,7 +617,7 @@ def _plan(a, lane: str, inc_spec: str, spec: str = "", sweep=None):
         estimated = (f"seconds per call estimated at {est['incumbent_s']:.0f}s: no incumbent "
                      f"receipt on this machine at the {settings[0]}-token reply budget, so every "
                      f"reply is assumed to spend it at {est['decode_tok_s']:.0f} tok/s")
-    elif est["incumbent_source"] == "bounded":
+    elif est["incumbent_source"] in ("bounded", "other-lane", "similar-size"):
         estimated = (f"seconds per call {est['incumbent_basis']}: no incumbent receipt on this "
                      f"machine at the {settings[0]}-token reply budget")
     rates, seen = power.rates_from(draws, split.holdout)

@@ -93,6 +93,8 @@ KNOBS = [
        note="retests of a decline at adopt; one checks a lost paired measurement, more re-ask a settled question (#881)"),
     _k("reverify_pending_expiry", ["harness/reverify.py:PENDING_EXPIRY_S"], [86400.0, 259200.0, 604800.0], unit="s",
        note="seconds a re-run's queue job may wait pending (contention gate, hold, memory admission) before the reverification settles unrun, the job is cancelled and one alert names what it waited on; settled re-runs here took at most 48 h from queue to settle, reverification 52 waited 85 h behind memory admission (#1765)"),
+    _k("similar_size_factor", ["harness/power.py:SIMILAR_SIZE"], [1.5, 2.0, 3.0],
+       note="how far a measured model's parameters may be from a cold one's, as a ratio, before it prices the cold one by size; beyond it the reply-budget bound stands (#2610)"),
     _k("sweep_ceiling_h", ["harness/power.py:SWEEP_CEILING_H"], [4.0, 6.0, 8.0],
        note="hours a discover loop runs from its start; a measurement running at it pauses and resumes next sweep (#806, #813)"),
     _k("sweep_morning_h", ["harness/power.py:SWEEP_MORNING_H"], [5, 6, 7],
