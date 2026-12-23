@@ -64,6 +64,13 @@ class Gain:
         return bool(self.minutes) and self.why == BOUND_WHY
 
     @property
+    def basis(self) -> str:
+        """"bound", "similar-size", "other-lane" or "measured" for a priced row, "" for an unpriced one. #2610."""
+        if not self.minutes:
+            return ""
+        return "bound" if self.bounded else next((k for k, v in BASIS_WHY.items() if v == self.why), "measured")
+
+    @property
     def key(self) -> float | None:
         """Gain per GPU-minute; behind a comparison run `first`, the pair's best prefix (Sidney's chain rule)."""
         own = None if not self.minutes else self.expected / self.minutes
@@ -73,6 +80,7 @@ class Gain:
 
     def line(self) -> str:
         cost = f"{self.minutes:.0f} min" if self.minutes else f"unpriced ({self.why})"
+        cost += f" ({self.basis})" if self.basis in BASIS_WHY else ""
         key = f"{self.key * 60:.4f}/h" if self.key is not None else "-"
         seen = ", ".join(e.source for e in self.evidence) or "no stored evidence"
         after = ""
@@ -276,6 +284,19 @@ def expected_gain(mean: float, sd: float, effect: float) -> float:
 #: power.pair_cost sources that are the lane's whole reply budget at a set decode rate, not seconds seen here.
 BOUND_SOURCES = ("estimated", "floor", "unknown")
 BOUND_WHY = "priced at the lane's whole reply budget, not measured seconds"
+BASIS_WHY = {"other-lane": "priced from the same model's measured seconds on another lane",
+             "similar-size": "priced from a similar-size model's measured seconds, scaled by size"}
+
+
+def basis_of(est: dict) -> str:
+    """How a pair's seconds per call were priced: bound, similar-size, other-lane, or measured. #2610."""
+    inc, ch = est.get("incumbent_source"), est.get("challenger_source")
+    if inc in BOUND_SOURCES or ch in BOUND_SOURCES:
+        return "bound"
+    for label in ("similar-size", "other-lane"):
+        if label in (inc, ch):
+            return label
+    return "measured"
 
 
 def minutes(conn, row: dict, lane: str) -> tuple[float | None, str]:
@@ -295,8 +316,7 @@ def minutes(conn, row: dict, lane: str) -> tuple[float | None, str]:
     _, per_call, calls, est = measure_cmd.priced(conn, lane, inc_spec, spec)
     if per_call is None:
         return None, "no stored or estimated seconds per call"
-    bound = est.get("incumbent_source") in BOUND_SOURCES or est.get("challenger_source") in BOUND_SOURCES
-    return cases * per_call * calls / 60.0, BOUND_WHY if bound else ""
+    return cases * per_call * calls / 60.0, BOUND_WHY if (basis := basis_of(est)) == "bound" else BASIS_WHY.get(basis, "")
 
 
 def context(conn, before: float | None = None) -> Context:

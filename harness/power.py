@@ -12,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import functools
 import math
+import re
 import statistics
 from threading import local as _Local
 from fractions import Fraction
@@ -899,6 +900,96 @@ def exam_seconds(conn, lane: str, key: str, settings: tuple | None, machines,
             f"its own mean over {len(rows)} row(s) of this exam here, run(s) {', '.join(map(str, run_ids))}, {at}")
 
 
+def _ran_seconds(rows) -> list[float]:
+    from harness import reasons
+    return [float(r["seconds"]) for r in rows if r["seconds"] is not None and (r["failure_class"] or "") not in reasons.NEVER_RAN]
+
+
+def other_lane_seconds(conn, lane: str, keys, machines) -> tuple[float | None, str]:
+    """Median over other lanes of a model's mean seconds per case on its measure rows here, and the basis; None where it exceeds this lane's whole-budget bound, which then binds. #2610."""
+    lane = (lane or "").strip().lower()
+    keys = [k for k in dict.fromkeys(keys) if k]
+    if not keys:
+        return None, ""
+    by: dict[str, list] = {}
+    for r in conn.execute(
+            "SELECT u.lane, u.machine_id, x.seconds, x.failure_class FROM results x JOIN runs u ON u.id = x.run_id "
+            f"WHERE u.tier = 'measure' AND u.lane NOT IN (?, '') AND x.seconds IS NOT NULL AND x.candidate IN ({','.join('?' * len(keys))})",
+            (lane, *keys)):
+        if machines is None or r["machine_id"] in set(machines):
+            by.setdefault(r["lane"], []).append(r)
+    means = {name: statistics.fmean(got) for name, rows in sorted(by.items()) if (got := _ran_seconds(rows))}
+    if not means:
+        return None, ""
+    seconds = statistics.median(means.values())
+    cap = estimated_seconds(lane)
+    if cap is not None and seconds > cap:
+        return None, "over"
+    return seconds, f"its own mean seconds per case on {', '.join(sorted(means))} here, the median, not the {lane} lane's reply budget"
+
+
+#: A method's result key from before spec keys, as best-of-3/q3-4b. #2610.
+LEGACY_METHOD = re.compile(r"^[a-z]+(-[a-z]+)*-\d+/")
+
+#: A similar-size model's parameters lie within this factor of the model's own. #2610.
+SIMILAR_SIZE = 2.0
+
+
+def _params_b(conn, key: str) -> float:
+    """Billions of parameters a token runs through in a receipt key, 0.0 when its name says none. #2610."""
+    from harness import owner_request, rank
+    return owner_request.active_b(conn, key) or rank.params_b(key)
+
+
+def similar_size_seconds(conn, lane: str, key: str, settings: tuple | None, machines) -> tuple[float | None, str]:
+    """Seconds per case of `key` from the nearest-size model within SIMILAR_SIZE with measure rows in this lane at `settings`, scaled by size, and the basis. #2610."""
+    from harness import methods
+    lane = (lane or "").strip().lower()
+    want = _params_b(conn, key)
+    if want <= 0:
+        return None, ""
+    here = {}
+    for r in conn.execute("SELECT id, receipt, machine_id FROM runs WHERE lane = ? AND tier = 'measure'", (lane,)):
+        if machines is not None and r["machine_id"] not in set(machines):
+            continue
+        if settings is None or reply_settings(r["receipt"], lane) == tuple(settings):
+            here[r["id"]] = r
+    by: dict[str, list] = {}
+    for r in conn.execute("SELECT x.run_id, x.candidate, x.seconds, x.failure_class FROM results x JOIN runs u ON u.id = x.run_id "
+                          "WHERE u.lane = ? AND u.tier = 'measure' AND x.seconds IS NOT NULL", (lane,)):
+        if r["run_id"] in here and r["candidate"] != key and not methods.base_of(r["candidate"]) and not LEGACY_METHOD.match(r["candidate"]):
+            by.setdefault(r["candidate"], []).append(r)
+    best, beyond = None, 0
+    for other, rows in sorted(by.items()):
+        have, got = _params_b(conn, other), _ran_seconds(rows)
+        ratio = want / have if have > 0 else 0.0
+        if not got or not 1 / SIMILAR_SIZE <= ratio <= SIMILAR_SIZE:
+            beyond += bool(got and have > 0)
+            continue
+        rank_key = (abs(math.log(ratio)), -len(got))
+        if best is None or rank_key < best[0]:
+            best = (rank_key, other, statistics.fmean(got), ratio, have)
+    if best is None:
+        if beyond:
+            from harness import cuts
+            cuts.cut("similar_size_factor", f"{lane}: {beyond} measured model(s) beyond the size factor, so no similar-size price", value=SIMILAR_SIZE, kept=0, dropped=beyond)
+        return None, ""
+    _, other, mean, ratio, have = best
+    return mean * ratio, f"{other}'s {mean:.1f}s per case in the {lane} lane here x {want:g}B over its {have:g}B"
+
+
+def cold_seconds(conn, lane: str, keys, settings: tuple | None, machines) -> tuple[float | None, str, str]:
+    """Seconds per call, source and basis of a model with no measured seconds at this lane's settings: its own on another lane, else a similar-size model's here. #2610."""
+    keys = [k for k in dict.fromkeys(keys) if k]
+    got, basis = other_lane_seconds(conn, lane, keys, machines)
+    if got is not None:
+        return got, "other-lane", basis
+    if basis:
+        return None, "", ""
+    got, basis = similar_size_seconds(conn, lane, keys[0], settings, machines) if keys else (None, "")
+    return (got, "similar-size", basis) if got is not None else (None, "", "")
+
+
 def challenger_seconds(conn, lane: str, key: str, *, incumbent: str, incumbent_s: float | None,
                        settings: tuple | None, machines, incumbent_keys=(),
                        exam: tuple | None = None) -> tuple[float | None, str, str]:
@@ -916,6 +1007,10 @@ def challenger_seconds(conn, lane: str, key: str, *, incumbent: str, incumbent_s
     own = _median(_candidate_rows(conn, lane, key, ("screen", "measure")), lane, key, settings, machines)
     if own is not None:
         return own, "measured", "its own screen or measure rows here at the run's budget"
+    other, basis = other_lane_seconds(conn, lane, (key,), machines)
+    if other is not None:
+        return other, "other-lane", basis
+    over = basis == "over"
     from harness import owner_request
     mine_b, theirs_b = owner_request.active_b(conn, key), max(
         filter(None, (owner_request.active_b(conn, k) for k in (incumbent, *incumbent_keys))), default=None)
@@ -925,6 +1020,9 @@ def challenger_seconds(conn, lane: str, key: str, *, incumbent: str, incumbent_s
     mine, theirs = stored_size(conn, key), max(stored_size(conn, k) for k in (incumbent, *incumbent_keys))
     if incumbent_s is not None and mine and theirs:
         return incumbent_s * mine / theirs, "size ratio", f"the incumbent's {incumbent_s:.0f}s x weights {mine}/{theirs} bytes"
+    near, basis = (None, "") if over else similar_size_seconds(conn, lane, key, settings, machines)
+    if near is not None:
+        return near, "similar-size", basis
     floor = floor_seconds(lane)
     if floor is not None:
         return floor, "floor", "the lane's whole reply budget at the slowest decode rate allowed"
@@ -971,8 +1069,11 @@ def pair_cost(conn, lane: str, *, incumbent: str, incumbent_spec: str, incumbent
     tok_s = decode_tok_s()
     inc_source = "bounded" if incumbent_basis else "measured"
     if incumbent_s is None:
-        incumbent_s = estimated_seconds(lane, tok_s)
-        inc_source = "estimated" if incumbent_s is not None else "unknown"
+        incumbent_s, inc_source, incumbent_basis = cold_seconds(
+            conn, lane, (incumbent, _base_key(incumbent_spec or incumbent), *served_keys(conn, lane, incumbent_spec)), settings, machines)
+        if incumbent_s is None:
+            incumbent_s = estimated_seconds(lane, tok_s)
+            inc_source = "estimated" if incumbent_s is not None else "unknown"
     inc_calls = expected_calls(conn, lane, incumbent_spec, settings) if incumbent_spec else 1
     if incumbent_s is not None and inc_source in ("measured", "bounded"):
         incumbent_s = incumbent_s / inc_calls  # a method row's seconds are every call of the case
