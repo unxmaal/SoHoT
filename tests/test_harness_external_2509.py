@@ -25,6 +25,7 @@ from evals.runners.agent import AgentRunner
 from evals.runners.harness import HarnessRunner
 from harness import harnesses, methods, paired, reasons
 from harness.loopback import ThreadingHTTPServer
+from tests import conftest
 from tests.test_agent_lane import CASES, Fake, case
 
 needs_jail = pytest.mark.skipif(not jail.available(), reason="the jail is sandbox-exec, macOS only")
@@ -330,12 +331,12 @@ def test_a_harness_dies_with_its_owner_when_the_owner_is_killed(tmp_path):
         child = _until(lambda: _pid_of(repo_dir / "child.pid"))
         assert child and _alive(child)
         owner.kill()
-        owner.wait(timeout=10)
+        owner.wait(timeout=conftest.CHILD_RUN_S)
         assert _until(lambda: not _alive(child), bound=15) is True, "the jailed harness outlived its killed owner"
     finally:
         if owner.poll() is None:
             owner.kill()
-            owner.wait(timeout=10)
+            owner.wait(timeout=conftest.CHILD_RUN_S)
         if child and _alive(child):
             os.kill(child, getattr(signal, "SIGKILL", signal.SIGTERM))
 

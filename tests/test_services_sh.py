@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 import shells
+from tests import conftest
 
 REPO = Path(__file__).resolve().parent.parent
 BASH = shells.resolve("bash")
@@ -75,7 +76,7 @@ def run(script: Path, *args, **overrides) -> subprocess.CompletedProcess:
     env = {**os.environ, "LOCALHARNESS_HOME": str(home), **TEST_PORTS, "SERVICES_SETTLE_S": "0.5",
            **overrides}
     return subprocess.run([BASH, str(script), *args], capture_output=True,
-                          text=True, env=env, timeout=120)
+                          text=True, env=env, timeout=conftest.CHILD_RUN_S)
 
 
 #: A launcher that stays up AND SERVES. It used to be `exec sleep 120`, which

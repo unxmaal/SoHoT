@@ -60,7 +60,7 @@ def test_a_child_finds_a_refusing_fake_first_for_every_effect_binary(tmp_path_fa
     fakes = conftest.effect_fakes(tmp_path_factory.getbasetemp())
     for name in conftest.EFFECT_BINARIES:
         found = subprocess.run([shells.resolve("bash"), "-c", f"type -P {name}"], capture_output=True, text=True,
-                               timeout=30).stdout.strip()
+                               timeout=conftest.CHILD_RUN_S).stdout.strip()
         assert Path(found).parent.resolve() == fakes.resolve(), (name, found)
 
 
@@ -75,7 +75,7 @@ def test_a_scratch_release_whose_soh_fails_reaches_only_the_fake_osascript(tmp_p
     (bin_ / "uv").chmod(0o755)
     env = {**os.environ, "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}", "MONIT_SERVICE": "system_data"}
     got = subprocess.run([shells.resolve("bash"), str(release / "scripts" / "monit-alert.sh"), "disk"], env=env,
-                         capture_output=True, text=True, timeout=60)
+                         capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     log = _no_real_effect_in_children
     reached = log.read_text(encoding="utf-8") if log.exists() else ""
     log.unlink(missing_ok=True)
@@ -100,7 +100,7 @@ def test_the_suite_refuses_each_effect_binary_a_test_runs_itself(name, monkeypat
         pytest.skip(f"no {name} here, so nothing real could run")
     refused = subprocess.Popen.refused
     with pytest.raises(FileNotFoundError, match="effect binary refused under test"):
-        subprocess.run([name, *HARMLESS[name]], capture_output=True, timeout=30)
+        subprocess.run([name, *HARMLESS[name]], capture_output=True, timeout=conftest.CHILD_RUN_S)
     assert refused == [[name, *HARMLESS[name]][:4]]
     refused.clear()
 
@@ -134,7 +134,7 @@ def test_a_test_signals_its_own_child_and_probes_any_pid(_no_real_signal):
     os.kill(os.getppid(), 0)
     mine = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"], start_new_session=True)
     os.killpg(mine.pid, signal.SIGTERM)
-    assert mine.wait(timeout=30) == -signal.SIGTERM and _no_real_signal == []
+    assert mine.wait(timeout=conftest.CHILD_RUN_S) == -signal.SIGTERM and _no_real_signal == []
 
 
 def test_a_disk_pause_from_a_scratch_home_pauses_only_the_scratch_queue(tmp_path, monkeypatch, _no_real_notifier):

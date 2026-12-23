@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from harness import exclusive, store
+from tests import conftest
 
 WHOLE_REPO = True
 
@@ -97,7 +98,7 @@ def _interpreter(path: Path, body: str) -> Path:
 def _run(fake: Path, *cmd: str):
     # -S drops site-packages, so this interpreter cannot import psycopg, as system python3 cannot.
     return subprocess.run([sys.executable, "-S", str(fake / "scripts" / "with-gpu-lock"), *cmd],
-                          capture_output=True, text=True, timeout=60)
+                          capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
 
 
 @POSIX

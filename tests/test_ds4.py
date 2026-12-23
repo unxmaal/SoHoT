@@ -21,6 +21,7 @@ from harness import (context, downloads, ds4, fetching, gateway, gguf, machine,
 from harness import inspect as ins
 from harness import memory as mem
 from harness import memory_store as ms
+from tests import conftest
 from tests import fakes
 
 REPO = Path(__file__).resolve().parents[1]
@@ -202,7 +203,7 @@ def test_with_nothing_to_serve_the_service_exits_cleanly_and_says_why(tmp_path):
     env = {**os.environ, "DS4_SPEC": "", "LOCALHARNESS_HOME": str(tmp_path)}
     proc = subprocess.run([shells.BASH, str(REPO / "scripts" / "serve-ds4.sh")],
                           capture_output=True, text=True, env=env, cwd=REPO,
-                          encoding="utf-8", timeout=120,
+                          encoding="utf-8", timeout=conftest.CHILD_RUN_S,
                           input="")
     assert proc.returncode == 0, proc.stderr
     assert "nothing to serve" in proc.stdout + proc.stderr

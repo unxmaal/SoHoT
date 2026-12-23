@@ -12,6 +12,7 @@ from harness import memory_store as ms
 from harness import workqueue as wq
 from harness.commands import loop
 from harness.commands import morning as morning_cmd
+from tests import conftest
 from tests.test_launchd import _install
 
 SAID = "owner: the #1558 rebuild"
@@ -206,7 +207,7 @@ def _run_install(tmp_path, disabled=(), extra_env=None):
     argv, env = _install(tmp_path, run=False, extra_env=extra_env)
     for label in disabled:
         (tmp_path / "state" / f"{label}.disabled").touch()
-    got = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=120)
+    got = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     return got, (tmp_path / "state" / "log").read_text(encoding="utf-8").splitlines()
 
 

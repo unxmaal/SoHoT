@@ -9,6 +9,7 @@ import pytest
 import shells
 from harness import paths, pressure, proc_identity, queue_hold, workqueue as wq
 from harness import queue_pause
+from tests import conftest
 
 REPO = Path(__file__).resolve().parents[1]
 posix = pytest.mark.skipif(sys.platform == "win32" or shells.BASH is None, reason="POSIX pids and bash")
@@ -48,7 +49,7 @@ def _flags() -> set[str]:
 @pytest.mark.parametrize("after", [1, 2])
 def test_a_hold_killed_between_or_after_its_flag_writes_does_not_strand_the_queue(after):
     got = subprocess.run([sys.executable, "-c", KILLED_MID_HOLD, str(after)], cwd=REPO, env=_env(),
-                         capture_output=True, text=True, timeout=120)
+                         capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == -9, got.stderr[-800:]
     ok, why = _gate()
     assert ok, f"a dead holder's flags {_flags()} still hold the queue: {why}"
@@ -61,7 +62,7 @@ def test_a_script_killed_before_it_lifts_its_pause_does_not_strand_the_queue(ste
     # launchd.sh SIGKILLed after it paused the queue: its EXIT trap or resume never runs.
     script = f'LH_QUEUE_HOLDER=$$ "{sys.executable}" -m harness.workqueue {step} >/dev/null; kill -9 $$'
     got = subprocess.run([shells.BASH, "-c", script], cwd=REPO, env=_env(), capture_output=True, text=True,
-                         timeout=120)
+                         timeout=conftest.CHILD_RUN_S)
     assert got.returncode == -9, got.stderr[-800:]
     assert wq.paused(), "the script paused the queue"
     ok, why = _gate()
@@ -81,7 +82,7 @@ def test_an_owner_pause_is_never_lifted():
     wq.pause("owner")
     script = f'LH_QUEUE_HOLDER=$$ "{sys.executable}" -m harness.workqueue quiesce'
     got = subprocess.run([shells.BASH, "-c", script], cwd=REPO, env=_env(), capture_output=True, text=True,
-                         timeout=120)
+                         timeout=conftest.CHILD_RUN_S)
     assert got.stdout.strip() == "was-paused", got.stderr[-800:]
     ok, why = _gate()
     assert not ok and why.endswith(": owner (soh jobs resume)"), "quiesce never turns an owner's pause into its own"
@@ -91,7 +92,7 @@ def test_an_owner_pause_is_never_lifted():
 @posix
 def test_a_holder_that_cannot_be_read_keeps_its_pause(monkeypatch):
     script = f'LH_QUEUE_HOLDER=$$ "{sys.executable}" -m harness.workqueue hold-for-deploy'
-    subprocess.run([shells.BASH, "-c", script], cwd=REPO, env=_env(), capture_output=True, timeout=120, check=True)
+    subprocess.run([shells.BASH, "-c", script], cwd=REPO, env=_env(), capture_output=True, timeout=conftest.CHILD_RUN_S, check=True)
     monkeypatch.setattr(proc_identity, "same", lambda rec: None)
     assert not _gate()[0] and _flags() == {"paused", "paused.deploy"}, "None is 'cannot say', never dead"
 
@@ -121,7 +122,7 @@ def test_launchd_hands_its_own_pid_to_the_queue_as_the_holder(tmp_path):
     (tmp_path / "lh" / "install.env").write_text("HF_HOME=/\n", encoding="utf-8")
     env = {**os.environ, "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}", "HOME": str(tmp_path / "home"),
            "LOCALHARNESS_HOME": str(tmp_path / "lh"), "LOG": str(log), "LH_ROLE": "scheduler"}
-    got = subprocess.run([shells.BASH, str(tmp_path / "run.sh")], env=env, capture_output=True, text=True, timeout=60)
+    got = subprocess.run([shells.BASH, str(tmp_path / "run.sh")], env=env, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == 0, got.stderr
     shell, holder = log.read_text(encoding="utf-8").split()[1::2]
     assert holder == shell

@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from harness import deploy, deploy_switch
+from tests import conftest
 from tests import shells
 
 REPO = Path(__file__).resolve().parents[1]
@@ -49,7 +50,7 @@ def _smoke_mcp_lines(port: int, phase: str | None):
     env["MCP_PORT"] = str(port)
     if phase:
         env[deploy.SMOKE_PHASE_ENV] = phase
-    return subprocess.run([BASH, "-c", script], cwd=REPO, env=env, capture_output=True, text=True, timeout=60)
+    return subprocess.run([BASH, "-c", script], cwd=REPO, env=env, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
 
 
 @needs_curl

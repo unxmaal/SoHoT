@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from harness import live_audit, paths, runner_gaps, venv_drift
+from tests import conftest
 from tests import shells
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -153,7 +154,7 @@ def _source(tmp_path, script: str, env_var: str, venv: Path) -> list[str]:
     env = {**os.environ, "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}", "UV_LOG": str(log),
            env_var: str(venv)}
     subprocess.run([shells.BASH, "-c", f"set -euo pipefail; source scripts/versions.sh; source scripts/{script}"],
-                   cwd=ROOT, env=env, check=True, capture_output=True, text=True, timeout=60)
+                   cwd=ROOT, env=env, check=True, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     return log.read_text(encoding="utf-8").splitlines()
 
 

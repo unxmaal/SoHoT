@@ -6,6 +6,7 @@ import pytest
 from harness import gateway_respawn as gr, gateway_switch as gs, gateway_switch_state as st
 from harness import memory_store as ms
 from harness import paths
+from tests import conftest
 from tests.test_gateway_respawn_1904 import _rows, old, posix
 from tests.test_gateway_switch import config, gw  # noqa: F401
 from tests.test_gateway_switch_repair_1899 import REQUESTED_AT, _claim, _crash, _killed, alerts, started  # noqa: F401
@@ -57,7 +58,7 @@ def test_a_respawn_that_claims_after_its_unclaimed_settle_is_refused_with_one_ou
     assert (got["state"], got["reason"], got["respawned"]) == (st.FAILED, st.UNCLAIMED, False)
     assert procs[0].poll() is None and len(alerts) == 1 and "a claim it makes later is refused" in alerts[0]
     files["go"].touch()
-    assert procs[0].wait(timeout=60) == 0
+    assert procs[0].wait(timeout=conftest.CHILD_RUN_S) == 0
     assert not files["ran"].exists() and files["out"].read_text(encoding="utf-8") == st.FAILED
     settled, refused = _rows()[-2:]
     assert (settled["reason"], refused["state"], refused["reason"], refused["live"], refused["pid"]) == (
@@ -84,7 +85,7 @@ def test_a_late_claim_does_not_read_as_the_next_respawn_claiming(gw, config, lat
     procs[1].kill()
     procs[1].wait()
     files["go"].touch()
-    assert procs[0].wait(timeout=60) == 0 and _rows()[-1]["reason"] == st.LATE
+    assert procs[0].wait(timeout=conftest.CHILD_RUN_S) == 0 and _rows()[-1]["reason"] == st.LATE
     got = gs.repair(serving=old, now=second["spawned_at"] + 1)
     assert (got["reason"], _rows()[-1]["pid"]) == (st.DIED, second["pid"]) and not files["ran"].exists()
 

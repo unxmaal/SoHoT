@@ -13,6 +13,7 @@ import pytest
 from test_needs_you_2134 import NOW, gather
 
 from harness import alert_policy, cli, fseventsd, fseventsd_restart as fsr, knobs, needs_you, status_page as sp, status_words as sw
+from tests import conftest
 
 MIB, GIB, HOUR = 1024 ** 2, 1024 ** 3, 3600.0
 REPO = Path(__file__).resolve().parent.parent
@@ -235,19 +236,19 @@ def test_the_installed_pair_of_files_runs_alone_as_a_script_with_no_harness_pack
     state.mkdir()
     shims(tmp_path / "bin", state)
     argv = [sys.executable, "-B", "-E", "-s", "-S", str(lib / "fseventsd_restart.py"), "--dir", str(tmp_path / "serving"), "--bin-dir", str(tmp_path / "bin")]
-    done = subprocess.run(argv, capture_output=True, text=True, timeout=120, cwd=tmp_path, env={})
+    done = subprocess.run(argv, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S, cwd=tmp_path, env={})
     assert done.returncode == 0, done.stderr
     (got,) = log(tmp_path / "serving")
     assert got["outcome"] == "restarted" and got["old_pid"] == 5000 and got["new_pid"] == 5001
     assert (state / "kills").read_text(encoding="utf-8").split() == ["-TERM", "5000"]
     assert (Path(got["evidence_dir"]) / "sample.txt").read_text(encoding="utf-8") == "sample of 5000\n"
     assert "restarted pid 5000" in done.stdout
-    assert subprocess.run(argv[:-4] + ["--help"], capture_output=True, text=True, cwd=tmp_path, env={}, timeout=60).returncode == 0
+    assert subprocess.run(argv[:-4] + ["--help"], capture_output=True, text=True, cwd=tmp_path, env={}, timeout=conftest.CHILD_RUN_S).returncode == 0
 
 
 def install(*args, env=None):
     base = {"PATH": os.environ["PATH"], "HOME": os.environ.get("HOME", "/")}
-    return subprocess.run([shutil.which("bash") or "/bin/bash", str(INSTALL), *args], capture_output=True, text=True, timeout=60, env={**base, **(env or {})})
+    return subprocess.run([shutil.which("bash") or "/bin/bash", str(INSTALL), *args], capture_output=True, text=True, timeout=conftest.CHILD_RUN_S, env={**base, **(env or {})})
 
 
 def test_the_generated_plist_lints_and_runs_the_root_owned_script_as_root_every_interval(tmp_path):

@@ -32,7 +32,7 @@ def test_every_key_a_library_sets_on_import_is_settled():
         pytest.skip(f"none of {IMPORTS} is installed (uv sync --group metrics)")
     env = {k: v for k, v in os.environ.items() if k not in conftest.ENV_SETTLED}
     done = subprocess.run([sys.executable, "-c", CHILD, *present], env=env, capture_output=True, text=True,
-                          timeout=300)
+                          timeout=conftest.CHILD_RUN_S)
     assert done.returncode == 0, done.stderr[-2000:]
     set_by = json.loads(done.stdout.strip().splitlines()[-1])
     assert set_by, f"none of {present} imported"

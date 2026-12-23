@@ -10,6 +10,7 @@ import pytest
 
 from harness import exclusive, workqueue as wq
 from harness import job_procs
+from tests import conftest
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="a POSIX process group and flock")
 
@@ -61,7 +62,7 @@ def _lock_free(lock) -> bool:
 def _cleanup(proc, grandchild):
     with contextlib.suppress(OSError):
         os.kill(grandchild, signal.SIGKILL)
-    proc.wait(timeout=30)
+    proc.wait(timeout=conftest.CHILD_RUN_S)
 
 
 def test_a_group_whose_leader_exited_unreaped_is_stopped_without_raising(tmp_path):
@@ -119,7 +120,7 @@ def test_measure_gives_the_grandchildren_the_grace_not_only_the_leader(tmp_path)
         assert _lock_free(lock)
     finally:
         proc.kill()
-        proc.wait(timeout=30)
+        proc.wait(timeout=conftest.CHILD_RUN_S)
 
 
 def test_a_job_that_leaves_a_child_holding_the_lock_does_not_keep_it(tmp_path):
@@ -193,5 +194,5 @@ def test_macos_reads_a_real_group_s_states_until_its_member_is_a_zombie():
         assert job_procs._exiting_member(proc.pid) is False
     finally:
         proc.kill()
-        proc.wait(timeout=30)
+        proc.wait(timeout=conftest.CHILD_RUN_S)
     assert job_procs._pgrp_states(proc.pid) == []
