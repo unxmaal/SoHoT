@@ -14,6 +14,7 @@ from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
 from harness import disk, uv_cache
+from tests import conftest
 
 WHOLE_REPO = True
 
@@ -43,7 +44,7 @@ def planted(tmp_path):
     venv = tmp_path / "v"
     for argv in ([UV, "venv", "-q", "--python", sys.executable, str(venv)],
                  [UV, "pip", "install", "-q", "--python", str(venv), str(_wheel(tmp_path))]):
-        subprocess.run(argv, env=env, check=True, capture_output=True, timeout=120)
+        subprocess.run(argv, env=env, check=True, capture_output=True, timeout=conftest.CHILD_RUN_S)
     archive = cache / "archive-v0"
     (kept,) = [p for p in archive.iterdir() if (p / "tinykeep.py").exists()]
     orphan = archive / "ORPHANentry00000"

@@ -20,6 +20,7 @@ from harness import deploy_state as ds
 from harness import memory_store as ms
 from harness import workqueue as wq
 from harness.commands import deploy as deploy_cmd
+from tests import conftest
 
 SCHEMA = 112
 STEP = """import os, sys
@@ -830,7 +831,7 @@ def _runner(split, tmp_path, monkeypatch, hang: str):
 def test_killing_the_update_by_term_or_hup_kills_its_running_step_and_leaves_an_interrupted_record(split, tmp_path, monkeypatch, sig):
     child, kid = _runner(split, tmp_path, monkeypatch, "install@7-bbb")
     child.send_signal(sig)
-    child.wait(timeout=30)
+    child.wait(timeout=conftest.CHILD_RUN_S)
     assert _gone(kid) and split.serving() == "7-bbb"
     rec = _record(split)
     assert rec["outcome"] == "" and rec["previous"].endswith("5-aaa") and serving_release.report(split.ev)["interrupted"]
@@ -841,7 +842,7 @@ def test_killing_the_update_by_term_or_hup_kills_its_running_step_and_leaves_an_
 def test_a_rerun_after_a_kill_nine_kills_the_orphaned_step_before_it_starts_another_reinstall(split, tmp_path, monkeypatch):
     child, kid = _runner(split, tmp_path, monkeypatch, "install@7-bbb")
     child.kill()
-    child.wait(timeout=30)
+    child.wait(timeout=conftest.CHILD_RUN_S)
     assert _alive(kid) and _record(split)["step"]["what"] == "serving install"
     step_pid = _record(split)["step"]["identity"]["pid"]
     assert _alive(step_pid)
@@ -860,7 +861,7 @@ def test_a_resumed_switchs_serving_rollback_kills_an_orphan_step_first(split, tm
         rec = {"serving": sv, "id": 4, "sha": "a" * 40}
         with open(tmp_path / "log", "w", encoding="utf-8") as log:
             assert deploy_switch.serving_reinstall(rec, log, time.monotonic() + 60) == ""
-        assert orphan.wait(timeout=8) is not None and _steps_of(split) == ["install in 5-aaa"]
+        assert orphan.wait(timeout=conftest.CHILD_RUN_S) is not None and _steps_of(split) == ["install in 5-aaa"]
     finally:
         orphan.kill()
         orphan.wait()
@@ -1197,7 +1198,7 @@ def test_the_real_interactive_check_from_a_release_ahead_of_the_live_store_is_re
     c.commit()
     c.close()
     env = {k: v for k, v in os.environ.items() if not k.startswith(("LOCALHARNESS", "SOHOT", "LH_"))} | {"HOME": str(tmp_path / "home")}
-    got = subprocess.run([sys.executable, "-m", "harness.interactive", "verify"], cwd=REPO, env=env, capture_output=True, text=True, timeout=120)
+    got = subprocess.run([sys.executable, "-m", "harness.interactive", "verify"], cwd=REPO, env=env, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert got.returncode != 0 and "LiveStoreRefused" in got.stderr and "is not the deploy checkout" in got.stderr
     c = sqlite3.connect(home / "discovery.db")
     assert c.execute("SELECT value FROM meta WHERE key='schema'").fetchone()[0] == str(ms.SCHEMA_VERSION - 1)

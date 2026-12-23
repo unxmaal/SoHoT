@@ -6,6 +6,7 @@ import pytest
 
 from harness import context, downloads, memory
 from harness import memory_store as ms
+from tests import conftest
 from tests.test_context import GIB, ORNITH, QWEN3_4B, write_gguf
 
 
@@ -201,7 +202,7 @@ def _serve(tmp_path, monkeypatch, *, broken=False):
     if broken:
         env["LLAMACPP_PARALLEL"] = "not-a-number"
     out = subprocess.run([bash, str(repo / "scripts" / "serve-llamacpp.sh")],
-                         capture_output=True, text=True, env=env, timeout=120)
+                         capture_output=True, text=True, env=env, timeout=conftest.CHILD_RUN_S)
     assert out.returncode == 0, out.stderr
     return out.stdout.split("\n"), out.stderr, home
 

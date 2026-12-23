@@ -16,6 +16,7 @@ from harness import deploy, exclusive, heartbeat, paths, workqueue as wq
 from harness import job_procs, job_settle, queue_pause
 from harness.commands import loop as loop_cmd
 from harness.commands import measure as measure_cmd
+from tests import conftest
 from tests.test_confirm_resume_1357 import CELLS, _fake_eval, _held, _in_process, conn  # noqa: F401 - conn is a fixture
 from tests.test_deploy_wait_1672 import _deploy, _measuring, _running
 
@@ -66,7 +67,7 @@ def test_the_override_stops_a_relaunching_job_with_its_child_and_nothing_starts_
         relaunched = _children(pids, 2)[-1]
         assert relaunched != child, "the fake relaunches its child as job 1622 did"
         said = wq.hold_for_deploy(grace=5.0)
-        leader.wait(timeout=10)
+        leader.wait(timeout=conftest.CHILD_RUN_S)
         time.sleep(0.5)
         assert not _alive(relaunched), "the child in its own session outlived the stop"
         assert len(_children(pids, 2)) == 2, "nothing was relaunched after the stop"
@@ -156,10 +157,10 @@ def test_a_job_the_deploy_stopped_whose_worker_went_away_waits_again():
 def test_hold_and_release_run_from_the_command_line():
     env = {**os.environ, paths.ENV_VAR: str(paths.home())}
     held = subprocess.run([sys.executable, "-m", "harness.workqueue", "hold-for-deploy"], cwd=REPO, env=env,
-                          capture_output=True, text=True, timeout=120)
+                          capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert held.returncode == 0 and "queue held for the deploy" in held.stdout, held.stderr[-800:]
     freed = subprocess.run([sys.executable, "-m", "harness.workqueue", "release-for-deploy"], cwd=REPO, env=env,
-                           capture_output=True, text=True, timeout=120)
+                           capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert freed.returncode == 0 and freed.stdout.strip() == "queue released after the deploy", freed.stderr[-800:]
 
 
@@ -186,7 +187,7 @@ def _locked(tmp_path, override: bool, lock_rc: int = 0):
     env.pop("LH_DEPLOY_DURING_SWEEP", None)
     if override:
         env["LH_DEPLOY_DURING_SWEEP"] = "1"
-    got = subprocess.run([shells.BASH, str(scripts / "run.sh")], env=env, capture_output=True, text=True, timeout=60)
+    got = subprocess.run([shells.BASH, str(scripts / "run.sh")], env=env, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     return got, [ln.split(" -m ")[-1] if ln.startswith("uv ") else ln.split(" ")[0]
                  for ln in log.read_text(encoding="utf-8").splitlines()]
 
@@ -346,10 +347,10 @@ def test_serve_discover_goes_on_from_the_deployed_release_after_a_yield(tmp_path
     uv.chmod(0o755)
     env = {**os.environ, "PATH": f"{bin_}{os.pathsep}{os.environ['PATH']}", "LOCALHARNESS_HOME": str(tmp_path / "h")}
     got = subprocess.run([shells.BASH, str(old / "scripts" / "serve-discover.sh")], env={**env, "UV_RC": "78"},
-                         capture_output=True, text=True, timeout=60)
+                         capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == 0 and "new release resumed=1" in got.stdout, (got.stdout, got.stderr)
     got = subprocess.run([shells.BASH, str(old / "scripts" / "serve-discover.sh")], env={**env, "UV_RC": "3"},
-                         capture_output=True, text=True, timeout=60)
+                         capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == 3 and "new release" not in got.stdout
 
 

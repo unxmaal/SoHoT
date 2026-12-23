@@ -279,6 +279,36 @@ def test_every_nested_pytest_is_bounded_by_the_shared_constant_and_marked():
                "timeout=conftest.NESTED_RUN_S and @pytest.mark.nested_run (#2490)")
 
 
+_CHILD = ("import subprocess\n\n\ndef test_x():\n    subprocess.run([\"git\", \"status\"], timeout=conftest.CHILD_RUN_S)\n")
+
+
+def test_a_child_bounded_by_a_fixed_number_of_seconds_is_found():
+    for bad in (_CHILD.replace("conftest.CHILD_RUN_S", "60"),
+                _CHILD.replace("subprocess.run(", "_bounded(").replace("conftest.CHILD_RUN_S", "20.5"),
+                _CHILD.replace("subprocess.run([\"git\", \"status\"], timeout=conftest.CHILD_RUN_S)",
+                               "p = subprocess.Popen([\"git\"])\n    p.wait(timeout=30)"),
+                _CHILD.replace("subprocess.run(", "p = subprocess.Popen(").replace("timeout=conftest.CHILD_RUN_S", "")
+                + "    p.communicate(timeout=9)\n",
+                "import subprocess\n\n\ndef _go(timeout=60):\n    return subprocess.run([\"x\"], timeout=timeout)\n"):
+        assert scanners.fixed_child_timeout(bad, "tests/test_t.py") != [], bad
+
+
+def test_a_child_bounded_by_the_shared_constant_or_expected_to_time_out_is_left_alone():
+    assert scanners.fixed_child_timeout(_CHILD, "tests/test_t.py") == []
+    hang = _CHILD.replace("conftest.CHILD_RUN_S", "1")
+    hang = hang.replace("    subprocess.run", "    try:\n        subprocess.run").replace(
+        "timeout=1)\n", "timeout=1)\n    except subprocess.TimeoutExpired:\n        pass\n")
+    assert scanners.fixed_child_timeout(hang, "tests/test_t.py") == []
+    assert scanners.fixed_child_timeout("def test_x():\n    reaping.wait(c, 'a', timeout=60.0)\n    q.get(timeout=5)\n",
+                                        "tests/test_t.py") == []
+
+
+def test_every_child_a_test_starts_is_bounded_by_the_shared_constant():
+    _fail_with(tree_cache.scan_tree(REPO, scanners.fixed_child_timeout, gscanners.is_python,
+                                    lambda rel: _tests_only(rel) and Path(rel).name.startswith("test_")),
+               "a fixed timeout on a child fails a gate run on a loaded machine; use timeout=conftest.CHILD_RUN_S (#2616)")
+
+
 def test_production_code_that_tells_a_stand_in_from_the_real_function_is_found():
     for bad in ("if getattr(ms.this_machine, \"__module__\", \"\") != __name__:\n    pass\n",
                 "if ms.this_machine.__module__ == __name__:\n    pass\n",

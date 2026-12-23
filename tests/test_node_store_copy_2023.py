@@ -16,6 +16,7 @@ import shells
 from harness import node_deploy, node_store_copy, nodes, store
 from test_node_deploy_1692 import COPY, NEW, OLD, Fake, _follow, _git, _node, _record, _yaml, deployed  # noqa: F401 - fixture
 from test_node_install_2022 import HTTPX
+from tests import conftest
 
 #: A node runs the script with `ssh ... bash -s`; on a macOS node that is /bin/bash 3.2.
 BASHES = sorted({b for b in (shells.resolve("bash"), "/bin/bash") if b and Path(b).exists()})
@@ -150,7 +151,7 @@ def _run_script(tmp_path, home, bash, *args):
     return _bounded([bash, *shlex.split(argv[-1])[1:]], node_deploy.SCRIPT, env)
 
 
-def _bounded(argv, script, env, timeout=60):
+def _bounded(argv, script, env, timeout=conftest.CHILD_RUN_S):
     """subprocess.run in its own process group, the whole group killed when TIMEOUT passes (#2038)."""
     p = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                          env=env, start_new_session=True)
@@ -221,10 +222,10 @@ def test_the_copy_runs_as_a_file_with_no_package_importable(tmp_path):
     _store(tmp_path / "discovery.db", 105)
     env = {k: v for k, v in os.environ.items() if k != store.BACKEND_ENV}
     got = subprocess.run([sys.executable, "-I", "-c", Path(node_store_copy.__file__).read_text(encoding="utf-8"),
-                          "backup", str(tmp_path)], capture_output=True, text=True, timeout=60, cwd=tmp_path, env=env)
+                          "backup", str(tmp_path)], capture_output=True, text=True, timeout=conftest.CHILD_RUN_S, cwd=tmp_path, env=env)
     assert got.returncode == 0 and got.stdout.splitlines()[-1] == "backup_schema 105", got.stderr
     bad = subprocess.run([sys.executable, "-I", node_store_copy.__file__, "nonsense"], capture_output=True, text=True,
-                         timeout=60, cwd=tmp_path)
+                         timeout=conftest.CHILD_RUN_S, cwd=tmp_path)
     assert bad.returncode == 2 and "usage" in bad.stderr
 
 
@@ -256,8 +257,22 @@ def test_a_store_held_busy_fails_the_copy_inside_its_wait(tmp_path):
     env = {k: v for k, v in os.environ.items() if k != store.BACKEND_ENV}
     env["PYTHONPATH"] = str(Path(node_store_copy.__file__).parents[1])
     try:
-        got = _bounded([sys.executable, "-c", code, "backup", str(tmp_path)], "", env, timeout=20)
+        got = _bounded([sys.executable, "-c", code, "backup", str(tmp_path)], "", env, timeout=conftest.CHILD_RUN_S)
     finally:
         lock.close()
     assert got.returncode == 1, got.stdout + got.stderr
     assert f"{db} stayed locked for 0.5 s" in got.stderr and "TimeoutError" in got.stderr, got.stderr
+
+
+def test_the_copy_gives_the_source_no_busy_wait_of_its_own(tmp_path, monkeypatch):
+    _store(tmp_path / "discovery.db", 105)
+    opened = []
+    real = sqlite3.connect
+
+    def spy(*args, **kw):
+        opened.append((args[0], kw.get("timeout")))
+        return real(*args, **kw)
+
+    monkeypatch.setattr(node_store_copy.sqlite3, "connect", spy)
+    node_store_copy.backup(tmp_path, environ={})
+    assert [t for target, t in opened if "mode=ro" in target] == [0], opened

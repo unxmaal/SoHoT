@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from harness import live_audit, paths, runner_gaps, venv_drift
+from tests import conftest
 from tests import shells
 from tests.test_venv_drift_1032 import FAKE_UV, _dist
 
@@ -130,7 +131,7 @@ def _source(tmp_path, script: str, prefix: str, after: str = ":", arch: str = "a
            f"{prefix}_VENV": str(tmp_path / "venv"), f"{prefix}_ROOT": str(tmp_path / "checkout"),
            f"{prefix}_HOME": str(tmp_path), "GIT_HEAD": _rev(f"{prefix}_REV"), "FAKE_OS": "Darwin", "FAKE_ARCH": arch}
     subprocess.run([shells.BASH, "-c", f"set -euo pipefail; source scripts/versions.sh; {after}; source scripts/{script}"],
-                   cwd=ROOT, env=env, check=True, capture_output=True, text=True, timeout=60)
+                   cwd=ROOT, env=env, check=True, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     return log.read_text(encoding="utf-8").splitlines()
 
 

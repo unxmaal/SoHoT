@@ -13,6 +13,7 @@ import pytest
 
 from harness import cli, gguf, loopback
 from harness.commands import gguf_aux
+from tests import conftest
 from tests import shells
 from tests.test_context import QWEN3_4B
 from tests.test_gguf_aux_1674 import AUX, HEAD, blk, write
@@ -94,7 +95,7 @@ def _smoke(router, tmp_path, repair=True, relist=True):
            "SMOKE_REPAIR": _shim(router, tmp_path, "gguf-aux", "--apply") if repair else "true",
            "SMOKE_RELIST": _shim(router, tmp_path, "router", "relist") if relist else "false"}
     return subprocess.run([BASH, "-c", script], cwd=REPO, env=env, capture_output=True, text=True,
-                          encoding="utf-8", timeout=120)
+                          encoding="utf-8", timeout=conftest.CHILD_RUN_S)
 
 
 def _with_drafter(router):

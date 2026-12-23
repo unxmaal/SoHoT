@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from harness import deploy, deploy_switch, paths
+from tests import conftest
 
 REPO = Path(__file__).resolve().parents[1]
 posix = pytest.mark.skipif(sys.platform == "win32", reason="the deploy link is a symlink, as on launchd hosts")
@@ -55,7 +56,7 @@ def test_the_switch_that_runs_is_the_one_the_new_release_ships(tmp_path):
     path = _record(tmp_path, release)
     argv = deploy.switch_argv(path)
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "VIRTUAL_ENV")}
-    got = subprocess.run(argv, cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120)
+    got = subprocess.run(argv, cwd=tmp_path, env=env, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     rec = deploy_switch.load(path)
     assert rec["outcome"] == deploy_switch.DEPLOYED, (rec, got.stderr)
     assert rec.get("new_step") == "ran", f"the old release's switch ran: {argv}"

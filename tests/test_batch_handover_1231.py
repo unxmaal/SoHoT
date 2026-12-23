@@ -11,6 +11,7 @@ import pytest
 
 from harness import batch, completion, exclusive
 from harness import memory_store as ms
+from tests import conftest
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -112,7 +113,7 @@ def test_a_child_of_a_lock_holder_sends_the_holders_batch_id():
     with exclusive.held("eval"):
         mine = batch.current()
         out = subprocess.run([sys.executable, "-c", child], cwd=REPO, capture_output=True, text=True,
-                             encoding="utf-8", timeout=120)
+                             encoding="utf-8", timeout=conftest.CHILD_RUN_S)
     assert out.returncode == 0, out.stderr
     assert out.stdout.strip() == mine
 

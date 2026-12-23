@@ -341,6 +341,8 @@ def _for_children(addopts: str, cov: bool = True) -> str:
 HANG_DUMP_S, HANG_EXIT_S = 180.0, 450.0
 #: A test marked nested_run gets NESTED_SCALE times those limits; each pytest it starts is bounded by NESTED_RUN_S. #2490.
 NESTED_SCALE, NESTED_RUN_S = 5.0, 600.0
+#: A child process a test starts is bounded by CHILD_RUN_S, under HANG_EXIT_S and sized for a loaded machine. #2616.
+CHILD_RUN_S = 300.0
 _running: dict = {}
 
 

@@ -502,6 +502,35 @@ def nested_pytest(text, rel):
     return out
 
 
+_CHILD_CALLS = {"subprocess.run", "subprocess.check_output", "subprocess.check_call", "subprocess.call", "sp.run", "_bounded"}
+
+
+def _is_number(v):
+    return isinstance(v, ast.Constant) and isinstance(v.value, (int, float)) and not isinstance(v.value, bool)
+
+
+def fixed_child_timeout(text, rel):
+    """A child process a test starts is bounded by conftest.CHILD_RUN_S, never a fixed number of seconds (#2616)."""
+    tree, out = _parse(text, rel)
+    if tree is None:
+        return out
+    handled = [(n.lineno, n.end_lineno) for n in ast.walk(tree)
+               if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and "TimeoutExpired" in ast.unparse(n)]
+    lines = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and (ast.unparse(n.func) in _CHILD_CALLS or (
+                isinstance(n.func, ast.Attribute) and n.func.attr in ("communicate", "wait")
+                and ast.unparse(n.func.value) != "reaping")):
+            lines |= {k.value.lineno for k in n.keywords if k.arg == "timeout" and _is_number(k.value)}
+        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(
+                isinstance(c, ast.Call) and ast.unparse(c.func) in _CHILD_CALLS | {"subprocess.Popen"} for c in ast.walk(n)):
+            a = n.args
+            pairs = list(zip(a.args[len(a.args) - len(a.defaults):], a.defaults)) + list(zip(a.kwonlyargs, a.kw_defaults))
+            lines |= {d.lineno for arg, d in pairs if "timeout" in arg.arg and d is not None and _is_number(d)}
+    return [f"{rel}:{line}: a fixed number of seconds bounds a child on a loaded machine; use timeout=conftest.CHILD_RUN_S"
+            for line in sorted(lines) if not any(a <= line <= b for a, b in handled)]
+
+
 # An option or subcommand that runs an eval or a probe; each is homed (calls paths.eval_home) or waived with a reason.
 _EVAL_NAME = re.compile(r"^(?:--)?(?:[a-z]+-)*(?:evals?|probes?|redo|controls?|calibrate|self-?test|sensitivity|canary|chaos)$")
 #: "<file> <parser variable> <option or subcommand>" -> the handler file that calls paths.eval_home. #1346

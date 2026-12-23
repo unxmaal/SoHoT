@@ -46,7 +46,7 @@ def _restart(tmp_path, service="gateway"):
                 "FAKE_PY": sys.executable, "WITH_GPU_LOCK": str(HELPER),
                 "PATH": f"{bin_}{os.pathsep}{env['PATH']}"})
     got = subprocess.run([shells.BASH, str(LAUNCHD), "restart", service], env=conftest.live_child(env, tmp_path / "user"),
-                         capture_output=True, text=True, timeout=120)
+                         capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     return got, state
 
 

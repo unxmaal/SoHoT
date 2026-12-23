@@ -10,6 +10,7 @@ import pytest
 
 import shells
 from harness import deploy_switch, engine_smoke, install_env, monitor
+from tests import conftest
 
 REPO = Path(__file__).resolve().parents[1]
 GEN = REPO / "scripts" / "launchd.sh"
@@ -52,7 +53,7 @@ def _run(tmp_path, mode: str, env: dict):
     base = {"HOME": str(tmp_path / "home"), "LOCALHARNESS_HOME": str(tmp_path / "lh"), "LH_DEPLOY": str(deploy),
             "FAKE_STATE": str(state), "PATH": f"{fakes}:/usr/bin:/bin"}
     got = subprocess.run([shells.BASH, str(root / "scripts" / "run.sh")], env={**base, **env}, capture_output=True,
-                         text=True, encoding="utf-8", timeout=120)
+                         text=True, encoding="utf-8", timeout=conftest.CHILD_RUN_S)
     agents = tmp_path / "home" / "Library" / "LaunchAgents"
     units = {p.stem.rsplit(".", 1)[-1]: plistlib.loads(p.read_bytes()) for p in agents.glob("*.plist")}
     return got, units

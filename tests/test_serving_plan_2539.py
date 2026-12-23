@@ -11,6 +11,7 @@ import pytest
 import shells
 
 from harness import capacity, interactive, paths, store
+from tests import conftest
 from tests.test_serving_shared_2418 import SHARED, homes  # noqa: F401  (the fixture)
 
 PLAN = {"url": "http://127.0.0.1:18083", "bytes": 1, "lanes": {"code": {"stem": "S", "bytes": 1}}, "skipped": {}}
@@ -90,7 +91,7 @@ def _units(tmp_path, pids: dict, *, tail="", settle="0", log=True):
     env = {k: v for k, v in os.environ.items() if not k.startswith(("LH_", "LOCALHARNESS"))}
     env.update(HOME=str(tmp_path / "user"), LOCALHARNESS_HOME=str(home), PATH=f"{bin_}:{env['PATH']}", LH_ROLE="serving",
                LH_EVAL_HOME=str(tmp_path / "eval"), LH_AUDIT_SETTLE_S=settle)
-    return subprocess.run([shells.BASH, str(GEN), "audit-units"], capture_output=True, text=True, env=env, timeout=60)
+    return subprocess.run([shells.BASH, str(GEN), "audit-units"], capture_output=True, text=True, env=env, timeout=conftest.CHILD_RUN_S)
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="launchd is macOS-only")
@@ -115,7 +116,7 @@ def test_the_dry_run_names_the_home_that_owns_the_interactive_plan(tmp_path):
     env = {k: v for k, v in os.environ.items() if not k.startswith(("LH_", "LOCALHARNESS"))}
     env.update(HOME=str(tmp_path / "user"), PATH=f"{bin_}:{env['PATH']}", LH_ROLE="serving",
                LOCALHARNESS_HOME=str(tmp_path / "eval-serving"), LH_EVAL_HOME=str(tmp_path / "eval"))
-    got = subprocess.run([shells.BASH, str(GEN), "dry-run"], capture_output=True, text=True, env=env, timeout=60)
+    got = subprocess.run([shells.BASH, str(GEN), "dry-run"], capture_output=True, text=True, env=env, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == 0, got.stderr
     assert f"interactive.json is written by the serving home's interactive server, in the eval home: {tmp_path / 'eval'}/interactive.json" in got.stdout
 

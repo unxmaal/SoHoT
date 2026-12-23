@@ -17,6 +17,7 @@ from harness import deploy_state as ds
 from harness import memory_store as ms
 from harness.memory_store import connection, migrations
 from harness import workqueue as wq
+from tests import conftest
 
 LATER = deploy.HANDOFF_GRACE_S + 1
 FORWARD = [ds.SWITCHING, ds.FLIPPED, ds.INSTALLED]
@@ -96,7 +97,7 @@ def test_a_switch_killed_between_the_flip_and_the_install_is_rolled_back(world, 
     rec = deploy_switch.load(path)
     rec["install"] = [BASH, "-c", "kill -KILL $PPID; sleep 5"]
     deploy_switch.save(path, rec)
-    got = subprocess.run(deploy.switch_argv(path), capture_output=True, text=True, timeout=120)
+    got = subprocess.run(deploy.switch_argv(path), capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == -9, got.stderr
     rec = deploy_switch.load(path)
     assert (rec["stage"], rec.get("outcome", "")) == (ds.FLIPPED, "")

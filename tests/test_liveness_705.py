@@ -13,6 +13,7 @@ import yaml
 import shells
 from harness import gateway, serving
 from harness import heartbeat as hb
+from tests import conftest
 
 REPO = Path(__file__).resolve().parents[1]
 LAUNCHD = REPO / "scripts" / "launchd.sh"
@@ -61,7 +62,7 @@ def _probe(tmp_path, env_extra, runs=True):
     env = {k: v for k, v in os.environ.items() if k not in ("HF_ROOT", "HF_HOME")}
     env.update(PATH=f"{bin_dir}{os.pathsep}{env['PATH']}", HF_MIN_FREE_GB="0", **env_extra)
     return subprocess.run([shells.BASH, str(LAUNCHD), "probe"], cwd=elsewhere, env=env,
-                          capture_output=True, text=True, timeout=60)
+                          capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
 
 
 @darwin
@@ -109,7 +110,7 @@ esac
            "HF_ROOT": str(hf), "HF_MIN_FREE_GB": "0", "ANTHROPIC_API_KEY": "x",
            "LOCALHARNESS_HOME": str(tmp_path / "home"), "GATEWAY_SERVED_WAIT_S": "0"}
     got = subprocess.run([shells.BASH, str(REPO / "scripts" / "serve-gateway.sh")],
-                         env=env, capture_output=True, text=True, timeout=60)
+                         env=env, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert "WARN" in got.stderr and "gateway/config.yaml" in got.stderr, got.stderr
 
 
@@ -253,7 +254,7 @@ def test_launchd_generates_the_discover_unit_the_heartbeat_reads(tmp_path):
     env = {**os.environ, "HF_ROOT": str(hf), "HF_MIN_FREE_GB": "0",
            "LOCALHARNESS_HOME": str(tmp_path / "home")}
     got = subprocess.run([shells.BASH, str(LAUNCHD), "generate", str(out)], env=env,
-                         capture_output=True, text=True, timeout=120)
+                         capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == 0, got.stderr
     assert (out / hb.discover_unit().name).is_file(), sorted(p.name for p in out.iterdir())
 
@@ -294,7 +295,7 @@ def test_with_no_installed_unit_the_overdue_check_reads_the_hours_launchd_was_gi
 
 def _make_n(cwd: Path) -> str:
     return subprocess.run(["make", "-n", "-f", str(REPO / "Makefile"), "test-postgres", "PG_BACKEND=docker"],
-                          cwd=cwd, capture_output=True, text=True, timeout=60).stdout
+                          cwd=cwd, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S).stdout
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="make test-postgres is docker on a unix host")

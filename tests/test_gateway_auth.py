@@ -9,6 +9,7 @@ import pytest
 import yaml
 
 from harness import gateway
+from tests import conftest
 from tests.shells import BASH
 
 REPO = Path(__file__).resolve().parents[1]
@@ -57,7 +58,7 @@ def _serve(tmp_path, fake_key: str):
     env.pop("LITELLM_MASTER_KEY", None)
     return subprocess.run([BASH, "scripts/serve-gateway.sh"], cwd=REPO, env=env,
                           capture_output=True, text=True, encoding="utf-8",
-                          timeout=60)
+                          timeout=conftest.CHILD_RUN_S)
 
 
 def test_the_launcher_hands_litellm_the_machines_key(tmp_path):

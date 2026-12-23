@@ -19,6 +19,7 @@ from harness import deploy, deploy_repair, deploy_switch, paths
 from harness import deploy_state as ds
 from harness import memory_store as ms
 from harness import workqueue as wq
+from tests import conftest
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -184,12 +185,12 @@ def test_the_repair_process_runs_from_its_module_and_claims_the_record_once(worl
     _old_worker_settles(start=lambda deploy_id: "launchd")
     rec = deploy_switch.load(path)
     argv = [sys.executable, "-m", "harness.deploy_repair", "--auto", str(rec["id"])]
-    got = subprocess.run(argv, cwd=REPO, capture_output=True, text=True, timeout=300)
+    got = subprocess.run(argv, cwd=REPO, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     rec = deploy_switch.load(path)
     assert got.returncode == 0, got.stderr[-2000:]
     assert rec["auto_repair"]["state"] == deploy_repair.REPAIRED and rec["repaired"]
     assert _schema() == ms.SCHEMA_VERSION and not wq.paused()
-    assert subprocess.run(argv, cwd=REPO, capture_output=True, text=True, timeout=300).returncode == 2
+    assert subprocess.run(argv, cwd=REPO, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S).returncode == 2
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="the repair is a launchd one-shot on macOS only")

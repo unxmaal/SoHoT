@@ -15,6 +15,7 @@ from test_deploy_1506 import (BASH, _deploys, _Done, _local, _queue, _worker_run
 
 from harness import deploy, deploy_switch, exclusive
 from harness import workqueue as wq
+from tests import conftest
 
 WITH_LOCK = Path(__file__).resolve().parents[1] / "scripts" / "with-gpu-lock"
 #: How long a test waits for a switch that should end on its own before it calls the switch wedged.
@@ -113,7 +114,7 @@ def test_a_terminated_switch_takes_its_running_step_with_it(tmp_path):
         time.sleep(0.1)
     grandchild = int(pid_file.read_text(encoding="utf-8"))
     switch.terminate()
-    switch.wait(timeout=30)
+    switch.wait(timeout=conftest.CHILD_RUN_S)
     end = time.monotonic() + 10
     while wq.alive(grandchild) and time.monotonic() < end:
         time.sleep(0.1)
@@ -173,5 +174,5 @@ def _reap():
     for child in _detached.children:
         if child.poll() is None:
             child.kill()
-        child.wait(timeout=10)
+        child.wait(timeout=conftest.CHILD_RUN_S)
     _detached.children.clear()

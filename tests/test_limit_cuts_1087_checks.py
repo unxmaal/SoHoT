@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from harness import cuts, limit_trace
+from tests import conftest
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -314,11 +315,11 @@ def test_a_weights_root_refused_for_free_space_is_a_cut_of_the_floor(tmp_path):
     root = tmp_path / "hf"
     root.mkdir()
     ok = subprocess.run([bash, "-c", "source scripts/env.sh"], cwd=REPO, capture_output=True, text=True,
-                        encoding="utf-8", timeout=120, env=_env(tmp_path, HF_ROOT=str(root), HF_MIN_FREE_GB="0"))
+                        encoding="utf-8", timeout=conftest.CHILD_RUN_S, env=_env(tmp_path, HF_ROOT=str(root), HF_MIN_FREE_GB="0"))
     assert ok.returncode == 0, ok.stderr
     assert _spooled(tmp_path) == []
     refused = subprocess.run([bash, "-c", "source scripts/env.sh"], cwd=REPO, capture_output=True, text=True,
-                             encoding="utf-8", timeout=120,
+                             encoding="utf-8", timeout=conftest.CHILD_RUN_S,
                              env=_env(tmp_path, HF_ROOT=str(root), HF_MIN_FREE_GB="999999999"))
     assert refused.returncode != 0 and "FATAL" in refused.stderr
     assert _knobs(tmp_path) == ["scripts/env.sh:HF_MIN_FREE_GB"]
@@ -331,7 +332,7 @@ def _sweep(bash, tmp_path, configs: str, budget: str):
     gguf.mkdir(exist_ok=True)
     (gguf / "stem.gguf").write_bytes(b"GGUF")
     return subprocess.run([bash, "scripts/slots-sweep.sh", "stem", "4096", configs], cwd=REPO, capture_output=True,
-                          text=True, encoding="utf-8", timeout=120,
+                          text=True, encoding="utf-8", timeout=conftest.CHILD_RUN_S,
                           env=_env(tmp_path, HF_ROOT=str(root), HF_MIN_FREE_GB="0", SWEEP_BUDGET_S=budget,
                                    SWEEP_OUT=str(tmp_path / "out"), LLAMACPP_MODELS_DIR=str(gguf)))
 

@@ -15,6 +15,7 @@ from harness import memory_store as ms
 from harness import owned, proc_identity, vllm
 from harness import watchdog as wd
 from harness import watchdog_hands, watchdog_observe
+from tests import conftest
 from tests.test_tether_1761 import ENDS, _watchers_of
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="process groups and start times are POSIX")
@@ -140,7 +141,7 @@ def test_sigterm_to_the_owner_stops_the_server_it_started(tmp_path, strays):
     assert proc_identity.same(rec) is True
     assert _wait(lambda: len(_records()) == 1)
     proc.send_signal(signal.SIGTERM)
-    assert proc.wait(timeout=30) == -signal.SIGTERM
+    assert proc.wait(timeout=conftest.CHILD_RUN_S) == -signal.SIGTERM
     assert _wait(lambda: proc_identity.same(rec) is False), "the server outlived its TERMed owner"
     assert _records() == []
 
@@ -149,7 +150,7 @@ def test_a_term_inside_popen_still_stops_the_child(tmp_path, strays):
     proc, child = _owner(tmp_path, TERM_IN_POPEN)
     strays.append(child)
     rec = proc_identity.identity(child)
-    assert proc.wait(timeout=30) == -signal.SIGTERM
+    assert proc.wait(timeout=conftest.CHILD_RUN_S) == -signal.SIGTERM
     assert _wait(lambda: proc_identity.same(rec) is False), "a TERM during Popen orphaned the child"
 
 
@@ -162,7 +163,7 @@ def test_a_sigkilled_owner_s_server_and_its_workers_are_stopped_by_its_tether(tm
     rec = proc_identity.identity(child)
     assert proc_identity.same(worker) is True and worker["pgid"] == child
     proc.kill()
-    proc.wait(timeout=10)
+    proc.wait(timeout=conftest.CHILD_RUN_S)
     assert _wait(lambda: proc_identity.same(rec) is False, timeout=20), "the server outlived its SIGKILLed owner"
     assert _wait(lambda: proc_identity.same(worker) is False, timeout=20), "the server's worker outlived its owner"
 
@@ -176,7 +177,7 @@ def test_a_server_whose_owner_s_whole_group_was_killed_is_stopped_by_its_tether_
     watcher = _watchers_of(child)[0][0]
     assert os.getpgid(watcher) not in (proc.pid, child), "the tether sits in a group a kill meant for another takes"
     os.killpg(proc.pid, signal.SIGKILL)
-    proc.wait(timeout=10)
+    proc.wait(timeout=conftest.CHILD_RUN_S)
     assert _wait(lambda: proc_identity.same(rec) is False, timeout=20), "a group SIGKILL of the owner left its server running"
     assert not any("stopped" in line for line in owned.reap())
     assert _records() == []
@@ -187,7 +188,7 @@ def test_a_server_deaf_to_term_is_killed_by_its_tether_once_the_owner_is_gone(tm
     strays.append(child)
     rec = proc_identity.identity(child)
     proc.kill()
-    proc.wait(timeout=10)
+    proc.wait(timeout=conftest.CHILD_RUN_S)
     assert _wait(lambda: proc_identity.same(rec) is False, timeout=20), "the tether died of its own TERM and never sent KILL"
 
 
@@ -196,7 +197,7 @@ def test_an_owner_killed_the_moment_its_child_exists_still_takes_the_child_with_
     proc, child = _owner(tmp_path, DIES_IN_POPEN, str(int(sig)), json.dumps(SLEEPER))
     strays.append(child)
     rec = proc_identity.identity(child)
-    assert proc.wait(timeout=30) == -sig
+    assert proc.wait(timeout=conftest.CHILD_RUN_S) == -sig
     assert _wait(lambda: proc_identity.same(rec) is False, timeout=20), f"the child outlived an owner ended by {sig.name} in Popen"
 
 
@@ -264,7 +265,7 @@ def test_the_watchdog_wake_reaps_a_dead_owner_s_server(tmp_path, strays):
     wd.wake(ms.connect(), Quiet(tmp_path), watchdog_hands.Hands(), act=False, say=said.append)
     assert any("would stop" in s for s in said) and child.poll() is None
     wd.wake(ms.connect(), Quiet(tmp_path), watchdog_hands.Hands(), act=True, say=said.append)
-    assert child.wait(timeout=15) == -signal.SIGTERM
+    assert child.wait(timeout=conftest.CHILD_RUN_S) == -signal.SIGTERM
     assert _records() == []
 
 

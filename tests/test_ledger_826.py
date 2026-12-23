@@ -13,6 +13,7 @@ import pytest
 
 from harness import cli, ledger, statusline, store
 from harness import memory_store as ms
+from tests import conftest
 from tests import shells
 
 FIX = Path(__file__).parent / "fixtures" / "ledger"
@@ -216,7 +217,7 @@ def test_the_statusline_script_runs_the_module_standalone(tmp_path):
     proc = subprocess.run([shells.BASH, str(REPO / "scripts" / "statusline.sh")],
                           input=json.dumps(statusline_inputs()[1]), capture_output=True, text=True,
                           env={"PATH": __import__("os").environ["PATH"], "HOME": str(tmp_path),
-                               "LOCALHARNESS_HOME": str(tmp_path / "lh")}, timeout=120)
+                               "LOCALHARNESS_HOME": str(tmp_path / "lh")}, timeout=conftest.CHILD_RUN_S)
     assert proc.returncode == 0, proc.stderr
     assert proc.stdout == "Opus 5.5 | 5h 72% | 7d 44%\n"
     assert (tmp_path / "lh" / "ledger" / "ratelimits.jsonl").exists()

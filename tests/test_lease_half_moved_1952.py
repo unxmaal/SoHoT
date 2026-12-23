@@ -10,6 +10,7 @@ import pytest
 from harness import exclusive, item_lease, resources
 from harness import memory_store as ms
 from harness import workqueue as wq
+from tests import conftest
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -48,7 +49,7 @@ def _die_loading(job: dict) -> None:
             os._exit(9)
     """)
     env = {**os.environ, exclusive.HELD_ENV: "", wq.JOB_ENV: str(job["id"])}
-    assert subprocess.run([sys.executable, "-c", code], env=env, timeout=60).returncode == 9
+    assert subprocess.run([sys.executable, "-c", code], env=env, timeout=conftest.CHILD_RUN_S).returncode == 9
 
 
 @pytest.mark.gauntlet("two-durable-writes-with-no-repair-for-the-gap", site="harness/exclusive.py:_lease")

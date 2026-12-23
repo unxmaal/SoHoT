@@ -11,6 +11,7 @@ import pytest
 import shells
 from harness import exclusive, install_env, monitor, paths, store, volume
 from harness import watchdog as wd
+from tests import conftest
 
 REPO = Path(__file__).resolve().parents[1]
 GEN = REPO / "scripts" / "launchd.sh"
@@ -158,7 +159,7 @@ def _audit(tmp_path, loaded: set[str], role="serving", disabled: set[str] = froz
     env = {k: v for k, v in os.environ.items() if not k.startswith(("LH_", "LOCALHARNESS"))}
     env.update(HOME=str(tmp_path / "user"), LOCALHARNESS_HOME=str(home), PATH=f"{bin_}:{env['PATH']}", LH_ROLE=role,
                LH_EVAL_HOME=str(tmp_path / "eval"))
-    return subprocess.run([shells.BASH, str(GEN), "audit-units"], capture_output=True, text=True, env=env, timeout=60)
+    return subprocess.run([shells.BASH, str(GEN), "audit-units"], capture_output=True, text=True, env=env, timeout=conftest.CHILD_RUN_S)
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="launchd is macOS-only")

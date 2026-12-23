@@ -39,7 +39,8 @@ def _copy(src: Path, dest: Path) -> int:
         if status in _WAITING and time.monotonic() > deadline:
             raise TimeoutError(f"{src} stayed locked for {wait:g} s; copying it to {dest} gave up")
 
-    s = sqlite3.connect(f"{src.resolve().as_uri()}?mode=ro", uri=True)
+    # timeout=0: the backup loop retries and _busy holds the deadline; sqlite's default busy wait would outrun BUSY_WAIT_S.
+    s = sqlite3.connect(f"{src.resolve().as_uri()}?mode=ro", uri=True, timeout=0)
     try:
         d = sqlite3.connect(str(dest), timeout=wait)
         try:
