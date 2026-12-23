@@ -5,6 +5,8 @@ import re
 import sys
 from pathlib import Path
 
+import pytest
+
 from harness import merge_gate as mg
 from harness import paths
 from tests.test_merge_gate_2110 import Suite, _pass, world  # noqa: F401 - the fixture
@@ -31,7 +33,8 @@ def test_a_step_without_a_log_writes_none(tmp_path, capfd):
 def test_a_timed_out_step_says_so_in_the_log(tmp_path, monkeypatch):
     monkeypatch.setattr(mg, "STEP_TIMEOUT_S", 0.5)
     log = tmp_path / "x.log"
-    assert mg._run([sys.executable, "-c", "import time; time.sleep(30)"], tmp_path, {}, log=log)[0] == mg.TIMED_OUT
+    with pytest.raises(mg.StepTimeout):
+        mg._run([sys.executable, "-c", "import time; time.sleep(30)"], tmp_path, {}, log=log)
     assert "timed out" in log.read_text(encoding="utf-8")
 
 
