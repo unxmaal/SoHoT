@@ -441,6 +441,7 @@ def _repairs(a) -> tuple:
     return ((_reopen_stale_too_big, ()), (_reopen_unranked, ()),
             (_reopen_upstream_committed, ()), (_reread_runtime_declines, (a,)),
             (_move_past_screen, ()), (_reopen_revisitable, ()),
+            (_reopen_harness_declines, ()), (_settle_harness_repos, ()),
             (_rederive_attachments, ()), (_relane_vision, ()), (_route_unlaned, ()))
 
 
@@ -1081,6 +1082,34 @@ def _reopen_revisitable() -> list[dict]:
         print(f"  left {len(spent)} met until(s) already spent on a reopen that was declined again")
         for r in spent:
             print(f"    {r['name']}  ({r['until']})")
+    return rows
+
+
+def _reopen_harness_declines() -> list[dict]:
+    """Reopen the declines of a harness's crossings that a reopen entry in harnesses.yaml says its own fault made wrong. #2587."""
+    from harness import harness_intake, memory_store as ms
+    store = ms.connect()
+    try:
+        got = harness_intake.reopen(store)
+    finally:
+        store.close()
+    print(f"  reopened {len(got)} harness decline(s) a declaration's reopen entry names")
+    for r in got:
+        print(f"    {r['name']}  (verdict {r['verdict_id']}: {r['why']})")
+    return got
+
+
+def _settle_harness_repos() -> list:
+    """Answer the source repos and harness proposals waiting on a declaration: link a declared one, draft or decline the rest. #2587."""
+    from harness import harness_intake, memory_store as ms, rank
+    store = ms.connect()
+    try:
+        keep = {r["name"] for r in rank.tools_wanted(_queueable(store)[0])}
+        rows = [r for r in harness_intake.intake(store) if r.declared] + harness_intake.settle_undeclared(store, keep=keep)
+    finally:
+        store.close()
+    for line in harness_intake.lines(rows):
+        print(line)
     return rows
 
 

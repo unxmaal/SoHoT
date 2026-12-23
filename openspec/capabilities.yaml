@@ -348,6 +348,7 @@ capabilities:
       - harness/harnesses.py
       - evals/harness_jail.py
       - harness/harness_intake.py
+      - harness/harness_drafts.py
 
   - name: route-trial
     summary: Request-routing trial arms per lane run paired against the lane's alias.
