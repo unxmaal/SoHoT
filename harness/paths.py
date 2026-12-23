@@ -68,19 +68,16 @@ def machine_home() -> Path:
 
 SCHEDULER = "scheduler"
 SERVING = "serving"
-#: Set (by scripts/launchd.sh, to the SHARED_MACHINE list) in a serving home: its gpu lease and generation.lock are the eval home's. #2418.
+#: The plists export this list for the record; no code reads it, since a serving home shares the eval home's lock however it is started. #2418, #2590.
 SHARED_ENV = "LH_SHARED_MACHINE"
 EVAL_HOME_ENV = "LH_EVAL_HOME"
 SHARED_NAMES = ("gpu-lease", "generation.lock")
 
 
 def shared_machine_home() -> Path | None:
-    """The eval home whose gpu lease and generation.lock this home shares, when LH_SHARED_MACHINE names them; else None. #2418."""
-    named = (os.environ.get(SHARED_ENV) or "").split()
-    raw = os.environ.get(EVAL_HOME_ENV)
-    if raw and any(n in named for n in SHARED_NAMES):
-        return Path(raw).expanduser().resolve()
-    return None
+    """The eval home whose gpu lease and generation.lock this home shares: store_owner() when this is a serving home beside one, however the process was started; else None. #2418, #2590."""
+    owner = store_owner()
+    return owner if owner != home() else None
 
 
 def store_owner(serving: bool | None = None) -> Path:

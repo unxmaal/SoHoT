@@ -146,13 +146,11 @@ def _dir() -> Path:
 
 
 def _lock_file() -> Path:
-    """generation.lock path with no directory made: the shared eval home's when this home shares the machine, else this home's. #2418."""
-    return (paths.shared_machine_home() or paths.home()) / "queue" / LOCK
+    """generation.lock path with no directory made: the machine's, in the shared eval home when this home shares it, else this home's. #2418, #2590."""
+    return paths.machine_home() / "queue" / LOCK
 
 
 def lock_path() -> Path:
-    if paths.shared_machine_home() is None:
-        return _dir() / LOCK
     _lock_file().parent.mkdir(parents=True, exist_ok=True)
     return _lock_file()
 
@@ -581,7 +579,7 @@ def _holder(leases: list[dict], locked=None) -> dict:
             continue
         gone = _loader_gone(locked[h["id"]]) if h["id"] in locked else False
         if h["id"] in locked and h.get("job_id") is not None and (
-                gone if gone is not None else not _taken(paths.machine_home() / "queue" / LOCK)):
+                gone if gone is not None else not _taken(_lock_file())):
             continue  # left loading by a loader that died, so only reserved until the next take mends it. #1952, #2588.
         rec = holder()
         lapsed = {"lapsed": True} if state_of(h) == LAPSED else {}

@@ -68,21 +68,12 @@ def test_the_serving_home_takes_the_lock_the_eval_home_holds(homes, monkeypatch)
         assert not (serving / "queue" / "generation.lock").exists()
 
 
-def test_without_the_variable_each_home_keeps_its_own_lock(homes):
+def test_without_an_eval_home_named_each_home_keeps_its_own_lock(homes):
     eval_home, serving = homes
     got = {h: _resolved(h) for h in (eval_home, serving)}
     assert got[eval_home][0] == eval_home / "queue" / "generation.lock"
     assert got[serving][0] == serving / "queue" / "generation.lock"
     assert got[serving][2:] == (serving, serving, serving)
-
-
-@pytest.mark.parametrize("value", ["gateway-key", ""])
-def test_a_list_naming_neither_the_lease_nor_the_lock_shares_nothing(homes, monkeypatch, value):
-    eval_home, serving = homes
-    monkeypatch.setenv(paths.SHARED_ENV, value)
-    monkeypatch.setenv(paths.EVAL_HOME_ENV, str(eval_home))
-    with paths.seated(serving):
-        assert paths.machine_home() == serving and exclusive.lock_path() == serving / "queue" / "generation.lock"
 
 
 def test_the_machine_variable_for_a_scratch_home_still_wins(homes, monkeypatch, tmp_path):
