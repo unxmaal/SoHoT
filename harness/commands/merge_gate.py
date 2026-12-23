@@ -9,6 +9,7 @@ from harness.commands.common import emit, err, note
 def add_parser(sub) -> None:
     p = sub.add_parser("merge-gate", help="The local merge gate: test a pull request's head merged onto main in a clean worktree and post the verdict as a commit status")
     p.add_argument("--pr", type=int, default=None, help="only this pull request (default: main's tip and every open one)")
+    p.add_argument("--main", action="store_true", help="only main's tip, waiting for a pass that holds the lock like --pr does")
     p.add_argument("--repo", default="", help="the checkout whose origin is tested (default: the deploy checkout, else this one)")
     p.add_argument("--wait", type=float, default=None, help="seconds to wait for a pass that holds the lock before giving up (default: the merge_gate_wait knob with --pr, none without)")
     p.add_argument("--foreground", action="store_true", help="with --pr: run the pass in this process, as before, instead of starting one that outlives the call")
@@ -32,19 +33,24 @@ def cmd_merge_gate(a) -> int:
         note("\n".join(f"{k}: {v}" for k, v in got.items()))
         emit(**got)
         return 0
+    main = getattr(a, "main", False)
+    if main and a.pr is not None:
+        return err("merge gate: --main and --pr name different trees; give one")
     if a.pr is not None and not a.foreground:
         return _await(repo, a)
+    named = main or a.again or a.pr is not None
     try:
-        wait = a.wait if a.wait is not None else (merge_gate.WAIT_S if a.pr is not None else 0.0)
-        rows = merge_gate.run_pass(repo, only=a.pr, again=a.again, say=note, wait=wait)
-    except (merge_gate.GateError, deploy_guard.GhError) as exc:
+        wait = a.wait if a.wait is not None else (merge_gate.WAIT_S if named else 0.0)
+        rows = merge_gate.run_pass(repo, only=a.pr, again=a.again, say=note, wait=wait, main_only=main, strict=named)
+    except (merge_gate.GateError, merge_gate.LockHeld, deploy_guard.GhError) as exc:
         return err(f"merge gate: {exc}")
     for r in rows:
         who = f"#{r['pr']['number']}" if r["pr"] else "main"
         note(f"{who} {r['head'][:12]} on {r['base'][:12]}: {r['state']} ({r['key'][:17]})"
              + (" (judged by an earlier pass)" if r.get("cached") else f", log {merge_gate.log_path(r['head'])}"))
     if not rows:
-        note(f"no verdict for #{a.pr} yet" if a.pr is not None else "nothing to test: every tree has its verdict")
+        note(f"no verdict for #{a.pr} yet" if a.pr is not None else
+             "nothing to test: main's tip has its verdict" if main else "nothing to test: every tree has its verdict")
     emit(rows=rows)
     if a.pr is not None and not rows:
         return 1

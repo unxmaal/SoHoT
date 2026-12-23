@@ -66,6 +66,10 @@ GUESS_TREE_S = 600.0
 STILL_QUEUED = 75
 
 
+class LockHeld(RuntimeError):
+    """A pass asked for by name found the lock held and its holder did not let go in the wait."""
+
+
 class GateError(RuntimeError):
     pass
 
@@ -543,16 +547,18 @@ def _settle(repo, item: dict, gh, run) -> dict:
 
 
 def run_pass(repo, only: int | None = None, again: bool = False, gh=None, run=None, say=print, wait: float = 0.0,
-             sleep=time.sleep, clock=time.monotonic) -> list[dict]:
+             sleep=time.sleep, clock=time.monotonic, main_only: bool = False, strict: bool = False) -> list[dict]:
     """Test main's tip and each open pull request whose merged tree has no verdict, longest-waiting first, and post one; the rows it judged.
 
     A pass that finds the lock held leaves a mark, and the holder runs one more pass when it lets go. #2140
     With `only` and `wait`, the call waits that long for the holder, and a tree the holder judged comes back as a row with `cached` set. #2206
+    `main_only` tests main's tip alone, and `strict` raises LockHeld when the lock stayed held and nothing came back. #2618
     """
     gh = gh or (lambda argv: guard._gh(argv, cwd=str(repo)))
     with _terminable():
-        held, rows = _pass(repo, only, again, gh, run, say, wait, sleep, clock)
-        while held:
+        held, rows = _pass(repo, only, again, gh, run, say, wait, sleep, clock, main_only)
+        got = held
+        while held and not main_only:
             try:
                 _again_path().unlink()
             except FileNotFoundError:
@@ -561,6 +567,8 @@ def run_pass(repo, only: int | None = None, again: bool = False, gh=None, run=No
             rows += more
     if only is not None and wait > 0 and not any((r["pr"] or {}).get("number") == only for r in rows):
         rows += _recorded(repo, only, gh, say)
+    if strict and not got and not rows:
+        raise LockHeld(f"another merge gate pass holds the lock and did not let go within {int(wait)} s: nothing was tested")
     return rows
 
 
@@ -600,7 +608,7 @@ def _lock(fd: int, wait: float, say, sleep, clock) -> bool:
         return False
 
 
-def _pass(repo, only, again, gh, run, say, wait=0.0, sleep=time.sleep, clock=time.monotonic) -> tuple[bool, list[dict]]:
+def _pass(repo, only, again, gh, run, say, wait=0.0, sleep=time.sleep, clock=time.monotonic, main_only=False) -> tuple[bool, list[dict]]:
     from harness import exclusive
     def due(pr):
         try:
@@ -625,7 +633,7 @@ def _pass(repo, only, again, gh, run, say, wait=0.0, sleep=time.sleep, clock=tim
         rows, tried, queued, first = [], set(), set(), True
         # the open pull requests are listed again before each tree, so one that merged, closed or moved while another was tested is not
         while True:
-            wanted = [pr for pr in candidates(gh) if only in (None, pr["number"])]
+            wanted = [] if main_only else [pr for pr in candidates(gh) if only in (None, pr["number"])]
             if only is not None and not wanted:
                 if first:
                     raise GateError(f"#{only} is not an open, non-draft pull request on main from this repository's own branch")
@@ -637,7 +645,7 @@ def _pass(repo, only, again, gh, run, say, wait=0.0, sleep=time.sleep, clock=tim
                 return False, rows
             tip.clear()
             todo = [i for i in map(due, ([None] if only is None else []) + wanted) if i and (i["head"], i["key"]) not in tried]
-            if only is None:
+            if only is None and not main_only:
                 for head in set(opened()) - {pr["headRefOid"] for pr in wanted} - {i["head"] for i in todo}:
                     _supersede(head, tip[-1] if tip else "", gh, say)
             for i in todo:
