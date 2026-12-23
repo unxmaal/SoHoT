@@ -15,6 +15,7 @@ import threading
 import time
 from pathlib import Path
 
+from harness import data_roots
 from harness import deploy_guard as guard
 from harness import paths
 from harness import proc_identity
@@ -191,8 +192,8 @@ def _env(home: Path) -> dict:
     from harness import store
     from harness import workqueue as wq
     drop = (wq.JOB_ENV, wq.ITEM_ENV, "VIRTUAL_ENV", paths.MACHINE_ENV, paths.MACHINE_FOR_ENV, paths.MACHINE_STORE_ENV)
-    return {**{k: v for k, v in os.environ.items() if k not in drop},
-            paths.ENV_VAR: str(home), store.BACKEND_ENV: "sqlite"}
+    return data_roots.apply({k: v for k, v in os.environ.items() if k not in drop},
+                            {**data_roots.scratch_env(home, "gate"), store.BACKEND_ENV: "sqlite"})
 
 
 def log_path(head: str) -> Path:

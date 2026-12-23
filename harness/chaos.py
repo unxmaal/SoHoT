@@ -16,15 +16,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, NamedTuple
 
-from harness import fetching, paths, reasons, screen, store
+from harness import data_roots, fetching, paths, reasons, screen, store
 from harness import memory_store as ms
 
 CONFIRM_FLAG = "--yes-break-things"
 CI_VARS = ("CI", "GITHUB_ACTIONS", "BUILDKITE", "JENKINS_URL", "GITLAB_CI",
            "CIRCLECI", "TF_BUILD")
-#: Environment variables that name a live path; each points into the scratch home.
-SCRATCH_VARS = {paths.ENV_VAR: "", "HF_HOME": "hf", "HF_ROOT": "hf", "LLAMACPP_MODELS_DIR": "gguf",
-                "NIMBLE_MODELS": "nimble-models", "NIMBLE_HOME": "nimble"}
 #: Where scratch homes are made; None means the system temp directory.
 SCRATCH_PARENT: Path | None = None
 CANDIDATE = "chaos/scratch-model"
@@ -86,14 +83,14 @@ def _inside(path: Path, root: Path) -> bool:
 
 @contextlib.contextmanager
 def scratch_home(parent: Path, live: Path):
-    """A fresh LOCALHARNESS_HOME (and HF_HOME, models dir) under parent, removed on exit."""
+    """A fresh LOCALHARNESS_HOME with every data root of harness.data_roots under it, in parent, removed on exit."""
     home = Path(tempfile.mkdtemp(prefix="soh-chaos-", dir=parent)).resolve()
-    saved = {k: os.environ.get(k) for k in (*SCRATCH_VARS, store.BACKEND_ENV)}
+    scratch = data_roots.scratch_env(home, "chaos")
+    saved = {k: os.environ.get(k) for k in (*scratch, store.BACKEND_ENV)}
     try:
         if _inside(home, live):
             raise ChaosRefused(f"scratch home {home} is inside the live home")
-        for var, sub in SCRATCH_VARS.items():
-            os.environ[var] = str(home / sub) if sub else str(home)
+        data_roots.apply(os.environ, scratch)
         # A scratch home's store is its own SQLite file, whatever LOCALHARNESS_STORE named. #1797.
         os.environ[store.BACKEND_ENV] = store.SQLITE
         yield home
