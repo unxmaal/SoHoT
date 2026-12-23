@@ -214,6 +214,9 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--scratch-home", metavar="DIR", default=None,
                     help="run in scratch home DIR, writing nothing in this home but reaching its interactive "
                          "server, adopted models and gpu lock, as an eval's scratch home does #1867")
+    ap.add_argument("--live-home", dest="use_live_home", action="store_true",
+                    help="a verb that records a delegation writes the live home, from a checkout that is not the live "
+                         "release too; by default it falls into this checkout's scratch home there #2603")
     sub = ap.add_subparsers(dest="command")
 
     def media(name, help_, engine_default, func):
@@ -1313,6 +1316,33 @@ VERB_PURPOSE = {
 }
 
 
+#: Verbs that write a delegation row or a spool file; off the live release they take a scratch home. #2603
+RECORDS_DELEGATION = frozenset({"digest", "delegated", "local", "tool-route", "fix"})
+
+
+def _records(a) -> bool:
+    """Does this invocation write a delegation: not a read (--report, a call id alone), --install, or --ab's own eval home."""
+    verb = getattr(a, "command", "")
+    if verb == "delegated":
+        return bool(getattr(a, "close", False) or (a.call_id and a.outcome))
+    if verb == "tool-route":
+        return bool(a.hook)
+    if verb == "digest":
+        return not a.ab
+    return verb in RECORDS_DELEGATION
+
+
+def _scratch_by_default(a) -> None:
+    """A verb in RECORDS_DELEGATION run from a checkout that is not the live release leaves the live home alone. #2603"""
+    from harness import paths
+    if not _records(a):
+        return
+    got = paths.scratch_unless_live(bool(getattr(a, "use_live_home", False) or getattr(a, "live_home", False)))
+    if got is not None:
+        print(f"soh: this checkout is not the live release, so `{a.command}` uses scratch home {got}; "
+              f"`soh --live-home {a.command}` writes the live home", file=sys.stderr)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = build_parser()
     a = ap.parse_args(argv)
@@ -1323,6 +1353,8 @@ def main(argv: list[str] | None = None) -> int:
             paths.scratch_home(Path(a.scratch_home))
         except (paths.LiveHomeRefused, paths.NoMachineHome) as exc:
             return common.err(str(exc))
+    else:
+        _scratch_by_default(a)
     common._JSON = bool(getattr(a, "json", False))
     common._VERB = getattr(a, "command", "") or ""
     from harness import purpose

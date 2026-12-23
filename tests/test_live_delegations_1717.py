@@ -88,7 +88,7 @@ def live_pg(tmp_path, monkeypatch, elsewhere):
 
 def _delegate_and_close(capsys):
     got = local_tools.complete(prompt="write add", lane="code")
-    assert cli.main(["delegated", got["call_id"], "used", "it ran", "--json"]) == 0
+    assert cli.main(["--live-home", "delegated", got["call_id"], "used", "it ran", "--json"]) == 0
     return got
 
 
@@ -120,7 +120,7 @@ def test_a_live_store_at_another_schema_is_left_alone_with_one_line(live_pg, cap
     err = capsys.readouterr().err
     assert err.count(f"live store is at schema {SCHEMA_VERSION - 1}") == 1, err
     # Spooled for the deployed release to land (#1789), never written at another schema.
-    assert cli.main(["delegated", got["call_id"], "used"]) == 0
+    assert cli.main(["--live-home", "delegated", got["call_id"], "used"]) == 0
     assert _digest(live_pg) == before
 
 

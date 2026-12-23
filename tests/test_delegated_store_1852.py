@@ -47,7 +47,7 @@ def test_a_call_made_with_the_backend_overridden_is_closed_without_it(deployed, 
     monkeypatch.setenv(store.BACKEND_ENV, store.SQLITE)
     got = local_tools.complete(prompt="write add", lane="code")
     _live_env(monkeypatch)
-    assert cli.main(["delegated", got["call_id"], "used", "it ran"]) == 0, _said(capsys)
+    assert cli.main(["--live-home", "delegated", got["call_id"], "used", "it ran"]) == 0, _said(capsys)
     (d,) = _rows(deployed, "delegations")
     assert (d["call_id"], d["outcome"]) == (got["call_id"], "used")
     assert not (paths.DEFAULT_HOME / "discovery.db").exists()
@@ -56,7 +56,7 @@ def test_a_call_made_with_the_backend_overridden_is_closed_without_it(deployed, 
 def test_an_outcome_given_with_the_backend_overridden_reaches_the_live_store(deployed, monkeypatch, capsys):
     got = local_tools.complete(prompt="write add", lane="code")
     monkeypatch.setenv(store.BACKEND_ENV, store.SQLITE)
-    assert cli.main(["delegated", got["call_id"], "edited"]) == 0, _said(capsys)
+    assert cli.main(["--live-home", "delegated", got["call_id"], "edited"]) == 0, _said(capsys)
     assert [r["outcome"] for r in _rows(deployed, "delegations")] == ["edited"]
 
 
@@ -66,7 +66,7 @@ def test_a_scratch_home_call_closed_from_the_live_home_lands_in_the_ledger(deplo
     assert [r["call_id"] for r in _rows(scratch, "delegations")] == [got["call_id"]]
     _live_env(monkeypatch)
     assert sorted(r["kind"] for r in delegations.spooled(got["call_id"])) == ["delegation", "request"]
-    assert cli.main(["delegated", got["call_id"], "used", "it ran"]) == 0, _said(capsys)
+    assert cli.main(["--live-home", "delegated", got["call_id"], "used", "it ran"]) == 0, _said(capsys)
     assert _drained(deployed)["landed"] == 3
     (d,) = _rows(deployed, "delegations")
     (r,) = _rows(deployed, "gateway_requests")
@@ -77,7 +77,7 @@ def test_a_scratch_home_call_closed_from_the_live_home_lands_in_the_ledger(deplo
 def test_an_outcome_given_in_the_scratch_home_reaches_the_ledger_too(deployed, tmp_path, monkeypatch, capsys):
     scratch = _scratch(tmp_path, monkeypatch)
     got = local_tools.complete(prompt="write add", lane="code")
-    assert cli.main(["delegated", got["call_id"], "discarded", "wrong"]) == 0, _said(capsys)
+    assert cli.main(["--live-home", "delegated", got["call_id"], "discarded", "wrong"]) == 0, _said(capsys)
     assert [r["outcome"] for r in _rows(scratch, "delegations")] == ["discarded"]
     _live_env(monkeypatch)
     assert _drained(deployed)["landed"] == 3
@@ -88,7 +88,7 @@ def test_an_outcome_given_in_the_scratch_home_reaches_the_ledger_too(deployed, t
 def test_a_live_call_closed_from_a_scratch_home_lands_in_the_ledger(deployed, tmp_path, monkeypatch, capsys):
     got = local_tools.complete(prompt="write add", lane="code")
     _scratch(tmp_path, monkeypatch)
-    assert cli.main(["delegated", got["call_id"], "used"]) == 0, _said(capsys)
+    assert cli.main(["--live-home", "delegated", got["call_id"], "used"]) == 0, _said(capsys)
     _live_env(monkeypatch)
     assert _drained(deployed)["landed"] == 1
     assert [r["outcome"] for r in _rows(deployed, "delegations")] == ["used"]
@@ -96,11 +96,11 @@ def test_a_live_call_closed_from_a_scratch_home_lands_in_the_ledger(deployed, tm
 
 def test_a_refusal_names_the_store_it_looked_in(deployed, tmp_path, monkeypatch, capsys):
     live = f"Postgres {store.pg_target(home=paths.DEFAULT_HOME)}"
-    assert cli.main(["delegated", "local-nope", "used"]) == 1
+    assert cli.main(["--live-home", "delegated", "local-nope", "used"]) == 1
     said = _said(capsys)
     assert "no delegation has call id 'local-nope'" in said and live in said, said
     scratch = _scratch(tmp_path, monkeypatch)
-    assert cli.main(["delegated", "local-nope", "used"]) == 1
+    assert cli.main(["--live-home", "delegated", "local-nope", "used"]) == 1
     said = _said(capsys)
     assert str(scratch) in said and live in said, said
 
@@ -114,7 +114,7 @@ def test_a_refusal_names_the_port_the_store_is_configured_on(deployed, monkeypat
         monkeypatch.delenv("PGPORT", raising=False)
         (paths.DEFAULT_HOME / store.MARKER).write_text(json.dumps({"backend": store.POSTGRES, "port": 49775}),
                                                       encoding="utf-8")
-    assert cli.main(["delegated", "local-nope", "used"]) == 1
+    assert cli.main(["--live-home", "delegated", "local-nope", "used"]) == 1
     assert ":49775/" in _said(capsys)
     _live_env(monkeypatch)
     assert delegations.spooled() == []

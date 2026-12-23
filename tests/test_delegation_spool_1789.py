@@ -24,7 +24,7 @@ def _skewed_delegation(live, capsys, version):
     _stamp(live, version)
     before = _digest(live)
     got = local_tools.complete(prompt="write add", lane="code")
-    assert cli.main(["delegated", got["call_id"], "used", "it ran"]) == 0
+    assert cli.main(["--live-home", "delegated", got["call_id"], "used", "it ran"]) == 0
     assert _digest(live) == before
     return got
 
@@ -49,7 +49,7 @@ def test_a_checkout_at_another_schema_spools_its_rows_instead_of_dropping_them(l
 
 def test_an_outcome_for_a_call_nobody_made_is_refused_not_spooled(live_pg, capsys):
     _stamp(live_pg, SCHEMA_VERSION - 1)
-    assert cli.main(["delegated", "local-nope", "used"]) == 1
+    assert cli.main(["--live-home", "delegated", "local-nope", "used"]) == 1
     said = capsys.readouterr()
     assert "no delegation has call id" in said.out + said.err
     assert delegations.spooled() == []
@@ -103,7 +103,7 @@ def test_the_hourly_close_drains_the_spool_before_it_closes(capsys):
     row = delegations._row("local-y", "code", at=123.0)
     delegations.spool("delegation", call_id="local-y", row=row)
     delegations.spool("outcome", call_id="local-y", outcome="discarded", why="wrong", at=124.0)
-    assert cli.main(["delegated", "--close", "--root", str(paths.home() / "none"), "--json"]) == 0
+    assert cli.main(["--live-home", "delegated", "--close", "--root", str(paths.home() / "none"), "--json"]) == 0
     out = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert out["spool"]["landed"] == 2
     conn = ms.connect()
