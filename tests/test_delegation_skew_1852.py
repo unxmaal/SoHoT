@@ -46,7 +46,7 @@ def _landed(live, call_id):
 
 
 def _ok(argv, capsys):
-    rc = cli.main(argv)
+    rc = cli.main(["--live-home", *argv])
     said = capsys.readouterr()
     assert rc == 0, said.out + said.err
     return said.out + said.err

@@ -32,7 +32,7 @@ CRITERIA = (("baseline", "every active lane's probe was green for the hour befor
 #: What each offline break plants, and the criterion that must then fail: the check is only worth running if these are caught.
 BREAKS = {"baseline": "baseline", "probes": "lanes", "capacity": "capacity", "homes": "homes", "unloads": "unloads",
           "clients": "clients", "watchdog": "contention", "store": "clients", "nodes": "nodes", "gateway_watch": "gateway_watch",
-          "routes": "routes", "flood": "flood"}
+          "routes": "routes", "flood": "flood", "lease": "resumed"}
 
 
 @dataclass
@@ -639,6 +639,54 @@ def _simulated_nodes(out: Path, brk: str | None) -> dict:
     return got
 
 
+def _simulated_lease(out: Path, brk: str | None) -> tuple[int | None, frozenset]:
+    """The drill job's gpu lease with a repair command waiting in the serving home beside it, whose generation.lock is not the eval home's when the serving env does not share it; (rc, flags) of the job's exit if its lease was lost, else (None, empty). The `lease` break plants an older release's mark and no lease flag. #2588."""
+    from unittest import mock
+    from harness import exclusive, item_lease, job_procs, memory_store as ms, paths, resources, store
+    from harness import workqueue as wq
+    homes = {"eval": Path(out) / "lease-eval", "serving": Path(out) / "lease-eval-serving"}
+    for h in homes.values():
+        h.mkdir(parents=True, exist_ok=True)
+    (homes["serving"] / "role").write_text("serving\n", encoding="utf-8")
+    base = [(store.BACKEND_ENV, "sqlite"), (paths.MACHINE_ENV, None), (paths.SHARED_ENV, None), (exclusive.HELD_ENV, None),
+            (exclusive.LEASE_ENV, None), (wq.JOB_ENV, None)]
+    lost = []
+    with contextlib.ExitStack() as stack:
+        stack.enter_context(mock.patch.object(exclusive, "_beating", lambda lease_id: threading.Event()))
+        stack.enter_context(mock.patch.object(exclusive.os, "kill", lambda pid, sig: lost.append(sig)))
+        if brk == "lease":
+            stack.enter_context(mock.patch.object(job_procs, "lease_lost", lambda environ=None: False))
+        with _environ((paths.ENV_VAR, str(homes["eval"])), (paths.EVAL_HOME_ENV, None), *base):
+            job = wq.add([sys.executable, "-c", "pass"], title="simulated drill job")
+            conn = ms.connect()
+            try:
+                item_lease.take(conn, resources.GPU, f"job {job['id']}", job_id=int(job["id"]))
+            finally:
+                conn.close()
+        with _environ((paths.ENV_VAR, str(homes["eval"])), (paths.EVAL_HOME_ENV, None), *base, (wq.JOB_ENV, str(job["id"]))):
+            with exclusive._lease("eval", None, 0.01) as (_, _, lease, _):
+                if brk == "lease":
+                    conn = ms.connect()
+                    try:
+                        conn.execute("UPDATE meta SET value = '1' WHERE key LIKE ?", (exclusive.LOCKED + "%",))
+                        conn.commit()
+                    finally:
+                        conn.close()
+                with _environ((paths.ENV_VAR, str(homes["serving"])), (paths.EVAL_HOME_ENV, str(homes["eval"])), *base):
+                    conn = ms.connect()
+                    try:
+                        exclusive._reap(conn)
+                    finally:
+                        conn.close()
+                if not exclusive._beat(lease):
+                    exclusive._lost("its lease lapsed, was released or changed hands")
+        flagged = frozenset()
+        if lost:
+            with _environ((paths.ENV_VAR, str(homes["eval"])), *base):
+                flagged = job_procs._flags(job["id"])
+    return (143 if lost else None), flagged
+
+
 def simulate(out: Path, brk: str | None = None, seen: list | None = None) -> tuple[dict, dict]:
     """Run the whole check offline: a real drill on a fake machine, fake probe rows and homes, the same judge. (report, record)."""
     if brk is not None and brk not in BREAKS:
@@ -681,17 +729,21 @@ def simulate(out: Path, brk: str | None = None, seen: list | None = None) -> tup
     lane_routes = _simulated_routes(Path(out), brk)
     stale = capacity.Reading(0, False, "capacity.json was written 700 s ago, past 600 s: serving has stopped writing it", 700.0)
     fresh = capacity.Reading(40 * 1024 ** 3, True, "40.0 GiB left over by serving, written 30 s ago", 30.0)
+    lease = _simulated_lease(Path(out), brk)
     src = dv.Sources(probe_rows=lambda: rows, watchdog_rows=lambda a, b: [r for r in wd if a <= r["at"] <= b],
-                     job=lambda i: _drill_job(home, rc, wd) if i == 7 else None)
+                     job=lambda i: _drill_job(home, rc, wd, lease) if i == 7 else None)
     facts = Facts(probe_rows=lambda: rows, active_lanes=lambda: list(LANES), capacity=lambda n: stale if brk == "capacity" else fresh,
                   homes=lambda: homes, sources=src, nodes=lambda: sims,
                   watchdogs=lambda: watching, routes=lambda: lane_routes)
     return judge(rec, facts, now), rec
 
 
-def _drill_job(home: Path, rc: int, rows: list) -> dict:
-    """The queue row of the drill job as the queue's own rules leave it after its exit: re-pended for contention, resumable, or failed. #2566, #2573."""
+def _drill_job(home: Path, rc: int, rows: list, lease: tuple = (None, frozenset())) -> dict:
+    """The queue row of the drill job as the queue's own rules leave it after its exit: re-pended for contention or a lost lease, resumable, or failed. #2566, #2573, #2588."""
     from harness import contention, job_state as js, paused_jobs
+    if lease[0] is not None:
+        to, why = js.exit_move(lease[0], lease[1])
+        return {"state": to, "reason": why}
     to, why = js.exit_move(rc, set(), contended=any(r["criterion"] == contention.CRITERION for r in rows))
     if why != js.CHECKPOINTED:
         return {"state": to, "reason": why}

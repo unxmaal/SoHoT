@@ -325,10 +325,10 @@ def test_a_tree_whose_ci_names_no_store_seam_runs_the_postgres_suite(world):
     assert "make PYTEST_N=6 test-postgres" in suite.ran
 
 
-def test_a_step_past_its_limit_fails_instead_of_holding_the_gate(tmp_path, monkeypatch):
+def test_a_step_past_its_limit_ends_instead_of_holding_the_gate(tmp_path, monkeypatch):
     monkeypatch.setattr(mg, "STEP_TIMEOUT_S", 0.5)
-    rc, out = mg._run([sys.executable, "-c", "import time; time.sleep(60)"], tmp_path, mg._env(tmp_path / "home"))
-    assert (rc, out) == (mg.TIMED_OUT, "")
+    with pytest.raises(mg.StepTimeout):
+        mg._run([sys.executable, "-c", "import time; time.sleep(60)"], tmp_path, mg._env(tmp_path / "home"))
     assert mg._run([sys.executable, "-c", "print('a\\tb')"], tmp_path, mg._env(tmp_path / "home"), capture=True) == (0, "a\tb\n")
 
 
