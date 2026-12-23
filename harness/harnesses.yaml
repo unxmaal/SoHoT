@@ -56,3 +56,45 @@ harnesses:
 
         Follow the plan with the tools. After you change something, run the check the plan names, and
         give your final answer only once it passes or you can say why it cannot.
+  - name: gptme
+    note: "gptme: a terminal agent with shell, read, save and patch tools, its own system prompt and loop, on the lane's model; paired against current:<base> on the agent lane"
+    source: https://github.com/gptme/gptme
+    pin: 0.39.0
+    lanes: [agent]
+    runner: external
+    cross: true
+    external:
+      package: gptme
+      entry: gptme
+      resolved_by: "2026-12-19"
+      format: gptme-json
+      argv: ["-n", "--output-format", "json", "--no-stream", "-t", "shell,read,save,patch", "--name", "case",
+             "-m", "local/{model}", "{task}"]
+      env:
+        OPENAI_BASE_URL: "{api_base}"
+        OPENAI_API_KEY: none
+        GPTME_CHECK_UPDATES: "false"
+        XDG_DATA_HOME: "{work}/data"
+        XDG_CONFIG_HOME: "{work}/cfg"
+  - name: verify-first
+    note: "a workflow over the lane's loop: one tool-less call lists what must be read or run to be sure, then the loop is told to check each item with the tools before it answers; paired against current:<base>"
+    source: in-repo
+    pin: "1"
+    lanes: [agent]
+    runner: workflow
+    cross: true
+    workflow:
+      plan: |
+        Before acting, list the facts the task below depends on and the file or command that shows each one.
+        Say what you would read or run to be certain of each. Do not do the task yet and do not write its answer.
+
+        TASK:
+        {task}
+      act: |
+        {task}
+
+        Facts to check:
+        {plan}
+
+        Check every fact with the tools before you rely on it. Where a file or a command contradicts what
+        you expected, trust the file or command. Give your final answer only after every fact is checked.

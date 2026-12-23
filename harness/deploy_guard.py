@@ -39,12 +39,15 @@ def _gh(argv: list[str], cwd: str | None = None) -> str:
     return got.stdout
 
 
-def _git(argv: list[str], repo=None) -> subprocess.CompletedProcess:
+def _git(argv: list[str], repo=None, timeout: float = GH_TIMEOUT_S) -> subprocess.CompletedProcess:
     try:
         return subprocess.run(["git", *(["-C", str(repo)] if repo else []), *argv], capture_output=True, text=True,
-                              timeout=GH_TIMEOUT_S)
+                              timeout=timeout)
     except (OSError, subprocess.SubprocessError) as exc:
-        raise GhError(f"git {argv[0]} did not run: {exc}") from exc
+        left = getattr(exc, "stderr", None)
+        left = (left.decode("utf-8", "replace") if isinstance(left, bytes) else (left or "")).strip()
+        what = f"timed out after {timeout:.0f}s" if isinstance(exc, subprocess.TimeoutExpired) else str(exc)
+        raise GhError(f"git {' '.join(argv[:2])} did not run: {what}{': ' + left if left else ''}") from exc
 
 
 #: Closes the description of a verdict reached on the tests a pull request's changes reach, which names no tree main may deploy. #2263

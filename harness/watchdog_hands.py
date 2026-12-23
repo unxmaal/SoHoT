@@ -151,8 +151,13 @@ class Hands:
                                      why=f"watchdog: memory at warn for {f.evidence.get('samples')} wakes, "
                                          "loaded with no request in flight")
         if f.criterion == "idle_unload":
-            # A lane's own model is given back too: the limit is what keeps it, not its adoption. #1157.
-            return self._unload_idle([f.evidence], keep=set(),
+            # A lane's own model is given back too, bar one a lane alias routes to on this home's server. #1157, #2597.
+            from harness import gateway, interactive
+            try:
+                keep = gateway.lane_routed(off=interactive.url())
+            except Exception as exc:  # noqa: BLE001 - unread lane routes keep every model
+                return wd.Said(f"kept {f.evidence['model']}: the lane routes could not be read ({exc})", wd.REFUSED)
+            return self._unload_idle([f.evidence], keep=keep,
                                      why=f"watchdog: no request for {f.evidence['idle_s']}s, "
                                          f"past {f.evidence['limit_s']:.0f}s")
         stem = f.subject.detail.get("stem", "")

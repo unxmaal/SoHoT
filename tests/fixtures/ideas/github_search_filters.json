@@ -1,0 +1,9 @@
+{"total_count": 7, "items": [
+ {"full_name": "acme/agent-kit", "html_url": "https://github.com/acme/agent-kit", "description": "A terminal coding agent loop", "topics": ["coding-agent"], "fork": false, "archived": false, "stargazers_count": 1200, "pushed_at": "2026-12-18T10:00:00Z", "license": {"spdx_id": "Apache-2.0"}},
+ {"full_name": "acme/tiny-agent", "html_url": "https://github.com/acme/tiny-agent", "description": "Few stars", "topics": [], "fork": false, "archived": false, "stargazers_count": 40, "pushed_at": "2026-12-18T10:00:00Z", "license": {"spdx_id": "MIT"}},
+ {"full_name": "acme/stale-agent", "html_url": "https://github.com/acme/stale-agent", "description": "Not pushed in a year", "topics": [], "fork": false, "archived": false, "stargazers_count": 5000, "pushed_at": "2025-06-01T10:00:00Z", "license": {"spdx_id": "MIT"}},
+ {"full_name": "acme/closed-agent", "html_url": "https://github.com/acme/closed-agent", "description": "Source available only", "topics": [], "fork": false, "archived": false, "stargazers_count": 5000, "pushed_at": "2026-12-18T10:00:00Z", "license": {"spdx_id": "NOASSERTION"}},
+ {"full_name": "acme/unlicensed-agent", "html_url": "https://github.com/acme/unlicensed-agent", "description": "No licence file", "topics": [], "fork": false, "archived": false, "stargazers_count": 5000, "pushed_at": "2026-12-18T10:00:00Z", "license": null},
+ {"full_name": "acme/forked-agent", "html_url": "https://github.com/acme/forked-agent", "description": "A fork", "topics": [], "fork": true, "archived": false, "stargazers_count": 5000, "pushed_at": "2026-12-18T10:00:00Z", "license": {"spdx_id": "MIT"}},
+ {"full_name": "acme/gpt-agent", "html_url": "https://github.com/acme/gpt-agent", "description": "Another agent", "topics": ["llm"], "fork": false, "archived": false, "stargazers_count": 800, "pushed_at": "2026-12-17T10:00:00Z", "license": {"spdx_id": "MIT"}}
+]}

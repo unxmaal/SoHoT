@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from harness import idle_unload, knobs, mlx_server, router
+from harness import gateway, idle_unload, knobs, mlx_server, router
 from harness import memory_store as ms
 from harness import watchdog as wd, watchdog_hands, watchdog_observe
 from tests.test_watchdog import Fake, P
@@ -157,6 +157,7 @@ def test_the_served_probe_reads_loaded_router_models_their_slots_and_a_non_boot_
 
 def test_unload_gives_back_a_lane_s_own_model_past_the_eval_lock(shown_live, monkeypatch):
     asked = []
+    monkeypatch.setattr(gateway, "lane_routed", lambda *a, **kw: set())
     monkeypatch.setattr(router, "release", lambda stems, why, **kw: asked.append(
         ("router", stems, kw["keep"], kw["proven_idle"], why)) or stems)
     monkeypatch.setattr(mlx_server, "release", lambda model, why, **kw: asked.append(("mlx", model, kw["keep"])) or True)

@@ -441,6 +441,7 @@ MODALITIES = set(CHECKERS)
 # moment they arrived -- more ink IS better, and the "worst" ink in a run was
 # being reported as the best-drawn case in it.
 METRIC_DIRECTION = {
+    "harness_local_tokens": "lower", "harness_cloud_tokens": "lower", "harness_wall_s": "lower", "harness_tool_calls": "lower",
     "wer": "lower",        # word error rate
     "cer": "lower",        # character error rate of OCR'd text
     # NEUTRAL: reported, never ranked on. It exists as a FLOOR -- it catches

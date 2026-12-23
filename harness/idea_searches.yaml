@@ -1,0 +1,9 @@
+licenses: [mit, apache-2.0, bsd-2-clause, bsd-3-clause, isc, mpl-2.0, unlicense, cc0-1.0, gpl-2.0, gpl-3.0, lgpl-3.0, agpl-3.0]
+queries:
+  - {name: coding-agent, q: "topic:coding-agent", proposes: harness, min_stars: 500, max_age_days: 90}
+  - {name: swe-bench, q: "topic:swe-bench", proposes: harness, min_stars: 100, max_age_days: 120}
+  - {name: agentic-coding, q: "topic:agentic-coding", proposes: harness, min_stars: 300, max_age_days: 90}
+  - {name: agent-harness, q: "agent harness in:name,description", proposes: harness, min_stars: 200, max_age_days: 90}
+  - {name: llm-inference, q: "topic:llm-inference", proposes: tool, min_stars: 1000, max_age_days: 60}
+  - {name: llm-evaluation, q: "topic:llm-evaluation", proposes: tool, min_stars: 500, max_age_days: 90}
+  - {name: prompt-optimization, q: "prompt optimization in:name,description topic:llm", proposes: technique, min_stars: 300, max_age_days: 180}
