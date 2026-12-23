@@ -59,6 +59,11 @@ class Gain:
     prior: str = ""
 
     @property
+    def bounded(self) -> bool:
+        """Whether the price rests on a whole-reply-budget bound, not on seconds measured here; such a price only caps the cost. #2584."""
+        return bool(self.minutes) and self.why == BOUND_WHY
+
+    @property
     def key(self) -> float | None:
         """Gain per GPU-minute; behind a comparison run `first`, the pair's best prefix (Sidney's chain rule)."""
         own = None if not self.minutes else self.expected / self.minutes
@@ -268,6 +273,11 @@ def expected_gain(mean: float, sd: float, effect: float) -> float:
     return sd * math.exp(-z * z / 2) / math.sqrt(2 * math.pi) + (mean - effect) * 0.5 * math.erfc(-z / math.sqrt(2))
 
 
+#: power.pair_cost sources that are the lane's whole reply budget at a set decode rate, not seconds seen here.
+BOUND_SOURCES = ("estimated", "floor", "unknown")
+BOUND_WHY = "priced at the lane's whole reply budget, not measured seconds"
+
+
 def minutes(conn, row: dict, lane: str) -> tuple[float | None, str]:
     """GPU-minutes one measurement takes: holdout cases x pair_cost seconds per call x its calls; None, why if unpriced."""
     from harness import adopt, holdout, screen, winners
@@ -282,10 +292,11 @@ def minutes(conn, row: dict, lane: str) -> tuple[float | None, str]:
     spec = screen.candidate_for(lane, row.get("name", ""), row.get("attaches_to") or "", conn=conn) or ""
     if not spec:
         return None, "no candidate spec"
-    _, per_call, calls, _ = measure_cmd.priced(conn, lane, inc_spec, spec)
+    _, per_call, calls, est = measure_cmd.priced(conn, lane, inc_spec, spec)
     if per_call is None:
         return None, "no stored or estimated seconds per call"
-    return cases * per_call * calls / 60.0, ""
+    bound = est.get("incumbent_source") in BOUND_SOURCES or est.get("challenger_source") in BOUND_SOURCES
+    return cases * per_call * calls / 60.0, BOUND_WHY if bound else ""
 
 
 def context(conn, before: float | None = None) -> Context:
