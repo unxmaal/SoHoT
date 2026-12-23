@@ -544,7 +544,7 @@ def _ready_now(now: float | None) -> list[dict]:
 
 def gate(sample=None, now: float | None = None) -> tuple[bool, str]:
     """(open, why): may the next job start now? A running job always finishes. #573."""
-    from harness import disk_clients, env, pressure
+    from harness import agree, disk_clients, env, pressure
     lifted = queue_hold.lift([queue_pause._held_flag(), queue_pause._pause_flag()])
     if queue_pause.paused():
         why = queue_hold.why_paused(queue_pause._pause_flag())
@@ -567,7 +567,9 @@ def gate(sample=None, now: float | None = None) -> tuple[bool, str]:
     if vol:
         return False, f"paused until it returns: the weights volume {vol} {env.NOT_MOUNTED}"
     p = (sample or pressure.sample)()
-    if p.alarming:
+    short = agree.memory_pressure(p)
+    agree.report(short, "queue gate")
+    if short.halt:
         return _pressed(p.level, time.time() if now is None else now)
     return True, "memory pressure normal" if p.level is not None else "memory pressure unknown"
 
