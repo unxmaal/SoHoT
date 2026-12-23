@@ -1,0 +1,4 @@
+{"total_count": 2, "items": [
+ {"full_name": "acme/self-consistency", "html_url": "https://github.com/acme/self-consistency", "description": "Self-consistency sampling and majority voting for code generation with LLMs", "topics": ["llm", "prompting"], "fork": false, "archived": false, "stargazers_count": 900, "pushed_at": "2026-12-10T10:00:00Z", "license": {"spdx_id": "MIT"}},
+ {"full_name": "acme/calendar-widget", "html_url": "https://github.com/acme/calendar-widget", "description": "A calendar widget for the desktop", "topics": ["calendar"], "fork": false, "archived": false, "stargazers_count": 900, "pushed_at": "2026-12-10T10:00:00Z", "license": {"spdx_id": "MIT"}}
+]}

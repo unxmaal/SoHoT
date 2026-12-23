@@ -319,6 +319,26 @@ def test_disk_fill_refuses_the_fetch_with_a_non_candidate_reason_and_cleans_up(
     assert not homes[0].exists()
 
 
+def test_disk_fill_is_decided_by_the_planted_fill_whatever_weights_roots_the_environment_names(
+        scratch_parent, tmp_path, monkeypatch):
+    orphan = tmp_path / "elsewhere" / "nimble-models" / "orphan-r1"
+    orphan.mkdir(parents=True)
+    (orphan / "READY.json").write_text('{"model": "other/orphan"}', encoding="utf-8")
+    (orphan / "w.bin").write_bytes(b"\0" * 100_000)
+    os.utime(orphan, (0, 0))
+    os.utime(orphan / "w.bin", (0, 0))
+    monkeypatch.setenv("NIMBLE_MODELS", str(orphan.parent))
+    monkeypatch.setenv("NIMBLE_HOME", str(tmp_path / "elsewhere" / "home"))
+    monkeypatch.setenv("HF_ROOT", str(tmp_path / "elsewhere" / "hf"))
+    calls = []
+    got = chaos.run_all([chaos.disk_fill(disk_mechanics(calls))], live=paths.home(),
+                        parent=scratch_parent)
+    assert got[0].ok, got[0].detail
+    assert calls == [] and (orphan / "w.bin").exists()
+    assert {k: os.environ[k] for k in ("NIMBLE_MODELS", "HF_ROOT")} == {
+        "NIMBLE_MODELS": str(orphan.parent), "HF_ROOT": str(tmp_path / "elsewhere" / "hf")}
+
+
 def test_disk_fill_fails_when_the_fetch_ignores_the_floor(scratch_parent):
     calls = []
     got = chaos.run_all([chaos.disk_fill(disk_mechanics(

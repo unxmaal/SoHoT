@@ -56,7 +56,7 @@ def test_the_workflow_is_declared_in_repo_for_the_agent_lane_and_crossed():
     d = declared()
     assert (d.source, d.pin, d.lanes, d.runner, d.cross, d.control) == ("in-repo", "1", ("agent",), "workflow", True, False)
     assert not methods.runs_in("plan-edit-test:fake", "repo") and methods.runs_in("plan-edit-test:fake", "agent")
-    assert {x.name for x in harnesses.load() if x.cross} == {"current", "mini-swe-agent", "plan-edit-test"}
+    assert {x.name for x in harnesses.load() if x.cross} == {"current", "mini-swe-agent", "plan-edit-test", "gptme", "verify-first"}
 
 
 @pytest.mark.parametrize("change", [{"workflow": {}}, {"workflow": {"plan": "{task}"}},

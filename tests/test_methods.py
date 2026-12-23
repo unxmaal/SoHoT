@@ -428,7 +428,7 @@ def test_the_loop_queues_each_applicable_method_over_each_lanes_incumbent(monkey
         assert ("extract", "plan:q3-1b") in specs
         assert not any(lane in ("decide", "image") for lane, _, _ in got)
         assert {spec for lane, spec, _ in got if lane == "agent"} == {
-            "current:q3-4b", "mini-swe-agent:q3-4b", "plan-edit-test:q3-4b"}
+            "current:q3-4b", "mini-swe-agent:q3-4b", "plan-edit-test:q3-4b", "gptme:q3-4b", "verify-first:q3-4b"}
         assert not any(s.startswith("trace-icon:") for _, s, _ in got)
         queued = {r["name"]: r for r in ms.judgeable(conn, limit=1000)}
         assert queued["best-of:3:q3-4b"]["lane"] == "code"

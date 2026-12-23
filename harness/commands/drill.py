@@ -12,7 +12,7 @@ def add_parser(sub) -> None:
     h = verbs.add_parser("hostile", help="run the drill as a queued eval job: queue it with `soh jobs add --resource gpu "
                          "-- uv run soh drill hostile --out <home>/drills/<id>`; refuses unless pressure is normal and "
                          "free memory covers the floor plus the cap; a STOP file in --out ends it")
-    h.add_argument("--out", default="", help="the run directory, absolute so the watchdog finds its progress file (default: a new one under drills/)")
+    h.add_argument("--out", default="", help="the run directory: a name under drills/ or an absolute path (default: a new one under drills/)")
     h.set_defaults(func=cmd_hostile)
     r = verbs.add_parser("report", help="judge a drill against the probe rows, watchdog rows and queue as they stand now; "
                          "PENDING until 30 min after the run ended")

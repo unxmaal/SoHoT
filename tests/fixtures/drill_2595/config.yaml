@@ -1,0 +1,67 @@
+# A trimmed copy of the base gateway config the served config is generated from: no lane aliases, no fallbacks. #2595
+model_list:
+- model_name: mlx-community/Qwen2.5-0.5B-Instruct-4bit
+  litellm_params:
+    model: openai/mlx-community/Qwen2.5-0.5B-Instruct-4bit
+    api_base: http://127.0.0.1:8081/v1
+    api_key: not-needed
+    max_parallel_requests: 16
+- model_name: mlx-community/Qwen2.5-7B-Instruct-4bit
+  litellm_params:
+    model: openai/mlx-community/Qwen2.5-7B-Instruct-4bit
+    api_base: http://127.0.0.1:8081/v1
+    api_key: not-needed
+    max_parallel_requests: 6
+- model_name: mlx-community/Qwen3-8B-4bit
+  litellm_params:
+    model: openai/mlx-community/Qwen3-8B-4bit
+    api_base: http://127.0.0.1:8081/v1
+    api_key: not-needed
+    max_parallel_requests: 2
+- model_name: mlx-community/Qwen3-Coder-30B-A3B-Instruct-4bit
+  litellm_params:
+    model: openai/mlx-community/Qwen3-Coder-30B-A3B-Instruct-4bit
+    api_base: http://127.0.0.1:8081/v1
+    api_key: not-needed
+    max_parallel_requests: 2
+- model_name: Qwen3-4B-Instruct-2507-Q4_K_M
+  litellm_params:
+    model: openai/Qwen3-4B-Instruct-2507-Q4_K_M
+    api_base: http://127.0.0.1:8082/v1
+    api_key: not-needed
+- model_name: imajev-4b-Q8_0
+  litellm_params:
+    model: openai/imajev-4b-Q8_0
+    api_base: http://127.0.0.1:8082/v1
+    api_key: not-needed
+- model_name: Qwen2.5-7B-Instruct-Q4_K_M
+  litellm_params:
+    model: openai/Qwen2.5-7B-Instruct-Q4_K_M
+    api_base: http://127.0.0.1:8082/v1
+    api_key: not-needed
+- model_name: google_gemma-3-12b-it-Q4_K_M
+  litellm_params:
+    model: openai/google_gemma-3-12b-it-Q4_K_M
+    api_base: http://127.0.0.1:8082/v1
+    api_key: not-needed
+- model_name: cloud-opus
+  litellm_params:
+    model: anthropic/claude-opus-5-5
+- model_name: local-small
+  deprecated_for: mlx-community/Qwen2.5-0.5B-Instruct-4bit
+  litellm_params:
+    model: openai/mlx-community/Qwen2.5-0.5B-Instruct-4bit
+    api_base: http://127.0.0.1:8081/v1
+    api_key: not-needed
+- model_name: q3-coder
+  deprecated_for: mlx-community/Qwen3-Coder-30B-A3B-Instruct-4bit
+  litellm_params:
+    model: openai/mlx-community/Qwen3-Coder-30B-A3B-Instruct-4bit
+    api_base: http://127.0.0.1:8081/v1
+    api_key: not-needed
+- model_name: eval-12b
+  deprecated_for: google_gemma-3-12b-it-Q4_K_M
+  litellm_params:
+    model: openai/google_gemma-3-12b-it-Q4_K_M
+    api_base: http://127.0.0.1:8082/v1
+    api_key: not-needed

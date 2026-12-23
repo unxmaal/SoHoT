@@ -23,7 +23,8 @@ CONFIRM_FLAG = "--yes-break-things"
 CI_VARS = ("CI", "GITHUB_ACTIONS", "BUILDKITE", "JENKINS_URL", "GITLAB_CI",
            "CIRCLECI", "TF_BUILD")
 #: Environment variables that name a live path; each points into the scratch home.
-SCRATCH_VARS = {paths.ENV_VAR: "", "HF_HOME": "hf", "LLAMACPP_MODELS_DIR": "gguf"}
+SCRATCH_VARS = {paths.ENV_VAR: "", "HF_HOME": "hf", "HF_ROOT": "hf", "LLAMACPP_MODELS_DIR": "gguf",
+                "NIMBLE_MODELS": "nimble-models", "NIMBLE_HOME": "nimble"}
 #: Where scratch homes are made; None means the system temp directory.
 SCRATCH_PARENT: Path | None = None
 CANDIDATE = "chaos/scratch-model"

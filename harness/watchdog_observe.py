@@ -165,6 +165,14 @@ class Probes:
         except Exception:  # noqa: BLE001 - unknown protection means nothing is free to unload
             return None
 
+    def lane_held(self) -> set:
+        """Stems a lane alias routes to off the serving-owned server; raises when the served config names no model while the gateway is loaded. #2597."""
+        from harness import gateway, interactive
+        got = gateway.lane_routed(off=interactive.url())
+        if not got and self.launchd_loaded("gateway"):
+            raise ValueError("the served gateway config names no lane route")
+        return got
+
     def gateway_up(self) -> bool | None:
         from harness import watchdog as wd
         if not self.launchd_loaded("gateway"):
@@ -273,8 +281,8 @@ class ProgressFiles:
     def _roots(self) -> list[Path]:
         if self.roots is not None:
             return [Path(r) for r in self.roots]
-        from harness import paths
-        return [paths.runs()]
+        from harness import drill_live, paths
+        return [paths.runs(), drill_live.drills_dir()]
 
     def runs(self, evals: list[Proc] = ()) -> list[dict]:
         found = {p for root in self._roots() if root.is_dir() for p in root.glob(f"*/{self.NAME}")}
@@ -282,6 +290,9 @@ class ProgressFiles:
             m = re.search(r"--out[= ](\S+)", proc.command)
             if m and Path(m.group(1)).is_absolute():
                 found.add(Path(m.group(1)) / self.NAME)
+            elif m and re.search(r"\bdrill\s+hostile\b", proc.command):
+                from harness import drill_live
+                found.add(drill_live.run_dir(m.group(1)) / self.NAME)
         out = []
         from harness import run_state
         for path in sorted(found):
@@ -419,6 +430,11 @@ def observe(probes: Probes, conn=None, now: float | None = None) -> World:
     world.swap_per_min = _swap_rate(probes, world.pressure, now)
     world.mlx_held = probes.mlx_held()
     world.protected = probes.protected() if world.mlx_held else None
+    try:
+        world.lane_held = probes.lane_held()
+    except Exception as exc:  # noqa: BLE001 - an unreadable lane route gives nothing back this wake
+        world.lane_held = None
+        world.gaps["lane_held"] = f"the lane routes could not be read, so no idle model is given back: {type(exc).__name__}: {exc}"[:300]
     world.gateway_up = probes.gateway_up()
     world.gateway_degraded = probes.gateway_degraded() if world.gateway_up else None
     world.mlx_generating = probes.mlx_generating()

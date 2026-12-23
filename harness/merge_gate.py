@@ -19,6 +19,9 @@ from harness import deploy_guard as guard
 from harness import paths
 from harness import proc_identity
 
+#: One `git worktree add` or `remove` of the gate's tree; a full checkout under load outran the network timeout. #2578
+WORKTREE_TIMEOUT_S = 1800.0
+
 #: A `--pr` call waits this long for the lock another pass holds, polling at LOCK_POLL_S, then reports the verdict its tree has. #2206
 LOCK_POLL_S = 5.0
 WAIT_S = 14400.0
@@ -67,11 +70,17 @@ def root() -> Path:
     return d
 
 
-def _out(repo, *argv: str) -> str:
-    got = guard._git(list(argv), repo)
+def _out(repo, *argv: str, timeout: float | None = None) -> str:
+    got = guard._git(list(argv), repo, **({} if timeout is None else {"timeout": timeout}))
     if got.returncode != 0:
-        raise GateError(f"git {' '.join(argv[:2])} failed: {(got.stderr or got.stdout).strip()[:200]}")
+        raise GateError(f"git {' '.join(argv[:2])} failed: {(got.stderr or got.stdout).strip()}")
     return got.stdout.strip()
+
+
+def _note(head: str, text: str) -> None:
+    """Append a line to the gate log of `head`, whole: the posted status is cut to DESCRIPTION_MAX, the log is not."""
+    with open(log_path(head), "a", encoding="utf-8") as f:
+        f.write(f"{text}\n")
 
 
 def candidates(gh) -> list[dict]:
@@ -276,10 +285,44 @@ def suite(work: Path, base: str, home: Path, run=None, log: Path | None = None, 
     return "", scope
 
 
-def _clear(repo, work: Path) -> None:
-    guard._git(["worktree", "remove", "--force", str(work / "tree")], repo)
-    shutil.rmtree(work, ignore_errors=True)
+def _clear_tree(repo, work: Path) -> None:
+    """Remove the gate's worktree whatever state it is in: a checkout killed half way leaves it locked, which a single --force leaves alone. #2578"""
+    tree = work / "tree"
+    try:
+        got = guard._git(["worktree", "remove", "-f", "-f", str(tree)], repo, timeout=WORKTREE_TIMEOUT_S)
+    except guard.GhError as exc:
+        got = None
+        if isinstance(exc.__cause__, subprocess.TimeoutExpired):
+            _cut("remove")
+    shutil.rmtree(tree, ignore_errors=True)
+    if got is None or got.returncode != 0:
+        guard._git(["worktree", "unlock", str(tree)], repo)
     guard._git(["worktree", "prune"], repo)
+
+
+def _cut(verb: str) -> None:
+    from harness import cuts
+    cuts.cut("merge_gate_worktree_timeout", f"git worktree {verb}", kept=0, dropped=1)
+
+
+def _clear(repo, work: Path) -> None:
+    _clear_tree(repo, work)
+    shutil.rmtree(work, ignore_errors=True)
+
+
+def _add(repo, work: Path, commit: str, head: str) -> None:
+    """Check the commit out into the gate's worktree; a failed add is cleared and tried once more, and both causes reach the log. #2578"""
+    for attempt in (1, 2):
+        try:
+            _out(repo, "worktree", "add", "-q", "--detach", str(work / "tree"), commit, timeout=WORKTREE_TIMEOUT_S)
+            return
+        except (GateError, guard.GhError) as exc:
+            _note(head, f"-> try {attempt} of 2: {exc}")
+            if isinstance(getattr(exc, "__cause__", None), subprocess.TimeoutExpired):
+                _cut("add")
+            if attempt == 2:
+                raise
+            _clear_tree(repo, work)
 
 
 def _stop_cluster(work: Path, home: Path, log: Path | None = None, script: Path | None = None) -> None:
@@ -414,7 +457,7 @@ def tested(repo, item: dict, run=None) -> tuple[str, str]:
     commit = _out(repo, "-c", "user.name=merge-gate", "-c", "user.email=merge-gate@localhost", "commit-tree",
                   item["tree"], "-p", item["base"], "-p", item["head"], "-m", f"merge gate: {item['key']}")
     try:
-        _out(repo, "worktree", "add", "-q", "--detach", str(work / "tree"), commit)
+        _add(repo, work, commit, item["head"])
         return suite(work / "tree", item["base"], work / "home", run, log_path(item["head"]), full=item["pr"] is None)
     finally:
         _stop_cluster(work, work / "home", log_path(item["head"]))
@@ -436,6 +479,7 @@ def _settle(repo, item: dict, gh, run) -> dict:
         _timed(time.monotonic() - began)
     except (GateError, guard.GhError, OSError, subprocess.SubprocessError) as exc:
         item["state"], said = ERROR, f"not tested: {exc}"
+        _note(item["head"], f"-> {said}")
     post(item["head"], item["state"], f"{where}: {said}", gh)
     return item
 

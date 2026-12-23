@@ -30,6 +30,9 @@ class Fake(watchdog_observe.Probes):
     def processes(self):
         return self.procs
 
+    def lane_held(self):
+        return set()
+
     def launchd_pid(self, service):
         return self.discover if service == "discover" else None
 

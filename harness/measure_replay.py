@@ -5,7 +5,7 @@ import re
 import time
 from datetime import datetime, timedelta
 
-from harness import ceiling, measure_gain, nonmodel_share, power, queue_value
+from harness import ceiling, measure_gain, model_cost, nonmodel_share, power, queue_value
 from harness import memory_store as ms
 
 DAY = 86400.0
@@ -102,9 +102,13 @@ def walk(rows: list[dict], window_s: float, price) -> tuple[list[dict], list[dic
     return taken, cut
 
 
-def shared(rows: list[dict], window_s: float, price, share: float | None = None) -> "nonmodel_share.Plan":
-    """`rows` with the non-model candidates' reserved share of `window_s` at the head, `price(row)` its minutes."""
-    return nonmodel_share.reserve(rows, window_s, price, share)
+def shared(rows: list[dict], window_s: float, price, share: float | None = None, cap: bool = True, weigh=None,
+           exempt=()) -> "nonmodel_share.Plan":
+    """`rows` with the non-model candidates' share of `window_s` at the head, `price(row)` its minutes; `cap`, models keep to the rest."""
+    return nonmodel_share.reserve(rows, window_s, price, share, cap=cap, weigh=weigh, exempt=exempt)
+
+
+OLD_SHARE = 0.25
 
 
 def nights(now: float, days: int, hour: int) -> list[float]:
@@ -140,17 +144,24 @@ def replay(conn, days: int, *, now: float | None = None, want: str = "", hour: i
 
         def price(r, ctx=ctx):
             return measure_gain.score(ctx, r, want).minutes
-        orders = {}
-        plan = None
-        for label, got in (("survivors", rows), ("gain", by_gain), ("share", by_gain)):
+        def weigh(r, ctx=ctx):
+            got = measure_gain.score(ctx, r, want)
+            return model_cost.weigh(conn, r.get("name", ""), got.minutes, got.posterior)
+        orders, plans = {}, {}
+        window = max(0.0, end - at)
+        for label, got in (("survivors", rows), ("gain", by_gain), ("old", by_gain), ("share", by_gain)):
             line_up = queue(conn, got, held, want, now=at, gate=gate)
-            if label == "share":
-                plan = shared(line_up, max(0.0, end - at), price)
-                line_up = plan.queue
-            taken, cut = walk(line_up, max(0.0, end - at), price)
+            if label == "old":
+                plans[label] = shared(line_up, window, price, OLD_SHARE, cap=False)
+                line_up = plans[label].queue
+            elif label == "share":
+                plans[label] = shared(line_up, window, price, weigh=weigh, exempt={r["name"] for r in held})
+                line_up = plans[label].queue
+            taken, cut = walk(line_up, window, price)
             orders[label] = {"taken": taken, "cut": cut}
-        out.append({"start": start, "measure_at": at, "window_s": max(0.0, end - at), "queued": len(rows),
-                    "held": [r["name"] for r in held], "began": began, "gains": gains, "plan": plan, **orders})
+        out.append({"start": start, "measure_at": at, "window_s": window, "queued": len(rows),
+                    "held": [r["name"] for r in held], "began": began, "gains": gains, "plan": plans["share"],
+                    "old_plan": plans["old"], **orders})
     return out
 
 
@@ -162,6 +173,21 @@ def _minutes(rows) -> str:
     return ", ".join(f"{k} {v:.0f}" for k, v in sorted(got.items(), key=lambda kv: -kv[1])) or "-"
 
 
+def split(rows) -> dict:
+    """Seconds `rows` take by candidate kind: harness, method, model."""
+    got: dict = {}
+    for r in rows:
+        kind = nonmodel_share.kind_of(r) or "model"
+        got[kind] = got.get(kind, 0.0) + r.get("spend_s", 0.0)
+    return got
+
+
+def _split(rows) -> str:
+    got = split(rows)
+    total = sum(got.values())
+    return ", ".join(f"{k} {v / 60:.0f} min ({v / total:.0%})" for k, v in sorted(got.items(), key=lambda kv: -kv[1])) if total else "-"
+
+
 def _names(rows, n=None) -> str:
     got = [f"{r['name']} ({r.get('lane', '')}{', %dm' % round(r['spend_s'] / 60) if 'spend_s' in r else ''})"
            for r in rows[:n]]
@@ -171,7 +197,9 @@ def _names(rows, n=None) -> str:
 def report(conn, days: int, *, now: float | None = None, want: str = "", head: int = 5) -> list[str]:
     """Lines for `soh measure-order --replay`: per night, what each order starts and what the ceiling cuts."""
     lines = [f"replay of {days} night(s): survivors as of each night's first measurement, ordered newest screen "
-             f"first (the order before #1315), by gain per GPU-minute (as of that night's evidence) and with the non-model share held at the head (#2511), each walked against the "
+             f"first (the order before #1315), by gain per GPU-minute (as of that night's evidence), with the {OLD_SHARE:g} "
+             f"non-model share held and the rest handed to models (old, #2511), and with the majority non-model share "
+             f"and models capped and weighed by cost (share, #2576), each walked against the "
              f"window to the {power.SWEEP_CEILING_H:g} h ceiling at up to {power.BUDGET_MIN:g} min a measurement; "
              f"cost from today's stored seconds per call"]
     for n in replay(conn, days, now=now, want=want):
@@ -181,10 +209,13 @@ def report(conn, days: int, *, now: float | None = None, want: str = "", head: i
                      f"{len(n['held'])} paused")
         lines.append(f"  measured:       {_names(n['began'])}")
         lines += [f"  {line}" for line in n["plan"].lines()]
-        for label in ("survivors", "gain", "share"):
+        for label in ("survivors", "gain", "old", "share"):
+            if label not in n:
+                continue
             o = n[label]
             lines.append(f"  {label + ' order:':<15} {_names(o['taken'], head or None)}")
             lines.append(f"  {'minutes:':<15} {_minutes(o['taken'])}")
+            lines.append(f"  {'split:':<15} {_split(o['taken'])}")
             lines.append(f"  {'cut:':<15} {len(o['cut'])}: {_names(o['cut'], head or None)}")
     return lines
 
@@ -197,11 +228,16 @@ def today(conn, want: str = "", head: int = 0) -> list[str]:
     ordered, gains = measure_gain.order(conn, rows, want, ctx=ctx)
     ordered, gains, dropped = queue_value.floor(ordered, gains)
     window = power.SWEEP_CEILING_H * 3600 * (1 - ceiling.SCREEN_FRACTION)
-    plan = shared(ordered, window, lambda r: measure_gain.score(ctx, r, want).minutes)
+
+    def weigh(r):
+        got = measure_gain.score(ctx, r, want)
+        return model_cost.weigh(conn, r.get("name", ""), got.minutes, got.posterior)
+    plan = shared(ordered, window, lambda r: measure_gain.score(ctx, r, want).minutes, weigh=weigh)
     place = {id(r): i for i, r in enumerate(plan.queue)}
-    ranked = sorted(zip(ordered, gains), key=lambda p: place[id(p[0])])
+    ranked = sorted(zip(ordered, gains), key=lambda p: place.get(id(p[0]), len(place)))
     kinds = {id(r): kind for r, kind, _ in plan.reserved}
+    held = {id(r): "refused" for r, _ in plan.refused} | {id(r): "past the model cap" for r in plan.past_cap}
     out = plan.lines()
-    out += [f"{i + 1:>3}. {'[reserved ' + kinds[id(r)] + '] ' if id(r) in kinds else ''}{g.line()}"
+    out += [f"{i + 1:>3}. {'[reserved ' + kinds[id(r)] + '] ' if id(r) in kinds else ''}{'[' + held[id(r)] + '] ' if id(r) in held else ''}{g.line()}"
             for i, (r, g) in enumerate(ranked[:head or None])]
     return out + [f"dropped, {queue_value.BELOW_FLOOR} of {queue_value.MIN_KEY_PER_H:g}/h: {g.line()}" for g in dropped]
