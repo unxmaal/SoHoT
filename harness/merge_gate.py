@@ -5,6 +5,7 @@ import contextlib
 import functools
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -34,6 +35,10 @@ STEP_MARGIN = 3.0
 #: How many passing runs of each step are kept to size its budget from. #2606
 STEP_HISTORY = 10
 MAIN_WAIT_S = 3600.0
+#: A pull request this old is tested in order of age whatever it selects, so shortest-first never starves a long suite. #2614
+AGE_CAP_S = 10800.0
+#: A label that puts a pull request first, as `soh merge-gate --pr N --first` does. #2614
+FIRST_LABEL = "gate:first"
 CONTEXT = guard.GATE
 #: Who a queued pass says asked for it; one waits or runs at a time.
 REQUESTER = "merge-gate"
@@ -96,7 +101,7 @@ def _note(head: str, text: str) -> None:
 def candidates(gh) -> list[dict]:
     """Open pull requests on main to test: not a draft, and from this repository, so a fork's code never runs here."""
     rows = json.loads(gh(["pr", "list", "--state", "open", "--base", "main", "--limit", "200",
-                          "--json", "number,headRefOid,isCrossRepository,isDraft"]) or "[]")
+                          "--json", "number,headRefOid,isCrossRepository,isDraft,labels"]) or "[]")
     return [r for r in rows if r.get("isCrossRepository") is False and r.get("isDraft") is False]
 
 
@@ -610,8 +615,14 @@ def _pass(repo, only, again, gh, run, say, wait=0.0, sleep=time.sleep, clock=tim
             return None
         if pr is None:
             tip.append(item["head"])
+            main.append(item)
+        elif item["state"] in FINAL and not again:
+            settled.add(pr["number"])
         return item if again or item["state"] not in FINAL else None
     tip: list[str] = []
+    main: list[dict] = []
+    settled: set[int] = set()
+    facts: dict = {}
     fd = os.open(root() / "lock", os.O_RDWR | os.O_CREAT, 0o644)
     held = _lock(fd, wait, say, sleep, clock)
     try:
@@ -625,7 +636,8 @@ def _pass(repo, only, again, gh, run, say, wait=0.0, sleep=time.sleep, clock=tim
         rows, tried, queued, first = [], set(), set(), True
         # the open pull requests are listed again before each tree, so one that merged, closed or moved while another was tested is not
         while True:
-            wanted = [pr for pr in candidates(gh) if only in (None, pr["number"])]
+            listed = candidates(gh)
+            wanted = [pr for pr in listed if only in (None, pr["number"])]
             if only is not None and not wanted:
                 if first:
                     raise GateError(f"#{only} is not an open, non-draft pull request on main from this repository's own branch")
@@ -636,6 +648,8 @@ def _pass(repo, only, again, gh, run, say, wait=0.0, sleep=time.sleep, clock=tim
                 _again_path().touch()
                 return False, rows
             tip.clear()
+            main.clear()
+            settled.clear()
             todo = [i for i in map(due, ([None] if only is None else []) + wanted) if i and (i["head"], i["key"]) not in tried]
             if only is None:
                 for head in set(opened()) - {pr["headRefOid"] for pr in wanted} - {i["head"] for i in todo}:
@@ -644,9 +658,12 @@ def _pass(repo, only, again, gh, run, say, wait=0.0, sleep=time.sleep, clock=tim
                 if i["tree"] and (i["head"], i["key"]) not in queued:
                     queued.add((i["head"], i["key"]))
                     post(i["head"], PENDING, f"{i['key']} on {i['base'][:12]}: queued", gh)
+            _forget_firsts({pr["number"] for pr in listed}, settled)
             if not todo:
                 break
+            _rank(repo, todo, main[0] if main else None, facts, say)
             item = min(todo, key=_order)
+            say(f"next: {'main' if item['pr'] is None else '#' + str(item['pr']['number'])} {item['head'][:12]}: {_why(item)}")
             tried.add((item["head"], item["key"]))
             rows.append(_settle(repo, item, gh, run))
         return True, rows
@@ -673,10 +690,145 @@ def _supersede(head: str, tip: str, gh, say) -> None:
         say(f"not closed, {head[:12]}: {exc}")
 
 
+def _first_path() -> Path:
+    return root() / "first.json"
+
+
+def firsts(say=None) -> dict:
+    """{pull request number: {"by", "at"}} for each `--first` request a pass has not yet honored; a record that cannot be read is said and replaced by an empty one. #2614"""
+    try:
+        got = json.loads(_first_path().read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        got = None
+    if isinstance(got, dict):
+        return got
+    if say is not None:
+        say("the record of --first requests is unreadable: dropped")
+        _save_firsts({})
+    return {}
+
+
+def _save_firsts(rows: dict) -> None:
+    from harness import atomic_file
+    tmp = _first_path().with_suffix(".tmp")
+    tmp.write_text(json.dumps(rows, sort_keys=True), encoding="utf-8")
+    atomic_file.replace(tmp, _first_path())
+
+
+def ask_first(number: int, by: str = "", at: float | None = None) -> dict:
+    """Record that `by` asked at `at` for pull request `number` to go first in the next order a pass makes; the running pass reads it before each tree. #2614"""
+    import getpass
+    row = {"by": by or getpass.getuser(), "at": time.time() if at is None else at}
+    _save_firsts({**firsts(), str(number): row})
+    return row
+
+
+def _forget_firsts(open_now: set[int], settled: set[int]) -> None:
+    """Drop the `--first` requests of pull requests that closed or have their verdict. #2614"""
+    asked = firsts()
+    keep = {n: r for n, r in asked.items() if n.isdigit() and int(n) in open_now and int(n) not in settled}
+    if keep != asked:
+        _save_firsts(keep)
+
+
+def _stamp(at: float) -> str:
+    import datetime
+    return datetime.datetime.fromtimestamp(at, datetime.timezone.utc).isoformat(timespec="seconds")
+
+
+def selected(repo, files: list[str]) -> int | None:
+    """How many test files `make test-changed` runs for a change to `files`; None when it runs the whole suite; GateError when the selector cannot say. #2614"""
+    out = root() / f"selection-{os.getpid()}.txt"
+    out.unlink(missing_ok=True)
+    try:
+        rc, _ = _run(["uv", "run", "--group", "mcp", "python", "-m", "tests.gauntlet.scope", "--files", *files, "--out", str(out)],
+                     Path(repo), dict(os.environ), capture=True)
+        if rc:
+            raise GateError(f"the test selector exited {rc}")
+        return len(out.read_text(encoding="utf-8").split()) if out.exists() else None
+    except OSError as exc:
+        raise GateError(f"the test selector did not run: {exc}") from exc
+    finally:
+        out.unlink(missing_ok=True)
+
+
+_NAMED = re.compile(r"(?:harness|tests|evals|gateway|scripts|tools|voice)/[\w./-]+\.py")
+
+
+def _named(main: dict, say=None) -> set[str]:
+    """The source and test files main's failing gate log names: the failed tests, and the modules their tracebacks pass through; said when the log cannot be read. #2614"""
+    try:
+        text = log_path(main["head"]).read_text(encoding="utf-8", errors="replace")
+    except OSError as exc:
+        if say is not None:
+            say(f"main is red but its gate log cannot be read, so no pull request goes first for it: {exc}")
+        return set()
+    return set(_NAMED.findall(text))
+
+
+def _facts(repo, i: dict, cache: dict, say) -> dict:
+    """The files a pull request changes and how many test files they select, found once per head and base; a selection that cannot be told counts as the whole suite, and is said."""
+    key = (i["head"], i["base"])
+    if key not in cache:
+        try:
+            files = _out(repo, "diff", "--name-only", f"{i['base']}...{i['head']}").splitlines()
+        except GateError:
+            files = []
+        try:
+            size = selected(repo, files) if files else None
+        except GateError as exc:
+            say(f"#{i['pr']['number']}: selection not measured, ordered as the whole suite: {exc}")
+            size = None
+        cache[key] = {"files": files, "size": size}
+    return cache[key]
+
+
+def _rank(repo, items: list[dict], main: dict | None, cache: dict, say=lambda m: None) -> None:
+    """Set on each pull request item what `_order` ranks it by: who asked for it first, the file of main's failing log its diff touches, and the test files it selects. #2614"""
+    prs = [i for i in items if i["pr"] is not None]
+    asked = firsts(say)
+    named = _named(main, say) if main is not None and main["state"] == FAILURE else set()
+    for i in prs:
+        row = asked.get(str(i["pr"]["number"]))
+        labelled = FIRST_LABEL in {x.get("name") for x in i["pr"].get("labels") or []}
+        i["first"] = ((float(row.get("at") or 0.0), f"asked by {row.get('by', '?')} at {_stamp(float(row.get('at') or 0.0))}") if row
+                      else (0.0, f"labelled {FIRST_LABEL}") if labelled else None)
+        hit = sorted(named & set(_facts(repo, i, cache, say)["files"])) if named else []
+        i["fixes"] = hit[0] if hit else ""
+        i["size"] = _facts(repo, i, cache, say)["size"] if len(prs) > 1 else None
+
+
+def _aged(i: dict, wait: float) -> bool:
+    """True for a pull request that has waited the age cap. #2614"""
+    capped = i["pr"] is not None and wait >= AGE_CAP_S
+    return capped
+
+
 def _order(i: dict, now: float | None = None) -> tuple:
-    """Pull requests longest-waiting first, then main's tip, which only a deploy waits on, unless the tip has waited MAIN_WAIT_S: then it goes first. #2263 #2303"""
-    due = i["pr"] is None and (time.time() if now is None else now) - i["since"] >= MAIN_WAIT_S
-    return (not due, i["pr"] is None, i["since"], (i["pr"] or {}).get("number", 0))
+    """Who asked for a pull request first, then the ones whose diff touches a file main's failing log names, then main's tip once it has waited MAIN_WAIT_S, then pull requests that waited AGE_CAP_S longest-waiting first, then the rest the fewest selected test files first, then main's tip. #2263 #2303 #2614"""
+    wait = (time.time() if now is None else now) - i["since"]
+    due = i["pr"] is None and wait >= MAIN_WAIT_S
+    aged = _aged(i, wait)
+    asked = i.get("first")
+    size = i.get("size")
+    return (asked is None, asked[0] if asked else 0.0, not i.get("fixes"), not due, i["pr"] is None,
+            0 if aged else (math.inf if size is None else size), i["since"], (i["pr"] or {}).get("number", 0))
+
+
+def _why(i: dict, now: float | None = None) -> str:
+    """Why `_order` put `i` ahead of the rest, for the pass log. #2614"""
+    wait = (time.time() if now is None else now) - i["since"]
+    if i.get("first"):
+        return i["first"][1]
+    if i.get("fixes"):
+        return f"its diff touches {i['fixes']}, which main's failing log names"
+    if i["pr"] is None:
+        return "main's tip"
+    if _aged(i, wait):
+        return "waited past the age cap"
+    return f"selects {i['size']} test files" if i.get("size") is not None else "waited longest"
 
 
 def _times_path() -> Path:
@@ -713,6 +865,7 @@ def position(repo, number: int, gh) -> dict | None:
     if mine is None:
         return None
     items = [plan(repo, p, gh) for p in prs]
+    _rank(repo, items, plan(repo, None, gh), {})
     me = next(i for i in items if i["pr"]["number"] == number)
     ahead = sum(1 for i in items if i is not me and i["state"] not in FINAL and _order(i) < _order(me))
     return {"ahead": ahead, "eta_s": eta(ahead), "state": me["state"], "running": _holder()}

@@ -103,7 +103,7 @@ def test_a_call_with_no_verdict_inside_its_wait_returns_the_queue_place_and_exit
     monkeypatch.setattr(g, "_gh", lambda argv, cwd=None: world["hub"](argv))
     monkeypatch.setattr(mg, "VERDICT_POLL_S", 0.0)
     rc = cmd.cmd_merge_gate(argparse.Namespace(pr=7, repo=str(world["live"]), wait=0.0, again=False, queue=False,
-                                               foreground=False, stats=False, last=30))
+                                               foreground=False, stats=False, last=30, first=False))
     out = capsys.readouterr().out
     assert rc == mg.STILL_QUEUED and started and "0 tree(s) ahead" in out and "--pr 7" in out
 
@@ -114,7 +114,7 @@ def test_a_call_returns_the_verdict_an_earlier_pass_posted(world, monkeypatch, c
     monkeypatch.setattr(mg, "start", lambda repo: False)
     monkeypatch.setattr(g, "_gh", lambda argv, cwd=None: world["hub"](argv))
     rc = cmd.cmd_merge_gate(argparse.Namespace(pr=7, repo=str(world["live"]), wait=0.0, again=False, queue=False,
-                                               foreground=False, stats=False, last=30))
+                                               foreground=False, stats=False, last=30, first=False))
     assert rc == 0 and f"#7 {head[:12]}" in capsys.readouterr().out
 
 
@@ -204,7 +204,7 @@ def test_a_status_naming_a_longer_tree_than_the_one_asked_about_is_not_that_tree
 
 def _args(repo, **kw):
     return argparse.Namespace(**{"pr": None, "repo": str(repo), "wait": 0.0, "again": False, "queue": False,
-                                 "foreground": False, "stats": False, "last": 30, **kw})
+                                 "foreground": False, "stats": False, "last": 30, "first": False, **kw})
 
 
 @pytest.mark.gauntlet("an-effect-reachable-from-a-run-that-is-not-the-live-deploy", site="harness/commands/merge_gate.py:cmd_merge_gate:_gh")

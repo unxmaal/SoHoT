@@ -14,6 +14,7 @@ def add_parser(sub) -> None:
     p.add_argument("--foreground", action="store_true", help="with --pr: run the pass in this process, as before, instead of starting one that outlives the call")
     p.add_argument("--stats", action="store_true", help="what the last merged pull requests waited for a verdict, from the local-gate statuses")
     p.add_argument("--last", type=int, default=30, help="with --stats: how many merged pull requests")
+    p.add_argument("--first", action="store_true", help="with --pr: put this pull request first in the next order a pass makes, whoever has waited longer; the running pass reads it before its next tree")
     p.add_argument("--again", action="store_true", help="test a tree again though it has its verdict")
     p.add_argument("--queue", action="store_true", help="queue one pass as a cpu job and return, for a button that cannot wait out a suite")
     p.set_defaults(func=cmd_merge_gate)
@@ -32,6 +33,11 @@ def cmd_merge_gate(a) -> int:
         note("\n".join(f"{k}: {v}" for k, v in got.items()))
         emit(**got)
         return 0
+    if a.first:
+        if a.pr is None:
+            return err("merge gate: --first needs --pr N")
+        row = merge_gate.ask_first(a.pr)
+        note(f"#{a.pr} goes first in the next order a pass makes (asked by {row['by']})")
     if a.pr is not None and not a.foreground:
         return _await(repo, a)
     try:
