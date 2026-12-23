@@ -851,7 +851,7 @@ def _admitted(job: dict) -> bool:
 def _windowed(job: dict, n) -> bool:
     """Whether a refused gpu item fits once the interactive server's pinned set is released for it. #2100."""
     from harness import capacity, screen_window
-    return itemized(job) and capacity.held_bytes() > 0 and screen_window.wanted(n.gb)
+    return itemized(job) and capacity.standing_pinned_bytes() > 0 and screen_window.wanted(n.gb)
 
 
 def _in_window(job: dict, popen=None) -> dict | None:

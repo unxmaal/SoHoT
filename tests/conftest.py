@@ -233,6 +233,15 @@ def _no_lane_follows(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _capacity_in_process(request, monkeypatch):
+    """Tests count the pinned set from the interactive plan unless the test sets USES_CAPACITY_FILE; the default reads capacity.json. #2538."""
+    if getattr(request.module, "USES_CAPACITY_FILE", False):
+        return
+    from harness import capacity
+    monkeypatch.setattr(capacity, "CAPACITY_SOURCE", capacity.IN_PROCESS)
+
+
+@pytest.fixture(autouse=True)
 def _no_backlog_trim(request, monkeypatch):
     """The code backlog trim drops small fixture models unless the test sets USES_BACKLOG_TRIM. #2471."""
     if getattr(request.module, "USES_BACKLOG_TRIM", False):
@@ -821,7 +830,12 @@ def _free_disk_is_pinned(monkeypatch):
     monkeypatch.setattr(env, "free_gb", lambda path: 900)
     # Nor the runner's memory and the repo's pinned set: inspect, fetch and screen ask memory.standing_gb. #2011.
     from harness import memory
-    monkeypatch.setattr(memory, "standing_gb", lambda: 900.0)
+
+    def roomy():
+        return 900.0
+
+    roomy.real = memory.standing_gb
+    monkeypatch.setattr(memory, "standing_gb", roomy)
 
 
 @pytest.fixture(autouse=True)

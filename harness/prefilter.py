@@ -32,7 +32,7 @@ def _why(conn, row: dict, standing, sizer, evidence=None, overridden=None, most:
     lane = row.get("lane") or ""
     target = methods.weights_of(row["name"]) if methods.is_method(row["name"]) else name
     need = int(row.get("size_bytes") or 0) / fetching.GIB
-    most = memory.standing_gb() + memory.pinned_gb() if most is None else most
+    most = memory.standing_gb() + memory.standing_pinned_gb() if most is None else most
     if need > most + 1e-9:
         return WINDOW, (f"{target} needs {need:.1f} GiB, more than the {max(most, 0.0):.1f} GiB a load can get here "
                         f"with the interactive server's pinned models released")
@@ -82,7 +82,7 @@ def split(conn, rows: list[dict], *, standing=None, overridden=None) -> tuple[li
     evidence = _evidence(conn, rows)
     kept, held = [], {}
     with screen.cases_held():
-        most = memory.standing_gb() + memory.pinned_gb()
+        most = memory.standing_gb() + memory.standing_pinned_gb()
         for r in rows:
             got = _why(conn, r, standing, sizer, evidence, overridden, most)
             if got:
