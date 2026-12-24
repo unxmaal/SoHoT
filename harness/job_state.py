@@ -43,6 +43,8 @@ DISK_LOW = "disk_low"
 NOT_QUIESCED = "not_quiesced"
 #: What a pending job's note starts with while it waits on memory or on its node; waiting() writes it, demand reads it.
 WAITS_MEMORY, WAITS_NODE = "waits for memory", "waits for its node"
+#: What a pending job's note starts with while the running jobs hold every slot of its class; workqueue.behind names them. #2622
+WAITS_BEHIND = "waits behind"
 
 
 def waiting(kind: str, why: str) -> str:

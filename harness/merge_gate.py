@@ -20,6 +20,9 @@ from harness import deploy_guard as guard
 from harness import paths
 from harness import proc_identity
 
+#: A pass tests trees for this long, then leaves the rest queued and gives the cpu slot up; main's tip is still tested. #2622
+PASS_BUDGET_S = 7200.0
+
 #: One `git worktree add` or `remove` of the gate's tree; a full checkout under load outran the network timeout. #2578
 WORKTREE_TIMEOUT_S = 1800.0
 
@@ -624,14 +627,15 @@ def run_pass(repo, only: int | None = None, again: bool = False, gh=None, run=No
     """
     gh = gh or (lambda argv: guard._gh(argv, cwd=str(repo)))
     with _terminable():
-        held, rows = _pass(repo, only, again, gh, run, say, wait, sleep, clock, main_only)
+        end = clock() + PASS_BUDGET_S
+        held, rows = _pass(repo, only, again, gh, run, say, wait, sleep, clock, main_only, end)
         got = held
-        while held and not main_only:
+        while held and not main_only and clock() < end:
             try:
                 _again_path().unlink()
             except FileNotFoundError:
                 break
-            held, more = _pass(repo, None, False, gh, run, say, 0.0, sleep, clock)
+            held, more = _pass(repo, None, False, gh, run, say, 0.0, sleep, clock, False, end)
             rows += more
     if only is not None and wait > 0 and not any((r["pr"] or {}).get("number") == only for r in rows):
         rows += _recorded(repo, only, gh, say)
@@ -676,8 +680,9 @@ def _lock(fd: int, wait: float, say, sleep, clock) -> bool:
         return False
 
 
-def _pass(repo, only, again, gh, run, say, wait=0.0, sleep=time.sleep, clock=time.monotonic, main_only=False) -> tuple[bool, list[dict]]:
-    from harness import exclusive
+def _pass(repo, only, again, gh, run, say, wait=0.0, sleep=time.sleep, clock=time.monotonic, main_only=False,
+          end: float = math.inf) -> tuple[bool, list[dict]]:
+    from harness import cuts, exclusive
     def due(pr):
         try:
             item = plan(repo, pr, gh)
@@ -735,6 +740,13 @@ def _pass(repo, only, again, gh, run, say, wait=0.0, sleep=time.sleep, clock=tim
                 break
             _rank(repo, todo, main[0] if main else None, facts, say)
             item = min(todo, key=_order)
+            if clock() >= end:
+                tips = [i for i in todo if i["pr"] is None]
+                if not tips:
+                    cuts.cut("merge_gate_pass_budget", "trees a pass leaves queued for the next", kept=len(rows), dropped=len(todo))
+                    say(f"yielding the cpu queue after {int(PASS_BUDGET_S)} s: {len(todo)} queued tree(s) wait for the next pass")
+                    return True, rows
+                item = tips[0]
             say(f"next: {'main' if item['pr'] is None else '#' + str(item['pr']['number'])} {item['head'][:12]}: {_why(item)}")
             tried.add((item["head"], item["key"]))
             rows.append(_settle(repo, item, gh, run))
