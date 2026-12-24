@@ -46,7 +46,11 @@ def _home(tmp_path_factory, monkeypatch):
     monkeypatch.setenv(paths.MACHINE_ENV, str(home))
     unset(monkeypatch, paths.MACHINE_FOR_ENV, paths.MACHINE_STORE_ENV)
     # Nor reads this machine's weights: what is on disk is a downloads row. #411.
-    monkeypatch.setenv("HF_HOME", str(tmp_path_factory.mktemp("hf-home")))
+    hf = tmp_path_factory.mktemp("weights") / "hf"
+    hf.mkdir()
+    monkeypatch.setenv("HF_HOME", str(hf))
+    # HF_ROOT outranks HF_HOME, and the merged-checkpoint dirs sit beside the weights root: none may be the machine's. #2629.
+    unset(monkeypatch, "HF_ROOT", "NIMBLE_MODELS", "NIMBLE_HOME")
     # Offline as env.guard() leaves every cli and eval process, and put back after one ran here. #1868.
     monkeypatch.setenv("HF_HUB_OFFLINE", "1")
     monkeypatch.delenv("LLAMACPP_MODELS_DIR", raising=False)
