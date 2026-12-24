@@ -317,8 +317,8 @@ _test_log: dict = {}
 _catches: dict = {}
 
 
-#: Options a pytest a test starts must not inherit: CI's own report, and a hypothesis profile only this conftest registers.
-CHILD_DROPS = ("--junitxml", "--junit-xml", "--hypothesis-profile")
+#: Options a pytest a test starts must not inherit: CI's own report, a hypothesis profile only this conftest registers, and the gate's basetemp, which the child would clear.
+CHILD_DROPS = ("--junitxml", "--junit-xml", "--hypothesis-profile", "--basetemp")
 #: Coverage too: a child writes .coverage into its own tree (#2058). xdist workers need it at spawn, so they drop it.
 COV_VALUED = ("--cov", "--cov-report", "--cov-config", "--cov-context", "--cov-fail-under")
 

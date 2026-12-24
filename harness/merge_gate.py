@@ -8,6 +8,7 @@ import json
 import math
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -60,6 +61,8 @@ FINAL = (SUCCESS, FAILURE)
 DESCRIPTION_MAX = 140
 #: The suite's xdist workers on a machine that is doing other work. #1722
 MAKE = ("make", "PYTEST_N=6")
+#: The steps whose make target runs pytest; each gets a basetemp of its own, removed when it ends. #2626
+PYTEST_STEPS = ("make check", "make test-changed", "make test-postgres")
 #: Passes that start a tree and die before its verdict, after which the poll stops queueing another for it. #2140
 RETRY_MAX = 3
 #: What a pass records in its gate directory so a later pass can tell it is gone, and what names a gate directory. #2569
@@ -378,6 +381,22 @@ def _run(argv: list[str], cwd: Path, env: dict, capture: bool = False, log: Path
     return proc.returncode, out or ""
 
 
+@contextlib.contextmanager
+def _basetemp(work: Path, argv: list[str], env: dict):
+    """The environment `argv` runs in; a pytest step gets `--basetemp` in the gate's directory, removed whether the step passes, fails or is cut. #2626"""
+    name = _step_name(argv)
+    if name not in PYTEST_STEPS:
+        yield env
+        return
+    path = work.parent / f"pytest-{name.split()[-1]}"
+    shutil.rmtree(path, ignore_errors=True)
+    opts = " ".join(w for w in (env.get("PYTEST_ADDOPTS", ""), f"--basetemp={shlex.quote(str(path))}") if w)
+    try:
+        yield {**env, "PYTEST_ADDOPTS": opts}
+    finally:
+        shutil.rmtree(path, ignore_errors=True)
+
+
 def suite(work: Path, base: str, home: Path, run=None, log: Path | None = None, full: bool = True) -> tuple[str, str]:
     """('', scope) when the registration ratchets, the suite, the Postgres suite a store change needs and the changed functions' mutation run pass in `work`; else (the step that did not, scope).
 
@@ -385,7 +404,8 @@ def suite(work: Path, base: str, home: Path, run=None, log: Path | None = None, 
     """
     env = _env(home)
     def go(argv, capture=False):
-        return (run or functools.partial(_run, log=log))(list(argv), work, env, capture)
+        with _basetemp(work, list(argv), env) as step_env:
+            return (run or functools.partial(_run, log=log))(list(argv), work, step_env, capture)
     if go([*MAKE, "precheck"])[0]:
         return "make precheck", FULL
     if full:
