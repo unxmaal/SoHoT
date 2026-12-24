@@ -34,6 +34,12 @@ STEP_CEILING_S = 14400.0
 STEP_MARGIN = 3.0
 #: How many passing runs of each step are kept to size its budget from. #2606
 STEP_HISTORY = 10
+#: A step cut for time is given this many times the budget it was cut at, up to STEP_CEILING_S, until it passes. #2625
+STEP_GROWTH = 2.0
+#: The passing time kept for a `make test-changed` that ran the whole suite, which a step with no history of its own may borrow. #2625
+WHOLE_TEST_CHANGED = "make test-changed (whole suite)"
+#: Steps that run the whole suite, as the steps whose passing times a step with no history of its own borrows. #2625
+SAME_SUITE = {"make test-postgres": (WHOLE_TEST_CHANGED, "make check")}
 MAIN_WAIT_S = 3600.0
 #: A pull request this old is tested in order of age whatever it selects, so shortest-first never starves a long suite. #2614
 AGE_CAP_S = 10800.0
@@ -254,23 +260,61 @@ def step_times() -> dict[str, list[float]]:
     return {k: [float(x) for x in v if isinstance(x, (int, float))] for k, v in got.items() if isinstance(v, list)}
 
 
+def _cuts_path() -> Path:
+    return root() / "step_cuts.json"
+
+
+def step_cuts() -> dict[str, float]:
+    """The budget each step was last cut at and has not passed since. #2625"""
+    try:
+        got = json.loads(_cuts_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(got, dict):
+        return {}
+    return {k: float(v) for k, v in got.items() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+
+
+def _write(path: Path, rows: dict) -> None:
+    from harness import atomic_file
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(rows, sort_keys=True), encoding="utf-8")
+    atomic_file.replace(tmp, path)
+
+
 def _stepped(name: str, seconds: float) -> None:
-    from harness import atomic_file, cuts
+    from harness import cuts
     rows = step_times()
     kept = [*rows.get(name, []), round(seconds)]
     if len(kept) > STEP_HISTORY:
         cuts.cut("merge_gate_step_history", f"older passing runs of {name}", kept=STEP_HISTORY, dropped=len(kept) - STEP_HISTORY)
     rows[name] = kept[-STEP_HISTORY:]
-    tmp = _steps_path().with_suffix(".tmp")
-    tmp.write_text(json.dumps(rows, sort_keys=True), encoding="utf-8")
-    atomic_file.replace(tmp, _steps_path())
+    _write(_steps_path(), rows)
+    cut = step_cuts()
+    if cut.pop(name, None) is not None:
+        _write(_cuts_path(), cut)
+
+
+def _cut_at(name: str, budget: float) -> None:
+    """Record that `name` ran out of time at `budget` seconds. #2625"""
+    try:
+        _write(_cuts_path(), {**step_cuts(), name: budget})
+    except OSError:
+        pass
 
 
 def step_budget(name: str) -> float:
-    """Seconds `name` may run: STEP_MARGIN times its longest recent passing run, held between STEP_TIMEOUT_S and STEP_CEILING_S. #2606"""
+    """Seconds `name` may run, between STEP_TIMEOUT_S and STEP_CEILING_S.
+
+    STEP_MARGIN times its longest recent passing run; STEP_GROWTH times the budget it was last cut at if that is more; with neither, STEP_MARGIN times the longest passing run of a step that runs the same suite. #2606 #2625
+    """
     from harness import cuts
-    seen = step_times().get(name) or []
+    times = step_times()
+    seen = times.get(name) or []
+    if not seen:
+        seen = [t for other in SAME_SUITE.get(name, ()) for t in times.get(other, [])]
     want = STEP_MARGIN * max(seen) if seen else 0.0
+    want = max(want, STEP_GROWTH * step_cuts().get(name, 0.0))
     ceiling = max(STEP_CEILING_S, STEP_TIMEOUT_S)
     if want > ceiling:
         cuts.cut("merge_gate_step_ceiling", f"the budget of {name}", kept=int(ceiling), dropped=int(want - ceiling))
@@ -295,6 +339,7 @@ def _run(argv: list[str], cwd: Path, env: dict, capture: bool = False, log: Path
             out, _ = proc.communicate(timeout=budget)
     except subprocess.TimeoutExpired:
         _end(proc)
+        _cut_at(name, budget)
         if sink:
             sink.write(f"-> timed out after {budget:.0f}s\n")
         raise StepTimeout(f"{name} timed out after {budget:.0f}s") from None
@@ -331,9 +376,12 @@ def suite(work: Path, base: str, home: Path, run=None, log: Path | None = None, 
     else:
         if go(["make", "lint"])[0]:
             return "make lint", CHANGED
+        began = time.monotonic()
         if go([*MAKE, "test-changed", f"BASE={base}"])[0]:
             return "make test-changed", CHANGED
         scope = CHANGED if (work / ".logs" / "changed-tests.txt").exists() else FULL
+        if scope == FULL:
+            _stepped(WHOLE_TEST_CHANGED, time.monotonic() - began)
     changed = _out(work, "diff", "--name-only", f"{base}...HEAD").splitlines()
     seam = _SEAM.search((work / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
     if seam is None or any(re.search(seam.group(1), f) for f in changed):

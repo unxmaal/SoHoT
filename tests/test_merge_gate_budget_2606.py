@@ -45,7 +45,7 @@ def test_a_long_history_never_takes_a_step_past_the_ceiling(monkeypatch):
 
 def test_one_steps_history_does_not_size_another():
     _history({"make check": [3000]})
-    assert mg.step_budget(STEP) == mg.STEP_TIMEOUT_S
+    assert mg.step_budget("make lint") == mg.STEP_TIMEOUT_S
 
 
 @pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/merge_gate.py:step_times:except")
