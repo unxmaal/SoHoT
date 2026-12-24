@@ -17,12 +17,23 @@ def _deny_groups(monkeypatch):
     monkeypatch.setattr(mg.os, "killpg", refuse)
 
 
-@pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/merge_gate.py:_signal_alone")
+@pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/merge_gate.py:_signal_alone:except")
 def test_a_group_that_will_not_take_the_signal_still_ends_the_step(tmp_path, monkeypatch):
     _deny_groups(monkeypatch)
     proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], cwd=tmp_path, start_new_session=True)
     mg._end(proc)
     assert proc.returncode is not None
+
+
+def test_a_cut_that_cannot_be_recorded_still_raises_the_timeout(tmp_path, monkeypatch):
+    def refuse(name, budget):
+        raise PermissionError(1, "Operation not permitted")
+    monkeypatch.setattr(mg, "_cut_at", refuse)
+    monkeypatch.setattr(mg, "STEP_TIMEOUT_S", 0.3)
+    log = tmp_path / "x.log"
+    with pytest.raises(mg.StepTimeout, match=r"timed out after 0s$"):
+        mg._run([sys.executable, "-c", "import time; time.sleep(60)"], tmp_path, {}, log=log)
+    assert "the cut was not recorded" in log.read_text(encoding="utf-8")
 
 
 def test_a_step_cut_while_its_group_refuses_the_signal_raises_the_timeout_not_the_errno(tmp_path, monkeypatch):
