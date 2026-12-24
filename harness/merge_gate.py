@@ -326,11 +326,13 @@ def step_budget(name: str) -> float:
     seen = times.get(name) or []
     if not seen:
         seen = [t for other in SAME_SUITE.get(name, ()) for t in times.get(other, [])]
-    want = STEP_MARGIN * max(seen) if seen else 0.0
-    want = max(want, STEP_GROWTH * step_cuts().get(name, 0.0))
+    margin = STEP_MARGIN * max(seen) if seen else 0.0
+    grown = STEP_GROWTH * step_cuts().get(name, 0.0)
+    want = max(margin, grown)
     ceiling = max(STEP_CEILING_S, STEP_TIMEOUT_S)
     if want > ceiling:
-        cuts.cut("merge_gate_step_ceiling", f"the budget of {name}", kept=int(ceiling), dropped=int(want - ceiling))
+        knob = "merge_gate_step_growth" if grown > margin else "merge_gate_step_ceiling"
+        cuts.cut(knob, f"the budget of {name}", kept=int(ceiling), dropped=int(want - ceiling))
     return max(STEP_TIMEOUT_S, min(want, ceiling))
 
 
