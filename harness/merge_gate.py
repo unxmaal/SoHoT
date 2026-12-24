@@ -223,6 +223,14 @@ def shown(path: Path, home: Path | None = None) -> str:
         return str(path)
 
 
+def _signal_alone(proc: subprocess.Popen, sig: int) -> None:
+    """The group would not take the signal (macOS answers EPERM for a group whose leader has gone or that holds a process it may not signal); the child alone is tried and its answer ignored. #2620"""
+    try:
+        proc.send_signal(sig)
+    except OSError:
+        return
+
+
 def _end(proc: subprocess.Popen) -> None:
     """Stop a step and everything it started: its group asked to end, then made to."""
     if sys.platform == "win32":
@@ -233,11 +241,16 @@ def _end(proc: subprocess.Popen) -> None:
                 os.killpg(proc.pid, sig)
             except ProcessLookupError:
                 break
+            except PermissionError:
+                _signal_alone(proc, sig)
             try:
                 proc.wait(KILL_GRACE_S)
             except subprocess.TimeoutExpired:
                 continue
-    proc.wait()
+    try:
+        proc.wait(KILL_GRACE_S)
+    except subprocess.TimeoutExpired:
+        return
 
 
 def _step_name(argv: list[str]) -> str:
