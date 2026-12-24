@@ -74,8 +74,9 @@ def gated(sha: str, gh=None, repo=None, git=None) -> tuple[str, str]:
         yield sha
         m = _PR.search(out("log", "-1", "--format=%s", sha))
         if m:
-            out("fetch", "-q", "--no-tags", "origin", f"refs/pull/{m.group(1) or m.group(2)}/head")
-            yield out("rev-parse", "FETCH_HEAD^{commit}")
+            ref = f"refs/merge-gate/pr/{m.group(1) or m.group(2)}"
+            out("fetch", "-q", "--no-tags", "origin", f"+refs/pull/{m.group(1) or m.group(2)}/head:{ref}")
+            yield out("rev-parse", f"{ref}^{{commit}}")
     for head in heads():
         for s in json.loads(gh(["api", f"repos/{{owner}}/{{repo}}/commits/{head}/statuses?per_page=100"]) or "[]"):
             said = s.get("description") or ""

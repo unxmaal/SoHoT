@@ -189,10 +189,15 @@ def post(head: str, state: str, text: str, gh, started: bool = False) -> None:
     _track(head, state, text, started)
 
 
+#: Named refs the gate fetches into: FETCH_HEAD is shared by every git process in the repo, so a concurrent fetch rewrites it. #2627
+MAIN_REF = "refs/merge-gate/main"
+PR_REF = "refs/merge-gate/pr"
+
+
 def plan(repo, pr: dict | None, gh) -> dict:
     """What testing `pr` (None: main's own tip) tests now: head, base, the merged tree, and whether that tree has its verdict."""
-    _out(repo, "fetch", "-q", "--no-tags", "origin", "main")
-    main = _out(repo, "rev-parse", "FETCH_HEAD^{commit}")
+    _out(repo, "fetch", "-q", "--no-tags", "origin", f"+refs/heads/main:{MAIN_REF}")
+    main = _out(repo, "rev-parse", f"{MAIN_REF}^{{commit}}")
     if pr is None:
         tree = _out(repo, "rev-parse", f"{main}^{{tree}}")
         state = {guard.PASSED: SUCCESS, guard.FAILED: FAILURE}.get(guard.gated(main, gh, repo)[0], "")
@@ -200,7 +205,7 @@ def plan(repo, pr: dict | None, gh) -> dict:
                 "key": guard.stamp(tree), "state": state,
                 "since": int(_out(repo, "log", "-1", "--format=%ct", main))}
     head = pr["headRefOid"]
-    _out(repo, "fetch", "-q", "--no-tags", "origin", f"refs/pull/{pr['number']}/head")
+    _out(repo, "fetch", "-q", "--no-tags", "origin", f"+refs/pull/{pr['number']}/head:{PR_REF}/{pr['number']}")
     tree = merged(repo, main, head)
     key = guard.stamp(tree) if tree else f"conflict {main}"
     since = int(_out(repo, "log", "-1", "--format=%ct", head))
@@ -603,6 +608,8 @@ def _terminable():
 
 def tested(repo, item: dict, run=None) -> tuple[str, str]:
     """Run the suite on the item's tree in a fresh worktree whose commit has base and head as parents; ('', scope) when it passed."""
+    if guard._git(["merge-base", "--is-ancestor", item["base"], MAIN_REF], repo).returncode != 0:
+        raise GateError(f"base {item['base'][:12]} is not on main's fetched tip; not testing {item['head'][:12]} on it")
     work = root() / item["head"][:12]
     _clear(repo, work)
     log_path(item["head"]).unlink(missing_ok=True)
