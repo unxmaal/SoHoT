@@ -322,7 +322,8 @@ def asks_pause(eye: Watch):
     try:
         yield
     finally:
-        signal.signal(sig, before)
+        # A request landing while the stopped run stores its rows must not kill it. #2628.
+        signal.signal(sig, signal.SIG_IGN if before in (signal.SIG_DFL, None) else before)
 
 
 #: Identity fields a checkpoint from before they were recorded lacks; their absence there is not a change. #1094.

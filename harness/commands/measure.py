@@ -992,9 +992,9 @@ def _recovered_plan(held: dict, fresh):
 
 
 def _signalled(rc) -> bool:
-    """Whether a run's exit says a signal stopped it, raw or as a shell's 128 + signal."""
+    """Whether a run's exit says a signal stopped it, raw or as a shell's 128 + signal; SIGUSR1 is a client's yield request. #2628."""
     import signal
-    stops = {getattr(signal, n, None) for n in ("SIGTERM", "SIGKILL", "SIGINT")} - {None}
+    stops = {getattr(signal, n, None) for n in ("SIGTERM", "SIGKILL", "SIGINT", "SIGUSR1")} - {None}
     return rc is not None and (rc < 0 or rc - 128 in stops)
 
 
