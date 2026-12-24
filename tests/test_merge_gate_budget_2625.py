@@ -80,6 +80,7 @@ def test_only_the_steps_that_run_the_whole_suite_borrow():
     assert mg.step_budget("make lint") == mg.STEP_TIMEOUT_S
 
 
+@pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/merge_gate.py:step_cuts:except")
 @pytest.mark.parametrize("junk", ["{", "[]", '{"make test-postgres": "slow"}', '{"make test-postgres": true}'])
 def test_an_unreadable_cut_record_is_no_record(junk):
     (mg.root() / "step_cuts.json").write_text(junk, encoding="utf-8")

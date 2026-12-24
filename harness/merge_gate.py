@@ -313,10 +313,7 @@ def _stepped(name: str, seconds: float) -> None:
 
 def _cut_at(name: str, budget: float) -> None:
     """Record that `name` ran out of time at `budget` seconds. #2625"""
-    try:
-        _write(_cuts_path(), {**step_cuts(), name: budget})
-    except OSError:
-        pass
+    _write(_cuts_path(), {**step_cuts(), name: budget})
 
 
 def step_budget(name: str) -> float:
@@ -357,7 +354,11 @@ def _run(argv: list[str], cwd: Path, env: dict, capture: bool = False, log: Path
             out, _ = proc.communicate(timeout=budget)
     except subprocess.TimeoutExpired:
         _end(proc)
-        _cut_at(name, budget)
+        try:
+            _cut_at(name, budget)
+        except OSError as exc:
+            if sink:
+                sink.write(f"-> the cut was not recorded: {exc}\n")
         if sink:
             sink.write(f"-> timed out after {budget:.0f}s\n")
         raise StepTimeout(f"{name} timed out after {budget:.0f}s") from None
