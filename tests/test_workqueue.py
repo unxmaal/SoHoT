@@ -6,6 +6,7 @@ import sys
 import pytest
 
 from harness import cli, exclusive, quiesce, workqueue as wq
+from tests import conftest
 from tests import job_rows
 
 
@@ -248,7 +249,7 @@ def test_concurrent_adds_from_two_processes_get_distinct_ids(tmp_path):
     procs = [subprocess.Popen([sys.executable, str(script), "15", who],
                               stdout=subprocess.PIPE, text=True)
              for who in ("mcp", "cli")]
-    ids = [line for p in procs for line in p.communicate(timeout=120)[0].split()]
+    ids = [line for p in procs for line in p.communicate(timeout=conftest.CHILD_RUN_S)[0].split()]
     assert all(p.returncode == 0 for p in procs)
     assert len(ids) == 30 and len(set(ids)) == 30
     assert sorted(j["id"] for j in wq.jobs()) == sorted(ids)

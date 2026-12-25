@@ -16,6 +16,7 @@ from harness import env, heartbeat, morning, workqueue
 from harness import memory_store as ms
 from harness.commands import loop
 from test_env_sh import REPO, run_env
+from tests import conftest
 
 WHOLE_REPO = True
 
@@ -99,7 +100,7 @@ def _wrapper(tmp_path, name):
     env_ = {**os.environ, "PATH": f"{tmp_path / 'bin'}{os.pathsep}{os.environ['PATH']}",
             "LOCALHARNESS_HOME": str(tmp_path / "home")}
     return subprocess.run([shells.BASH, str(tmp_path / "scripts" / f"serve-{name}.sh")], env=env_,
-                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=conftest.CHILD_RUN_S)
 
 
 HEADED = sorted(p.stem.removeprefix("serve-") for p in (REPO / "scripts").glob("serve-*.sh")

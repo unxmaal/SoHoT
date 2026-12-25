@@ -12,6 +12,7 @@ import pytest
 from harness import delegate, delegations, digest, paths
 from harness import tool_route as tr
 from harness.commands import tool_route as cmd
+from tests import conftest
 
 KEEP = "E       AssertionError: the planted must-keep line"
 FAILED = "FAILED tests/test_planted.py::test_the_planted_failure - assert False"
@@ -143,7 +144,7 @@ def test_a_read_the_spans_lane_returns_whole_passes_through(wt, tmp_path):
 def test_the_hook_script_passes_small_and_broken_events_at_once(wt):
     script = paths.REPO / "scripts" / "tool-route-hook.py"
     for given in (json.dumps(_bash(wt, "ok\n")), "not json"):
-        got = subprocess.run([sys.executable, str(script)], input=given, capture_output=True, text=True, timeout=30)
+        got = subprocess.run([sys.executable, str(script)], input=given, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
         assert got.returncode == 0 and got.stdout == ""
 
 

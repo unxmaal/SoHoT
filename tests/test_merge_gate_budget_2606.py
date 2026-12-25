@@ -17,7 +17,6 @@ def _history(rows: dict) -> None:
     (mg.root() / "steps.json").write_text(json.dumps(rows), encoding="utf-8")
 
 
-@pytest.mark.gauntlet("a-copy-whose-key-leaves-out-an-input-or-that-nothing-invalidates", site="harness/merge_gate.py:_stepped")
 def test_the_recorded_runs_keep_only_the_last_few_so_an_old_speed_ages_out():
     for n in range(mg.STEP_HISTORY + 3):
         mg._stepped(STEP, n * 10)
@@ -45,7 +44,7 @@ def test_a_long_history_never_takes_a_step_past_the_ceiling(monkeypatch):
 
 def test_one_steps_history_does_not_size_another():
     _history({"make check": [3000]})
-    assert mg.step_budget(STEP) == mg.STEP_TIMEOUT_S
+    assert mg.step_budget("make lint") == mg.STEP_TIMEOUT_S
 
 
 @pytest.mark.gauntlet("nothing-and-failed-return-the-same-value", site="harness/merge_gate.py:step_times:except")

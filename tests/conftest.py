@@ -358,8 +358,8 @@ _test_log: dict = {}
 _catches: dict = {}
 
 
-#: Options a pytest a test starts must not inherit: CI's own report, and a hypothesis profile only this conftest registers.
-CHILD_DROPS = ("--junitxml", "--junit-xml", "--hypothesis-profile")
+#: Options a pytest a test starts must not inherit: CI's own report, a hypothesis profile only this conftest registers, and the gate's basetemp, which the child would clear.
+CHILD_DROPS = ("--junitxml", "--junit-xml", "--hypothesis-profile", "--basetemp")
 #: Coverage too: a child writes .coverage into its own tree (#2058). xdist workers need it at spawn, so they drop it.
 COV_VALUED = ("--cov", "--cov-report", "--cov-config", "--cov-context", "--cov-fail-under")
 
@@ -382,6 +382,8 @@ def _for_children(addopts: str, cov: bool = True) -> str:
 HANG_DUMP_S, HANG_EXIT_S = 180.0, 450.0
 #: A test marked nested_run gets NESTED_SCALE times those limits; each pytest it starts is bounded by NESTED_RUN_S. #2490.
 NESTED_SCALE, NESTED_RUN_S = 5.0, 600.0
+#: A child process a test starts is bounded by CHILD_RUN_S, under HANG_EXIT_S and sized for a loaded machine. #2616.
+CHILD_RUN_S = 300.0
 _running: dict = {}
 
 
@@ -836,6 +838,27 @@ def _free_disk_is_pinned(monkeypatch):
 
     roomy.real = memory.standing_gb
     monkeypatch.setattr(memory, "standing_gb", roomy)
+
+
+@pytest.fixture(autouse=True)
+def _a_child_with_its_own_env_keeps_the_free_disk_pin(monkeypatch):
+    """A child given an explicit env does not inherit the pin above; it gets HF_MIN_FREE_GB=0 unless the test sets one. #2612."""
+    real = subprocess.Popen.__init__
+
+    def init(self, *args, **kw):
+        env = kw.get("env")
+        if env is not None and all(isinstance(k, str) for k in env) and "HF_MIN_FREE_GB" not in env:
+            kw["env"] = {**env, "HF_MIN_FREE_GB": "0"}
+        real(self, *args, **kw)
+    monkeypatch.setattr(subprocess.Popen, "__init__", init)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_uv_prune(monkeypatch, tmp_path_factory):
+    """No disk sweep prunes the runner's own uv cache: it points at an empty scratch path unless a test passes run. #2049."""
+    from harness import uv_cache
+    gone, real = tmp_path_factory.getbasetemp() / "no-uv-cache", uv_cache.cache_dir
+    monkeypatch.setattr(uv_cache, "cache_dir", lambda run=None: gone if run is None else real(run))
 
 
 @pytest.fixture(autouse=True)

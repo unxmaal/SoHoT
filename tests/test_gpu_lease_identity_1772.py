@@ -14,6 +14,7 @@ import pytest
 from harness import exclusive, item_lease, monitor, paths, proc_identity, resources
 from harness import memory_store as ms
 from harness import workqueue as wq
+from tests import conftest
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -148,7 +149,7 @@ def test_the_wait_for_the_gpu_ends_at_its_bound_with_one_alert():
             print("expired:", exc)
     """)
     try:
-        got = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=90,
+        got = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=conftest.CHILD_RUN_S,
                              env={**os.environ, exclusive.HELD_ENV: ""})
         assert got.returncode == 0, got.stderr
         assert got.stdout.startswith("expired: video gave up waiting for the GPU after 1s (gpu_wait)"), got.stdout

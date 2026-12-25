@@ -15,6 +15,7 @@ from harness import deploy, deploy_switch, exclusive, node_deploy, node_state, n
 from harness import memory_store as ms
 from test_gpu_lock_store_python_1586 import POSIX, _fake_repo, _interpreter, _run
 from test_node_deploy_1692 import NEW, OLD, Fake, _follow, _git, _node, _record, _yaml, deployed  # noqa: F401 - fixture
+from tests import conftest
 
 HTTPX = "ModuleNotFoundError: No module named 'httpx'"
 #: A node whose store is not copied before its install (Postgres, or the release that predates #2023).
@@ -76,7 +77,7 @@ def test_the_node_state_reports_the_store_schema_without_migrating(sqlite_home):
     ms.connect().close()
     assert node_state.store_schema() == migrations.SCHEMA_VERSION
     got = subprocess.run([sys.executable, "-m", "harness.node_state", "schema"], capture_output=True, text=True,
-                         timeout=60, cwd=Path(__file__).resolve().parents[1])
+                         timeout=conftest.CHILD_RUN_S, cwd=Path(__file__).resolve().parents[1])
     assert got.returncode == 0 and got.stdout.splitlines()[-1] == str(migrations.SCHEMA_VERSION), got.stderr
 
 
@@ -101,7 +102,7 @@ def test_the_node_script_reports_the_release_schema_and_the_store_schema(tmp_pat
     env = {k: v for k, v in os.environ.items() if k != "LOCALHARNESS_HOME"} | {"HOME": str(home)}
     argv = node_deploy.ssh_argv(n, "schema", n.deploy_dir, old)
     got = subprocess.run([shells.resolve("bash"), *shlex.split(argv[-1])[1:]], input=node_deploy.SCRIPT, text=True,
-                         capture_output=True, env=env, timeout=30)
+                         capture_output=True, env=env, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == 0 and got.stdout.splitlines() == ["code 105", "store 107"], got.stdout + got.stderr
     assert _git(repo, "rev-parse", "HEAD") != old, "reading a schema checks nothing out"
 

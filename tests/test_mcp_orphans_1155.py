@@ -12,6 +12,7 @@ import pytest
 from harness import mcp_peers, paths
 from harness import watchdog as wd, watchdog_observe
 
+from tests import conftest
 from tests import shells
 from tests.test_watchdog import NIGHT, Fake
 
@@ -184,7 +185,7 @@ def test_serve_mcp_execs_the_server_so_launchd_signals_reach_it(tmp_path):
            "LOCALHARNESS_HOME": str(tmp_path / "home"), "MCP_PORT": "18899"}
     proc = subprocess.Popen([shells.BASH, str(Path(paths.REPO) / "scripts" / "serve-mcp.sh")], env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    got, _ = proc.communicate(timeout=60)
+    got, _ = proc.communicate(timeout=conftest.CHILD_RUN_S)
     pid, _, argv = out.read_text(encoding="utf-8").strip().partition(" ")
     assert argv.startswith("-m harness.mcp_server") and "--port 18899" in argv, got
     assert int(pid) == proc.pid, "the server is not the process launchd started"

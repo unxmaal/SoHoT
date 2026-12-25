@@ -12,6 +12,7 @@ import pytest
 from harness import adopt, cli, delegate, methods, posts, reasons
 from harness import memory_store as ms
 from harness import technique_triage as tt
+from tests import conftest
 
 ESSAY = "https://felixrieseberg.com/how-to-be-more-ambitious-a-tutorial-for-humans-with-models/"
 FIXTURE = Path(__file__).parent / "fixtures" / "techniques" / "stored_controls_993.json"
@@ -181,7 +182,7 @@ def test_a_drafted_template_resolves_in_a_fresh_process(conn):
              "print(p.method.name, p.base, methods.calls('t-edge-cases-first:inc-code'), "
              "methods.is_method('t-edge-cases-first:inc-code'), 'code' in p.method.lanes)\n")
     got = subprocess.run([sys.executable, "-c", probe], cwd=REPO, env=dict(os.environ),
-                         capture_output=True, text=True, timeout=120)
+                         capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == 0, got.stderr
     assert got.stdout.split() == ["t-edge-cases-first", "inc-code", "2", "True", "True"]
 

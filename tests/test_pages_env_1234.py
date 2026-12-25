@@ -8,6 +8,7 @@ import tomllib
 from pathlib import Path
 
 import yaml
+from tests import conftest
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = ROOT / ".github" / "workflows" / "pages.yml"
@@ -64,7 +65,7 @@ def test_the_pages_render_of_a_pre_670_export_under_bare_python_with_pyyaml_matc
             "print(json.dumps(site.render(publish.load(sys.argv[3]), now=float(sys.argv[5]))))\n")
     got = subprocess.run([sys.executable, "-I", "-S", "-c", code, str(ROOT), str(pkgs), str(DATA),
                           str(tmp_path / "site"), str(NOW)], capture_output=True, text=True, encoding="utf-8",
-                         cwd=tmp_path, timeout=120)
+                         cwd=tmp_path, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == 0, got.stderr[-2000:]
     assert json.loads(got.stdout.splitlines()[-1]) == site.render(machines, now=NOW)
     assert (tmp_path / "site" / "reports" / "index.html").is_file()

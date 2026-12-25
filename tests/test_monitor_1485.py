@@ -19,6 +19,7 @@ import pytest
 from harness import knobs, monitor, morning, paths, workqueue
 from harness.loopback import ThreadingHTTPServer
 from harness.commands import morning as morning_cmd
+from tests import conftest
 from tests import shells
 from tests.test_morning_867 import NOW, SINCE, _git, _gh, _report, _store
 
@@ -170,7 +171,7 @@ def test_the_alert_script_from_a_scratch_home_pauses_records_and_runs_du_but_sen
         (bin_ / name).chmod(0o755)
     env = {**os.environ, **_monit_env(), "PATH": f"{bin_}:{os.environ['PATH']}"}
     got = subprocess.run([shells.resolve("bash"), str(REPO / "scripts" / "monit-alert.sh"), "disk-pause"], env=env, cwd=REPO,
-                         capture_output=True, text=True, timeout=120)
+                         capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == 0, got.stdout + got.stderr
     assert workqueue.paused()
     assert (run / "pause").read_text(encoding="utf-8").endswith("monit: system_data space free 24.0 GB matches "
@@ -356,7 +357,7 @@ def test_the_pressure_check_fails_past_normal_only(tmp_path, level, rc):
     (tmp_path / "sysctl").write_text(f"#!/bin/sh\necho '{level}'\n", encoding="utf-8")
     (tmp_path / "sysctl").chmod(0o755)
     got = subprocess.run([shells.resolve("bash"), str(REPO / "scripts" / "monit-pressure.sh")], capture_output=True, text=True,
-                         env={**os.environ, "PATH": f"{tmp_path}:/usr/bin:/bin"}, timeout=30)
+                         env={**os.environ, "PATH": f"{tmp_path}:/usr/bin:/bin"}, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == rc and (level or "unknown") in got.stdout
 
 
@@ -384,7 +385,7 @@ def test_monit_started_on_the_rendered_httpd_lines_answers_on_its_socket():
     rc.chmod(0o600)
     pid = home / "monit" / "monit.pid"
     try:
-        started = subprocess.run(monitor.guarded([monit, "-c", str(rc)], monitor.guard(monit, home)), capture_output=True, text=True, timeout=30)
+        started = subprocess.run(monitor.guarded([monit, "-c", str(rc)], monitor.guard(monit, home)), capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
         assert started.returncode == 0, started.stdout + started.stderr
         deadline = time.monotonic() + 15
         while not sock.exists() and time.monotonic() < deadline:
@@ -394,7 +395,7 @@ def test_monit_started_on_the_rendered_httpd_lines_answers_on_its_socket():
         assert sock.exists(), f"monit opened no socket; its log says: {said}"
         rows, deadline = {}, time.monotonic() + 20
         while time.monotonic() < deadline:
-            summary = subprocess.run([monit, "-c", str(rc), "summary"], capture_output=True, text=True, timeout=30)
+            summary = subprocess.run([monit, "-c", str(rc), "summary"], capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
             assert summary.returncode == 0, summary.stdout + summary.stderr
             rows = {ln.split()[0]: " ".join(ln.split()[1:-1]) for ln in summary.stdout.splitlines()
                     if ln.split()[:1] in (["scratch_fs"], ["scratch_prog"])}
@@ -403,7 +404,7 @@ def test_monit_started_on_the_rendered_httpd_lines_answers_on_its_socket():
             time.sleep(0.5)
         assert rows == {"scratch_fs": "OK", "scratch_prog": "OK"}, summary.stdout
     finally:
-        subprocess.run([monit, "-c", str(rc), "quit"], capture_output=True, text=True, timeout=30)
+        subprocess.run([monit, "-c", str(rc), "quit"], capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
         deadline = time.monotonic() + 10
         while pid.exists() and time.monotonic() < deadline:
             time.sleep(0.2)

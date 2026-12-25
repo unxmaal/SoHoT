@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from harness import monitor, store_service
+from tests import conftest
 
 PG_BIN = next((b for b in (os.path.dirname(shutil.which("psql") or ""), "/opt/homebrew/opt/postgresql@16/bin") if b and (Path(b) / "psql").exists()), "")
 needs_pg = pytest.mark.skipif(not (PG_BIN and os.environ.get("PGHOST")), reason="needs psql and the test Postgres the PG* variables name (make test-postgres)")
@@ -31,7 +32,7 @@ def test_the_restore_sets_a_bounded_lock_timeout_in_the_same_transaction_before_
 
 
 def _psql(db: str, sql: str, **kw):
-    return subprocess.run([f"{PG_BIN}/psql", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-d", db, "-c", sql], capture_output=True, text=True, timeout=60, **kw)
+    return subprocess.run([f"{PG_BIN}/psql", "-X", "-q", "-At", "-v", "ON_ERROR_STOP=1", "-d", db, "-c", sql], capture_output=True, text=True, timeout=conftest.CHILD_RUN_S, **kw)
 
 
 @needs_pg
@@ -44,7 +45,7 @@ def test_a_restore_blocked_by_an_open_transaction_fails_fast_changing_nothing_an
         assert _psql(scratch, "CREATE TABLE t(a int); INSERT INTO t VALUES (1)").returncode == 0
         dump = tmp_path / "s.dump"
         with open(dump, "wb") as out:
-            subprocess.run([f"{PG_BIN}/pg_dump", "-Fc", scratch], stdout=out, check=True, env=os.environ, timeout=60)
+            subprocess.run([f"{PG_BIN}/pg_dump", "-Fc", scratch], stdout=out, check=True, env=os.environ, timeout=conftest.CHILD_RUN_S)
         assert _psql(scratch, "INSERT INTO t VALUES (2)").returncode == 0
 
         def run(argv, **kw):

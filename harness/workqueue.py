@@ -831,6 +831,30 @@ def _free(cls: str, live: dict) -> bool:
     return mine < resources.capacity(cls)
 
 
+def behind(job: dict, conn=None, now: float | None = None) -> str:
+    """What a pending job waits behind, e.g. 'merge gate 7087 for 20h': the longest-running job on this machine that holds its class's slots, or a running deploy; '' when none does. #2622"""
+    now = time.time() if now is None else now
+    cls = needs(job)
+    held = [j for j in running_here(conn) if j["id"] != job["id"] and (j["kind"] == DEPLOY or needs(j) == cls)]
+    held = [j for j in held if _epoch(j.get("started")) is not None]
+    if not held:
+        return ""
+    top = min(held, key=lambda j: _epoch(j["started"]))
+    hours = max(now - _epoch(top["started"]), 0.0) / 3600.0
+    return f"{top.get('title') or top.get('requested_by') or top['kind']} {top['id']} for {hours:.0f}h"
+
+
+def _waits_behind(job: dict, now: float) -> None:
+    """Write what a job whose class is full waits behind into its note, once per change. #2622"""
+    why = behind(job, now=now)
+    if not why or job.get("note") == js.waiting(js.WAITS_BEHIND, why):
+        return
+    with _store() as c:
+        c.execute("UPDATE jobs SET note = ? WHERE id = ? AND state = ?",
+                  (js.waiting(js.WAITS_BEHIND, why), int(job["id"]), PENDING))
+        c.commit()
+
+
 def _contended(now: float, job: dict | None = None) -> bool:
     """Whether the contention gate holds GPU jobs, or this deploy, at now. #1509, #1672."""
     from harness import contention, deploy
@@ -955,8 +979,11 @@ def _startable(live: dict, now: float) -> tuple[dict, str] | None:
         if cls == GPU and _free(cls, live) and (pick := _affine(job, jobs[at + 1:], blocked)) is not job \
                 and _admitted(pick):
             return pick, cls
-        if _free(cls, live) and (cls != GPU or _admitted(job)):
+        free = _free(cls, live)
+        if free and (cls != GPU or _admitted(job)):
             return job, cls
+        if not free:
+            _waits_behind(job, now)
     return None
 
 

@@ -8,6 +8,7 @@ import yaml
 
 from harness import completion, context, delegate, exclusive, gateway, interactive, nodes, serving
 from harness.commands import interactive as interactive_cmd
+from tests import conftest
 from tests import shells
 from tests.test_interactive_1561 import DECIDE, EXTRACT, URL, _entry, _fake_reply
 from tests.test_launchd import GEN, _install
@@ -240,7 +241,7 @@ def test_a_scheduler_unit_never_listens_on_the_lan_unless_told(tmp_path):
 def test_an_interactive_node_install_drops_every_other_unit_and_audits_no_store(tmp_path):
     argv, env = _install(tmp_path, role="interactive", run=False)
     (tmp_path / "deploy" / "scripts" / "serve-audit.sh").write_text("echo AUDITED; exit 1\n", encoding="utf-8")
-    got = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=120)
+    got = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     calls = (tmp_path / "state" / "log").read_text(encoding="utf-8").splitlines()
     assert got.returncode == 0, got.stderr[-1500:]
     assert "AUDITED" not in got.stdout

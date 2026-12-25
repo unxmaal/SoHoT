@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 import shells
+from tests import conftest
 
 REPO = Path(__file__).resolve().parents[1]
 GEN = REPO / "scripts" / "launchd.sh"
@@ -94,7 +95,7 @@ class World:
             env["LH_EVAL_HOME"] = str(self.ev)
         if split:
             env["LH_EVAL_SPLIT"] = split
-        return subprocess.run([shells.BASH, str(self.root / "scripts" / "run.sh")], env=env, capture_output=True, text=True, timeout=120)
+        return subprocess.run([shells.BASH, str(self.root / "scripts" / "run.sh")], env=env, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
 
     def units(self, prefix: str) -> dict[str, dict]:
         agents = self.tmp / "home" / "Library" / "LaunchAgents"

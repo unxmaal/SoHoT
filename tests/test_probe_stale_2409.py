@@ -9,6 +9,7 @@ from pathlib import Path
 
 from harness import cli
 from harness import serving_probe as sp
+from tests import conftest
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALL = ROOT / "scripts" / "serving-probe-install.sh"
@@ -60,7 +61,7 @@ def test_the_server_keeps_the_digest_capped(tmp_path, monkeypatch):
 
 def _refresh(tmp_path, src_dir):
     env = {**os.environ, "SERVING_PROBE_DIR": str(tmp_path / "probe"), "SERVING_PROBE_PYTHON": sys.executable}
-    return subprocess.run(["/bin/bash", str(src_dir / "scripts" / "serving-probe-install.sh"), "--refresh"], env=env, capture_output=True, text=True, timeout=120)
+    return subprocess.run(["/bin/bash", str(src_dir / "scripts" / "serving-probe-install.sh"), "--refresh"], env=env, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
 
 
 def _fake_repo(tmp_path, probe_text=None):

@@ -12,6 +12,7 @@ from evals import importers
 from evals.core import case_digest, load_cases
 from evals.importers import agent_synth, retrieval_synth
 from harness import adopt, cli, holdout, lexical_rank
+from tests import conftest
 
 RETRIEVAL_DIR = importers.CASES / "retrieval" / "retrieval_synth"
 AGENT_DIR = importers.CASES / "agent" / "agent_synth"
@@ -132,7 +133,7 @@ def test_the_answer_of_a_hard_case_is_what_a_clean_interpreter_computes_from_its
         code = (f"import sys; sys.path.insert(0, '.'); {check['setup'].replace(chr(10), '; ')}; "
                 f"print([{', '.join(calls)}][{check.get('pick', -1)}])")
         got = subprocess.run([sys.executable, "-I", "-B", "-c", code], cwd=c.source.parent / c.params["repo"] / "repo",
-                             capture_output=True, text=True, encoding="utf-8", timeout=60, check=True)
+                             capture_output=True, text=True, encoding="utf-8", timeout=conftest.CHILD_RUN_S, check=True)
         assert got.stdout.strip() == c.assertions["answer"][0], c.id
 
 

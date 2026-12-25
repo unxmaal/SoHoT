@@ -10,6 +10,7 @@ import pytest
 
 from harness import merge_gate as mg
 from harness import paths
+from tests import conftest
 from tests.test_merge_gate_2110 import Suite, _pass, world  # noqa: F401 - the fixture
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,7 +33,7 @@ section() {
 def _race(tmp_path, lock):
     (tmp_path / "pg").mkdir()
     prog = f'SCRIPT={SCRIPT}; DIR={tmp_path}; LOCK={tmp_path}/pg/{lock}\n{CRITICAL}\nsection & sleep 0.3; section & wait\n'
-    got = subprocess.run([BASH, "-c", prog], text=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
+    got = subprocess.run([BASH, "-c", prog], text=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=conftest.CHILD_RUN_S)
     return got, tmp_path / "overlap"
 
 
@@ -47,7 +48,7 @@ def test_a_lock_left_by_a_dead_holder_is_stolen_once_and_the_next_comer_gets_it(
     dead = subprocess.run([BASH, "-c", "echo $$"], text=True, capture_output=True).stdout.strip()
     (tmp_path / "pg" / "lock").symlink_to(dead)
     prog = f'SCRIPT={SCRIPT}; LOCK={tmp_path}/pg/lock\neval "$(sed -n \'/^dead()/,/^}}/p;/^locked()/,/^}}/p\' "$SCRIPT")"\nlocked && echo got\n'
-    got = subprocess.run([BASH, "-c", prog], text=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=60)
+    got = subprocess.run([BASH, "-c", prog], text=True, capture_output=True, stdin=subprocess.DEVNULL, timeout=conftest.CHILD_RUN_S)
     assert got.stdout.strip() == "got", got.stderr
     assert not (tmp_path / "pg" / "lock").exists() and not (tmp_path / "pg" / "lock").is_symlink()
 

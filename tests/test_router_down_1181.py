@@ -18,6 +18,7 @@ from evals.runners.base import RunnerError
 from evals.runners.text import CompletionRunner
 from harness import completion, exclusive, gguf, router
 from harness.loopback import ThreadingHTTPServer
+from tests import conftest
 
 #: The real one: conftest swaps the module attribute for a stub in every test.
 REFRESH = gguf.refresh_router
@@ -196,6 +197,6 @@ def test_the_restart_s_own_with_gpu_lock_does_not_wait_on_its_parent(shown_live)
 
     def nested(cmd, check=False):
         got.append(subprocess.run([sys.executable, str(REPO / "scripts" / "with-gpu-lock"),
-                                   sys.executable, "-c", "pass"], timeout=60, env=os.environ.copy()).returncode)
+                                   sys.executable, "-c", "pass"], timeout=conftest.CHILD_RUN_S, env=os.environ.copy()).returncode)
     REFRESH(run=nested, wait=lambda expect: "")
     assert got == [0]

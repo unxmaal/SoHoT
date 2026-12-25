@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from harness import monitor
+from tests import conftest
 
 PROBE_C = '#include <signal.h>\n#include <stdio.h>\n#include <errno.h>\n#include <string.h>\n' \
           'int main(void){int r=kill(-1,0);printf("rc=%d errno=%d\\n",r,r?errno:0);return 0;}\n'
@@ -30,8 +31,8 @@ def _alive(pid: int) -> bool:
 
 def _refuses_broadcast(lib: Path, d: Path) -> subprocess.CompletedProcess:
     (d / "probe.c").write_text(PROBE_C, encoding="utf-8")
-    subprocess.run(["cc", "-o", str(d / "probe"), str(d / "probe.c")], check=True, capture_output=True, timeout=120)
-    return subprocess.run(monitor.guarded([str(d / "probe")], lib), capture_output=True, text=True, timeout=30)
+    subprocess.run(["cc", "-o", str(d / "probe"), str(d / "probe.c")], check=True, capture_output=True, timeout=conftest.CHILD_RUN_S)
+    return subprocess.run(monitor.guarded([str(d / "probe")], lib), capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
 
 
 def test_the_unit_loads_the_guard_into_monit(tmp_path):

@@ -10,6 +10,7 @@ import pytest
 
 from harness import memory_store as ms
 from harness import watchdog as wd, watchdog_hands, watchdog_observe
+from tests import conftest
 
 #: A fixed local noon and midnight, so day hours never depend on when the suite runs.
 NOON = time.mktime((2026, 10, 12, 12, 0, 0, 0, 0, -1))
@@ -378,7 +379,7 @@ def test_stop_terminates_a_fake_process_group(shown_live, tmp_path):
     proc = _group(tmp_path)
     try:
         out = watchdog_hands.Hands().do(wd.STOP, finding(pgid=proc.pid))
-        assert proc.wait(timeout=30) is not None and out == f"group {proc.pid}: term"
+        assert proc.wait(timeout=conftest.CHILD_RUN_S) is not None and out == f"group {proc.pid}: term"
     finally:
         proc.kill()
 
@@ -394,7 +395,7 @@ def test_reap_kills_an_orphan_group_and_refuses_one_that_is_not(shown_live, tmp_
         assert watchdog_hands.Hands().do(wd.REAP, finding(pgid=proc.pid)).startswith("refused")
         assert proc.poll() is None
         assert watchdog_hands.Hands().do(wd.REAP, finding(pgid=proc.pid, orphan=True)) == f"group {proc.pid}: term"
-        proc.wait(timeout=30)
+        proc.wait(timeout=conftest.CHILD_RUN_S)
     finally:
         proc.kill()
 

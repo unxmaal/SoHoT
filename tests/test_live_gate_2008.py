@@ -35,7 +35,7 @@ def _calls(tmp_path: Path) -> list[str]:
 
 
 def _run(argv, env, **kw):
-    return subprocess.run(argv, env=env, capture_output=True, text=True, timeout=120, **kw)
+    return subprocess.run(argv, env=env, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S, **kw)
 
 
 def _scratch(tmp_path, **extra) -> dict:

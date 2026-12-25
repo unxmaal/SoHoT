@@ -10,6 +10,7 @@ import shells
 from harness import gateway_degraded, monitor
 from harness import watchdog as wd
 from harness import watchdog_hands, watchdog_observe
+from tests import conftest
 from tests.test_watchdog import NIGHT, Fake, judged
 
 REPO = Path(__file__).resolve().parent.parent
@@ -53,7 +54,7 @@ def _serve(tmp_path, fails: int, wait: int, mark_first: bool = False):
         subprocess.run([sys.executable, "-m", "harness.gateway_degraded", "mark", "stale"], cwd=REPO, env=env, check=True,
                        capture_output=True)
     got = subprocess.run([shells.BASH, "scripts/serve-gateway.sh"], cwd=REPO, env=env, capture_output=True, text=True,
-                         encoding="utf-8", timeout=60)
+                         encoding="utf-8", timeout=conftest.CHILD_RUN_S)
     return got, home, int((home / "builds").read_text(encoding="utf-8"))
 
 

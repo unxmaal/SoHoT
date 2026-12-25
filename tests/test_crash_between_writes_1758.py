@@ -87,7 +87,7 @@ _WORKER = textwrap.dedent("""
 @pytest.mark.skipif(sys.platform == "win32", reason="no exec: Windows runs the job ungated")
 def test_a_worker_that_dies_between_the_spawn_and_the_pid_write_leaves_no_job_running(tmp_path):
     mark, child_at = tmp_path / "ran", tmp_path / "child"
-    got = subprocess.run([sys.executable, "-c", _WORKER, str(mark), str(child_at)], cwd=REPO, timeout=60)
+    got = subprocess.run([sys.executable, "-c", _WORKER, str(mark), str(child_at)], cwd=REPO, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == 9
     pid = int(child_at.read_text(encoding="utf-8"))
     deadline = time.monotonic() + 10

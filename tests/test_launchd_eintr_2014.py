@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from tests import conftest
 from tests import shells
 
 LAUNCHD = Path(__file__).resolve().parents[1] / "scripts" / "launchd.sh"
@@ -68,7 +69,7 @@ def test_hf_env_writes_whole_through_a_sigchld_during_a_blocked_write(bash, tmp_
             time.sleep(0.02)
         assert sent, "the write did not wait on the full pipe, so no signal met it"
         out = _drain(r)
-        rc = proc.wait(timeout=30)
+        rc = proc.wait(timeout=conftest.CHILD_RUN_S)
     finally:
         if proc.poll() is None:
             proc.kill()
@@ -82,5 +83,5 @@ def test_hf_env_writes_whole_through_a_sigchld_during_a_blocked_write(bash, tmp_
 @pytest.mark.parametrize("bash", BASHES)
 def test_hf_env_with_no_pairs_writes_nothing(bash):
     got = subprocess.run([bash, "-c", f"_hf_pairs() {{ :; }}\n{_function('_hf_env')}_hf_env\n"],
-                         capture_output=True, text=True, timeout=30)
+                         capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert (got.returncode, got.stdout, got.stderr) == (0, "", "")

@@ -15,6 +15,7 @@ import pytest
 
 from harness import drill, drill_live, drill_memory as dm, drill_verdict as dv, pressure, watchdog as wd
 from harness import watchdog_observe
+from tests import conftest
 from tests.test_deploy_1506 import posix
 
 GIB = dm.GIB
@@ -781,7 +782,7 @@ CRASH = textwrap.dedent('''
 
 def test_a_crash_mid_allocation_frees_the_memory_in_a_subprocess_that_raises(tmp_path):
     got = subprocess.run([sys.executable, "-c", CRASH, str(tmp_path / "crash")], capture_output=True, text=True,
-                         cwd=str(Path(__file__).resolve().parents[1]), timeout=120)
+                         cwd=str(Path(__file__).resolve().parents[1]), timeout=conftest.CHILD_RUN_S)
     assert got.returncode == 0, got.stderr[-800:]
     out = json.loads(got.stdout.strip().splitlines()[-1])
     assert out["held"] == 0 and out["peak"] - out["base"] > 40

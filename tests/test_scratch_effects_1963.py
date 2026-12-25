@@ -238,7 +238,7 @@ def test_a_deploy_hold_from_a_scratch_home_signals_only_its_own_loop(tmp_path, m
         assert sent == [(loop.pid, signal.SIGCONT)]
     finally:
         real(loop.pid, signal.SIGKILL)
-        loop.wait(timeout=30)
+        loop.wait(timeout=conftest.CHILD_RUN_S)
 
 
 def test_the_gauntlet_counts_every_binary_the_test_guard_refuses_as_guarded():
