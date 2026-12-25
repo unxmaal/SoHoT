@@ -98,9 +98,12 @@ def test_the_deadline_rate_and_the_grace_are_registered_knobs():
 HOLDER = """
 import pathlib, sys, time
 from harness import exclusive
+release = pathlib.Path(sys.argv[2])
 with exclusive.held("eval"):
     pathlib.Path(sys.argv[1]).write_text("held", encoding="utf-8")
-    time.sleep(float(sys.argv[2]))
+    until = time.monotonic() + float(sys.argv[3])
+    while not release.exists() and time.monotonic() < until:
+        time.sleep(0.05)
 """
 
 CHILD = """
@@ -109,19 +112,37 @@ with exclusive.held("eval"):
     print("ran", flush=True)
 """
 
+#: The deadline is this many times a measured uncontended run, so a slow runner scales it.
+DEADLINE_OVER_BASELINE = 4.0
+#: The lock stays held this many deadlines, so the wait alone is longer than the deadline.
+HOLD_IN_DEADLINES = 1.5
+
 
 def test_the_deadline_starts_when_the_lock_is_taken_not_at_launch(tmp_path):
-    marker = tmp_path / "held"
+    import threading
+    baseline = measure_cmd._launch([sys.executable, "-c", CHILD], deadline_s=conftest.CHILD_RUN_S,
+                                   cwd=str(REPO), grace_s=conftest.CHILD_RUN_S)
+    assert baseline.returncode == 0 and not baseline.timed_out
+    deadline_s = max(baseline.elapsed_s * DEADLINE_OVER_BASELINE, 1.0)
+    marker, release = tmp_path / "held", tmp_path / "release"
     env = {k: v for k, v in os.environ.items() if k != "LH_GPU_LOCK_HELD"}
-    holder = subprocess.Popen([sys.executable, "-c", HOLDER, str(marker), "4"], cwd=str(REPO), env=env)
+    holder = subprocess.Popen([sys.executable, "-c", HOLDER, str(marker), str(release),
+                               str(conftest.CHILD_RUN_S)], cwd=str(REPO), env=env)
     try:
-        until = time.monotonic() + 30
+        until = time.monotonic() + conftest.CHILD_RUN_S
         while not marker.exists() and time.monotonic() < until:
             time.sleep(0.05)
         assert marker.exists(), "the holder never took the lock"
-        got = measure_cmd._launch([sys.executable, "-c", CHILD], deadline_s=2.0, cwd=str(REPO), grace_s=1.0)
+        freed = threading.Timer(deadline_s * HOLD_IN_DEADLINES, release.touch)
+        freed.start()
+        began = time.monotonic()
+        got = measure_cmd._launch([sys.executable, "-c", CHILD], deadline_s=deadline_s, cwd=str(REPO),
+                                  grace_s=deadline_s)
+        waited = time.monotonic() - began
     finally:
+        release.touch()
         holder.wait(timeout=conftest.CHILD_RUN_S)
+    assert waited > deadline_s, "the lock was not held longer than the deadline, so the test proves nothing"
     assert not got.timed_out, "waiting for the lock spent the run's deadline"
     assert got.returncode == 0
 
