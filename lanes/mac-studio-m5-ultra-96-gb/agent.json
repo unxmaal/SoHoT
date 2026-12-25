@@ -297,6 +297,36 @@
    "until": ""
   },
   {
+   "candidate": "gptme:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "decided_at": "2026-12-25T12:30:31Z",
+   "detail": "the screen exited 75",
+   "exam": null,
+   "outcome": "broken",
+   "proposal": "gptme:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "reason": "candidate",
+   "receipt_key": "gptme/llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "run_id": 3169,
+   "serves": false,
+   "status": "rejected",
+   "tier": "screen",
+   "until": ""
+  },
+  {
+   "candidate": "gptme:llamacpp:Ornith-1.5-35B-Q4_K_M,temperature=0",
+   "decided_at": "2026-12-25T12:30:31Z",
+   "detail": "the screen exited 75",
+   "exam": null,
+   "outcome": "broken",
+   "proposal": "gptme:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "reason": "candidate",
+   "receipt_key": "gptme/llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "run_id": 3169,
+   "serves": false,
+   "status": "rejected",
+   "tier": "screen",
+   "until": ""
+  },
+  {
    "candidate": "mini-swe-agent:llamacpp:Ornith-1.5-35B-Q4_K_M",
    "decided_at": "2026-12-20T18:02:46Z",
    "detail": "it ran and passed nothing: agent-read-synth-0450: final answer lacks 6020; agent-read-synth-0750: final answer lacks 4650; agent-read-synth-0657: final answer lacks 22; agent-read-synth-0754: final answer lacks 2001; agent-read-synth-0446: final answer lacks 4860",
@@ -325,6 +355,36 @@
    "status": "rejected",
    "tier": "screen",
    "until": "limit:screen_cases>6"
+  },
+  {
+   "candidate": "verify-first:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "decided_at": "2026-12-25T12:36:50Z",
+   "detail": "the screen exited 75",
+   "exam": null,
+   "outcome": "broken",
+   "proposal": "verify-first:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "reason": "candidate",
+   "receipt_key": "verify-first/llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "run_id": 3170,
+   "serves": false,
+   "status": "rejected",
+   "tier": "screen",
+   "until": ""
+  },
+  {
+   "candidate": "verify-first:llamacpp:Ornith-1.5-35B-Q4_K_M,temperature=0",
+   "decided_at": "2026-12-25T12:36:50Z",
+   "detail": "the screen exited 75",
+   "exam": null,
+   "outcome": "broken",
+   "proposal": "verify-first:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "reason": "candidate",
+   "receipt_key": "verify-first/llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "run_id": 3170,
+   "serves": false,
+   "status": "rejected",
+   "tier": "screen",
+   "until": ""
   },
   {
    "candidate": "plan-edit-test:llamacpp:Ornith-1.5-35B-Q4_K_M",
@@ -450,7 +510,7 @@
    "until": ""
   }
  ],
- "cursor": 1797805232491122,
+ "cursor": 1798202210743923,
  "events": [
   {
    "at": "2026-10-06T01:33:34Z",
@@ -631,6 +691,36 @@
    "reason": "candidate",
    "run_id": 3018,
    "tier": "adopt"
+  },
+  {
+   "at": "2026-12-25T12:30:31Z",
+   "candidate": "gptme:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "chosen": null,
+   "detail": "the screen exited 75",
+   "how": "",
+   "id": 1798201831741142,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "broken",
+   "reason": "candidate",
+   "run_id": 3169,
+   "tier": "screen"
+  },
+  {
+   "at": "2026-12-25T12:36:50Z",
+   "candidate": "verify-first:llamacpp:Ornith-1.5-35B-Q4_K_M",
+   "chosen": null,
+   "detail": "the screen exited 75",
+   "how": "",
+   "id": 1798202210743923,
+   "incumbent": "",
+   "kind": "screen",
+   "knob": "",
+   "outcome": "broken",
+   "reason": "candidate",
+   "run_id": 3170,
+   "tier": "screen"
   }
  ],
  "exams": [
@@ -1325,7 +1415,7 @@
    "runs": 1
   }
  ],
- "generated_at": "2026-12-21T12:30:54Z",
+ "generated_at": "2026-12-25T20:46:30Z",
  "knobs": [],
  "lane": {
   "cases": 1174,
