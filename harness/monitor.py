@@ -68,7 +68,7 @@ RECOVERED = "recovered"
 DISK_HELD = "disk-held"
 DISK_KINDS = ("disk", "disk-pause", DISK_HELD)
 KINDS = DISK_KINDS + ("volume", "volume-low", "memory", "service", "deploy", "store", "store-backup", "gpu-refused",
-                           "queue-stale", "gateway-degraded", "needs-you", RECOVERED)
+                           "queue-stale", "gateway-degraded", "needs-you", "readings-disagree", RECOVERED)
 #: (monit name, launchd unit, port variable, the launcher's default port): read as scripts/serve-*.sh read them.
 SERVICES = (("gateway", "gateway", "GATEWAY_PORT", 4000), ("mlx", "mlx", "MLX_PORT", 8081),
             ("tts", "tts", "TTS_PORT", 8890))
@@ -211,9 +211,10 @@ def render(s: dict) -> str:
     out = [HEADER, f"set daemon {CYCLE_S}", f"set log {home}/logs/monit.log", f"set pidfile {st}/monit.pid",
            f"set idfile {st}/monit.id", f"set statefile {st}/monit.state",
            f"set httpd unixsocket {st}/monit.sock", "    allow localhost", "",
-           f"check filesystem system_data with path {_word(s['data'])}",
-           f"    if space free < {DISK_ALERT_GIB} GB {then('disk')}",
-           f"    if space free < {DISK_PAUSE_GIB} GB {then('disk-pause', recover=False)}", ""]
+           f'check program system_data with path "{prefix} {s["scripts"]}/monit-disk.sh {_word(s["data"])} '
+           f'{DISK_ALERT_GIB} {DISK_PAUSE_GIB}" with timeout {CLI_TIMEOUT_S} seconds',
+           f"    if status != 0 {then('disk')}",
+           f"    if status = 2 {then('disk-pause', recover=False)}", ""]
     if s.get("models"):
         out += [f"check filesystem models_volume with path {_word(s['models'])}",
                 f"    if does not exist {then('volume')}",

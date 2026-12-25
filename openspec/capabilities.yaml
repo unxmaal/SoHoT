@@ -12,6 +12,7 @@ capabilities:
       - harness/hold.py
       - harness/commands/hold.py
       - harness/contention.py
+      - harness/agree.py
       - harness/commands/gate.py
       - harness/resources.py
       - harness/executors.py
@@ -150,6 +151,8 @@ capabilities:
       - harness/public_prior.py
       - harness/prior_replay.py
       - harness/commands/prior_replay.py
+      - harness/data_roots.py
+      - harness/disk_capacity.py
 
   - name: discovery-sources
     summary: Feeds, registries, papers, posts and neighbours that propose candidates, techniques and benchmarks.

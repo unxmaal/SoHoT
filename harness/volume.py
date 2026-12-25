@@ -7,7 +7,6 @@ import mmap
 import os
 import plistlib
 import posixpath
-import shutil
 import subprocess
 import sys
 import time
@@ -15,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Callable
 
-from harness import env, paths
+from harness import disk_capacity, env, paths
 
 PREFIX = "com.unxmaal.localharness"
 
@@ -263,7 +262,7 @@ def status(vol: str, ops: Ops) -> dict:
 
 
 def _free(path: str) -> int:
-    return shutil.disk_usage(path).free
+    return disk_capacity.free_bytes(path)
 
 
 def _nocache(fd: int) -> str:

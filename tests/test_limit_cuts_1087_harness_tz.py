@@ -305,7 +305,8 @@ def test_swapping_is_a_cut_unless_critical_pressure_trips_it_anyway():
     critical = types.SimpleNamespace(level=pressure.CRITICAL, alarming=True)
     assert len(wd._memory(wd.World(now=NIGHT, top=job, pressure=critical, swap_per_min=1e9))) == 1
     assert _cuts() == []
-    assert len(wd._memory(wd.World(now=NIGHT, top=job, pressure=calm, swap_per_min=wd.SWAPOUT_MAX_PER_MIN + 1))) == 1
+    warn = types.SimpleNamespace(level=pressure.WARN, alarming=True)
+    assert len(wd._memory(wd.World(now=NIGHT, top=job, pressure=warn, swap_per_min=wd.SWAPOUT_MAX_PER_MIN + 1))) == 1
     assert _cuts() == [("watchdog_swapout_max", None, 1)]
 
 

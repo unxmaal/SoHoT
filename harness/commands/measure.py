@@ -10,7 +10,7 @@ from pathlib import Path
 
 from evals import watch
 from harness import follower_exams, incumbent_down, lane_gate, lanes, methods, overrun, paths, paused, reasons, refetch, runs, test_weights
-from harness.commands.common import emit, err, note
+from harness.commands.common import after_store_blip, emit, err, note, yielded
 from harness.measure_slices import case_s as _case_s, short_slice as _short_slice, slice_of as _slice
 from harness.commands import jobs as jobs_cmd
 
@@ -348,8 +348,8 @@ def _measure_and_adopt(a, row: dict, sweep=None) -> int:
             router.release_spec(spec, f"measured {row['name']}")
             mlx_server.release_spec(spec, f"measured {row['name']}")
             audio_models.release_spec(spec, f"measured {row['name']}")
-        if got != watch.PAUSED and not getattr(a, "dry_run", False):
-            test_weights.release(row["name"])
+        if got != watch.PAUSED and not yielded() and not getattr(a, "dry_run", False):
+            after_store_blip(f"{row['name']}: releasing its test weights", test_weights.release, row["name"])
 
 
 def _measure(a, row: dict, loaded: list, sweep=None) -> int:
@@ -992,9 +992,9 @@ def _recovered_plan(held: dict, fresh):
 
 
 def _signalled(rc) -> bool:
-    """Whether a run's exit says a signal stopped it, raw or as a shell's 128 + signal."""
+    """Whether a run's exit says a signal stopped it, raw or as a shell's 128 + signal; SIGUSR1 is a client's yield request. #2628."""
     import signal
-    stops = {getattr(signal, n, None) for n in ("SIGTERM", "SIGKILL", "SIGINT")} - {None}
+    stops = {getattr(signal, n, None) for n in ("SIGTERM", "SIGKILL", "SIGINT", "SIGUSR1")} - {None}
     return rc is not None and (rc < 0 or rc - 128 in stops)
 
 
@@ -1129,8 +1129,8 @@ def confirm_job(vid: int) -> int:
             got = _confirm_job(vid)
             return got
     finally:
-        if got != watch.PAUSED:
-            test_weights.release_verdict(vid)
+        if got != watch.PAUSED and not yielded():
+            after_store_blip(f"verdict {vid}: releasing its test weights", test_weights.release_verdict, vid)
 
 
 def _confirm_job(vid: int) -> int:

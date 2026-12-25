@@ -29,13 +29,18 @@ PAUSE_STALE_S = 86400.0
 _said = ""
 
 
-def requests(conn, since: float) -> list[tuple[str, float]]:
-    """(alias, when it ended) of each client request the gateway answered that was running at or after `since`."""
+#: SQL true for a gateway_requests row that was routed to a model: not one the gateway refused before it chose an upstream. #2577.
+REACHED_SQL = "NOT (COALESCE(served, '') = '' AND COALESCE(error_class, '') != '')"
+
+
+def requests(conn, since: float, reached: bool = False) -> list[tuple[str, float]]:
+    """(alias, when it ended) of each client request the gateway answered that was running at or after `since`; `reached`: only those routed to a model."""
     from harness import usage
     marks = ",".join("?" * len(SERVED))
     return [(str(r["alias"] or "?"), float(r["ended"])) for r in conn.execute(
         f"SELECT alias, {usage.ENDED_SQL} AS ended FROM gateway_requests "
-        f"WHERE {usage.ENDED_SQL} >= ? AND purpose IN ({marks}) AND {usage.USES_MODEL_SQL}", (since, *SERVED))]
+        f"WHERE {usage.ENDED_SQL} >= ? AND purpose IN ({marks}) AND {usage.USES_MODEL_SQL}"
+        f"{f' AND {REACHED_SQL}' if reached else ''}", (since, *SERVED))]
 
 
 def served(conn, since: float) -> dict:
@@ -44,13 +49,15 @@ def served(conn, since: float) -> dict:
     by: dict = {}
     for alias, _ in got:
         by[alias] = by.get(alias, 0) + 1
-    return {"requests": len(got), "by_alias": by, "last": max((t for _, t in got), default=None)}
+    return {"requests": len(got), "reached": len(requests(conn, since, reached=True)), "by_alias": by,
+            "last": max((t for _, t in got), default=None)}
 
 
 def reading(conn, now: float) -> dict:
     """What the watchdog judges a running job by: the gpu hold and the requests of the last IDLE_S."""
     from harness import hold
-    return {"hold": hold.active(conn, now, hold.GPU), "requests": requests(conn, now - IDLE_S)}
+    return {"hold": hold.active(conn, now, hold.GPU), "requests": requests(conn, now - IDLE_S),
+            "reached": requests(conn, now - IDLE_S, reached=True)}
 
 
 def pressure_until(since: float) -> str:
@@ -67,9 +74,11 @@ def batch_work(conn) -> list[str]:
 
 def verdict(conn, now: float | None = None, sample=None, since: float | None = None) -> dict:
     """Whether a GPU job, or with `since` a deploy waiting since then, may start now, why, and each signal read."""
-    from harness import cuts, hold, pressure
+    from harness import agree, cuts, hold, pressure
     now = time.time() if now is None else now
     p = (sample or pressure.sample)()
+    short = agree.memory_pressure(p)
+    agree.report(short, "contention gate")
     hold_now = hold.active(conn, now, hold.GPU) if conn is not None else hold._legacy(now)
     use = served(conn, now - IDLE_S) if conn is not None else {"requests": None, "by_alias": {}, "last": None}
     got = {"open": False, "pressure_level": p.level, "served": use["requests"], "by_alias": use["by_alias"],
@@ -81,11 +90,13 @@ def verdict(conn, now: float | None = None, sample=None, since: float | None = N
         return {**got, "why": starved}
     # A deploy stops the batch work itself, so pressure that work may be causing is no reason to wait. #2322.
     late = since is not None and now - since >= DEPLOY_PRESSURE_S
-    waived = p.alarming and since is not None and (late or (conn is not None and bool(batch_work(conn))))
-    if p.alarming and not waived:
+    waived = short.halt and since is not None and (late or (conn is not None and bool(batch_work(conn))))
+    if short.halt and not waived:
         bound = f"; a deploy waits on it until {pressure_until(since)}" if since is not None else ""
         return {**got, "why": f"memory pressure level {p.level}, not normal{bound}"}
-    if use["requests"]:
+    busy = agree.served_lanes(use["requests"], use.get("reached"))
+    agree.report(busy, "contention gate")
+    if busy.halt:
         cuts.cut("contention_idle", "GPU job starts while the served lanes were in use", dropped=1, conn=conn)
         ago = round(now - use["last"]) if use["last"] is not None else None
         return {**got, "why": f"served lanes in use: {use['requests']} client request(s) in the last "

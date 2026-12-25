@@ -17,6 +17,7 @@ PINNED = 32.8
 def _state(monkeypatch, free, pinned):
     monkeypatch.setattr(memory, "available_gb", lambda: free)
     monkeypatch.setattr(memory, "pinned_gb", lambda: pinned)
+    monkeypatch.setattr(memory, "standing_pinned_gb", lambda: pinned)
 
 
 @pytest.mark.parametrize("free", [8.0, 20.1, 28.0, 31.0, 40.0, 52.9, 70.0])

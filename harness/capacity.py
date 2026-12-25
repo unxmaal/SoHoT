@@ -13,8 +13,8 @@ NAME = "capacity.json"
 STARVED_NAME = "capacity-starved.json"
 SCHEMA = 1
 IN_PROCESS, FILE = "in_process", "file"
-#: Where evals read the memory serving leaves them: "in_process" (interactive.reserved_bytes) or "file" (capacity.json). #2415.
-CAPACITY_SOURCE = IN_PROCESS
+#: Where evals read the memory serving leaves them: "file" (capacity.json) or "in_process" (interactive.reserved_bytes); a serving home always reads its own plan. #2415, #2538.
+CAPACITY_SOURCE = FILE
 #: Seconds past which capacity.json counts as missing and leftover is 0. #2415.
 STALE_S = 600.0
 #: Seconds the eval side may have no usable leftover before Needs-you names it. #2415.
@@ -86,19 +86,28 @@ def write(now: float | None = None) -> dict:
     return record
 
 
-def read(now: float | None = None) -> Reading:
-    """The leftover the file says; missing, unreadable, malformed or older than STALE_S is 0 and says why."""
-    now = time.time() if now is None else now
+def _record() -> tuple[dict | None, str]:
+    """The file's record and '', or None and why it cannot be had: missing, unreadable or malformed."""
     try:
         got = json.loads(path().read_text(encoding="utf-8"))
     except FileNotFoundError:
-        return Reading(0, False, f"{path()} is missing: serving has not written it")
+        return None, f"{path()} is missing: serving has not written it"
     except (OSError, ValueError) as exc:
-        return Reading(0, False, f"{path()} could not be read ({exc})")
+        return None, f"{path()} could not be read ({exc})"
     try:
-        at, left = float(got["written_at"]), int(got["leftover_bytes"])
+        float(got["written_at"]), int(got["leftover_bytes"])
     except (KeyError, TypeError, ValueError):
-        return Reading(0, False, f"{path()} is malformed")
+        return None, f"{path()} is malformed"
+    return got, ""
+
+
+def read(now: float | None = None) -> Reading:
+    """The leftover the file says; missing, unreadable, malformed or older than STALE_S is 0 and says why."""
+    now = time.time() if now is None else now
+    got, why = _record()
+    if got is None:
+        return Reading(0, False, why)
+    at, left = float(got["written_at"]), int(got["leftover_bytes"])
     age = now - at
     release = str(got.get("release") or "")
     if age > STALE_S:
@@ -108,7 +117,8 @@ def read(now: float | None = None) -> Reading:
 
 
 def from_file() -> bool:
-    return CAPACITY_SOURCE == FILE
+    """Whether this home admits against capacity.json: an eval home does, a serving home is the writer and reads its own plan. #2538."""
+    return CAPACITY_SOURCE == FILE and paths.role() != paths.SERVING
 
 
 def pinned_gb(now: float | None = None) -> float:
@@ -117,6 +127,22 @@ def pinned_gb(now: float | None = None) -> float:
         return held_bytes() / _gib()
     ceiling = memory.ceiling_gb()
     return max(ceiling - read(now).leftover_bytes / _gib(), 0.0) if ceiling > 0 else 0.0
+
+
+def standing_pinned_gb() -> float:
+    """GiB serving holds as a standing fact: the last record's, however old, else the interactive plan's. Never the 0-free a stale file reads as. #2538."""
+    if not from_file():
+        return held_bytes() / _gib()
+    got, _ = _record()
+    ceiling = memory.ceiling_gb()
+    if got is None:
+        return held_bytes() / _gib()
+    return max(ceiling - int(got["leftover_bytes"]) / _gib(), 0.0) if ceiling > 0 else 0.0
+
+
+def standing_pinned_bytes() -> int:
+    """standing_pinned_gb in bytes: what eval-side planning and display count as held beside a load. #2538."""
+    return int(round(standing_pinned_gb() * _gib()))
 
 
 def gate(now: float | None = None) -> str:

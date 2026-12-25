@@ -15,7 +15,7 @@ def since(job: dict) -> float | None:
 def pinned() -> list[tuple[str, float]]:
     """(stem, GiB) of each model the interactive server pins here, once per stem, largest first; [] when it holds none here."""
     from harness import capacity, interactive
-    if not capacity.held_bytes():
+    if not capacity.standing_pinned_bytes():
         return []
     freed = capacity.freed_stems()
     seen: dict[str, float] = {}

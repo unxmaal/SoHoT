@@ -2,6 +2,8 @@
 from harness.knobs.base import _k
 
 KNOBS = [
+    _k("agree_low_available_gb", ["harness/agree.py:LOW_AVAILABLE_GB"], [3, 6, 12], unit="GiB",
+       note="GiB of free, inactive, speculative and purgeable memory under which a memory-pressure reading past normal is agreed to; above it the gate stays open and alerts; the model reserve is 6 GiB (#2577, KB #335)"),
     _k("contention_idle", ["harness/contention.py:IDLE_S"], [300.0, 600.0, 900.0, 1800.0], unit="s",
        note="seconds the served lanes must go with no client request (purpose work or unknown) before a GPU job or "
             "deploy starts; a client served since a batch GPU job started pauses it. Store 2026-11-07, 14 d: 2090 "
@@ -28,3 +30,7 @@ KNOBS = [
     _k("serving_yield", ["harness/contention.py:SERVING_YIELD_S"], [60, 120, 300], unit="s",
        note="seconds a queued job a client waits on (an MCP image or video) lets a running batch measurement finish its case before the worker stops it to resume after; 2026-12-06 the probe's image job waited 895 s behind one eval case of about 327 s per call (#2339)"),
 ]
+
+NOT_GATING = {
+    "harness/agree.py:REALERT_S": "seconds between alerts for one gate whose readings disagree; it gates no outcome (#2577)",
+}

@@ -653,9 +653,16 @@ def held_gb() -> float:
     return pinned_gb() + containers.vm_gb()
 
 
+def standing_pinned_gb() -> float:
+    """What the pinned set holds as a standing fact, which a stale or missing capacity.json does not zero. #2538."""
+    from harness import capacity
+    return capacity.standing_pinned_gb()
+
+
 def standing_gb() -> float:
-    """The most any one load can ever get here while the standing holds stay: the ceiling less the reserve, pins and Docker VM. #2011."""
-    return ceiling_gb() - measured_reserve_gb() - held_gb()
+    """The most any one load can ever get here while the standing holds stay: the ceiling less the reserve, pins and Docker VM. #2011, #2538."""
+    from harness import containers
+    return ceiling_gb() - measured_reserve_gb() - standing_pinned_gb() - containers.vm_gb()
 
 
 def held_back(need_gb: float | None) -> str:

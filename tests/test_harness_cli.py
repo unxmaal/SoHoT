@@ -833,6 +833,7 @@ def test_feeds_alone_still_reads_only_the_feeds(monkeypatch):
 ENTRY_POINTS = {
     "harness.cli": [],                                  # prints help, returns 2
     "evals.run": ["--modality", "nonsense"],            # parses, then refuses
+    "harness.disk_capacity": ["/", "50", "25"],        # monit's disk check
 }
 
 

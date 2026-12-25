@@ -6,6 +6,7 @@ from harness import incumbent_down, lanes, methods, nonmodel_share, repo_gate
 from harness.commands import discover as discover_cmd
 from harness.commands import measure as measure_cmd
 from harness.commands import screen as screen_cmd
+from harness.commands.common import after_store_blip
 
 
 def _queueable(store, want: str = "", scored: bool = False) -> tuple[list[dict], int]:
@@ -384,11 +385,17 @@ def _run_loop(a) -> int:
     try:
         return _run_loop_held(a, keep)
     finally:
-        conn = ms.connect()
-        try:
-            lease.release(conn, LEASE, who)
-        finally:
-            conn.close()
+        after_store_blip("the loop lease", _release_lease, who)
+
+
+def _release_lease(who: str) -> None:
+    from harness import lease
+    from harness import memory_store as ms
+    conn = ms.connect()
+    try:
+        lease.release(conn, LEASE, who)
+    finally:
+        conn.close()
 
 
 def _run_loop_held(a, keep=None) -> int:

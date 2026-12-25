@@ -271,9 +271,20 @@ def add(argv: list[str], title: str = "", cwd: str = "", kind: str = "command",
         return _select(c, "WHERE id = ?", (cur.lastrowid,))[0]
 
 
+def _is_reverify(job: dict) -> bool:
+    from harness import reverify
+    return (job.get("requested_by") or "") == reverify.REQUESTED_BY
+
+
+def _ran(job: dict) -> bool:
+    return job.get("rc") is not None or bool(job.get("finished")) or bool(job.get("runs"))
+
+
 def since(job: dict) -> float:
-    """When a pending job began to wait: its request, or a dated first start if later; a job that already ran keeps its request. #2438, #2447."""
+    """When a pending job began to wait: its request, or a dated first start if later; a job that already ran keeps its request, a reverify that ran a slice waits from its last stop. #2438, #2447, #2630."""
     added = _epoch(job.get("added")) or 0.0
+    if _is_reverify(job) and _ran(job):
+        return max(added, _epoch(job.get("finished")) or 0.0)
     if job.get("rc") is not None:
         return added
     return max(added, _epoch(job.get("not_before")) or 0.0)
@@ -289,9 +300,9 @@ def effective(job: dict, now: float | None = None) -> float:
 
 
 def overdue(job: dict, now: float | None = None) -> bool:
-    """A reverify job that has waited DUE_SHARE of reverify_pending_expiry: it runs ahead of aged batch work, so waiting on the queue alone never expires it. #2457."""
+    """A reverify job that never ran and has waited DUE_SHARE of reverify_pending_expiry: it runs once ahead of aged batch work, so waiting on the queue alone never expires it; one that ran a slice keeps its own priority. #2457, #2630."""
     from harness import reverify
-    return (job.get("requested_by") or "") == reverify.REQUESTED_BY and age_s(job, now) >= reverify.DUE_SHARE * reverify.PENDING_EXPIRY_S
+    return _is_reverify(job) and not _ran(job) and age_s(job, now) >= reverify.DUE_SHARE * reverify.PENDING_EXPIRY_S
 
 
 def order(got: list[dict], now: float | None = None) -> list[dict]:
@@ -544,7 +555,7 @@ def _ready_now(now: float | None) -> list[dict]:
 
 def gate(sample=None, now: float | None = None) -> tuple[bool, str]:
     """(open, why): may the next job start now? A running job always finishes. #573."""
-    from harness import disk_clients, env, pressure
+    from harness import agree, disk_clients, env, pressure
     lifted = queue_hold.lift([queue_pause._held_flag(), queue_pause._pause_flag()])
     if queue_pause.paused():
         why = queue_hold.why_paused(queue_pause._pause_flag())
@@ -567,7 +578,9 @@ def gate(sample=None, now: float | None = None) -> tuple[bool, str]:
     if vol:
         return False, f"paused until it returns: the weights volume {vol} {env.NOT_MOUNTED}"
     p = (sample or pressure.sample)()
-    if p.alarming:
+    short = agree.memory_pressure(p)
+    agree.report(short, "queue gate")
+    if short.halt:
         return _pressed(p.level, time.time() if now is None else now)
     return True, "memory pressure normal" if p.level is not None else "memory pressure unknown"
 
@@ -873,7 +886,7 @@ def _admitted(job: dict) -> bool:
 def _windowed(job: dict, n) -> bool:
     """Whether a refused gpu item fits once the interactive server's pinned set is released for it. #2100."""
     from harness import capacity, screen_window
-    return itemized(job) and capacity.held_bytes() > 0 and screen_window.wanted(n.gb)
+    return itemized(job) and capacity.standing_pinned_bytes() > 0 and screen_window.wanted(n.gb)
 
 
 def _in_window(job: dict, popen=None) -> dict | None:

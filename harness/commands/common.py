@@ -8,6 +8,8 @@ import sys
 
 from harness import paths
 
+CLEANUP_RETRY_S = 1.0
+
 
 def _pg_current() -> bool:
     """Whether this home's Postgres store exists at this code's schema, so a reader can take it read-only."""
@@ -85,6 +87,43 @@ def method_note(method: dict) -> str:
     extra = (f", kept sample {method['chosen']} of {method['samples']}"
              if method.get("samples") else "")
     return f"[{method['method']} over {method['base']}: {method['calls']} calls{extra}]"
+
+
+def yielded() -> bool:
+    """Whether a signal's exit (128 + signum) is in flight: the job is requeued, so the weights it fetched stay for the resume. #2634."""
+    exc = sys.exc_info()[1]
+    return isinstance(exc, SystemExit) and isinstance(exc.code, int) and exc.code > 128
+
+
+def after_store_blip(what: str, fn, *args, tries: int = 3) -> bool:
+    """Run a cleanup step that opens the store; a store error is retried, then said and left for the next run. #2634."""
+    import sqlite3
+    import time
+    errors: tuple = (sqlite3.Error,)
+    with contextlib.suppress(ImportError):
+        import psycopg
+        errors += (psycopg.Error,)
+    for attempt in range(tries):
+        try:
+            fn(*args)
+            return True
+        except errors as exc:
+            if attempt + 1 == tries:
+                print(f"  {what}: the store would not open ({type(exc).__name__}: {exc}); left for the next run", flush=True)
+                return False
+            time.sleep(CLEANUP_RETRY_S * 2 ** attempt)
+    return False
+
+
+def commit_keeping_exit(conn) -> None:
+    """conn.commit() in a finally: a store error raises as usual, but never replaces the exception already in flight. #2634."""
+    flying = sys.exc_info()[1] is not None
+    try:
+        conn.commit()
+    except Exception as exc:
+        if not flying:
+            raise
+        print(f"  the commit failed ({type(exc).__name__}: {exc}); the exit in flight stands", flush=True)
 
 
 def note(*args, **kw) -> None:

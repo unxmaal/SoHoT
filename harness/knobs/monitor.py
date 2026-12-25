@@ -10,6 +10,8 @@ KNOBS = [
        note="seconds an outage of SoHoT's work must last before Discord hears of it; owner, 2026-12-04: 'more than an hour or so' (#2310)"),
     _k("alert_remind", ["harness/alert_policy.py:REMIND_S"], [21600, 43200, 86400], unit="s",
        note="seconds between reminders while a posted outage lasts; 86400 is one post a day per outage, where 21600 made the screen lockout alone 26 posts in a week (#2310)"),
+    _k("disk_purgeable_floor", ["harness/disk_capacity.py:PURGEABLE_FLOOR_GIB"], [5, 10, 20], unit="GiB",
+       note="df free GiB under which macOS purgeable space is not counted toward a disk floor; a 26 GiB scratch write left 4.2 GiB free with the purge not run, so 10 keeps a margin over it (#2575)"),
     _k("monitor_cycle", [f"{M}:CYCLE_S"], [60, 120, 300, 600], unit="s",
        note="seconds between monit's checks; every 'for N cycles' below is its seconds over this (owner, 2026-11-01)"),
     _k("monitor_disk_alert", [f"{M}:DISK_ALERT_GIB"], [25, 50, 100, 150], unit="GiB",
@@ -55,6 +57,9 @@ NOT_GATING = {
     "harness/alert_policy.py:DIGEST_HOUR": "the local hour after which the day's digest line posts; a presentation time, nothing waits on it (#2310)",
     "harness/alert_policy.py:TEXT_CHARS": "characters of an alert's text kept in a post; presentation only (#2310)",
     "harness/alert_policy.py:DIGEST_KEEP": "held alerts the policy state keeps for the digest; a day's worth, the digest line counts them (#2310)",
+    "harness/disk_capacity.py:GIB": "bytes per GiB, a unit (#2575)",
+    "harness/disk_capacity.py:REUSE_S": "seconds a purgeable-space reading is reused, so a loop does not start swift per row; it paces a read (#2575)",
+    "harness/disk_capacity.py:SWIFT_TIMEOUT_S": "seconds the swift read may take; a timeout leaves df's reading alone, it halts nothing (#2575)",
 }
 
 NEVER_CUTS = {

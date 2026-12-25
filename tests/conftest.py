@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 from hypothesis import settings as hypothesis_settings
 
-from harness import paths
+from harness import data_roots, paths
 
 # Bounded and reproducible in make check; the nightly passes --hypothesis-profile=deep. #1766
 hypothesis_settings.register_profile("check", max_examples=60, stateful_step_count=25, derandomize=True,
@@ -33,6 +33,16 @@ def unset(monkeypatch, *keys):
         monkeypatch.delenv(k)
 
 
+def point_roots_at(home, monkeypatch):
+    """Every root of data_roots under `home`, whatever the environment named. #2601."""
+    for var, value in data_roots.scratch_env(home, "conftest").items():
+        if value is None:
+            unset(monkeypatch, var)
+        else:
+            monkeypatch.setenv(var, value)
+    Path(os.environ["HF_HOME"]).mkdir(parents=True, exist_ok=True)
+
+
 @pytest.fixture(autouse=True)
 def _home(tmp_path_factory, monkeypatch):
     """Every test gets its own LOCALHARNESS_HOME.
@@ -41,18 +51,30 @@ def _home(tmp_path_factory, monkeypatch):
     remembered, which are never the ones that leak.
     """
     home = tmp_path_factory.mktemp("lh-home")
+    from tests import delete_guard
+    delete_guard.allow(tmp_path_factory.getbasetemp())
     monkeypatch.setenv(paths.ENV_VAR, str(home))
     # Nor holds or reads this machine's real gpu lock from an eval's scratch home. #1703.
     monkeypatch.setenv(paths.MACHINE_ENV, str(home))
     unset(monkeypatch, paths.MACHINE_FOR_ENV, paths.MACHINE_STORE_ENV)
-    # Nor reads this machine's weights: what is on disk is a downloads row. #411.
-    monkeypatch.setenv("HF_HOME", str(tmp_path_factory.mktemp("hf-home")))
+    # Nor reads or evicts from any root of data_roots, uv's cache included: what is on disk is a downloads row. #411, #2049, #2601.
+    point_roots_at(home, monkeypatch)
     # Offline as env.guard() leaves every cli and eval process, and put back after one ran here. #1868.
     monkeypatch.setenv("HF_HUB_OFFLINE", "1")
-    monkeypatch.delenv("LLAMACPP_MODELS_DIR", raising=False)
     # Nor this machine's Claude Code transcripts, which the ledger and the trends read. #827.
     monkeypatch.setenv("SOH_CLAUDE_PROJECTS", str(tmp_path_factory.mktemp("claude-projects")))
     return home
+
+
+@pytest.fixture(autouse=True)
+def _nothing_deleted_outside_tmp():
+    """A test whose code deleted, or tried to delete, outside the temp and scratch dirs fails, though it swallowed the refusal. #2601."""
+    from tests import delete_guard
+    del delete_guard.REFUSALS[:]
+    yield
+    if delete_guard.REFUSALS:
+        got, delete_guard.REFUSALS[:] = list(delete_guard.REFUSALS), []
+        pytest.fail("; ".join(got))
 
 
 @pytest.fixture(autouse=True)
@@ -211,12 +233,31 @@ def _no_lane_follows(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _capacity_in_process(request, monkeypatch):
+    """Tests count the pinned set from the interactive plan unless the test sets USES_CAPACITY_FILE; the default reads capacity.json. #2538."""
+    if getattr(request.module, "USES_CAPACITY_FILE", False):
+        return
+    from harness import capacity
+    monkeypatch.setattr(capacity, "CAPACITY_SOURCE", capacity.IN_PROCESS)
+
+
+@pytest.fixture(autouse=True)
 def _no_backlog_trim(request, monkeypatch):
     """The code backlog trim drops small fixture models unless the test sets USES_BACKLOG_TRIM. #2471."""
     if getattr(request.module, "USES_BACKLOG_TRIM", False):
         return
     from harness import backlog_trim
     monkeypatch.setattr(backlog_trim, "LANE", "no-lane-in-tests")
+
+
+@pytest.fixture(autouse=True)
+def _no_purgeable_read(request, monkeypatch):
+    """No test starts swift to read macOS's purgeable space unless it sets USES_PURGEABLE_READ; df is the reading. #2575."""
+    from harness import disk_capacity
+    disk_capacity._seen.clear()
+    if getattr(request.module, "USES_PURGEABLE_READ", False):
+        return
+    monkeypatch.setattr(disk_capacity, "important_bytes", lambda path, **kw: None)
 
 
 @pytest.fixture(autouse=True)
@@ -468,6 +509,8 @@ def pytest_configure(config):
     # Not a monkeypatch, so no test's monkeypatch.undo() drops it; a pytest a test starts inherits it. #1826.
     os.environ[store.GUARD_ENV] = store.guard_flag(paths.DEFAULT_HOME, os.environ.get(store.GUARD_ENV, ""))
     _guard_sqlite()
+    from tests import delete_guard
+    delete_guard.install()
     # Whole-tree scan results keyed by the text they read, for every worker and a precheck a test starts. #1590.
     from tests import tree_cache
     if getattr(config, "cache", None) is not None and not os.environ.get(tree_cache.ENV):
@@ -789,7 +832,12 @@ def _free_disk_is_pinned(monkeypatch):
     monkeypatch.setattr(env, "free_gb", lambda path: 900)
     # Nor the runner's memory and the repo's pinned set: inspect, fetch and screen ask memory.standing_gb. #2011.
     from harness import memory
-    monkeypatch.setattr(memory, "standing_gb", lambda: 900.0)
+
+    def roomy():
+        return 900.0
+
+    roomy.real = memory.standing_gb
+    monkeypatch.setattr(memory, "standing_gb", roomy)
 
 
 @pytest.fixture(autouse=True)
@@ -803,14 +851,6 @@ def _a_child_with_its_own_env_keeps_the_free_disk_pin(monkeypatch):
             kw["env"] = {**env, "HF_MIN_FREE_GB": "0"}
         real(self, *args, **kw)
     monkeypatch.setattr(subprocess.Popen, "__init__", init)
-
-
-@pytest.fixture(autouse=True)
-def _no_real_uv_prune(monkeypatch, tmp_path_factory):
-    """No disk sweep prunes the runner's own uv cache: it points at an empty scratch path unless a test passes run. #2049."""
-    from harness import uv_cache
-    gone, real = tmp_path_factory.getbasetemp() / "no-uv-cache", uv_cache.cache_dir
-    monkeypatch.setattr(uv_cache, "cache_dir", lambda run=None: gone if run is None else real(run))
 
 
 @pytest.fixture(autouse=True)
