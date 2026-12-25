@@ -11,6 +11,7 @@ from harness import download_state as ds
 from harness import downloads, fetching, migration_check
 from harness import memory_store as ms
 from harness.memory_store.migrations import columns as cols
+from tests import conftest
 from tests.gauntlet.registry import REGISTRY
 
 REPO = Path(__file__).resolve().parent.parent
@@ -180,7 +181,7 @@ def test_a_start_in_another_process_loses_to_a_live_one(w, tmp_path):
     child = ("import sys\nfrom harness import downloads, memory_store as ms\n"
              "try:\n    downloads.start(ms.connect(), 'org/m', downloads.GGUF, sys.argv[1])\n"
              "except downloads.Busy:\n    sys.exit(3)\n")
-    got = subprocess.run([sys.executable, "-c", child, str(p)], cwd=REPO, timeout=60)
+    got = subprocess.run([sys.executable, "-c", child, str(p)], cwd=REPO, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == 3
     assert _row(w, rid)["state"] == ds.FETCHING
 

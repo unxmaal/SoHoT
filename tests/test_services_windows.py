@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 
 import shells
+from tests import conftest
 
 WHOLE_REPO = True
 
@@ -183,7 +184,7 @@ def _status_against(handler_code, env, tmp_path):
                     LOCALHARNESS_HOME=str(tmp_path), **env)
         done = subprocess.run(
             [shells.resolve("bash"), "scripts/services.sh", "status"],
-            cwd=REPO, capture_output=True, text=True, timeout=120, env=full)
+            cwd=REPO, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S, env=full)
         return done.stdout
     finally:
         server.shutdown()
@@ -240,7 +241,7 @@ def test_the_probe_key_never_reaches_the_command_line(tmp_path):
     assert not left, f"probe config left behind: {left}"
 
 
-def _rotate(tmp_path, script, timeout=60):
+def _rotate(tmp_path, script, timeout=conftest.CHILD_RUN_S):
     """Run `script` with scripts/logs.sh sourced, in tmp_path."""
     done = subprocess.run(
         [shells.resolve("bash"), "-c",
@@ -483,7 +484,7 @@ def test_a_bom_prefixed_key_file_yields_the_bare_key(tmp_path):
     done = subprocess.run(
         [shells.resolve("bash"), "-c",
          f'. scripts/api-key.sh; read_api_key "{path.as_posix()}"'],
-        cwd=REPO, capture_output=True, text=True, timeout=60)
+        cwd=REPO, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert done.returncode == 0, done.stderr
     assert done.stdout.strip() == key
     assert len(done.stdout.strip()) == 64
@@ -497,5 +498,5 @@ def test_a_missing_key_file_is_an_error_not_an_empty_key():
     done = subprocess.run(
         [shells.resolve("bash"), "-c",
          '. scripts/api-key.sh; read_api_key /nonexistent/key.txt'],
-        cwd=REPO, capture_output=True, text=True, timeout=60)
+        cwd=REPO, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert done.returncode != 0, "a missing key file should fail loudly"

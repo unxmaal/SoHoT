@@ -274,7 +274,7 @@ def _install(work, bin_, home, deploy, **extra):
     for k in ("LH_REEXECED", "LH_DEPLOY_UNCHECKED", *(() if sweep_guard.OVERRIDE in extra else (sweep_guard.OVERRIDE,))):
         env.pop(k, None)
     return subprocess.run([shells.BASH, str(GEN), "install"], env=conftest.live_child(env), capture_output=True,
-                          text=True, timeout=90)
+                          text=True, timeout=conftest.CHILD_RUN_S)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="launchd.sh and ps are POSIX")

@@ -20,6 +20,7 @@ httpx = pytest.importorskip("httpx")
 
 from harness import completion, gateway, gateway_key, routes  # noqa: E402
 from harness.loopback import ThreadingHTTPServer  # noqa: E402
+from tests import conftest
 
 pytestmark = pytest.mark.litellm
 REPO = Path(__file__).resolve().parents[1]
@@ -211,10 +212,10 @@ def test_the_trial_command_runs_the_arms_through_evals_and_reports_them(proxy, t
     run = subprocess.run([sys.executable, "-m", "evals.run", "--modality", "extract", "--gateway", proxy,
                           "--cases", str(cases), "--local-cases", str(tmp_path / "none"), "--candidates",
                           ",".join(routes.arms_of("extract"))],
-                         cwd=REPO, env=dict(os.environ), capture_output=True, text=True, timeout=300)
+                         cwd=REPO, env=dict(os.environ), capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert run.returncode == 0, run.stdout[-2000:] + run.stderr[-3000:]
     got = subprocess.run([sys.executable, "-m", "harness.cli", "route-trial", "report", "--lane", "extract", "--json"],
-                         cwd=REPO, env=dict(os.environ), capture_output=True, text=True, timeout=120)
+                         cwd=REPO, env=dict(os.environ), capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == 0, got.stdout[-2000:] + got.stderr[-2000:]
     report = json.loads(got.stdout.strip().splitlines()[-1])
     arms = {a["candidate"]: a for a in report["arms"]}

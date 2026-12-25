@@ -9,6 +9,7 @@ import pytest
 from harness import delegate, deploy, exclusive, monitor, morning, router, serving
 from harness import lane_probe as lp
 from harness import workqueue as wq
+from tests import conftest
 
 REPO = Path(__file__).resolve().parents[1]
 HELPER = REPO / "scripts" / "with-gpu-lock"
@@ -125,7 +126,7 @@ def _down_home(tmp_path) -> dict:
 def test_with_gpu_lock_refuses_naming_the_store_and_runs_nothing(tmp_path):
     ran = tmp_path / "ran"
     got = subprocess.run([str(HELPER), sys.executable, "-c", f"open({str(ran)!r}, 'w')"],
-                         env=_down_home(tmp_path), capture_output=True, text=True, timeout=120)
+                         env=_down_home(tmp_path), capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert got.returncode != 0 and "external refused" in got.stderr and REASON in got.stderr
     assert not ran.exists()
 
@@ -135,7 +136,7 @@ def test_with_gpu_lock_repair_runs_under_the_flock_while_the_store_is_down(tmp_p
     probe = (f"import sys; sys.path.insert(0, {str(REPO)!r}); from harness import exclusive as e; "
              "sys.exit(7 if e._taken(e.lock_path()) else 3)")
     got = subprocess.run([str(HELPER), "--repair", sys.executable, "-c", probe],
-                         env=_down_home(tmp_path), capture_output=True, text=True, timeout=120)
+                         env=_down_home(tmp_path), capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == 7, got.stderr
     assert "holds the local lock only" in got.stderr
 

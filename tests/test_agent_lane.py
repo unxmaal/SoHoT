@@ -19,6 +19,7 @@ from evals.runners.base import BaseRunner
 from evals.runners.claude_agent import ClaudeAgentRunner, parse_steps
 from harness import lanes
 from harness.loopback import ThreadingHTTPServer
+from tests import conftest
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ROOT / "evals" / "cases" / "agent"
@@ -302,7 +303,7 @@ def test_importing_ctypes_works_under_every_interpreter_here(tmp_path, version):
         encoding="utf-8")
     out = subprocess.run([exe, "-I", "-X", "utf8", "-c", sandbox.BOOTSTRAP, str(tmp_path),
                           "discover", "-s", "tests"], capture_output=True, text=True,
-                         encoding="utf-8", timeout=60)
+                         encoding="utf-8", timeout=conftest.CHILD_RUN_S)
     assert out.returncode == 0, out.stderr[-800:]
 
 

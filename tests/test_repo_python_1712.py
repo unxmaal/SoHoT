@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from evals import repo
+from tests import conftest
 
 LOCK = 'version = 1\nrevision = 3\nrequires-python = ">=3.10"\n\n[[package]]\nname = "toy"\nversion = "0"\nsource = { virtual = "." }\n'
 PROJECT = '[project]\nname = "toy"\nversion = "0"\nrequires-python = ">=3.10"\ndependencies = []\n'
@@ -140,9 +141,9 @@ def _foreign_binary(path: Path) -> bool:
     if sys.platform != "darwin" or platform.machine() != "arm64" or not shutil.which("lipo"):
         return False
     path.parent.mkdir(parents=True)
-    subprocess.run(["lipo", "-thin", "x86_64", "/usr/bin/true", "-output", str(path)], check=True, timeout=60)
+    subprocess.run(["lipo", "-thin", "x86_64", "/usr/bin/true", "-output", str(path)], check=True, timeout=conftest.CHILD_RUN_S)
     try:
-        subprocess.run([str(path)], timeout=60)
+        subprocess.run([str(path)], timeout=conftest.CHILD_RUN_S)
     except OSError:
         return True
     return False
@@ -163,7 +164,7 @@ def test_real_uv_builds_past_an_unrunnable_newer_install(tmp_path, monkeypatch):
     task = _task(tmp_path, minor)
     venv = repo.prepare(task)
     out = subprocess.run([str(repo.python_of(venv)), "-c", "import platform; print(platform.machine())"],
-                         capture_output=True, text=True, timeout=60, env={**os.environ, "PYTHONNOUSERSITE": "1"})
+                         capture_output=True, text=True, timeout=conftest.CHILD_RUN_S, env={**os.environ, "PYTHONNOUSERSITE": "1"})
     assert out.stdout.strip() == "arm64"
     assert repo.interpreter(task, uv, {**os.environ}) == str(host)
 

@@ -13,6 +13,7 @@ import shells
 from harness import deploy, deploy_switch, node_deploy
 from harness import memory_store as ms
 from test_node_deploy_1692 import FP, NEW, OLD, UNITS, Fake, _follow, _node, _record, _yaml
+from tests import conftest
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -128,7 +129,7 @@ def test_launchd_units_lists_the_role_set_and_what_launchd_holds(tmp_path, role,
     env = {k: v for k, v in os.environ.items() if k != "LH_ROLE"}
     env.update(HOME=str(tmp_path), LOCALHARNESS_HOME=str(home), PATH=f"{bin_}:{env['PATH']}")
     got = subprocess.run([shells.BASH, str(REPO / "scripts" / "launchd.sh"), "units"], capture_output=True,
-                         text=True, env=env, timeout=60)
+                         text=True, env=env, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == 0, got.stderr
     lines = got.stdout.splitlines()
     wanted = {ln.split()[1] for ln in lines if ln.startswith("want ")}

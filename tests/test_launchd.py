@@ -480,7 +480,7 @@ def _install(tmp_path, role="scheduler", running=(), defer_wait=0, mode="", then
         argv = [shells.BASH, "-c", f'"{shells.BASH}" "{scripts / "run.sh"}" && {then}']
     if not run:
         return argv, env
-    got = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=120)
+    got = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     return got, (state / "log").read_text(encoding="utf-8").splitlines()
 
 
@@ -649,7 +649,7 @@ def test_a_killed_sweep_says_which_signal_killed_it(tmp_path):
     assert proc.stdout.readline().startswith("=== sweep")
     time.sleep(0.5)
     proc.send_signal(signal.SIGTERM)
-    out, err = proc.communicate(timeout=30)
+    out, err = proc.communicate(timeout=conftest.CHILD_RUN_S)
     assert "sweep killed by SIGTERM" in err, err
     assert proc.returncode == 143
 
@@ -685,7 +685,7 @@ def test_a_killed_sweep_leaves_no_descendant_running(tmp_path):
         time.sleep(0.05)
     grandchild = int(pids.read_text(encoding="utf-8"))
     proc.send_signal(signal.SIGTERM)
-    _, err = proc.communicate(timeout=30)
+    _, err = proc.communicate(timeout=conftest.CHILD_RUN_S)
     assert "sweep killed by SIGTERM" in err and proc.returncode == 143, err
     assert _gone(grandchild), "the sweep's grandchild outlived the TERM"
 
@@ -704,7 +704,7 @@ def test_a_terminated_measure_stops_the_eval_in_its_own_session(tmp_path):
         time.sleep(0.05)
     eval_pid = int(pids.read_text(encoding="utf-8"))
     proc.send_signal(signal.SIGTERM)
-    _, err = proc.communicate(timeout=30)
+    _, err = proc.communicate(timeout=conftest.CHILD_RUN_S)
     assert proc.returncode == 128 + signal.SIGTERM, err
     assert _gone(eval_pid), "the eval outlived its terminated measure step"
 
@@ -820,7 +820,7 @@ def test_install_reruns_as_the_deployed_script(repos):
            "LH_GPU_LOCK_HELD": "1", "LH_ROLE": "scheduler"}
     env.pop("LH_REEXECED", None)
     proc = subprocess.run([shells.BASH, str(GEN), "install"], env=conftest.live_child(env),
-                          capture_output=True, text=True, timeout=60)
+                          capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert proc.returncode == 0, proc.stderr
     assert "deployed copy ran: install reexec=1" in proc.stdout
 
@@ -867,7 +867,7 @@ def test_install_boots_out_the_retired_day_fetch_and_removes_its_plist(tmp_path)
     agents = tmp_path / "home" / "Library" / "LaunchAgents"
     agents.mkdir(parents=True, exist_ok=True)
     (agents / "com.unxmaal.localharness.fetch.plist").write_text("<plist/>", encoding="utf-8")
-    got = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=120)
+    got = subprocess.run(argv, env=env, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     calls = (tmp_path / "state" / "log").read_text(encoding="utf-8").splitlines()
     assert got.returncode == 0, got.stderr
     assert any(c.startswith("bootout") and c.endswith(".fetch") for c in calls), calls

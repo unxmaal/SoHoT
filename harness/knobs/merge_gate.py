@@ -2,14 +2,20 @@
 from harness.knobs.base import _k
 
 KNOBS = [
+    _k("merge_gate_age_cap", ["harness/merge_gate.py:AGE_CAP_S"], [7200.0, 10800.0, 21600.0], unit="s",
+       note="A pull request that has waited this long is tested in order of age whatever it selects, so shortest-first never starves a long suite (#2614)"),
     _k("merge_gate_call_wait", ["harness/merge_gate.py:CALL_WAIT_S"], [240, 480, 540], unit="s",
        note="how long a --pr call waits for its verdict before it reports the queue position and returns; an agent's tool call is cut at 600 s (#2263)"),
     _k("merge_gate_main_wait", ["harness/merge_gate.py:MAIN_WAIT_S"], [1800.0, 3600.0, 7200.0], unit="s",
        note="Main's tip is tested after the open pull requests until its commit is this old; then it goes first, so the newest main commit has a whole-suite verdict within this plus one tree and its own run (#2303)"),
+    _k("merge_gate_pass_budget", ["harness/merge_gate.py:PASS_BUDGET_S"], [3600.0, 7200.0, 14400.0], unit="s",
+       note="One merge gate pass tests trees for this long, then yields the cpu queue to the jobs that wait; its untested trees stay queued for the next pass and main's tip is still tested (#2622)"),
     _k("merge_gate_retries", ["harness/merge_gate.py:RETRY_MAX"], [3], unit="passes",
        note="Passes that start a tree and die before its verdict before the deploy poll stops queueing another for it; the Needs-you button still can (#2140)"),
     _k("merge_gate_step_ceiling", ["harness/merge_gate.py:STEP_CEILING_S"], [7200, 14400, 21600], unit="s",
        note="The most one step of the local merge gate is given, whatever its recent runs say (#2606)"),
+    _k("merge_gate_step_growth", ["harness/merge_gate.py:STEP_GROWTH"], [1.5, 2.0, 3.0], unit="x",
+       note="A step cut for time is given this many times the budget it was cut at next time, up to the ceiling, until it passes (#2625)"),
     _k("merge_gate_step_history", ["harness/merge_gate.py:STEP_HISTORY"], [5, 10, 20], unit="runs",
        note="How many passing runs of each step the gate keeps to size its next budget from (#2606)"),
     _k("merge_gate_step_margin", ["harness/merge_gate.py:STEP_MARGIN"], [2.0, 3.0, 4.0], unit="x",
@@ -36,4 +42,5 @@ NOT_GATING = {
 NEVER_CUTS = {
     "harness/merge_gate.py:STEP_MARGIN": "only sizes the budget that merge_gate_step_timeout cuts at, and that cut is recorded there (#2606)",
     "harness/merge_gate.py:MAIN_WAIT_S": "only orders main's tip ahead of the pull requests once it is that old; no tree is cut or dropped by it (#2303)",
+    "harness/merge_gate.py:AGE_CAP_S": "only orders pull requests that waited this long ahead of shorter ones; no tree is cut or dropped by it (#2614)",
 }

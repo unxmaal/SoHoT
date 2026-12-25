@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from harness import lanprobe, nodes
+from tests import conftest
 from tests.shells import BASH
 
 REPO = Path(__file__).resolve().parents[1]
@@ -119,7 +120,7 @@ def probe(tmp_path):
         if line is not None:
             env["FAKE_PROBE_LINE"] = line
         got = subprocess.run([BASH, str(SCRIPT)], cwd=REPO, env=env, capture_output=True,
-                             text=True, timeout=120)
+                             text=True, timeout=conftest.CHILD_RUN_S)
         return got, log.read_text(encoding="utf-8") if log.exists() else ""
     return run
 

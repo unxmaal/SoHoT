@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests import conftest
 from tests import shells
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,7 +48,7 @@ def _run(tmp_path, fail_times, attempts="3"):
            f'[ $n -gt {fail_times} ] || exit 7')
     env = dict(os.environ, CI_RETRY_ATTEMPTS=attempts, CI_RETRY_DELAY="0")
     proc = subprocess.run([BASH, SCRIPT.as_posix(), BASH, "-c", cmd],
-                          capture_output=True, text=True, env=env, timeout=60)
+                          capture_output=True, text=True, env=env, timeout=conftest.CHILD_RUN_S)
     return proc, int(count.read_text(encoding="utf-8"))
 
 

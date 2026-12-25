@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from harness import exclusive
+from tests import conftest
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -147,7 +148,7 @@ def test_a_second_process_waits_instead_of_colliding(seconds, home, monkeypatch)
 
     taker = subprocess.run(_script(TAKE), capture_output=True, text=True, env=env)
     released_at = float(holder.stdout.readline())
-    holder.wait(timeout=30)
+    holder.wait(timeout=conftest.CHILD_RUN_S)
 
     assert taker.returncode == 0, taker.stderr
     got = json.loads(taker.stdout)
@@ -166,7 +167,7 @@ def test_the_lock_is_released_when_the_holder_is_killed(home):
                               stdout=subprocess.PIPE, text=True, env=env)
     assert holder.stdout.readline().strip() == "held"
     holder.kill()
-    holder.wait(timeout=10)
+    holder.wait(timeout=conftest.CHILD_RUN_S)
     # Windows frees a dead process's lock some time after it exits. #851.
     for _ in range(200):
         if not exclusive._taken(exclusive.lock_path()):

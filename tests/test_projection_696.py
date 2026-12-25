@@ -13,6 +13,7 @@ import pytest
 from harness import adopt, completion, power
 from harness import memory_store as ms
 from harness.commands import measure as measure_cmd
+from tests import conftest
 from tests.shells import BASH
 
 REPO = Path(__file__).resolve().parents[1]
@@ -120,7 +121,7 @@ def test_the_deadline_starts_when_the_lock_is_taken_not_at_launch(tmp_path):
         assert marker.exists(), "the holder never took the lock"
         got = measure_cmd._launch([sys.executable, "-c", CHILD], deadline_s=2.0, cwd=str(REPO), grace_s=1.0)
     finally:
-        holder.wait(timeout=30)
+        holder.wait(timeout=conftest.CHILD_RUN_S)
     assert not got.timed_out, "waiting for the lock spent the run's deadline"
     assert got.returncode == 0
 

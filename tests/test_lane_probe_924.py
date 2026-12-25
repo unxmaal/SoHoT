@@ -15,6 +15,7 @@ from harness import lane_probe as lp
 from harness import memory_store as ms
 from harness import watchdog as wd, watchdog_observe
 from harness.commands import morning as morning_cmd
+from tests import conftest
 
 MODEL = "mlx-community/Qwen2.5-7B-Instruct-4bit"
 T0 = time.mktime((2026, 10, 17, 0, 50, 0, 0, 0, -1))
@@ -104,7 +105,7 @@ def lane(tmp_path, monkeypatch):
     for sender in senders:
         for proc in sender.left:
             try:
-                proc.wait(timeout=20)
+                proc.wait(timeout=conftest.CHILD_RUN_S)
             except Exception:  # noqa: BLE001
                 proc.kill()
     for srv, _ in servers:

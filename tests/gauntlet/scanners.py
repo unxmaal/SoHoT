@@ -151,6 +151,154 @@ def live_home_shell(text, rel):
             for n, line in _code_lines(text) if _SH_LIVE.search(_SH_DEFAULTED.sub("", line))]
 
 
+_SH_HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)([A-Za-z_][A-Za-z_0-9]*)\1")
+_SH_TOKEN_END = set(" \t\n;&|()<>\"'`$\\{}")
+_SH_WHY = "a bare case arm inside $( ) is a syntax error on bash 3.2; open it with ( or move the case to a function"
+
+
+class _Sub:
+    def __init__(self, depth):
+        self.depth = depth
+        self.cases = []
+
+
+class _ShLexer:
+    """Walks shell text for `case` arms inside a command substitution; quotes, comments and heredocs are skipped."""
+
+    def __init__(self, text):
+        self.text, self.n, self.bare, self.open_at = text, len(text), [], None
+
+    def line(self, i):
+        return self.text.count("\n", 0, i) + 1
+
+    def quoted(self, i, quote):
+        while i < self.n:
+            c = self.text[i]
+            if c == "\\" and quote == '"':
+                i += 2
+            elif c == quote:
+                return i + 1
+            elif quote == '"' and self.text.startswith("$(", i):
+                i = self.substitution(i)
+            elif quote == '"' and self.text.startswith("${", i):
+                i = self.braces(i + 2)
+            else:
+                i += 1
+        return i
+
+    def substitution(self, i):
+        arith = self.text.startswith("$((", i)
+        return self.walk(i + (3 if arith else 2), _Sub(2 if arith else 1), i)
+
+    def braces(self, i):
+        depth = 1
+        while i < self.n and depth:
+            c = self.text[i]
+            if c == "\\":
+                i += 2
+                continue
+            if c in "'\"":
+                i = self.quoted(i + 1, c)
+                continue
+            if self.text.startswith("$(", i):
+                i = self.substitution(i)
+                continue
+            depth += (c == "{") - (c == "}")
+            i += 1
+        return i
+
+    def heredocs(self, i, pending):
+        for delim in pending:
+            while i < self.n:
+                end = self.text.find("\n", i)
+                end = self.n if end < 0 else end
+                done = self.text[i:end].strip() == delim
+                i = end + 1
+                if done:
+                    break
+        return i
+
+    def word(self, i, sub):
+        j = i
+        while j < self.n and self.text[j] not in _SH_TOKEN_END:
+            j += 1
+        token, cases = self.text[i:j], sub.cases if sub else []
+        if cases and cases[-1] in ("pat", "explicit"):
+            if token == "esac" and cases[-1] == "pat":
+                cases.pop()
+        elif token == "case" and sub:
+            cases.append("word")
+        elif token == "in" and cases and cases[-1] == "word":
+            cases[-1] = "pat"
+        elif token == "esac" and cases and cases[-1] == "body":
+            cases.pop()
+        return max(j, i + 1)
+
+    def walk(self, i, sub, opened=0):
+        pending, text = [], self.text
+        while i < self.n:
+            c = text[i]
+            if c == "\\":
+                i += 2
+            elif c in "'\"":
+                i = self.quoted(i + 1, c)
+            elif c == "`":
+                end = text.find("`", i + 1)
+                i = self.n if end < 0 else end + 1
+            elif c == "#" and (i == 0 or text[i - 1] in " \t\n;&|("):
+                end = text.find("\n", i)
+                i = self.n if end < 0 else end
+            elif c == "\n":
+                i = self.heredocs(i + 1, pending)
+                pending = []
+            elif text.startswith("<<", i) and not text.startswith("<<<", i) and _SH_HEREDOC.match(text, i):
+                m = _SH_HEREDOC.match(text, i)
+                pending.append(m.group(2))
+                i = m.end()
+            elif text.startswith("$(", i) or text[i:i + 2] in ("<(", ">("):
+                i = self.substitution(i) if c == "$" else self.walk(i + 2, _Sub(1), i)
+            elif text.startswith("${", i):
+                i = self.braces(i + 2)
+            elif sub is None:
+                i += 1
+            elif c == "(":
+                if sub.cases and sub.cases[-1] == "pat":
+                    sub.cases[-1] = "explicit"
+                else:
+                    sub.depth += 1
+                i += 1
+            elif c == ")":
+                if sub.cases and sub.cases[-1] in ("pat", "explicit"):
+                    if sub.cases[-1] == "pat":
+                        self.bare.append(self.line(i))
+                    sub.cases[-1] = "body"
+                else:
+                    sub.depth -= 1
+                    if sub.depth == 0:
+                        return i + 1
+                i += 1
+            elif text.startswith(";;", i) or text.startswith(";&", i):
+                if sub.cases and sub.cases[-1] == "body":
+                    sub.cases[-1] = "pat"
+                i += 2
+            elif c.isalpha():
+                i = self.word(i, sub)
+            else:
+                i += 1
+        if sub is not None:
+            self.open_at = self.open_at or self.line(opened)
+        return i
+
+
+def bare_case_arms(text, rel):
+    lexer = _ShLexer(text)
+    lexer.walk(0, None)
+    found = [f"{rel}:{n}: {_SH_WHY}" for n in lexer.bare]
+    if lexer.open_at:
+        found.append(f"{rel}:{lexer.open_at}: a command substitution never closes, so it was not scanned")
+    return found
+
+
 OFFLINE_OWNER = ("harness/env.py", {"online", "apply"})
 _OFFLINE = "HF_HUB_OFFLINE"
 _ENV_WRITERS = {"setdefault", "pop", "update", "__setitem__", "__delitem__"}
@@ -502,6 +650,35 @@ def nested_pytest(text, rel):
             out.append(f"{rel}:{fn.lineno}: {fn.name} starts a nested pytest, so it needs @pytest.mark.nested_run: "
                        f"the hang-watch would end its worker at the plain limit")
     return out
+
+
+_CHILD_CALLS = {"subprocess.run", "subprocess.check_output", "subprocess.check_call", "subprocess.call", "sp.run", "_bounded"}
+
+
+def _is_number(v):
+    return isinstance(v, ast.Constant) and isinstance(v.value, (int, float)) and not isinstance(v.value, bool)
+
+
+def fixed_child_timeout(text, rel):
+    """A child process a test starts is bounded by conftest.CHILD_RUN_S, never a fixed number of seconds (#2616)."""
+    tree, out = _parse(text, rel)
+    if tree is None:
+        return out
+    handled = [(n.lineno, n.end_lineno) for n in ast.walk(tree)
+               if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and "TimeoutExpired" in ast.unparse(n)]
+    lines = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and (ast.unparse(n.func) in _CHILD_CALLS or (
+                isinstance(n.func, ast.Attribute) and n.func.attr in ("communicate", "wait")
+                and ast.unparse(n.func.value) != "reaping")):
+            lines |= {k.value.lineno for k in n.keywords if k.arg == "timeout" and _is_number(k.value)}
+        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and any(
+                isinstance(c, ast.Call) and ast.unparse(c.func) in _CHILD_CALLS | {"subprocess.Popen"} for c in ast.walk(n)):
+            a = n.args
+            pairs = list(zip(a.args[len(a.args) - len(a.defaults):], a.defaults)) + list(zip(a.kwonlyargs, a.kw_defaults))
+            lines |= {d.lineno for arg, d in pairs if "timeout" in arg.arg and d is not None and _is_number(d)}
+    return [f"{rel}:{line}: a fixed number of seconds bounds a child on a loaded machine; use timeout=conftest.CHILD_RUN_S"
+            for line in sorted(lines) if not any(a <= line <= b for a, b in handled)]
 
 
 # An option or subcommand that runs an eval or a probe; each is homed (calls paths.eval_home) or waived with a reason.

@@ -5,6 +5,7 @@ import sys
 from evals import environment
 from harness import delegate, machine, paths, runs
 from harness import memory_store as ms
+from tests import conftest
 
 
 def _fresh_process(monkeypatch):
@@ -95,5 +96,5 @@ def test_importing_ds4_reads_no_case_file():
             "assert not [p for p in read if ds4.CASES in p.parents], read[:3]\n"
             "assert ds4.Spec('x').ctx == ds4.DEFAULT_CTX == ds4.default_ctx() > ds4.PROMPT_ROOM\n")
     got = subprocess.run([sys.executable, "-c", code], cwd=paths.REPO, capture_output=True,
-                         text=True, timeout=120)
+                         text=True, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == 0, got.stderr[-2000:]

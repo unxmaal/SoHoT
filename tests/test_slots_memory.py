@@ -8,6 +8,7 @@ import pytest
 
 from harness import context, downloads, gateway, memory, serving, throughput
 from harness import memory_store as ms
+from tests import conftest
 from tests.test_context import GIB, ORNITH, QWEN3_4B, write_gguf
 
 
@@ -272,7 +273,7 @@ def test_the_launcher_starts_the_router_with_the_plan_s_models_max_over_the_env_
            "HF_HOME": str(hf), "HF_ROOT": str(hf), "HF_MIN_FREE_GB": "0", "LLAMACPP_PORT": "0",
            "LLAMACPP_MAX_MODELS": "3"}
     out = subprocess.run([bash, str(repo / "scripts" / "serve-llamacpp.sh")],
-                         capture_output=True, text=True, env=env, timeout=120)
+                         capture_output=True, text=True, env=env, timeout=conftest.CHILD_RUN_S)
     assert out.returncode == 0, out.stderr
     args = out.stdout.split("\n")
     assert args[args.index("--models-max") + 1] == "2"
