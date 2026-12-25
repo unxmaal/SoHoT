@@ -87,3 +87,25 @@ def test_an_overdue_reverify_goes_behind_a_client_job_but_ahead_of_aged_batch_wo
     mcp = put("client job", priority=-10, at=now, requested_by="mcp")
     got = [j["title"] for j in wq.order([wq.get(j["id"]) for j in (old, rv, mcp)], now)]
     assert got == ["client job", "reverify code", "aged fill"]
+
+
+def _due_reverify(**kw):
+    due = reverify.DUE_SHARE * reverify.PENDING_EXPIRY_S
+    return put("reverify code", priority=-10, at=NOW - due - H, requested_by=reverify.REQUESTED_BY, **kw), NOW
+
+
+def test_an_overdue_reverify_that_never_started_still_outranks_aged_batch_work_2630():
+    rv, now = _due_reverify()
+    put("video fill", priority=-10, at=now - 200 * H)
+    assert wq.order(wq.pending(now=now), now)[0]["id"] == rv["id"]
+
+
+def test_an_overdue_reverify_that_ran_a_slice_does_not_outrank_a_waiting_p0_job_2630():
+    rv, now = _due_reverify()
+    with wq._store() as c:
+        c.execute("UPDATE jobs SET rc = 75, finished_at = ? WHERE id = ?", (now - H, int(rv["id"])))
+        c.commit()
+    p0 = put("confirm code", priority=0, at=now - 4 * H)
+    got = wq.order(wq.pending(now=now), now)
+    assert wq.overdue(wq.get(rv["id"]), now) is False
+    assert got[0]["id"] == p0["id"]

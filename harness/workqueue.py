@@ -271,9 +271,20 @@ def add(argv: list[str], title: str = "", cwd: str = "", kind: str = "command",
         return _select(c, "WHERE id = ?", (cur.lastrowid,))[0]
 
 
+def _is_reverify(job: dict) -> bool:
+    from harness import reverify
+    return (job.get("requested_by") or "") == reverify.REQUESTED_BY
+
+
+def _ran(job: dict) -> bool:
+    return job.get("rc") is not None or bool(job.get("finished")) or bool(job.get("runs"))
+
+
 def since(job: dict) -> float:
-    """When a pending job began to wait: its request, or a dated first start if later; a job that already ran keeps its request. #2438, #2447."""
+    """When a pending job began to wait: its request, or a dated first start if later; a job that already ran keeps its request, a reverify that ran a slice waits from its last stop. #2438, #2447, #2630."""
     added = _epoch(job.get("added")) or 0.0
+    if _is_reverify(job) and _ran(job):
+        return max(added, _epoch(job.get("finished")) or 0.0)
     if job.get("rc") is not None:
         return added
     return max(added, _epoch(job.get("not_before")) or 0.0)
@@ -289,9 +300,9 @@ def effective(job: dict, now: float | None = None) -> float:
 
 
 def overdue(job: dict, now: float | None = None) -> bool:
-    """A reverify job that has waited DUE_SHARE of reverify_pending_expiry: it runs ahead of aged batch work, so waiting on the queue alone never expires it. #2457."""
+    """A reverify job that never ran and has waited DUE_SHARE of reverify_pending_expiry: it runs once ahead of aged batch work, so waiting on the queue alone never expires it; one that ran a slice keeps its own priority. #2457, #2630."""
     from harness import reverify
-    return (job.get("requested_by") or "") == reverify.REQUESTED_BY and age_s(job, now) >= reverify.DUE_SHARE * reverify.PENDING_EXPIRY_S
+    return _is_reverify(job) and not _ran(job) and age_s(job, now) >= reverify.DUE_SHARE * reverify.PENDING_EXPIRY_S
 
 
 def order(got: list[dict], now: float | None = None) -> list[dict]:
