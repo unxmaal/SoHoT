@@ -146,7 +146,7 @@ def replay(conn, days: int, *, now: float | None = None, want: str = "", hour: i
             return measure_gain.score(ctx, r, want).minutes
         def weigh(r, ctx=ctx):
             got = measure_gain.score(ctx, r, want)
-            return model_cost.weigh(conn, r.get("name", ""), got.minutes, got.posterior)
+            return model_cost.weigh_spec(conn, r.get("name", ""), got.minutes, got.posterior, bounded=got.bounded)
         orders, plans = {}, {}
         window = max(0.0, end - at)
         for label, got in (("survivors", rows), ("gain", by_gain), ("old", by_gain), ("share", by_gain)):
@@ -231,7 +231,7 @@ def today(conn, want: str = "", head: int = 0) -> list[str]:
 
     def weigh(r):
         got = measure_gain.score(ctx, r, want)
-        return model_cost.weigh(conn, r.get("name", ""), got.minutes, got.posterior)
+        return model_cost.weigh_spec(conn, r.get("name", ""), got.minutes, got.posterior, bounded=got.bounded)
     plan = shared(ordered, window, lambda r: measure_gain.score(ctx, r, want).minutes, weigh=weigh)
     place = {id(r): i for i, r in enumerate(plan.queue)}
     ranked = sorted(zip(ordered, gains), key=lambda p: place.get(id(p[0]), len(place)))

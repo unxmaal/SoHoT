@@ -139,6 +139,16 @@ def test_a_different_seed_draws_different_cases_and_the_same_seed_the_same():
     assert extract_synth.fetch(seed=1, count=24) != extract_synth.fetch(seed=2, count=24)
 
 
+def test_a_draw_runs_once_per_process_and_each_caller_gets_its_own_copy(monkeypatch):
+    drawn = []
+    real = code_synth._draw
+    monkeypatch.setattr(code_synth, "_DRAWN", {})
+    monkeypatch.setattr(code_synth, "_draw", lambda seed, count: drawn.append((seed, count)) or real(seed, count))
+    first = code_synth.fetch(seed=5, count=3)
+    first[0]["text"] = "edited"
+    assert code_synth.fetch(seed=5, count=3) == real(5, 3) and drawn == [(5, 3)]
+
+
 def test_a_code_draw_whose_wrong_variant_passes_every_check_is_refused():
     row = copy.deepcopy(code_synth.fetch(count=1)[0])
     problem = {"fn": row["fn"], "ref": row["ref"], "wrong": row["ref"], "inputs": [([1, 2, 3],)] * 7}

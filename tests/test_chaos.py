@@ -381,6 +381,32 @@ def test_fetching_run_honours_a_floor_it_is_given(tmp_path, monkeypatch):
     assert got and not got[0]["ok"] and "floor" in got[0]["why"]
 
 
+def test_the_default_weights_roots_are_this_tests_own_not_the_workers_shared_temp_dir(tmp_path_factory):
+    from harness import nimble_models
+    shared = tmp_path_factory.getbasetemp()
+    assert nimble_models.models_dir().parent != shared and nimble_models.models_dir().parent.parent == shared
+    assert not {"HF_ROOT", "NIMBLE_MODELS", "NIMBLE_HOME"} & set(os.environ)
+
+
+def test_a_floor_refusal_evicts_no_checkpoint_that_frees_nothing(tmp_path, monkeypatch):
+    from harness import nimble_models
+    monkeypatch.setattr(fetching, "have", lambda *a, **k: False)
+    ghost = nimble_models.models_dir() / "Ghost-Nimble-r1"
+    ghost.mkdir(parents=True)
+    (ghost / "READY.json").write_bytes(b"")
+    os.utime(ghost, (0, 0))
+    os.utime(ghost / "READY.json", (0, 0))
+    conn = ms.connect()
+    try:
+        chaos.seed(conn, "org/tiny", 1000)
+        got = fakes.fetch_queue(conn, free=5000, floor=4500,
+                           snapshot=lambda repo_id: pytest.fail("downloaded"))
+    finally:
+        conn.close()
+    assert got and not got[0]["ok"] and "floor" in got[0]["why"]
+    assert ghost.exists()
+
+
 # --- scenario 3: the HF client loses the network ------------------------------
 
 def net_mechanics(entered, **kw):

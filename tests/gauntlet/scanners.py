@@ -522,6 +522,8 @@ WALL_BOUND_WAIVERS = {
         "Clock patched onto agent and craft_runner time: the wall is fake time",
     "tests/test_busy_wait_timing_776.py:test_a_repo_repair_case_deadline_and_wall_leave_out_a_busy_wait":
         "Clock patched onto agent and repo_repair time: the seconds are fake time",
+    "tests/test_cold_price_2610.py:test_a_cold_four_b_best_of_prices_within_three_times_the_real_runs":
+        "Priced seconds from stored rows are compared with the stored real run times; nothing is timed",
     "tests/test_over_budget_796.py:test_a_receipt_at_a_smaller_reply_budget_bounds_the_incumbent":
         "incumbent_s is an estimate from stored rows, compared with another estimate; nothing is timed",
 }

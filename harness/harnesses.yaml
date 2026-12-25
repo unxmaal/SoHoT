@@ -16,6 +16,9 @@ harnesses:
     lanes: [agent]
     runner: external
     cross: true
+    reopen:
+      - before: "2026-12-22T14:50:40Z"
+        why: "its submit command prints nothing, so the run was graded on an empty answer; the parser now reads the submitting message (#2586)"
     external:
       package: mini-swe-agent
       entry: mini

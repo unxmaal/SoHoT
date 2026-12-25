@@ -441,6 +441,7 @@ def _repairs(a) -> tuple:
     return ((_reopen_stale_too_big, ()), (_reopen_unranked, ()),
             (_reopen_upstream_committed, ()), (_reread_runtime_declines, (a,)),
             (_move_past_screen, ()), (_reopen_revisitable, ()),
+            (_reopen_harness_declines, ()), (_settle_harness_repos, ()),
             (_rederive_attachments, ()), (_relane_vision, ()), (_route_unlaned, ()))
 
 
@@ -771,7 +772,7 @@ def _by_share(store, queue: list[dict], want: str, sweep, say=print) -> list[dic
 
     def weigh(row):
         got = measure_gain.score(ctx, row, want)
-        return model_cost.weigh(store, row.get("name", ""), got.minutes, got.posterior, rate)
+        return model_cost.weigh_spec(store, row.get("name", ""), got.minutes, got.posterior, rate, got.bounded)
     resumed = {p["proposal"] or p["challenger"] for p in paused.waiting(store)}
     plan = nonmodel_share.reserve(queue, left, lambda r: measure_gain.score(ctx, r, want).minutes, conn=store, weigh=weigh, exempt=resumed)
     for line in plan.lines():
@@ -883,16 +884,29 @@ def _measure_all(a, fresh: list[dict], sweep, failed: list, rc: int = 0, room=No
             # A queue job is one comparison, looked at until it decides or pauses; the next job takes the rest. #2111, #2167.
             sweep.more = not squeezed and (bool(queue) or got == watch.PAUSED)
             break
-    _say_split(split, sweep)
+    _say_split(split, sweep, clock())
     return rc
 
 
-def _say_split(split, sweep) -> None:
-    """The time this cycle's measurements took by candidate kind, in the job log and the sweep's lines. #2576."""
-    line = split.line()
-    print(f"  {line}", flush=True)
-    if sweep is not None:
-        sweep.lines.append(line)
+def _say_split(split, sweep, now: float | None = None) -> None:
+    """The time this cycle's measurements took by candidate kind, and the night's running total across queue jobs. #2576, #2584."""
+    lines = [split.line()]
+    if now is not None and split.seconds:
+        from harness import memory_store as ms
+        from harness import store
+        try:
+            conn = ms.connect()
+            try:
+                night, total = nonmodel_share.record_night(conn, split, now)
+            finally:
+                conn.close()
+            lines.append(total.line(scope=f"for the night of {night}"))
+        except store.Error as exc:
+            lines.append(f"measure split for the night not stored: {type(exc).__name__}: {exc}"[:200])
+    for line in lines:
+        print(f"  {line}", flush=True)
+        if sweep is not None:
+            sweep.lines.append(line)
 
 
 def _short_of_room(room: float, waiting: int) -> str:
@@ -1068,6 +1082,34 @@ def _reopen_revisitable() -> list[dict]:
         print(f"  left {len(spent)} met until(s) already spent on a reopen that was declined again")
         for r in spent:
             print(f"    {r['name']}  ({r['until']})")
+    return rows
+
+
+def _reopen_harness_declines() -> list[dict]:
+    """Reopen the declines of a harness's crossings that a reopen entry in harnesses.yaml says its own fault made wrong. #2587."""
+    from harness import harness_intake, memory_store as ms
+    store = ms.connect()
+    try:
+        got = harness_intake.reopen(store)
+    finally:
+        store.close()
+    print(f"  reopened {len(got)} harness decline(s) a declaration's reopen entry names")
+    for r in got:
+        print(f"    {r['name']}  (verdict {r['verdict_id']}: {r['why']})")
+    return got
+
+
+def _settle_harness_repos() -> list:
+    """Answer the source repos and harness proposals waiting on a declaration: link a declared one, draft or decline the rest. #2587."""
+    from harness import harness_intake, memory_store as ms, rank
+    store = ms.connect()
+    try:
+        keep = {r["name"] for r in rank.tools_wanted(_queueable(store)[0])}
+        rows = [r for r in harness_intake.intake(store) if r.declared] + harness_intake.settle_undeclared(store, keep=keep)
+    finally:
+        store.close()
+    for line in harness_intake.lines(rows):
+        print(line)
     return rows
 
 

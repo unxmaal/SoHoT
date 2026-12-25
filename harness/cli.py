@@ -118,6 +118,7 @@ from harness.commands import demand as demand_cmd
 from harness.commands import serving as serving_cmd
 from harness.commands import drill as drill_cmd
 from harness.commands import case_supply as case_supply_cmd
+from harness.commands import owner_ask as owner_ask_cmd
 
 # What scripts, tests and other modules take from harness.cli, from where it now lives.
 from harness.commands.common import say  # noqa: F401
@@ -870,6 +871,7 @@ def build_parser() -> argparse.ArgumentParser:
     serving_cmd.add_parser(sub)
     drill_cmd.add_parser(sub)
     case_supply_cmd.add_parser(sub)
+    owner_ask_cmd.add_parser(sub)
     dlg = sub.add_parser("delegated", help="record what became of a local_complete, local_decide or "
                          "`soh local` answer, show a call_id's rows (no outcome), or --report the rates per lane")
     dlg.add_argument("call_id", nargs="?", default="", help="the call_id the delegation returned")

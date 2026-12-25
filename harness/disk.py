@@ -725,7 +725,7 @@ def due(inv: Inventory, now: float, *, names=None, keep=(), words=(), need: int 
             doomed.add(id(e))
     if need > 0:
         # Merged checkpoints of candidates no longer queued go first, oldest first: nothing waits on them. #2499.
-        spare = sorted((e for e in inv.entries if e.kind == nimble_models.KIND and e.group == UNKNOWN and id(e) not in doomed
+        spare = sorted((e for e in inv.entries if e.size > 0 and e.kind == nimble_models.KIND and e.group == UNKNOWN and id(e) not in doomed
                         and not _names(e) & keep and not any(n in w for n in _names(e) for w in words)),
                        key=lambda e: (e.fetched_at, e.name))
         short = need - sum(e.size for e, _, _ in out)
@@ -737,7 +737,7 @@ def due(inv: Inventory, now: float, *, names=None, keep=(), words=(), need: int 
             short -= e.size
         ranks = ranks or {}
         last = len(ranks)
-        held = [e for e in inv.entries if e.group == QUEUED and e.fetched_at and not e.unrecorded and id(e) not in doomed
+        held = [e for e in inv.entries if e.size > 0 and e.group == QUEUED and e.fetched_at and not e.unrecorded and id(e) not in doomed
                 and not _names(e) & keep and not any(n in w for n in _names(e) for w in words)]
         stale = {n.lower() for n in stale}
         held.sort(key=lambda e: (not _names(e) & stale, -min((ranks.get(n, last) for n in _names(e)), default=last), -e.size, e.name))

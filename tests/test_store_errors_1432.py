@@ -20,6 +20,7 @@ SAYS = {"print", "note", "err", "say", "warn"}
 #: "file:function" -> why a broad except around opening this home's store there answers quietly.
 QUIET = {
     "harness/usage.py:record": "a usage row is written beside a generation and must never fail it; False says so",
+    "harness/commands/loop.py:_say_split": "the night's total is only a log line; a store that will not answer is said in that line, which the loop prints",
 }
 #: "file:function" -> why it may call ms.connect() itself inside a broad except: it writes, so a lend never reaches it.
 WRITERS = {
@@ -27,6 +28,7 @@ WRITERS = {
     "harness/serve_lease.py:_leases": "takes, beats and releases a delegation's lease; a store that will not answer leaves serving unleased",
     "harness/delegations.py:record": "records a delegation outcome",
     "harness/disk.py:sweep": "deletes weights and records their rows",
+    "harness/commands/loop.py:_say_split": "adds this cycle's seconds to the night's total; a store that refuses leaves the night unrecorded, and the line says so",
     "harness/commands/store.py:cmd_disk": "the disk verb's own connection for deletes; it says so when there is none",
 }
 
@@ -55,7 +57,7 @@ def _calls(node, attrs, owners, bare=False):
 
 
 def _broad(h) -> bool:
-    return h.type is None or any(n in ast.unparse(h.type) for n in ("Exception", "sqlite3.Error"))
+    return h.type is None or any(n in ast.unparse(h.type) for n in ("Exception", "sqlite3.Error", "store.Error"))
 
 
 def _loud(h) -> bool:

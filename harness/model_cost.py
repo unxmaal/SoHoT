@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import sqlite3
 import statistics
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 GIB = 1024 ** 3
 #: Weights on disk above which a model is measured only with a strong prior or an owner request; measure_model_max_gb.
@@ -49,9 +49,18 @@ class Cost:
         return f"{self.name}: {size}, fetch {self.fetch_min:.0f} min, GPU {gpu} min"
 
 
-def owner_asked(name: str) -> bool:
-    """Whether the owner named `name` for measuring whatever it costs."""
-    return name in {n.strip() for n in os.environ.get(OWNER_ENV, "").split(",") if n.strip()}
+def owner_asked(name: str, conn=None, also=()) -> bool:
+    """Whether the owner named `name` (or one of `also`) for measuring whatever it costs: by env, `soh owner-ask`, or `soh discover --request`."""
+    wanted = {name, *also}
+    if wanted & {n.strip() for n in os.environ.get(OWNER_ENV, "").split(",") if n.strip()}:
+        return True
+    if conn is None:
+        return False
+    from harness import owner_ask, owner_request
+    try:
+        return bool(wanted & (owner_ask.names(conn) | owner_request.names(conn)))
+    except _STORE_ERRORS:
+        return False
 
 
 def size_gb(conn, name: str) -> float | None:
@@ -86,34 +95,47 @@ def fetch_bps(conn) -> float:
     return statistics.median(rates) if rates else FETCH_BPS
 
 
-def weigh(conn, name: str, gpu_min: float | None, posterior: float | None = None, rate: float | None = None) -> Cost:
-    """`name`'s size, fetch minutes (none once fetched) and GPU minutes, which ceiling it is over, and what lifts that."""
+def weigh(conn, name: str, gpu_min: float | None, posterior: float | None = None, rate: float | None = None,
+          fetch_it: bool = True, also=(), gpu_bound: bool = False) -> Cost:
+    """`name`'s size, fetch minutes (none once fetched, or when `fetch_it` is off) and GPU minutes, which ceiling it is over, and what lifts that."""
     unread = ""
     try:
         gb = size_gb(conn, name)
     except _STORE_ERRORS as exc:
         gb, unread = None, f"{type(exc).__name__}: {exc}"[:120]
     rate = fetch_bps(conn) if rate is None else rate
-    fetch = 0.0 if gb is None or fetched(conn, name) else gb * GIB / max(rate, 1.0) / 60.0
+    fetch = 0.0 if gb is None or not fetch_it or fetched(conn, name) else gb * GIB / max(rate, 1.0) / 60.0
     over, knobs = [], []
     if gb is not None and gb > MAX_GB:
         over.append(f"{gb:.0f} GB on disk, over the {MAX_GB:g} GB ceiling")
         knobs.append("measure_model_max_gb")
-    if fetch + (gpu_min or 0.0) > MAX_MIN:
+    if fetch + (0.0 if gpu_bound else (gpu_min or 0.0)) > MAX_MIN:
         over.append(f"{fetch + (gpu_min or 0.0):.0f} min of fetch and GPU, over the {MAX_MIN:g} min ceiling")
         knobs.append("measure_model_max_min")
     lifted = ""
-    if over and owner_asked(name):
+    if over and owner_asked(name, conn, also):
         lifted = "owner request"
     elif over and posterior is not None and posterior >= STRONG_POSTERIOR:
         lifted = f"strong prior, screen posterior {posterior:.2f}"
     return Cost(name, gb, fetch, gpu_min, "; ".join(over), tuple(knobs), lifted, unread)
 
 
-def record_refused(conn, refused: list, kept: int) -> None:
-    """A cut for each ceiling that left a model in the queue, and one for the prior too weak to lift them."""
+def weigh_spec(conn, spec: str, gpu_min: float | None, posterior: float | None = None, rate: float | None = None,
+               bounded: bool = False) -> Cost:
+    """`weigh` for a queue row's spec: a method or harness is sized by the base it runs on and priced by its own GPU minutes, unless they are only a whole-budget bound (`bounded`). #2584."""
+    from harness import methods
+    base = methods.base_of(spec)
+    if not base:
+        return weigh(conn, spec, gpu_min, posterior, rate)
+    repo = methods.weights_of(spec)
+    sized = repo or base.partition(",")[0].strip().partition(":")[2] or base
+    return replace(weigh(conn, sized, gpu_min, posterior, rate, fetch_it=bool(repo), also=(spec, base), gpu_bound=bounded), name=spec)
+
+
+def record_refused(conn, refused: list, kept: int, what: str = "model(s)") -> None:
+    """A cut for each ceiling that left a candidate in the queue, and one for the prior too weak to lift them."""
     from harness import cuts
-    what = "model(s) over a cost ceiling and not lifted, left in the queue"
+    what += " over a cost ceiling and not lifted, left in the queue"
     gb = [c for c in refused if "measure_model_max_gb" in c.knobs]
     mins = [c for c in refused if "measure_model_max_min" in c.knobs]
     if gb:
