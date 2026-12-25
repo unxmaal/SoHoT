@@ -1,5 +1,6 @@
 """Repo-wide scanners for the tier-1 gauntlet classes, each proven to fire and to stay quiet (#492 C)."""
 
+import subprocess
 import textwrap
 from pathlib import Path
 
@@ -7,7 +8,7 @@ import pytest
 
 from gauntlet import scanners as gscanners
 
-from tests import tree_cache
+from tests import conftest, tree_cache
 from tests.gauntlet import owner_verbs, scanners
 
 REPO = Path(__file__).resolve().parent.parent
@@ -78,6 +79,48 @@ def test_the_live_home_is_derived_only_in_harness_paths():
     found = (tree_cache.scan_tree(REPO, scanners.live_home_python, gscanners.is_python)
              + tree_cache.scan_tree(REPO, scanners.live_home_shell, _shellish))
     _fail_with(found, "conftest redirects LOCALHARNESS_HOME; a path derived any other way is the live one")
+
+
+def test_a_bare_case_arm_inside_a_command_substitution_is_found():
+    bad = 'x="$(for p in $L; do case " $U " in *" $p "*) ;; *) echo "$p" ;; esac; done)"\n'
+    assert [f.split(":")[1] for f in scanners.bare_case_arms("a=1\n" + bad, "s.sh")] == ["2", "2"]
+    nested = 'x="$(echo "$(case $a in b) echo c ;; esac)")"\n'
+    assert [f.split(":")[1] for f in scanners.bare_case_arms(nested, "s.sh")] == ["1"]
+
+
+def test_a_parenthesised_arm_or_a_case_outside_a_substitution_is_left_alone():
+    innocent = ('x="$(for p in $L; do case " $U " in (*" $p "*) ;; (*) echo "$p" ;; esac; done)"\n'
+                'case "$(readlink "$l")" in /V/*) echo "$l" ;; esac\n'
+                'case $a in b) echo "$(echo c)" ;; esac\n'
+                '# y="$(case $a in b) c ;; esac)"\n'
+                "cat <<'EOF'\n$(case $a in b) c ;; esac)\nEOF\n"
+                'z="$(( (1 + 2) * 3 ))"\n')
+    bad = 'y="$(case $a in b) echo c ;; esac)"\n'
+    _quiet_then_fires(scanners.bare_case_arms, innocent, bad, "s.sh")
+    assert scanners.bare_case_arms('x="$(case $a in b) c', "s.sh") != []
+
+
+def test_no_shell_script_has_a_bare_case_arm_inside_a_command_substitution():
+    _fail_with(tree_cache.scan_tree(REPO, scanners.bare_case_arms, _shellish),
+               "bash 3.2 (/bin/bash, the hosted runners) rejects `pattern)` inside $( ); write `(pattern)` (#2631)")
+
+
+def test_bash_3_parses_every_script():
+    system = Path("/bin/bash")
+    if not system.exists():
+        pytest.skip("no /bin/bash")
+    version = subprocess.run([str(system), "-c", "echo $BASH_VERSINFO"], capture_output=True, text=True,
+                             timeout=conftest.CHILD_RUN_S).stdout.strip()
+    if version != "3":
+        pytest.skip("/bin/bash is not 3.x")
+    bad = []
+    for rel in subprocess.run(["git", "ls-files", "scripts/*.sh"], cwd=REPO, capture_output=True, text=True,
+                              timeout=conftest.CHILD_RUN_S).stdout.split():
+        done = subprocess.run([str(system), "-n"], input=(REPO / rel).read_text(encoding="utf-8"), capture_output=True, text=True,
+                              timeout=conftest.CHILD_RUN_S)
+        if done.returncode:
+            bad.append(f"{rel}: {done.stderr.strip()}")
+    _fail_with(bad, "/bin/bash 3.2 cannot parse these scripts")
 
 
 def test_a_hand_flip_of_the_offline_guard_is_found():
