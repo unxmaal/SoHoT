@@ -6,7 +6,7 @@ import re
 import time
 
 from harness import cuts, lanes, memory, paths, reasons
-from harness.commands.common import emit, err, note
+from harness.commands.common import after_store_blip, emit, err, note
 from harness.commands import loop as loop_cmd
 from harness.commands import measure as measure_cmd
 
@@ -503,7 +503,7 @@ def _report_screen(a) -> int:
                 started, got, stop = _screen_one(a, store, r)
             finally:
                 if got != "screened":
-                    _release(store, r)
+                    after_store_blip(f"{r['name']}: releasing its weights", _release, store, r, tries=1)
             taken += started
             if stop is not None:
                 return stop
