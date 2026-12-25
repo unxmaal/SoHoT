@@ -1,6 +1,7 @@
 """Generated code cases: seeded specs with a reference, a wrong variant and checks computed by the reference. #603."""
 from __future__ import annotations
 
+import copy
 import hashlib
 import random
 import sys
@@ -887,7 +888,6 @@ def _call(fn: str, args: tuple) -> str:
 
 
 def _run(source: str, fn: str, inputs: list[tuple]) -> list:
-    import copy
     ns: dict = {}
     exec(source, ns)  # noqa: S102 - the generator's own reference, never model output
     return [ns[fn](*copy.deepcopy(a)) for a in inputs]
@@ -916,8 +916,19 @@ def _finish(p: dict) -> dict | None:
     return {"checks": checks, "example": example}
 
 
+#: A draw runs every reference and is slow under load; the process keeps each (seed, count).
+_DRAWN: dict[tuple[int, int], list[dict]] = {}
+
+
 def fetch(seed: int = SEED, count: int = COUNT) -> list[dict]:
-    """The seeded draws, one row per case; a draw whose prompt repeats an earlier one is drawn again."""
+    """The seeded draws, one row per case; a copy, so a caller may edit its rows."""
+    if (seed, count) not in _DRAWN:
+        _DRAWN[seed, count] = _draw(seed, count)
+    return copy.deepcopy(_DRAWN[seed, count])
+
+
+def _draw(seed: int, count: int) -> list[dict]:
+    """A draw whose prompt repeats an earlier one is drawn again."""
     out, seen, used = [], set(), {}
     for i in range(count):
         r = random.Random(f"{_KEY}:{VERSION}:{seed}:{i}")
