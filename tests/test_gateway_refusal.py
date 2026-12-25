@@ -13,6 +13,7 @@ import pytest
 import yaml
 
 from harness import gateway
+from tests import conftest
 
 REPO = Path(__file__).resolve().parents[1]
 KEY = "sk-test-501"
@@ -34,7 +35,7 @@ def _launcher() -> list[str]:
         cmd = [uv, "run", "--offline", "--no-project", "--python", "3.12",
                "--with", _pin(), "python"]
         if subprocess.run(cmd + ["-c", probe], capture_output=True,
-                          timeout=300).returncode == 0:
+                          timeout=conftest.CHILD_RUN_S).returncode == 0:
             return cmd
     pytest.skip("LiteLLM is not importable here, nor installable offline through uv")
 

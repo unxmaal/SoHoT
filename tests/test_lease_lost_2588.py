@@ -10,6 +10,7 @@ import pytest
 from harness import exclusive, job_procs, job_state as js, paths, runs, serving_accept as sa
 from harness import memory_store as ms
 from harness import workqueue as wq
+from tests import conftest
 from tests.test_job_state_1728 import _exits
 from tests.test_lease_half_moved_1952 import _job, _row
 
@@ -62,7 +63,7 @@ def test_a_waiter_whose_lock_is_not_the_loader_s_does_not_mend_a_loader_that_sti
         assert exclusive.gpu_holder().get("job") == str(job["id"]), "and the machine still says whose GPU it is"
     finally:
         loader.terminate()
-        loader.wait(timeout=30)
+        loader.wait(timeout=conftest.CHILD_RUN_S)
 
 
 def test_a_loader_that_died_has_its_lease_mended_whatever_lock_the_waiter_sees(monkeypatch, tmp_path):
@@ -75,7 +76,7 @@ def test_a_loader_that_died_has_its_lease_mended_whatever_lock_the_waiter_sees(m
             os._exit(9)
     """)
     env = {**os.environ, exclusive.HELD_ENV: "", wq.JOB_ENV: str(job["id"])}
-    assert subprocess.run([sys.executable, "-c", code], env=env, timeout=60).returncode == 9
+    assert subprocess.run([sys.executable, "-c", code], env=env, timeout=conftest.CHILD_RUN_S).returncode == 9
     _other_lock(monkeypatch, tmp_path)
     conn = ms.connect()
     try:

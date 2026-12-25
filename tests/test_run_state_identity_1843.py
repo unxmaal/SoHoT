@@ -10,6 +10,7 @@ import pytest
 
 from evals import watch
 from harness import proc_identity, run_state, sweep_guard
+from tests import conftest
 
 POSIX = pytest.mark.skipif(sys.platform == "win32", reason="process groups and start times are POSIX here")
 
@@ -72,5 +73,5 @@ def test_the_deploy_guard_run_as_a_file_judges_a_reused_pid_by_its_start_time(tm
     path = os.path.join(os.path.dirname(sweep_guard.__file__), "run_state.py")
     for given, want in ((started, "True"), (_earlier(started), "False")):
         got = subprocess.run([sys.executable, "-I", "-S", "-c", code, path, str(leader.pid), given],
-                             capture_output=True, text=True, timeout=30)
+                             capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
         assert got.stdout.strip() == want, got.stderr

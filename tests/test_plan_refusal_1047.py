@@ -11,6 +11,7 @@ from harness import coherence, context, downloads, ds4, reasons, screen, serving
 from harness import memory_store as ms
 from harness.commands import screen as screen_cmd
 from harness.memory_store import revisit, transitions
+from tests import conftest
 from tests.test_context import GIB, QWEN3_4B, write_gguf
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -59,7 +60,7 @@ def test_a_header_with_no_context_or_kv_shape_screens_as_our_gap(conn, models, c
     assert plan[0]["ctx"] == 0 and "no trained context or KV shape" in plan[0]["why"]
     proc = subprocess.run([sys.executable, "-m", "evals.run", "--modality", "code", "--screen", "--repeat", "1",
                            "--candidates", f"llamacpp:{STEM}"],
-                          capture_output=True, text=True, cwd=ROOT, env=dict(os.environ), timeout=120)
+                          capture_output=True, text=True, cwd=ROOT, env=dict(os.environ), timeout=conftest.CHILD_RUN_S)
     assert proc.returncode != 0 and "is not served: refused:" in proc.stderr, proc.stderr[-800:]
     v = screen_cmd.verdict_of_run(proc.returncode, proc.stderr, None, candidate)
     assert (v.outcome, v.reason, v.failure_class) == ("declined", reasons.RUNTIME, reasons.LOAD_FAILED_LAYOUT)

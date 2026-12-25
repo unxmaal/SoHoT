@@ -17,6 +17,7 @@ from harness import deploy, deploy_switch, paths
 from harness import memory_store as ms
 from harness import workqueue as wq
 from harness import job_procs, job_state as js, queue_pause
+from tests import conftest
 
 MIGRATE = """import os, sqlite3, sys
 with open(os.environ["DEPLOY_LOG"], "a") as log:
@@ -45,7 +46,7 @@ def _old_job():
 
 def _end(proc) -> None:
     proc.kill()
-    proc.wait(timeout=10)
+    proc.wait(timeout=conftest.CHILD_RUN_S)
 
 
 def _run(job, world, sleep):
@@ -68,7 +69,7 @@ def test_the_scheduler_stops_a_batch_job_running_here_before_it_starts_a_deploy_
     job = _deploy_job()
     try:
         assert queue_pause.claim_for_deploy(job, {}, 1000.0) is True, "a batch job sent the stop never holds the deploy"
-        assert proc.wait(timeout=30) is not None, "the batch job was stopped, not waited for"
+        assert proc.wait(timeout=conftest.CHILD_RUN_S) is not None, "the batch job was stopped, not waited for"
     finally:
         if proc.poll() is None:
             _end(proc)

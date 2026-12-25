@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from harness import lanes, privacy, publish, site
+from tests import conftest
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures" / "site"
@@ -319,7 +320,7 @@ def test_the_front_page_renders_without_the_projects_dependencies():
     code = ("import sys; sys.path.insert(0, sys.argv[1]); from harness import publish, site; "
             "print(len(site.front(publish.load(sys.argv[2]))))")
     got = subprocess.run([sys.executable, "-S", "-c", code, str(ROOT), str(FIXTURES)],
-                         capture_output=True, text=True, timeout=120)
+                         capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == 0, got.stderr[-2000:]
 
 

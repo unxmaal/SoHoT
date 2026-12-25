@@ -634,7 +634,7 @@ drop_periodic() {
   local p dropped="${SCHEDULER_ONLY[*]}"
   [ "$LH_ROLE" = scheduler ] && dropped=""
   [ "$LH_ROLE" = interactive ] && dropped="$(for p in $SERVICES; do [ "$p" = interactive ] || echo "$p"; done)"
-  [ "$LH_ROLE" = serving ] && dropped="$(for p in $SERVICES; do case " $SERVING_UNITS " in *" $p "*) ;; *) echo "$p" ;; esac; done)"
+  [ "$LH_ROLE" = serving ] && dropped="$(for p in $SERVICES; do case " $SERVING_UNITS " in (*" $p "*) ;; (*) echo "$p" ;; esac; done)"
   [ "$LH_ROLE" = scheduler ] && [ "${LH_EVAL_SPLIT:-}" = 1 ] && dropped="$SERVING_HANDED_OVER"
   for p in $dropped; do
     if launchctl print "gui/$UID/$PREFIX.$p" >/dev/null 2>&1; then

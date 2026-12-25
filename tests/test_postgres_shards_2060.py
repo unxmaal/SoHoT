@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from tests import conftest
 from tests import shells
 from tests.gauntlet import scope, shard
 
@@ -96,7 +97,7 @@ def test_the_plan_step_writes_a_leg_list_github_can_expand(tmp_path):
     env = {**os.environ, "GITHUB_OUTPUT": str(out), "RUNNER_TEMP": str(tmp_path), "TESTS": ""}
     run = step["run"].replace("uv run --no-sync python", shlex.quote(sys.executable))
     r = subprocess.run([shells.BASH, "-c", run], env=env, capture_output=True, text=True,
-                       cwd=CI.parents[2], timeout=60)
+                       cwd=CI.parents[2], timeout=conftest.CHILD_RUN_S)
     assert r.returncode == 0, r.stderr
     text = out.read_text(encoding="utf-8")
     shards = next(line.split("=", 1)[1] for line in text.splitlines() if line.startswith("shards="))

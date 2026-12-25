@@ -14,6 +14,7 @@ import pytest
 from harness import gateway_degraded, heartbeat, hold, monitor, needs_you, owner_actions as oa, queue_pause, status_page as sp
 from harness import memory_store as ms
 from harness import workqueue as wq
+from tests import conftest
 
 NOW = time.time()
 HOST = {"host": "localhost:8899"}
@@ -365,7 +366,7 @@ var out=function(){console.log(JSON.stringify({fetched:fetched,html:live.innerHT
 if(scenario==='dirty'){live.listeners.change({target:{closest:function(){return {};}}});}
 refresh();setImmediate(function(){setImmediate(out);});
 """.replace("%s", status_view.REFRESH_JS)
-    got = subprocess.run(["node", "-e", script.replace("scenario", repr(scenario))], capture_output=True, text=True, timeout=30)
+    got = subprocess.run(["node", "-e", script.replace("scenario", repr(scenario))], capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == 0, got.stderr
     return json.loads(got.stdout.splitlines()[-1])
 

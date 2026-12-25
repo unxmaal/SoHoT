@@ -160,7 +160,7 @@ def test_the_foreground_command_waits_for_a_pr_by_default_and_exits_1_with_no_ve
         return []
 
     monkeypatch.setattr(mg, "run_pass", fake)
-    ns = dict(pr=7, repo="x", again=False, queue=False, wait=None, foreground=True, stats=False, last=30)
+    ns = dict(pr=7, repo="x", again=False, queue=False, wait=None, foreground=True, stats=False, last=30, first=False)
     assert cmd.cmd_merge_gate(argparse.Namespace(**ns)) == 1 and seen["wait"] == mg.WAIT_S
     assert cmd.cmd_merge_gate(argparse.Namespace(**{**ns, "pr": None})) == 0 and seen["wait"] == 0.0
     assert cmd.cmd_merge_gate(argparse.Namespace(**{**ns, "wait": 5.0})) == 1 and seen["wait"] == 5.0

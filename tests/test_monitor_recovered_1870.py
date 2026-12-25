@@ -10,6 +10,7 @@ import time
 import pytest
 
 from harness import monitor
+from tests import conftest
 from tests.test_monitor_1485 import _Hook, _env_file, _monit_env, _spec, hook, live  # noqa: F401
 
 T = 1_794_500_000.0
@@ -101,14 +102,14 @@ def _scratch_monit(tmp_path, monkeypatch, statuses: list[int]) -> str:
     rc.chmod(0o600)
     monit = shutil.which("monit")
     try:
-        started = subprocess.run(monitor.guarded([monit, "-c", str(rc)], monitor.guard(monit, d)), capture_output=True, text=True, timeout=30)
+        started = subprocess.run(monitor.guarded([monit, "-c", str(rc)], monitor.guard(monit, d)), capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
         assert started.returncode == 0, started.stdout + started.stderr
         deadline = time.monotonic() + len(statuses) + 15
         while time.monotonic() < deadline and (d / "seq").read_text(encoding="utf-8").strip():
             time.sleep(0.2)
         time.sleep(6)
     finally:
-        subprocess.run([monit, "-c", str(rc), "quit"], capture_output=True, text=True, timeout=30)
+        subprocess.run([monit, "-c", str(rc), "quit"], capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     return trace.read_text(encoding="utf-8") if trace.exists() else ""
 
 

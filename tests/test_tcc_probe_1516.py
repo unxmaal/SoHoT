@@ -15,6 +15,7 @@ from test_deploy_1506 import (BASH, _deploys, _git, _queue, _schema, _worker_run
 from harness import deploy, deploy_switch, paths
 from harness import memory_store as ms
 from harness import workqueue as wq
+from tests import conftest
 
 REPO = Path(__file__).resolve().parents[1]
 LAUNCHD = REPO / "scripts" / "launchd.sh"
@@ -52,7 +53,7 @@ exit 0
     return pids
 
 
-def _probe(tmp_path, env_extra, *, hang=False, timeout=60):
+def _probe(tmp_path, env_extra, *, hang=False, timeout=conftest.CHILD_RUN_S):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     _fake_launchctl(bin_dir, hang=hang)
@@ -119,9 +120,9 @@ def test_the_switch_wrapper_keeps_bash_as_the_parent_and_passes_the_exit_code():
     """A grant to /bin/bash covers its children only while bash stays their parent; an exec would drop it."""
     child = subprocess.Popen([BASH, str(WRAPPER), sys.executable, "-c", "import os; print(os.getppid())"],
                              stdout=subprocess.PIPE, text=True)
-    out, _ = child.communicate(timeout=60)
+    out, _ = child.communicate(timeout=conftest.CHILD_RUN_S)
     assert int(out.strip()) == child.pid, "the wrapper exec'd its command instead of running it as a child"
-    rc = subprocess.run([BASH, str(WRAPPER), sys.executable, "-c", "raise SystemExit(3)"], timeout=60).returncode
+    rc = subprocess.run([BASH, str(WRAPPER), sys.executable, "-c", "raise SystemExit(3)"], timeout=conftest.CHILD_RUN_S).returncode
     assert rc == 3
 
 

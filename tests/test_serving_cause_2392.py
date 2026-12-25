@@ -11,6 +11,7 @@ import shells
 from harness import cli, paths, workqueue as wq
 from harness import memory_store as ms
 from harness import serving_probe as sp
+from tests import conftest
 
 REPO = Path(__file__).resolve().parent.parent
 NOW = 1_800_000_000.0
@@ -83,7 +84,7 @@ def test_the_interactive_launcher_stamps_every_server_line_with_wall_clock_time(
     models.mkdir()
     env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path), "LLAMACPP_BIN": str(fake), "LLAMACPP_MODELS_DIR": str(models),
            "LLAMACPP_SLEEP_IDLE": "-1", "LLAMACPP_PRESET": "", "LLAMACPP_LOG_STAMP": "1", "LOCALHARNESS_HOME": str(tmp_path)}
-    got = subprocess.run([shells.BASH, str(REPO / "scripts" / "serve-llamacpp.sh")], env=env, cwd=REPO, capture_output=True, text=True, timeout=60)
+    got = subprocess.run([shells.BASH, str(REPO / "scripts" / "serve-llamacpp.sh")], env=env, cwd=REPO, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     lines = [ln for ln in (got.stdout + got.stderr).splitlines() if ln.endswith(("first line", "second line"))]
     assert len(lines) == 2, got.stderr
     assert all(re.match(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d{4} (first|second) line$", ln) for ln in lines), lines

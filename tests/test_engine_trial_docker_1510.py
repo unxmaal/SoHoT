@@ -10,6 +10,7 @@ import pytest
 
 from harness import admission, containers, memory
 from harness import engine_trials as et
+from tests import conftest
 from tests.test_engine_trials_1475 import (EVIDENCE, FAKE_ENGINE, FakeGh, _readings, _tool, conn)  # noqa: F401
 
 PLATFORM = "macosx_15_0_arm64"
@@ -251,7 +252,7 @@ def _docker_image() -> str:
     if not exe or not containers._info():
         return ""
     image = et.IMAGE
-    got = subprocess.run([exe, "image", "inspect", image], capture_output=True, timeout=30)
+    got = subprocess.run([exe, "image", "inspect", image], capture_output=True, timeout=conftest.CHILD_RUN_S)
     return image if got.returncode == 0 else ""
 
 
@@ -269,7 +270,7 @@ def test_the_real_container_fetches_mac_wheels_offline_and_they_verify(tmp_path)
                                name=f"sohot-test-1510-{tmp_path.name[-12:]}",
                                mounts=[(wheels.resolve(), "/out", "rw"), (src.resolve(), "/in", "ro")],
                                memory_gb=et.CONTAINER_MEMORY_GB, cpus=1, network=False)
-    got = subprocess.run(argv, capture_output=True, text=True, timeout=300)
+    got = subprocess.run(argv, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert got.returncode == 0, got.stderr[-800:]
     lines = et.verify(_trial(), wheels, PLATFORM, _index(published))
     assert [ln.split()[0] for ln in lines] == ["fast-serve==1.4.2", "tiny-dep==0.1"]

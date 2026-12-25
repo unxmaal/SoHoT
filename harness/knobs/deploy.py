@@ -110,6 +110,7 @@ NOT_GATING = {
                          "watchdog.STOP_GRACE_S (#1000)",
     "harness/node_deploy.py:DRAIN_POLL_S": "it paces how often a draining node is asked how many requests it is processing; DRAIN_S bounds the wait (#1815)",
     "harness/node_deploy.py:in_flight->node_state.read(fresh_s)": "a drain asks the node for its in-flight count on every poll; a cached report would show requests already finished (#1815)",
+    "harness/node_store_copy.py:_copy->sqlite3.connect(timeout)": "zero: the source connection waits on nothing itself, BUSY_WAIT_S bounds the retry loop (#2616)",
     "harness/node_store_copy.py:BUSY_WAIT_S": "how long a node's store copy or restore waits for a busy store; past it the install fails before anything reinstalls (#2023, #2038)",
     "scripts/launchd.sh:GATEWAY_PORT": "dry-run prints the port the serve script would bind; it limits nothing (#2532)",
     "scripts/launchd.sh:INTERACTIVE_PORT": "dry-run prints the port the serve script would bind; it limits nothing (#2532)",

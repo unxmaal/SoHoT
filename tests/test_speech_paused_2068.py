@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from harness import audio, loopback, monitor
+from tests import conftest
 from tests import shells
 
 REPO = Path(__file__).resolve().parents[1]
@@ -49,7 +50,7 @@ def _smoke(port, speech=None):
     if speech is not None:
         env[audio.SPEECH_ENV] = speech
     return subprocess.run([BASH, "-c", script], cwd=REPO, env=env, capture_output=True, text=True,
-                          encoding="utf-8", timeout=120)
+                          encoding="utf-8", timeout=conftest.CHILD_RUN_S)
 
 
 @needs_bash

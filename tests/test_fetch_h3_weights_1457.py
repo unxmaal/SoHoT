@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 import shells
+from tests import conftest
 
 REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "scripts" / "fetch-h3-weights.sh"
@@ -61,7 +62,7 @@ def test_the_download_step_sees_online_mode_and_the_xet_switch(tmp_path, caller)
     if caller is not None:
         env["HF_HUB_OFFLINE"] = caller
     p = subprocess.run([shells.BASH, "-c", FIRST, "_", str(bin_dir), str(SCRIPT)],
-                       capture_output=True, text=True, env=env, timeout=120)
+                       capture_output=True, text=True, env=env, timeout=conftest.CHILD_RUN_S)
     assert p.returncode == 0, p.stderr
     got = json.loads(seen.read_text(encoding="utf-8"))
     assert got["env"]["HF_HUB_OFFLINE"] == "0"

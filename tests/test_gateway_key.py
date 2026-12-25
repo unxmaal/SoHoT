@@ -13,6 +13,7 @@ import pytest
 
 from harness import gateway_key as gk
 from harness.loopback import ThreadingHTTPServer
+from tests import conftest
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -304,7 +305,7 @@ def _smoke(env_extra: dict, tmp_path, cwd=REPO, script="scripts/smoke.sh"):
             env.pop(name, None)
     return subprocess.run([BASH, str(script)], cwd=cwd, env=env,
                            capture_output=True, text=True, encoding="utf-8",
-                           timeout=120)
+                           timeout=conftest.CHILD_RUN_S)
 
 
 def test_smoke_sends_the_key_on_both_routes(gateway, tmp_path):

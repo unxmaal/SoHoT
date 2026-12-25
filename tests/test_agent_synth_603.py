@@ -11,6 +11,7 @@ from evals import importers, sandbox
 from evals.core import load_cases
 from evals.importers import agent_synth as gen
 from harness import holdout, power, privacy
+from tests import conftest
 
 ROOT = Path(__file__).resolve().parents[1]
 LANE = ROOT / "evals" / "cases" / "agent"
@@ -217,7 +218,7 @@ def test_a_constant_answer_is_the_value_the_client_imports(synth):
         code = f"import sys; sys.path.insert(0, '.'); import {check['module']} as m; print(m.{check['name']})"
         got = subprocess.run([sys.executable, "-I", "-c", code],
                              cwd=c.source.parent / c.params["repo"] / "repo", capture_output=True, text=True,
-                             encoding="utf-8", timeout=60, check=True)
+                             encoding="utf-8", timeout=conftest.CHILD_RUN_S, check=True)
         assert got.stdout.strip() == c.assertions["answer"][0], c.id
 
 

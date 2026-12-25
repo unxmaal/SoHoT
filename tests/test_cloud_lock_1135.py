@@ -13,6 +13,7 @@ from harness import exclusive, knobs, models
 from harness import watchdog as wd
 from harness import workqueue as wq
 from harness.commands import jobs as jobs_cmd
+from tests import conftest
 from tests.test_watchdog import NOON, Fake, P, ids, judged
 
 REPO = Path(__file__).resolve().parent.parent
@@ -104,7 +105,7 @@ def _hold(home, slots, job=""):
 
 def _stop(proc):
     proc.kill()
-    proc.wait(timeout=10)
+    proc.wait(timeout=conftest.CHILD_RUN_S)
 
 
 def test_a_cloud_eval_never_makes_a_gpu_run_wait(tmp_path, monkeypatch):

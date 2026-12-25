@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from harness import serving_probe as sp
+from tests import conftest
 from tests.test_serving_probe_2320 import fake  # noqa: F401  (the fixture)
 
 REPO = Path(__file__).resolve().parent.parent
@@ -99,7 +100,7 @@ esac
                    SERVING_PROBE_PYTHON=python or sys.executable, SERVING_PROBE_DAEMON_DIR=str(daemons))
         if sudo_user:
             env["SUDO_USER"] = sudo_user
-        got = subprocess.run(["/bin/bash", str(INSTALLER), *args], capture_output=True, text=True, env=env, timeout=120)
+        got = subprocess.run(["/bin/bash", str(INSTALLER), *args], capture_output=True, text=True, env=env, timeout=conftest.CHILD_RUN_S)
         return got
     run.home, run.daemons, run.log, run.chowns = home, daemons, log, chowns
     return run

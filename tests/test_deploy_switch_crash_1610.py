@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from harness import deploy, deploy_switch, paths, store
+from tests import conftest
 
 posix = pytest.mark.skipif(sys.platform == "win32", reason="the deploy link is a symlink, as on launchd hosts")
 #: The interpreter the deploy-switch unit runs: the venv's base, so neither the venv nor its editable harness.
@@ -63,7 +64,7 @@ def _unit_env(extra: dict | None = None) -> dict:
 
 
 def _as_the_unit(path: Path, cwd: Path, env: dict) -> dict:
-    got = subprocess.run(deploy.switch_argv(path), cwd=cwd, env=env, capture_output=True, text=True, timeout=120)
+    got = subprocess.run(deploy.switch_argv(path), cwd=cwd, env=env, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     rec = deploy_switch.load(path)
     assert "ModuleNotFoundError" not in got.stderr, got.stderr
     return rec

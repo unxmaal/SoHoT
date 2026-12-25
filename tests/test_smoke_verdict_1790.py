@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from harness import deploy
+from tests import conftest
 from tests import shells
 
 REPO = Path(__file__).resolve().parents[1]
@@ -51,7 +52,7 @@ def _smoke(release: Path, serving: Path | None, phase: str | None):
     if serving is not None:
         env["SMOKE_SERVING"] = str(serving)
     return subprocess.run([BASH, str(release / "scripts" / "smoke.sh")], cwd=release, env=env, capture_output=True,
-                          text=True, timeout=60)
+                          text=True, timeout=conftest.CHILD_RUN_S)
 
 
 TIGHTENED = 'no "gateway sends the new x-sohot-engine-build header"'

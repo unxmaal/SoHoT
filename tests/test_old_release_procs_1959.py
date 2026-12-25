@@ -12,6 +12,7 @@ from test_deploy_1506 import _Done, _inline, _queue, alerts, posix, world  # noq
 from harness import cli, deploy, deploy_switch, holders, job_release, morning, release_procs
 from harness import workqueue as wq
 from harness.watchdog import Proc
+from tests import conftest
 
 OLD, NEW = "86-aaaaaaaaaaaa", "87-bbbbbbbbbbbb"
 
@@ -120,7 +121,7 @@ def child(tmp_path):
     yield start
     for p in procs:
         p.kill()
-        p.wait(timeout=10)
+        p.wait(timeout=conftest.CHILD_RUN_S)
 
 
 needs_walk = pytest.mark.skipif(holders.walkers() is None, reason="no process walk on this platform")

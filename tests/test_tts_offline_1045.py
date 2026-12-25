@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from harness import runner_gaps
+from tests import conftest
 from tests import shells
 
 REPO = Path(__file__).resolve().parents[1]
@@ -58,7 +59,7 @@ def _argv(tmp_path, *args) -> list[str]:
            "HF_ROOT": str(hf), "HF_HOME": str(hf), "HF_MIN_FREE_GB": "0",
            "LOCALHARNESS_HOME": str(tmp_path / "home"), "PYTHONUTF8": "1"}
     subprocess.run([shells.BASH, "scripts/serve-tts.sh", *args], cwd=REPO, env=env, check=True,
-                   capture_output=True, text=True, encoding="utf-8", timeout=60)
+                   capture_output=True, text=True, encoding="utf-8", timeout=conftest.CHILD_RUN_S)
     return json.loads(out.read_text(encoding="utf-8"))
 
 
@@ -84,7 +85,7 @@ def test_the_check_fails_without_the_model_and_never_downloads_it(tmp_path, inst
     (stubs / "misaki" / "__init__.py").write_text("", encoding="utf-8")
     (stubs / "misaki" / "en.py").write_text(STUB_MISAKI, encoding="utf-8")
     downloaded = tmp_path / "downloaded"
-    r = subprocess.run([sys.executable, "-c", code], cwd=stubs, capture_output=True, text=True, timeout=60,
+    r = subprocess.run([sys.executable, "-c", code], cwd=stubs, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S,
                        env={**os.environ, "PYTHONPATH": str(stubs), "DOWNLOADED": str(downloaded)})
     assert r.returncode == rc, r.stderr
     assert not downloaded.exists()

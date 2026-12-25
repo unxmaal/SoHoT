@@ -88,7 +88,7 @@ MODIFIERS = {
     "context --main-only", "reverify --retry-incumbent",
     "morning --no-model", "claude-news --no-record", "benchmarks --force", "benchmarks --passages",
     "cases --reextract", "jobs --night", "jobs --despite-hold","disk --yes", "adopt --unscreened",
-    "adopt --all-machines", "adopt --apply", "merge-gate --again", "merge-gate --queue", "merge-gate --foreground",
+    "adopt --all-machines", "adopt --apply", "merge-gate --again", "merge-gate --first", "merge-gate --main", "merge-gate --queue", "merge-gate --foreground",
     "judge --all-machines", "ask --live-home", "spans --live-home", "digest --live-home", "digest --no-model", "kb-filter --no-model", "kb-filter --rebuild",
     "kb-filter --strict", "residency-sim --no-jobs", "deploy --with-serving", "serving --undo", "serving --drop-checkout", "serving --reinstall",
 }

@@ -13,6 +13,7 @@ import pytest
 from test_needs_you_2134 import NOW, gather
 
 from harness import alert_policy, cli, env, needs_you, status_page as sp, status_words as sw, watchdog, watchdog_beat
+from tests import conftest
 
 REPO = Path(__file__).resolve().parent.parent
 
@@ -96,7 +97,7 @@ def test_a_hung_wake_inside_soh_watchdog_ends_at_the_deadline_and_leaves_the_run
         "watchdog.wake = hung\n"
         "raise SystemExit(cli.main(['watchdog', '--dry-run']))\n")
     env_ = {**os.environ, "LOCALHARNESS_HOME": str(tmp_path / "home"), "LH_MACHINE_HOME": str(tmp_path / "home")}
-    got = subprocess.run([sys.executable, "-c", code], cwd=REPO, env=env_, capture_output=True, text=True, timeout=60)
+    got = subprocess.run([sys.executable, "-c", code], cwd=REPO, env=env_, capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
     assert got.returncode != 0 and "Timeout" in got.stderr
     beat = json.loads((tmp_path / "home" / "serving" / watchdog_beat.NAME).read_text(encoding="utf-8"))
     assert beat["started"] and beat.get("at") is None, "a run that began and never finished leaves no completed run"

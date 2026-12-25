@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from tests import conftest
 from tests import shells
 
 mcp_server = pytest.importorskip("harness.mcp_server")
@@ -130,7 +131,7 @@ def _http_answering(socks):
 
 
 def _probe(port):
-    return subprocess.run([shells.resolve("bash"), str(PROBE), str(port)], capture_output=True, text=True, timeout=60)
+    return subprocess.run([shells.resolve("bash"), str(PROBE), str(port)], capture_output=True, text=True, timeout=conftest.CHILD_RUN_S)
 
 
 @IPV6
