@@ -12,6 +12,7 @@ from typing import NamedTuple
 
 from harness import resources
 from harness.commands import loop as loop_cmd
+from harness.commands.common import commit_keeping_exit
 
 
 class Step(NamedTuple):
@@ -480,7 +481,7 @@ def _next(a, me: Step, cycle: str, sweep, seen: list, rc: int) -> int:
             try:
                 heartbeat.handoff(job["id"], after.tier)
             finally:
-                conn.commit()
+                commit_keeping_exit(conn)
     except ValueError as exc:
         job = {"refused": str(exc)}
     finally:

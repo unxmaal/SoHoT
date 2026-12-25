@@ -101,3 +101,36 @@ def test_a_lease_release_that_hits_a_blip_does_not_replace_the_loops_result(monk
     from harness.commands import loop as loop_cmd
     monkeypatch.setattr(loop_cmd, "_release_lease", lambda who: (_ for _ in ()).throw(psycopg.OperationalError("down")))
     assert common.after_store_blip("the loop lease", loop_cmd._release_lease, "me", tries=1) is False
+
+
+class _Conn:
+    def commit(self):
+        raise psycopg.OperationalError("the database system is in recovery mode")
+
+    def close(self):
+        pass
+
+
+def _queue_next(monkeypatch, handoff):
+    from harness import heartbeat
+    from harness import memory_store as ms
+    from harness.commands import loop_steps
+    monkeypatch.setattr(ms, "connect", _Conn)
+    monkeypatch.setattr(loop_steps, "queue", lambda *a, **k: {"id": 5, "existed": False})
+    monkeypatch.setattr(heartbeat, "handoff", handoff)
+    sweep = argparse.Namespace(halted=False, more=False)
+    return loop_steps._next(argparse.Namespace(), loop_steps.STEPS[0], "c1", sweep, [], 0)
+
+
+def test_a_commit_that_raises_while_a_sigterm_exit_is_in_flight_keeps_143(monkeypatch):
+    def term(job_id, tier):
+        raise SystemExit(TERM)
+
+    with pytest.raises(SystemExit) as stopped:
+        _queue_next(monkeypatch, term)
+    assert stopped.value.code == TERM
+
+
+def test_a_commit_that_raises_with_nothing_in_flight_still_fails_the_queueing(monkeypatch):
+    with pytest.raises(psycopg.OperationalError):
+        _queue_next(monkeypatch, lambda job_id, tier: None)

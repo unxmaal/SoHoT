@@ -115,6 +115,17 @@ def after_store_blip(what: str, fn, *args, tries: int = 3) -> bool:
     return False
 
 
+def commit_keeping_exit(conn) -> None:
+    """conn.commit() in a finally: a store error raises as usual, but never replaces the exception already in flight. #2634."""
+    flying = sys.exc_info()[1] is not None
+    try:
+        conn.commit()
+    except Exception as exc:
+        if not flying:
+            raise
+        print(f"  the commit failed ({type(exc).__name__}: {exc}); the exit in flight stands", flush=True)
+
+
 def note(*args, **kw) -> None:
     """Human text. Under --json it goes to stderr so stdout stays one object."""
     print(*args, file=sys.stderr if _JSON else sys.stdout, **kw)
