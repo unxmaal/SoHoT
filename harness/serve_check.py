@@ -185,3 +185,7 @@ def check_reasoning_split(c, model) -> Check:
         return True, "no reasoning in content"
 
     return _run("reasoning_split", True, fn)
+
+
+def check_parallel_tools(c, model) -> Check:
+    raise NotImplementedError
