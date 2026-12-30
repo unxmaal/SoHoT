@@ -188,4 +188,18 @@ def check_reasoning_split(c, model) -> Check:
 
 
 def check_parallel_tools(c, model) -> Check:
-    raise NotImplementedError
+    body = {"model": model, "messages": [{"role": "user", "content": "What is the weather in Paris and in Tokyo? Call get_weather once per city, both in this reply."}],
+            "tools": TOOLS, "parallel_tool_calls": True, "max_tokens": 256}
+
+    def fn():
+        calls = c.chat(body, REQUEST_S)["choices"][0]["message"].get("tool_calls") or []
+        cities = set()
+        for call in calls:
+            try:
+                cities.add(json.loads(call["function"]["arguments"]).get("city"))
+            except (KeyError, TypeError, ValueError, AttributeError):
+                pass
+        cities.discard(None)
+        return len(calls) >= 2 and len(cities) >= 2, f"{len(calls)} tool calls"
+
+    return _run("parallel_tools", False, fn)
