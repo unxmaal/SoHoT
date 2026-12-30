@@ -232,3 +232,7 @@ def check_needle(c, model, ctx) -> Check:
         return False, f"not found at ctx {ctx}: {reply[:80]}"
 
     return _run("needle", True, fn)
+
+
+def check_cancel(c, model) -> Check:
+    raise NotImplementedError
