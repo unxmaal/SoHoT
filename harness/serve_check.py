@@ -170,3 +170,7 @@ def check_stream_tool(c, model) -> Check:
         return True, f"get_weather {args}"
 
     return _run("stream_tool", True, fn)
+
+
+def check_reasoning_split(c, model) -> Check:
+    raise NotImplementedError
