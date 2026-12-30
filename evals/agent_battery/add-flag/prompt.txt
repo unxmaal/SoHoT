@@ -1,0 +1,1 @@
+The `wc` command line tool in `tool.py` prints `lines N words M` for the file given as its argument. Add a `--json` flag: `python tool.py --json PATH` must print the counts as a JSON object, exactly `{"lines": N, "words": M}` with integer values. Without the flag the output must stay as it is. Keep the existing tests passing.
