@@ -18,7 +18,6 @@ GRADE_S = 300.0
 
 ADEQUATE = {"ornith-35b": 8, "*": 6}
 K = 3
-AGENT_DIR = Path.home() / ".pi" / "agent"
 
 
 @dataclass(frozen=True)
@@ -95,6 +94,10 @@ def grade(task: Task, work: Path, run=None) -> tuple[bool, str]:
     return False, ((proc.stdout or "") + (proc.stderr or ""))[-200:]
 
 
+def agent_dir() -> Path:
+    return Path.home() / ".pi" / "agent"
+
+
 def pi_argv(model: str, prompt: str, agent_dir: Path) -> list[str]:
     return ["pi", "--mode", "json", "--provider", "sohot", "--model", model, "--no-session", "-na",
             "--agent-dir", str(agent_dir), prompt]
@@ -106,7 +109,7 @@ def run_one(task, model, run_index, out: Path, run=None, timeout_s=None) -> Resu
     start = time.monotonic()
     work = prepare(task, out / "work" / f"{task.id}-{model}-{run_index}")
     try:
-        proc = run(pi_argv(model, task.prompt, AGENT_DIR), cwd=str(work), capture_output=True, text=True,
+        proc = run(pi_argv(model, task.prompt, agent_dir()), cwd=str(work), capture_output=True, text=True,
                    timeout=timeout_s)
     except subprocess.TimeoutExpired as exc:
         partial = exc.stdout if isinstance(exc.stdout, str) else None
