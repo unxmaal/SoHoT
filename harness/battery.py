@@ -97,6 +97,10 @@ def pi_argv(model: str, prompt: str, agent_dir: Path) -> list[str]:
     raise NotImplementedError
 
 
+def run_one(task, model, run_index, out: Path, run=None, timeout_s=None) -> Result:
+    raise NotImplementedError
+
+
 def task_passes(results: list[Result]) -> bool:
     return sum(r.ok for r in results) >= 2
 
