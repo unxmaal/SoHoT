@@ -39,3 +39,13 @@ def test_same_city_twice_not_ok():
         fake.reply(lambda body: _calls("Paris", "Paris"))
         check = sc.check_parallel_tools(sc.Client(fake.url, "k"), "m")
     assert check.ok is False
+
+
+def test_call_without_city_is_not_distinct():
+    no_city = {"id": "c0", "type": "function", "function": {"name": "get_weather", "arguments": "{}"}}
+    paris = {"id": "c1", "type": "function", "function": {"name": "get_weather", "arguments": "{\"city\":\"Paris\"}"}}
+    reply = {"choices": [{"message": {"role": "assistant", "content": None, "tool_calls": [no_city, paris]}, "finish_reason": "tool_calls"}]}
+    with FakeOpenAI() as fake:
+        fake.reply(lambda body: reply)
+        check = sc.check_parallel_tools(sc.Client(fake.url, "k"), "m")
+    assert check.ok is False
