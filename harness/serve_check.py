@@ -98,4 +98,22 @@ def verdict(checks) -> bool:
 
 
 def check_tool_call(c, model) -> Check:
-    raise NotImplementedError
+    body = {"model": model, "messages": [{"role": "user", "content": "What is the weather in Paris? Use the get_weather tool."}],
+            "tools": TOOLS, "tool_choice": "auto", "max_tokens": 256}
+
+    def fn():
+        calls = c.chat(body, REQUEST_S)["choices"][0]["message"].get("tool_calls") or []
+        if not calls:
+            return False, "no tool call"
+        name, args = calls[0]["function"]["name"], calls[0]["function"].get("arguments")
+        if name != "get_weather":
+            return False, f"wrong tool {name}"
+        try:
+            parsed = json.loads(args)
+        except (TypeError, ValueError):
+            parsed = None
+        if not isinstance(parsed, dict) or "city" not in parsed:
+            return False, f"bad arguments {args}"
+        return True, f"get_weather {args}"
+
+    return _run("tool_call", True, fn)
