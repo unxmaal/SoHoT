@@ -98,19 +98,53 @@ def pi_argv(model: str, prompt: str, agent_dir: Path) -> list[str]:
 
 
 def task_passes(results: list[Result]) -> bool:
-    raise NotImplementedError
+    return sum(r.ok for r in results) >= 2
 
 
 def adequate(model: str, passed: int) -> bool:
-    raise NotImplementedError
+    return passed >= ADEQUATE.get(model, ADEQUATE["*"])
+
+
+def _failure_kind(r: Result) -> str:
+    if r.detail == "timeout":
+        return "timeout"
+    if r.pi.aborted:
+        return "aborted"
+    if not r.pi.settled:
+        return "unsettled"
+    return "graded"
 
 
 def summarize(results) -> list[dict]:
-    raise NotImplementedError
+    by_model: dict[str, dict[str, list[Result]]] = {}
+    for r in results:
+        by_model.setdefault(r.model, {}).setdefault(r.task, []).append(r)
+    rows = []
+    for model in sorted(by_model):
+        tasks = by_model[model]
+        runs = [r for rs in tasks.values() for r in rs]
+        failures: dict[str, int] = {}
+        for r in runs:
+            if not r.ok:
+                kind = _failure_kind(r)
+                failures[kind] = failures.get(kind, 0) + 1
+        passed = sum(task_passes(rs) for rs in tasks.values())
+        rows.append({
+            "model": model,
+            "tasks": len(tasks),
+            "passed": passed,
+            "adequate": adequate(model, passed),
+            "per_task": {t: f"{sum(r.ok for r in rs)}/{len(rs)}" for t, rs in tasks.items()},
+            "tokens_in": sum(r.pi.tokens_in for r in runs),
+            "tokens_out": sum(r.pi.tokens_out for r in runs),
+            "seconds": sum(r.seconds for r in runs),
+            "failures": failures,
+        })
+    return rows
 
 
 def separates(rates: dict[str, float]) -> bool:
-    raise NotImplementedError
+    return rates.get("cloud-opus", 0.0) >= 0.8 and rates.get("local-small", 1.0) <= 0.3
 
 
 def parse_pi_stream(lines: Iterable[str]) -> PiRun:
