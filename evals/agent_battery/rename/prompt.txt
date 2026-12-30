@@ -1,0 +1,1 @@
+Rename the function `get_user` to `fetch_user` everywhere in this project: its definition in users.py and every caller in api.py, cli.py and tests/test_users.py. Keep the behavior the same and leave no `get_user` behind. The tests in tests/ must still pass.
