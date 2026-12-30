@@ -14,7 +14,7 @@ def test_knob_inventory_skips_battery_fixtures():
 def test_knob_listing_skips_battery_dir(tmp_path):
     (tmp_path / "evals" / "agent_battery").mkdir(parents=True)
     (tmp_path / "evals" / "cases").mkdir()
-    (tmp_path / "evals" / "run.py").write_text("")
+    (tmp_path / "evals" / "run.py").write_text("", encoding="utf-8")
     assert knobs.production(tmp_path) == ("harness/", "evals/run.py")
 
 
