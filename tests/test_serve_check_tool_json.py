@@ -42,3 +42,11 @@ def test_tries_argument_is_honoured():
         sc.check_tool_json(sc.Client(fake.url, "k"), "m", tries=3)
         sent = len(fake.requests)
     assert sent == 3
+
+
+def test_args_must_be_an_object():
+    with FakeOpenAI() as fake:
+        fake.reply(lambda body: _reply('["Paris"]') if len(fake.requests) == 7 else GOOD)
+        out = sc.check_tool_json(sc.Client(fake.url, "k"), "m")
+    assert out.ok is False
+    assert "19/20" in out.detail
