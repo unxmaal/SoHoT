@@ -140,4 +140,33 @@ def check_tool_call(c, model) -> Check:
 
 
 def check_stream_tool(c, model) -> Check:
-    raise NotImplementedError
+    body = {"model": model, "messages": [{"role": "user", "content": "What is the weather in Paris? Use the get_weather tool."}],
+            "tools": TOOLS, "tool_choice": "auto", "max_tokens": 256}
+
+    def fn():
+        calls: dict[int, dict] = {}
+        finish = None
+        for chunk in c.stream(body, REQUEST_S):
+            for choice in chunk.get("choices") or []:
+                finish = choice.get("finish_reason") or finish
+                for frag in (choice.get("delta") or {}).get("tool_calls") or []:
+                    slot = calls.setdefault(frag.get("index", 0), {"name": "", "arguments": ""})
+                    fn_part = frag.get("function") or {}
+                    slot["name"] += fn_part.get("name") or ""
+                    slot["arguments"] += fn_part.get("arguments") or ""
+        if 0 not in calls:
+            return False, "no tool call delta"
+        name, args = calls[0]["name"], calls[0]["arguments"]
+        if name != "get_weather":
+            return False, f"wrong tool {name}"
+        try:
+            parsed = json.loads(args)
+        except ValueError:
+            parsed = None
+        if not isinstance(parsed, dict):
+            return False, f"bad arguments {args}"
+        if finish != "tool_calls":
+            return False, f"finish_reason {finish}"
+        return True, f"get_weather {args}"
+
+    return _run("stream_tool", True, fn)
