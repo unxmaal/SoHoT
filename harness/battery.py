@@ -46,7 +46,17 @@ class Result:
 
 
 def load_tasks(root: Path) -> list[Task]:
-    raise NotImplementedError
+    if not root.is_dir():
+        return []
+    tasks = []
+    for d in root.iterdir():
+        if not d.is_dir() or not (d / "prompt.txt").is_file() or not (d / "grade.sh").is_file():
+            continue
+        if not (d / "repo").is_dir() or not (d / "solution").is_dir():
+            continue
+        prompt = (d / "prompt.txt").read_bytes().decode()
+        tasks.append(Task(id=d.name, prompt=prompt, repo=d / "repo", grader=d / "grade.sh", solution=d / "solution"))
+    return sorted(tasks, key=lambda t: t.id)
 
 
 def prepare(task: Task, work: Path) -> Path:
