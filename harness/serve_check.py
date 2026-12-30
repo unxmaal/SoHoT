@@ -93,6 +93,10 @@ def run_all(c, model, ctx) -> list[Check]:
     raise NotImplementedError
 
 
+def check_tool_json(c, model, tries=THRESHOLDS["json_tries"]) -> Check:
+    raise NotImplementedError
+
+
 def verdict(checks) -> bool:
     return all(c.ok for c in checks if c.gating)
 
