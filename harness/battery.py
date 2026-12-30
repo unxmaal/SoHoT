@@ -1,6 +1,7 @@
 """pi agent battery: fixture tasks run by pi on each agent model, graded by outside checks (#soh-os1.57)."""
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -48,10 +49,6 @@ def load_tasks(root: Path) -> list[Task]:
     raise NotImplementedError
 
 
-def parse_pi_stream(lines: Iterable[str]) -> PiRun:
-    raise NotImplementedError
-
-
 def prepare(task: Task, work: Path) -> Path:
     raise NotImplementedError
 
@@ -74,3 +71,34 @@ def summarize(results) -> list[dict]:
 
 def separates(rates: dict[str, float]) -> bool:
     raise NotImplementedError
+
+
+def parse_pi_stream(lines: Iterable[str]) -> PiRun:
+    settled = aborted = False
+    tokens_in = tokens_out = 0
+    tools: list[str] = []
+    last_error = ""
+    for line in lines:
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(ev, dict):
+            continue
+        kind = ev.get("type")
+        if kind == "tool_execution_start":
+            tools.append(ev.get("toolName", ""))
+        elif kind == "message_end":
+            msg = ev.get("message")
+            if not isinstance(msg, dict) or msg.get("role") != "assistant":
+                continue
+            usage = msg.get("usage") or {}
+            tokens_in += usage.get("input", 0)
+            tokens_out += usage.get("output", 0)
+            if msg.get("stopReason") == "error":
+                last_error = msg.get("errorMessage", "")
+        elif kind == "agent_settled":
+            settled = True
+            aborted = bool(ev.get("aborted", False))
+    error = last_error if settled else "no agent_settled"
+    return PiRun(settled, aborted, tokens_in, tokens_out, tools, error)
