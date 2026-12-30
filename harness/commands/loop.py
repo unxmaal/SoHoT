@@ -951,8 +951,12 @@ def _reverify() -> dict:
 
 def _case_supply() -> list[dict]:
     """Top up each lane's holdout from its synthesizer before the screen and measure steps; a failure never stops the sweep. #2482."""
-    from harness import case_supply
+    from harness import case_supply, hold
     from harness import memory_store as ms
+    held = hold.held()
+    if held:
+        print(f"  case supply: skipped, {held}")
+        return []
     print("  case supply")
     store = ms.connect()
     try:
@@ -1231,8 +1235,9 @@ def _cross_methods(store, want: str = "") -> list[tuple[str, str, bool]]:
 
 def _triage_lines(store, want: str = "", run: bool = False) -> list[str]:
     """Technique proposals into method crossings before the loop crosses its registered methods; drafts only with --run. #993."""
+    from harness import hold
     from harness import technique_triage as tt
-    got = tt.triage(store, want=lanes.canonical(want) if want else "") if run else None
+    got = tt.triage(store, want=lanes.canonical(want) if want else "") if run and not hold.held() else None
     return tt.lines(store, got)
 
 
