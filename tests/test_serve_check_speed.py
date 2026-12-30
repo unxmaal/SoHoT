@@ -47,3 +47,19 @@ def test_request_asks_for_usage_in_a_stream():
     assert body["stream"] is True
     assert body["stream_options"] == {"include_usage": True}
     assert body["max_tokens"] == 128
+
+
+def test_prefill_waits_for_the_first_content_chunk():
+    role = {"choices": [{"index": 0, "delta": {"role": "assistant"}, "finish_reason": None}]}
+    check, _ = _check([role, CONTENT, {**LAST, "usage": USAGE}])
+    m = re.fullmatch(r"prefill (\d+) tok/s, decode (\d+) tok/s", check.detail)
+    assert m, check.detail
+    assert 500 <= int(m.group(1)) <= 800
+
+
+def test_usage_comes_from_the_last_chunk_that_has_it():
+    early = {**CONTENT, "usage": {"prompt_tokens": 10, "completion_tokens": 10}}
+    check, _ = _check([early, {**LAST, "usage": USAGE}])
+    m = re.fullmatch(r"prefill (\d+) tok/s, decode (\d+) tok/s", check.detail)
+    assert m, check.detail
+    assert 1500 <= int(m.group(1)) <= 2000
