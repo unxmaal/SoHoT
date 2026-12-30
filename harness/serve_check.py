@@ -268,4 +268,25 @@ def check_cache(c, model) -> Check:
 
 
 def check_speed(c, model) -> Check:
-    raise NotImplementedError
+    body = {"model": model, "messages": [{"role": "user", "content": "Write three sentences about the sea."}],
+            "max_tokens": 128, "stream_options": {"include_usage": True}}
+
+    def fn():
+        t0 = time.monotonic()
+        t1 = t2 = None
+        usage = None
+        for chunk in c.stream(body, REQUEST_S):
+            now = time.monotonic()
+            choices = chunk.get("choices") or [{}]
+            if t1 is None and (choices[0].get("delta") or {}).get("content"):
+                t1 = now
+            t2 = now
+            if chunk.get("usage"):
+                usage = chunk["usage"]
+        if not usage or t1 is None:
+            return False, "no usage"
+        prefill = round(usage["prompt_tokens"] / max(t1 - t0, 1e-9))
+        decode = round(usage["completion_tokens"] / max(t2 - t1, 1e-9))
+        return True, f"prefill {prefill} tok/s, decode {decode} tok/s"
+
+    return _run("speed", False, fn)
