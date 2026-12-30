@@ -36,3 +36,36 @@ def test_stuck_after_cancel_fails(monkeypatch):
         check = sc.check_cancel(sc.Client(fake.url, "k"), "m")
     assert check.ok is False
     assert "after cancel" in check.detail
+
+
+def test_reply_without_choices_fails():
+    with FakeOpenAI() as fake:
+        fake.reply(lambda b: [CHUNK] * 200 if b.get("stream") else {"error": "busy"})
+        fake.interval(0.05)
+        check = sc.check_cancel(sc.Client(fake.url, "k"), "m")
+    assert check.ok is False
+    assert "after cancel" in check.detail
+
+
+def test_stream_is_closed_before_the_follow_up_request():
+    state = {"closed": False, "closed_at_chat": None}
+
+    def post(url, body, headers, stream, timeout):
+        if not stream:
+            state["closed_at_chat"] = state["closed"]
+            return {"choices": [{"message": {"content": "ok"}}]}
+
+        def gen():
+            try:
+                for _ in range(200):
+                    yield CHUNK
+            finally:
+                state["closed"] = True
+
+        keep.append(gen())
+        return keep[-1]
+
+    keep: list = []
+    check = sc.check_cancel(sc.Client("http://x", "k", post=post), "m")
+    assert check.ok is True
+    assert state["closed_at_chat"] is True
