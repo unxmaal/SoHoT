@@ -137,3 +137,7 @@ def check_tool_call(c, model) -> Check:
         return True, f"get_weather {args}"
 
     return _run("tool_call", True, fn)
+
+
+def check_stream_tool(c, model) -> Check:
+    raise NotImplementedError
