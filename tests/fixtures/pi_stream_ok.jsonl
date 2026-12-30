@@ -1,0 +1,8 @@
+{"type":"session","version":3,"id":"s","timestamp":"2026-12-30T00:00:00.000Z","cwd":"/w"}
+{"type":"agent_start"}
+{"type":"tool_execution_start","toolCallId":"c1","toolName":"bash","args":{"command":"ls"}}
+{"type":"tool_execution_start","toolCallId":"c2","toolName":"edit","args":{"path":"a.py"}}
+{"type":"message_end","message":{"role":"user","content":"go"}}
+{"type":"message_end","message":{"role":"assistant","content":[],"usage":{"input":1200,"output":300}}}
+{"type":"agent_end","messages":[],"willRetry":false}
+{"type":"agent_settled","aborted":false}
