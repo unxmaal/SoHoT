@@ -173,4 +173,15 @@ def check_stream_tool(c, model) -> Check:
 
 
 def check_reasoning_split(c, model) -> Check:
-    raise NotImplementedError
+    body = {"model": model, "messages": [{"role": "user", "content": "What is 2+2? Reply with the number only."}], "max_tokens": 1024}
+
+    def fn():
+        msg = c.chat(body, REQUEST_S)["choices"][0]["message"]
+        content = msg.get("content") or ""
+        if "<think>" in content or "</think>" in content:
+            return False, "<think> in content"
+        if msg.get("reasoning_content"):
+            return True, "reasoning_content separate"
+        return True, "no reasoning in content"
+
+    return _run("reasoning_split", True, fn)
