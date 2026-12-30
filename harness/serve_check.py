@@ -93,8 +93,24 @@ def run_all(c, model, ctx) -> list[Check]:
     raise NotImplementedError
 
 
+def _tool_args_ok(reply: dict) -> bool:
+    try:
+        calls = reply["choices"][0]["message"].get("tool_calls") or []
+        args = json.loads(calls[0]["function"]["arguments"])
+    except (KeyError, IndexError, TypeError, ValueError, AttributeError):
+        return False
+    return isinstance(args, dict)
+
+
 def check_tool_json(c, model, tries=THRESHOLDS["json_tries"]) -> Check:
-    raise NotImplementedError
+    body = {"model": model, "messages": [{"role": "user", "content": "What is the weather in Paris? Use the get_weather tool."}],
+            "tools": TOOLS, "tool_choice": "auto", "max_tokens": 256}
+
+    def run():
+        good = sum(_tool_args_ok(c.chat(body, REQUEST_S)) for _ in range(tries))
+        return good == tries, f"{good}/{tries}"
+
+    return _run("tool_json", True, run)
 
 
 def verdict(checks) -> bool:
