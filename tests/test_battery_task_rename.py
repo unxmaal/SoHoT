@@ -40,3 +40,31 @@ def test_grader_rejects_a_near_miss(tmp_path):
     shutil.copytree(task.solution.parent / "near_miss", work, dirs_exist_ok=True)
     ok, _ = battery.grade(task, work)
     assert ok is False
+
+
+def _solved(tmp_path: Path) -> tuple[battery.Task, Path]:
+    task, work = _work(tmp_path)
+    shutil.copytree(task.solution, work, dirs_exist_ok=True)
+    return task, work
+
+
+def test_grader_rejects_a_leftover_comment(tmp_path):
+    task, work = _solved(tmp_path)
+    with (work / "cli.py").open("a", encoding="utf-8") as f:
+        f.write("# was get_user\n")
+    assert battery.grade(task, work)[0] is False
+
+
+def test_grader_rejects_another_new_name(tmp_path):
+    task, work = _solved(tmp_path)
+    for rel in ("users.py", "api.py", "cli.py", "tests/test_users.py"):
+        p = work / rel
+        p.write_text(p.read_text(encoding="utf-8").replace("fetch_user", "lookup_user"), encoding="utf-8")
+    assert battery.grade(task, work)[0] is False
+
+
+def test_grader_rejects_a_rename_that_breaks_behavior(tmp_path):
+    task, work = _solved(tmp_path)
+    p = work / "api.py"
+    p.write_text(p.read_text(encoding="utf-8").replace('["name"]', '["id"]'), encoding="utf-8")
+    assert battery.grade(task, work)[0] is False
