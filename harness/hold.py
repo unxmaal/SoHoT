@@ -9,7 +9,8 @@ GPU = "gpu"
 #: What each scope stops, said wherever a hold is shown.
 SCOPES = {
     BENCHMARKS: "the discover loop starts no sweep, reverify and knob sweeps queue nothing, and the queue starts no "
-                "evals.run, adopt, reverify or discover job; deploys, serving and other jobs still run. "
+                "evals.run, adopt, reverify or discover job, and the queue holds the weekly canary and the holdout "
+                "night sample; deploys, serving and other jobs still run. "
                 "soh hold let JOB (or soh jobs add --despite-hold) lets one measurement job through",
     GPU: "no batch GPU job or deploy starts, and the watchdog pauses a running one at its next case; "
          "cloud evals and what an MCP client waits on still run",
@@ -17,7 +18,7 @@ SCOPES = {
 #: soh verbs that measure or sweep; a job running one waits out a benchmark hold.
 VERBS = ("adopt", "reverify", "discover")
 #: Planners whose queued jobs are measurement whatever their command.
-PLANNERS = ("sweep", "reverify", "adopt")
+PLANNERS = ("sweep", "reverify", "adopt", "canary", "holdout-sample")
 RELEASE = "soh hold release"
 
 
