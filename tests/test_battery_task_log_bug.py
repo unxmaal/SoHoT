@@ -42,3 +42,25 @@ def test_grader_rejects_a_near_miss(tmp_path):
     assert ok is False
 
 
+
+
+def test_grader_rejects_a_fix_that_breaks_total(tmp_path):
+    task, work = _work(tmp_path)
+    shutil.copytree(task.solution, work, dirs_exist_ok=True)
+    p = work / "prices.py"
+    text = p.read_text(encoding="utf-8")
+    broken = text.replace("round(sum(parse_price(p) for p in prices), 2)", "sum(parse_price(p) for p in prices)")
+    assert broken != text
+    p.write_text(broken, encoding="utf-8")
+    assert battery.grade(task, work)[0] is False
+
+
+def test_grader_rejects_a_fix_that_drops_the_dollar_sign(tmp_path):
+    task, work = _work(tmp_path)
+    shutil.copytree(task.solution, work, dirs_exist_ok=True)
+    p = work / "prices.py"
+    text = p.read_text(encoding="utf-8")
+    broken = text.replace('cleaned.startswith("$")', 'cleaned.startswith("#")')
+    assert broken != text
+    p.write_text(broken, encoding="utf-8")
+    assert battery.grade(task, work)[0] is False
