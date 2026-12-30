@@ -323,10 +323,13 @@ def next_due(now: float) -> float:
 
 def queue(conn=None, now: float | None = None) -> dict | None:
     """On the scheduler, the week's canary as a gpu queue job due at next_due, unless one waits or runs; else None. #2438."""
+    from harness import hold
     from harness import workqueue as wq
     if paths.role() != paths.SCHEDULER:
         return None
     with wq._store(conn) as c:
+        if hold.held(conn=c, now=now):
+            return None
         if wq._select(c, "WHERE requested_by = ? AND state IN (?, ?)", (SOURCE, wq.PENDING, wq.RUNNING)):
             return None
         return wq.add([sys.executable, "-m", "harness.cli", "canary", "--run"], title="weekly canary",
