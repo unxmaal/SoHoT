@@ -1,8 +1,14 @@
 """serving contract checks for agent models (#soh-os1.23)."""
 from __future__ import annotations
 
+import json
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass
+
+import httpx
+
+from harness import purpose
 
 NEEDLE_S = 600.0
 
@@ -24,24 +30,63 @@ class Check:
 
 class Client:
     def __init__(self, base: str, key: str, post=None):
-        raise NotImplementedError
+        self.base = base.rstrip("/")
+        self.key = key
+        self.post = post or _post
+
+    def _call(self, body: dict, stream: bool, timeout: float):
+        headers = {"Authorization": f"Bearer {self.key}", purpose.HEADER: purpose.TAG_PREFIX + purpose.SMOKE,
+                   "Content-Type": "application/json"}
+        return self.post(url=f"{self.base}/v1/chat/completions", body={**body, "stream": stream},
+                         headers=headers, stream=stream, timeout=timeout)
 
     def chat(self, body: dict, timeout: float) -> dict:
-        raise NotImplementedError
+        return self._call(body, False, timeout)
 
     def stream(self, body: dict, timeout: float) -> Iterator[dict]:
-        raise NotImplementedError
+        yield from self._call(body, True, timeout)
 
     def ttft(self, body: dict, timeout: float) -> float:
-        raise NotImplementedError
+        start = time.monotonic()
+        gen = self.stream(body, timeout)
+        try:
+            for chunk in gen:
+                for choice in chunk.get("choices") or []:
+                    delta = choice.get("delta") or {}
+                    if delta.get("content") or delta.get("tool_calls"):
+                        return time.monotonic() - start
+        finally:
+            gen.close()
+        raise ValueError("no chunk with content or tool_calls")
+
+
+def _stream_lines(url, body, headers, timeout):
+    with httpx.stream("POST", url, json=body, headers=headers, timeout=timeout) as r:
+        r.raise_for_status()
+        for line in r.iter_lines():
+            if not line.startswith("data: "):
+                continue
+            data = line[len("data: "):]
+            if data.strip() == "[DONE]":
+                return
+            yield json.loads(data)
 
 
 def _post(url, body, headers, stream, timeout):
-    raise NotImplementedError
+    if stream:
+        return _stream_lines(url, body, headers, timeout)
+    r = httpx.post(url, json=body, headers=headers, timeout=timeout)
+    r.raise_for_status()
+    return r.json()
 
 
 def _run(name: str, gating: bool, fn) -> Check:
-    raise NotImplementedError
+    start = time.monotonic()
+    try:
+        ok, detail = fn()
+    except Exception as e:
+        ok, detail = False, f"error: {type(e).__name__}: {e}"
+    return Check(name, bool(ok), gating, detail, time.monotonic() - start)
 
 
 def run_all(c, model, ctx) -> list[Check]:
