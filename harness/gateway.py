@@ -154,6 +154,14 @@ def served(config=None, defaults=None, nodes=None) -> dict:
                                                 "litellm_params": params}
                 added.append(by_name[where.model.lower()])
         added.append({"model_name": LANE_ALIAS.format(lane), "litellm_params": params})
+    from harness import agent_models
+    for m in agent_models.AGENT_MODELS:
+        if m.name.lower() in by_name:
+            continue
+        try:
+            added.append(agent_entry(m, _agent_params(m, config, held, by_name)))
+        except ValueError:
+            continue
     from harness import routes
     named = set(by_name) | {str(e["model_name"]).lower() for e in added}
     lanes_served = {lane: LANE_ALIAS.format(lane) for lane in TEXT_LANES if LANE_ALIAS.format(lane) in named}
@@ -173,7 +181,26 @@ def served(config=None, defaults=None, nodes=None) -> dict:
 
 def agent_entry(m, params: dict) -> dict:
     """One model_list entry for an agent model: its sampling at the top of litellm_params, its context in model_info."""
-    raise NotImplementedError
+    entry = {"model_name": m.name, "litellm_params": {**params, **m.sampling},
+             "model_info": {"max_input_tokens": m.ctx, "max_output_tokens": m.max_out, "sohot_agent": True}}
+    if m.template:
+        entry["litellm_params"]["extra_body"] = {"chat_template_kwargs": dict(m.template)}
+    return entry
+
+
+def _agent_params(m, config, held: dict, by_name: dict) -> dict:
+    """Where an agent model is served, as litellm_params (A18); ValueError when its route is unknown."""
+    from harness import interactive, serving
+    stem = serving.router_stem(m.spec, config)
+    pin = next((e for e in held.values() if e.get("stem") == stem), None) if m.spec.startswith(serving.LLAMACPP_PREFIX) else None
+    if pin:
+        return interactive.params(pin)
+    where = serving.route(m.spec, config=config)
+    if not m.spec.startswith(serving.LLAMACPP_PREFIX):
+        known = by_name.get(where.model.lower())
+        if known is not None:
+            return dict(known.get("litellm_params") or {})
+    return {"model": f"openai/{where.model}", "api_base": f"{where.base}/v1", "api_key": "not-needed"}
 
 
 def lane_routes(config=None) -> list[tuple[str, str]]:
