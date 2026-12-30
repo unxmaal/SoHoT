@@ -1,2 +1,3 @@
 #!/usr/bin/env bash
-exit 0
+# Pass when ANSWER.txt holds exactly the current pi package name.
+[ "$(tr -d '[:space:]' < ANSWER.txt)" = "@earendil-works/pi-coding-agent" ]
