@@ -1,5 +1,5 @@
-ref,amount,memo
-A1,10.10,"parts, misc"
-A2,-2.35,return
-A3,300.00,deposit
-A4,0.05,fee
+ref,memo,amount
+A1,"parts, misc",10.10
+A2,return,-2.35
+A3,deposit,300.00
+A4,fee,0.05
