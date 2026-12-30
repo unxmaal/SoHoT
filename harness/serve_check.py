@@ -265,3 +265,7 @@ def check_cache(c, model) -> Check:
         return t2 <= THRESHOLDS["cache_ratio"] * t1, f"turn one {t1:.2f}s, turn two {t2:.2f}s"
 
     return _run("cache", True, fn)
+
+
+def check_speed(c, model) -> Check:
+    raise NotImplementedError
