@@ -203,3 +203,11 @@ def check_parallel_tools(c, model) -> Check:
         return len(calls) >= 2 and len(cities) >= 2, f"{len(calls)} tool calls"
 
     return _run("parallel_tools", False, fn)
+
+
+def _filler(chars: int) -> str:
+    raise NotImplementedError
+
+
+def check_needle(c, model, ctx) -> Check:
+    raise NotImplementedError
