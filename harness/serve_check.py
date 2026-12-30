@@ -95,3 +95,7 @@ def run_all(c, model, ctx) -> list[Check]:
 
 def verdict(checks) -> bool:
     return all(c.ok for c in checks if c.gating)
+
+
+def check_tool_call(c, model) -> Check:
+    raise NotImplementedError
