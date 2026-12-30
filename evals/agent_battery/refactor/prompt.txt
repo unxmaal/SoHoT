@@ -1,0 +1,1 @@
+In orders.py, `create_order` and `update_order` repeat the same validation inline. Extract it into a function `validate(order)` that takes the order and raises ValueError exactly as the inline checks do, and call it from both `create_order` and `update_order`. Keep the behavior the same and keep the tests in tests/ passing.
