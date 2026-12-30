@@ -1,0 +1,1 @@
+Write tests for parse_duration in durations.py. Put them in tests/test_durations.py. Cover its behavior thoroughly, including every unit and invalid input. Do not change durations.py.
