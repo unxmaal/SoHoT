@@ -206,8 +206,29 @@ def check_parallel_tools(c, model) -> Check:
 
 
 def _filler(chars: int) -> str:
-    raise NotImplementedError
+    out, n, size = [], 1, 0
+    while size < chars:
+        line = f"line {n}: the quick brown fox jumps over the lazy dog\n"
+        out.append(line)
+        size += len(line)
+        n += 1
+    return "".join(out)[:chars]
 
 
 def check_needle(c, model, ctx) -> Check:
-    raise NotImplementedError
+    total = int(THRESHOLDS["needle_fill"] * ctx * 3)
+    question = "What is the secret code? Reply with the code only."
+    needle = "the secret code is ZEBRA-4417\n"
+    room = total - len(needle) - len(question) - 1
+    filler = _filler(max(room, 0))
+    at = int(len(filler) * 0.3)
+    content = filler[:at] + needle + filler[at:] + "\n" + question
+    body = {"model": model, "messages": [{"role": "user", "content": content}], "max_tokens": 32}
+
+    def fn():
+        reply = c.chat(body, NEEDLE_S)["choices"][0]["message"].get("content") or ""
+        if "ZEBRA-4417" in reply:
+            return True, f"found at ctx {ctx}"
+        return False, f"not found at ctx {ctx}: {reply[:80]}"
+
+    return _run("needle", True, fn)
