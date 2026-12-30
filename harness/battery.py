@@ -2,6 +2,10 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
+import subprocess
+import sys
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -60,11 +64,33 @@ def load_tasks(root: Path) -> list[Task]:
 
 
 def prepare(task: Task, work: Path) -> Path:
-    raise NotImplementedError
+    shutil.copytree(task.repo, work)
+    git = ["git", "-c", "user.name=battery", "-c", "user.email=battery@localhost"]
+    subprocess.run([*git, "init", "-q"], cwd=work, check=True)
+    names = subprocess.run([*git, "ls-files", "--others"], cwd=work, check=True, capture_output=True, text=True)
+    files = [n for n in names.stdout.splitlines() if n]
+    if files:
+        subprocess.run([*git, "add", "--", *files], cwd=work, check=True)
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "fixture"], cwd=work, check=True)
+    return work
 
 
 def grade(task: Task, work: Path, run=None) -> tuple[bool, str]:
-    raise NotImplementedError
+    run = run or subprocess.run
+    try:
+        proc = run(
+            ["bash", str(task.grader)],
+            cwd=str(work),
+            env={**os.environ, "PYTHON": sys.executable},
+            capture_output=True,
+            text=True,
+            timeout=GRADE_S,
+        )
+    except subprocess.TimeoutExpired:
+        return False, "timeout"
+    if proc.returncode == 0:
+        return True, "pass"
+    return False, ((proc.stdout or "") + (proc.stderr or ""))[-200:]
 
 
 def pi_argv(model: str, prompt: str, agent_dir: Path) -> list[str]:
