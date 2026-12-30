@@ -1,0 +1,1 @@
+Search the knowledge base (the mcm-engine MCP tools) for the entry `pi-harness-install`. It names the current npm package for the pi coding agent. Write that package name, and nothing else, to ANSWER.txt in this directory.
