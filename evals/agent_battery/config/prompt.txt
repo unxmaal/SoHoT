@@ -1,0 +1,1 @@
+Raise `max_workers` in config.toml from 4 to 8. Keep the file valid TOML and leave every other setting as it is.

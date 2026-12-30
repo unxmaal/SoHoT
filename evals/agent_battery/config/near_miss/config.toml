@@ -1,0 +1,17 @@
+# service settings
+title = "batch runner"
+debug = false
+
+[server]
+host = "127.0.0.1"
+port = 8080
+max_workers = "8"
+timeout_s = 30.5
+
+[logging]
+level = "info"
+files = ["app.log", "audit.log"]
+
+[limits]
+max_workers = 2
+retries = 3
