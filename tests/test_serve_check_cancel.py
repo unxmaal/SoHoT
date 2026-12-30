@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-import pytest
 
 from harness import serve_check as sc
 from tests.fake_openai import FakeOpenAI
 
-SCOPE = "a-guard-built-and-tested-that-nothing-invokes"
 CHUNK = {"choices": [{"index": 0, "delta": {"content": "1"}}]}
 
 
@@ -15,7 +13,6 @@ def _fn(body):
     return {"choices": [{"message": {"content": "ok"}}]}
 
 
-@pytest.mark.gauntlet(SCOPE, site="harness/serve_check.py:check_cancel")
 def test_short_request_after_cancel_passes():
     with FakeOpenAI() as fake:
         fake.reply(_fn)

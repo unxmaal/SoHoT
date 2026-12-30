@@ -17,7 +17,6 @@ def _reply(args: str) -> dict:
 GOOD = _reply(json.dumps({"city": "Paris"}))
 
 
-@pytest.mark.gauntlet("a-guard-built-and-tested-that-nothing-invokes", site="harness/serve_check.py:check_tool_json")
 def test_all_tries_parse_passes():
     with FakeOpenAI() as fake:
         fake.reply(lambda body: GOOD)

@@ -1,14 +1,10 @@
 from __future__ import annotations
 
-import pytest
 
 from harness import serve_check as sc
 from tests.fake_openai import FakeOpenAI
 
-SCOPE = "a-guard-built-and-tested-that-nothing-invokes"
 
-
-@pytest.mark.gauntlet(SCOPE, site="harness/serve_check.py:check_reasoning_split")
 def test_think_tags_in_content_fail():
     with FakeOpenAI() as fake:
         fake.reply(lambda body: {"choices": [{"message": {"role": "assistant", "content": "<think>hmm</think>4"}}]})

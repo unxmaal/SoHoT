@@ -1,11 +1,8 @@
 from __future__ import annotations
 
-import pytest
 
 from harness import serve_check as sc
 from tests.fake_openai import FakeOpenAI
-
-SCOPE = "a-guard-built-and-tested-that-nothing-invokes"
 
 
 def _chunk(delta, finish=None):
@@ -31,7 +28,6 @@ def _run(chunks):
         return sc.check_stream_tool(sc.Client(fake.url, "k"), "m")
 
 
-@pytest.mark.gauntlet(SCOPE, site="harness/serve_check.py:check_stream_tool")
 def test_split_arguments_fold():
     check = _run(_call_chunks("tool_calls"))
     assert check.ok is True

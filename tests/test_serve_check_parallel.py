@@ -1,11 +1,8 @@
 from __future__ import annotations
 
-import pytest
 
 from harness import serve_check as sc
 from tests.fake_openai import FakeOpenAI
-
-SCOPE = "a-guard-built-and-tested-that-nothing-invokes"
 
 
 def _calls(*cities):
@@ -14,7 +11,6 @@ def _calls(*cities):
         for i, city in enumerate(cities)]}, "finish_reason": "tool_calls"}]}
 
 
-@pytest.mark.gauntlet(SCOPE, site="harness/serve_check.py:check_parallel_tools")
 def test_two_calls_ok():
     with FakeOpenAI() as fake:
         fake.reply(lambda body: _calls("Paris", "Tokyo"))

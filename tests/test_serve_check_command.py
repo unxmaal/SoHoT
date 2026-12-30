@@ -2,13 +2,11 @@ from __future__ import annotations
 
 import json
 
-import pytest
 
 from harness import cli, paths
 from harness import serve_check as sc
 from tests.fake_openai import FakeOpenAI
 
-SCOPE = "a-guard-built-and-tested-that-nothing-invokes"
 NAMES = ["tool_call", "tool_json", "stream_tool", "parallel_tools", "reasoning_split", "needle", "cache", "cancel", "speed"]
 
 
@@ -53,7 +51,6 @@ def _results():
     return sorted((paths.home() / "out" / "serve-check").glob("ornith-35b-*.json"))
 
 
-@pytest.mark.gauntlet(SCOPE, site="harness/serve_check.py:run_all")
 def test_run_all_runs_every_check_once():
     with FakeOpenAI() as fake:
         fake.reply(_bad)

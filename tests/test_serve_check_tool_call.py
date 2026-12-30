@@ -1,18 +1,14 @@
 from __future__ import annotations
 
-import pytest
 
 from harness import serve_check as sc
 from tests.fake_openai import FakeOpenAI
-
-SCOPE = "a-guard-built-and-tested-that-nothing-invokes"
 
 GOOD = {"choices": [{"message": {"role": "assistant", "content": None, "tool_calls": [
     {"id": "c1", "type": "function", "function": {"name": "get_weather", "arguments": "{\"city\":\"Paris\"}"}}]},
     "finish_reason": "tool_calls"}]}
 
 
-@pytest.mark.gauntlet(SCOPE, site="harness/serve_check.py:check_tool_call")
 def test_tool_call_passes_on_a_good_reply():
     with FakeOpenAI() as fake:
         fake.reply(lambda body: GOOD)

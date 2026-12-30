@@ -1,12 +1,10 @@
 from __future__ import annotations
 
-import pytest
 
 from harness import serve_check as sc
 from tests.fake_openai import FakeOpenAI
 
 NEEDLE = "the secret code is ZEBRA-4417"
-SCOPE = "a-guard-built-and-tested-that-nothing-invokes"
 QUESTION = "What is the secret code? Reply with the code only."
 
 
@@ -21,7 +19,6 @@ def _sent(ctx=10000, content="ZEBRA-4417"):
     return check, fake.requests[0]["body"]["messages"][-1]["content"]
 
 
-@pytest.mark.gauntlet(SCOPE, site="harness/serve_check.py:check_needle")
 def test_prompt_has_the_needle_at_30_percent():
     _, msg = _sent()
     assert 0.8 * 10000 * 3 * 0.95 <= len(msg) <= 0.8 * 10000 * 3 * 1.05
