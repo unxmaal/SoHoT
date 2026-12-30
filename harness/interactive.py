@@ -170,7 +170,11 @@ def demand(conn, lane: str, names, now: float | None = None) -> dict:
             "max": tokens[-1] if tokens else 0, "peak": peak}
 
 
-def shape(got: dict | None, trained: int) -> tuple[int, int, int]:
+def pool_cap(stem: str) -> int:
+    raise NotImplementedError
+
+
+def shape(got: dict | None, trained: int, cap: int = POOL_CTX) -> tuple[int, int, int]:
     """(slots, pool tokens, tokens the history asks for): its peak overlap, room for its largest request and p99 per slot."""
     from harness import context
     if not got or not got.get("n"):
