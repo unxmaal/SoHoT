@@ -1,11 +1,13 @@
 """pi agent battery: fixture tasks run by pi on each agent model, graded by outside checks (#soh-os1.57)."""
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
 import shutil
 import subprocess
 import sys
+import time
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -94,11 +96,30 @@ def grade(task: Task, work: Path, run=None) -> tuple[bool, str]:
 
 
 def pi_argv(model: str, prompt: str, agent_dir: Path) -> list[str]:
-    raise NotImplementedError
+    return ["pi", "--mode", "json", "--provider", "sohot", "--model", model, "--no-session", "-na",
+            "--agent-dir", str(agent_dir), prompt]
 
 
 def run_one(task, model, run_index, out: Path, run=None, timeout_s=None) -> Result:
-    raise NotImplementedError
+    run = run or subprocess.run
+    timeout_s = PI_RUN_S if timeout_s is None else timeout_s
+    start = time.monotonic()
+    work = prepare(task, out / "work" / f"{task.id}-{model}-{run_index}")
+    try:
+        proc = run(pi_argv(model, task.prompt, AGENT_DIR), cwd=str(work), capture_output=True, text=True,
+                   timeout=timeout_s)
+    except subprocess.TimeoutExpired as exc:
+        partial = exc.stdout if isinstance(exc.stdout, str) else None
+        pi = parse_pi_stream(partial.splitlines()) if partial is not None else PiRun(False, False, 0, 0, [], "timeout")
+        ok, detail = False, "timeout"
+    else:
+        pi = parse_pi_stream(proc.stdout.splitlines())
+        ok, detail = grade(task, work)
+    result = Result(task.id, model, run_index, ok, detail, time.monotonic() - start, pi)
+    out.mkdir(parents=True, exist_ok=True)
+    with (out / "results.jsonl").open("a", encoding="utf-8") as f:
+        f.write(json.dumps(dataclasses.asdict(result)) + "\n")
+    return result
 
 
 def task_passes(results: list[Result]) -> bool:
