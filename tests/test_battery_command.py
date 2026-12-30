@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import json
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -54,3 +54,21 @@ def test_report_prints_one_row_per_model(tmp_path, monkeypatch, capsys):
 def test_unknown_task_exits_2(tmp_path, monkeypatch):
     assert _run(monkeypatch, _root(tmp_path), "--task", "nope") == 2
     assert _results() == []
+
+
+def test_report_says_yes_when_the_bar_is_met(tmp_path, monkeypatch, capsys):
+    root = _root(tmp_path)
+    for n in range(3, 7):
+        shutil.copytree(root / "t1", root / f"t{n}")
+    assert _run(monkeypatch, root, "--k", "3") == 0
+    assert capsys.readouterr().out.splitlines()[0] == "t1 run 0: ok pass"
+    assert cli.main(["battery", "report", str(paths.home() / "out" / "battery")]) == 0
+    rows = [ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("m") and not ln.startswith("model")]
+    assert rows == ["m  6  6  yes"]
+
+
+def test_run_prints_a_line_per_run_with_the_verdict(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(battery_cmd, "runner", lambda argv, **kw: subprocess.CompletedProcess(argv, 0, stdout="", stderr=""))
+    assert cli.main(["battery", "run", "--model", "m", "--root", str(_root(tmp_path)), "--task", "t1", "--k", "2"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert [ln.split(" ")[:4] for ln in lines[:2]] == [["t1", "run", "0:", "FAIL"], ["t1", "run", "1:", "FAIL"]]
