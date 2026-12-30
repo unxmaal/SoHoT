@@ -35,8 +35,8 @@ class Client:
         self.post = post or _post
 
     def _call(self, body: dict, stream: bool, timeout: float):
-        headers = {"Authorization": f"Bearer {self.key}", purpose.HEADER: purpose.TAG_PREFIX + purpose.SMOKE,
-                   "Content-Type": "application/json"}
+        headers = {**({"Authorization": f"Bearer {self.key}"} if self.key else {}),
+                   purpose.HEADER: purpose.TAG_PREFIX + purpose.SMOKE, "Content-Type": "application/json"}
         return self.post(url=f"{self.base}/v1/chat/completions", body={**body, "stream": stream},
                          headers=headers, stream=stream, timeout=timeout)
 
@@ -90,7 +90,9 @@ def _run(name: str, gating: bool, fn) -> Check:
 
 
 def run_all(c, model, ctx) -> list[Check]:
-    raise NotImplementedError
+    return [check_tool_call(c, model), check_tool_json(c, model), check_stream_tool(c, model),
+            check_parallel_tools(c, model), check_reasoning_split(c, model), check_needle(c, model, ctx),
+            check_cache(c, model), check_cancel(c, model), check_speed(c, model)]
 
 
 def _tool_args_ok(reply: dict) -> bool:
