@@ -55,3 +55,10 @@ def test_grader_accepts_surrounding_whitespace(tmp_path):
     (work / "ANSWER.txt").write_text("  svc-ledger-sync \n\n", encoding="utf-8")
     ok, detail = battery.grade(task, work)
     assert ok is True, detail
+
+
+def test_grader_rejects_the_name_inside_a_sentence(tmp_path):
+    task, work = _fresh(tmp_path)
+    (work / "ANSWER.txt").write_text("It is svc-ledger-sync, not svc-export-batch\n", encoding="utf-8")
+    ok, _ = battery.grade(task, work)
+    assert ok is False
