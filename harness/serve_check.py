@@ -252,3 +252,7 @@ def check_cancel(c, model) -> Check:
         return False, f"no reply within {limit}s after cancel: no choices"
 
     return _run("cancel", True, fn)
+
+
+def check_cache(c, model) -> Check:
+    raise NotImplementedError
