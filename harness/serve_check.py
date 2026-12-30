@@ -235,4 +235,20 @@ def check_needle(c, model, ctx) -> Check:
 
 
 def check_cancel(c, model) -> Check:
-    raise NotImplementedError
+    def fn():
+        it = c.stream({"model": model, "messages": [{"role": "user", "content": "Count from 1 to 2000, one number per line."}],
+                       "max_tokens": 4000}, REQUEST_S)
+        try:
+            next(it)
+        finally:
+            it.close()
+        limit = THRESHOLDS["after_cancel_s"]
+        try:
+            reply = c.chat({"model": model, "messages": [{"role": "user", "content": "Say ok."}], "max_tokens": 8}, limit)
+        except Exception as e:
+            return False, f"no reply within {limit}s after cancel: {e}"
+        if reply.get("choices"):
+            return True, "answered after cancel"
+        return False, f"no reply within {limit}s after cancel: no choices"
+
+    return _run("cancel", True, fn)
