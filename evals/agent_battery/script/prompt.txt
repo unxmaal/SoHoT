@@ -1,0 +1,1 @@
+Write summarize.py in this directory. It takes the path of a CSV file as its only argument and prints the total of the amount column (two decimals). data.csv is an example.

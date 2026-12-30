@@ -1,0 +1,5 @@
+ref,amount,memo
+A1,10.10,"parts, misc"
+A2,-2.35,return
+A3,300.00,deposit
+A4,0.05,fee
