@@ -19,7 +19,12 @@ def cmd_holdout_sources(a) -> int:
     if a.night:
         import sys
 
-        from harness import resources
+        from harness import hold, resources
+        held = hold.held()
+        if held:
+            note(f"holdout sample: not queued, {held}")
+            emit(job=None, held=True)
+            return 0
         job = holdout_sample.queue_once([sys.executable, "-m", "harness.cli", "holdout-sources", "--sample"],
                                         "holdout sources night sample", resources.GPU)
         note(f"holdout sample: job {job['id']}{' already queued' if job.get('existed') else ' queued'}")
