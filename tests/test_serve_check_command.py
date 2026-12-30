@@ -86,3 +86,13 @@ def test_command_exits_0_when_all_gating_pass():
 def test_unknown_model_without_ctx_exits_2():
     with FakeOpenAI() as fake:
         assert cli.main(["serve-check", "nope", "--base", fake.url]) == 2
+
+
+def test_lines_say_ok_fail_or_note(monkeypatch, capsys):
+    fixed = [sc.Check("a", True, True, "fine", 0.0), sc.Check("b", False, True, "broke", 0.0),
+             sc.Check("c", False, False, "slow", 0.0)]
+    monkeypatch.setattr(sc, "run_all", lambda c, m, ctx: fixed)
+    rc = cli.main(["serve-check", "ornith-35b", "--base", "http://127.0.0.1:9", "--ctx", "1000"])
+    out = capsys.readouterr().out.splitlines()
+    assert rc == 1
+    assert "ok a: fine" in out and "FAIL b: broke" in out and "note c: slow" in out
