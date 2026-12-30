@@ -44,3 +44,12 @@ def test_sorted_by_id(tmp_path):
 
 def test_missing_root_is_empty(tmp_path):
     assert load_tasks(tmp_path / "nope") == []
+
+
+def test_skips_a_dir_without_repo_or_solution(tmp_path):
+    import shutil
+    root = tmp_path / "root"
+    _task_dir(root, "t1")
+    shutil.rmtree(_task_dir(root, "t2") / "repo")
+    shutil.rmtree(_task_dir(root, "t3") / "solution")
+    assert [t.id for t in load_tasks(root)] == ["t1"]
