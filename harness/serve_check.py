@@ -255,4 +255,13 @@ def check_cancel(c, model) -> Check:
 
 
 def check_cache(c, model) -> Check:
-    raise NotImplementedError
+    first = [{"role": "user", "content": _filler(60000) + "\nHow many lines are above? Answer with a number."}]
+    second = first + [{"role": "assistant", "content": "Noted."},
+                      {"role": "user", "content": "What is the first line? Reply with it only."}]
+
+    def fn():
+        t1 = c.ttft({"model": model, "messages": first, "max_tokens": 16}, REQUEST_S)
+        t2 = c.ttft({"model": model, "messages": second, "max_tokens": 16}, REQUEST_S)
+        return t2 <= THRESHOLDS["cache_ratio"] * t1, f"turn one {t1:.2f}s, turn two {t2:.2f}s"
+
+    return _run("cache", True, fn)
