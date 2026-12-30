@@ -41,3 +41,16 @@ def test_grader_rejects_a_near_miss(tmp_path):
     shutil.copytree(task.grader.parent / "near_miss", work, dirs_exist_ok=True)
     ok, _ = battery.grade(task, work)
     assert ok is False
+
+
+def test_grader_rejects_a_summarizer_that_splits_on_commas(tmp_path):
+    task, work = _fresh(tmp_path)
+    naive = (
+        "import sys\n"
+        "rows = open(sys.argv[1]).read().splitlines()\n"
+        "i = rows[0].split(',').index('amount')\n"
+        "print(f'{sum(float(r.split(\",\")[i]) for r in rows[1:]):.2f}')\n"
+    )
+    (work / "summarize.py").write_text(naive, encoding="utf-8")
+    ok, _ = battery.grade(task, work)
+    assert ok is False
