@@ -38,3 +38,12 @@ def test_grader_rejects_a_near_miss(tmp_path):
     shutil.copytree(task.grader.parent / "near_miss", work, dirs_exist_ok=True)
     ok, _ = battery.grade(task, work)
     assert ok is False
+
+
+def test_grader_runs_the_fixture_tests(tmp_path):
+    task = _task()
+    work = battery.prepare(task, tmp_path / "work")
+    shutil.copytree(task.solution, work, dirs_exist_ok=True)
+    (work / "tests" / "test_broken.py").write_text("def test_broken():\n    assert False\n", encoding="utf-8")
+    ok, _ = battery.grade(task, work)
+    assert ok is False
