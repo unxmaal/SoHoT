@@ -22,7 +22,7 @@ URL_ENV = "INTERACTIVE_URL"
 LANES_ENV = "INTERACTIVE_LANES"
 #: scripts/serve-llamacpp.sh's key file for a server on a LAN address; launchd.sh keeps it in $LH_HOME by this name.
 KEY_ENV = "LLAMACPP_API_KEY_FILE"
-BUDGET_GB = 35.0
+BUDGET_GB = 40.0
 #: Slots a pinned model gets when its lane has no request history here.
 SLOTS = 2
 #: The most tokens of KV a pinned model's unified pool may hold, and its size with no request history.
