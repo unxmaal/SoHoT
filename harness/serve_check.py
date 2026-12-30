@@ -36,6 +36,10 @@ class Client:
         raise NotImplementedError
 
 
+def _post(url, body, headers, stream, timeout):
+    raise NotImplementedError
+
+
 def _run(name: str, gating: bool, fn) -> Check:
     raise NotImplementedError
 
