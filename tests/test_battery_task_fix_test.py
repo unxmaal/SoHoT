@@ -41,3 +41,12 @@ def test_grader_rejects_a_near_miss(tmp_path):
     shutil.copytree(task.grader.parent / "near_miss", work, dirs_exist_ok=True)
     ok, _ = battery.grade(task, work)
     assert ok is False
+
+
+def test_grader_rejects_a_fixed_function_with_a_touched_test(tmp_path):
+    task, work = _fresh(tmp_path)
+    shutil.copytree(task.solution, work, dirs_exist_ok=True)
+    test = work / "tests" / "test_dates.py"
+    test.write_text(test.read_text(encoding="utf-8") + "\n# touched\n", encoding="utf-8")
+    ok, _ = battery.grade(task, work)
+    assert ok is False
