@@ -51,3 +51,10 @@ def test_grader_rejects_the_package_inside_a_longer_answer(tmp_path):
     task, work = _work(tmp_path)
     (work / "ANSWER.txt").write_text("use @earendil-works/pi-coding-agent today\n", encoding="utf-8")
     assert battery.grade(task, work)[0] is False
+
+
+def test_grader_ignores_surrounding_whitespace(tmp_path):
+    task, work = _work(tmp_path)
+    (work / "ANSWER.txt").write_bytes(b"  @earendil-works/pi-coding-agent \r\n")
+    ok, detail = battery.grade(task, work)
+    assert ok is True, detail
