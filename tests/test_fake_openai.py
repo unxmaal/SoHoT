@@ -58,3 +58,29 @@ def test_headers_are_lower_case():
         fake.reply(lambda b: {})
         httpx.post(fake.url + CHAT, json={}, headers={"X-LiteLLM-Tags": "purpose:smoke"})
         assert fake.requests[0]["headers"]["x-litellm-tags"] == "purpose:smoke"
+
+
+def test_delay_fn_gets_the_request_number():
+    with FakeOpenAI() as fake:
+        fake.reply(lambda b: {"ok": 1})
+        fake.delay(lambda n, b: 0.3 if n == 2 else 0.0)
+        took = []
+        for _ in range(2):
+            t0 = time.monotonic()
+            httpx.post(fake.url + CHAT, json={})
+            took.append(time.monotonic() - t0)
+        assert took[0] < 0.2
+        assert took[1] >= 0.3
+
+
+def test_interval_spaces_chunks():
+    with FakeOpenAI() as fake:
+        fake.reply(lambda b: [{"a": 1}, {"a": 2}, {"a": 3}])
+        fake.interval(0.2)
+        at = []
+        with httpx.stream("POST", fake.url + CHAT, json={"stream": True}) as r:
+            for line in r.iter_lines():
+                if line:
+                    at.append((line, time.monotonic()))
+        assert [x[0] for x in at][-1] == "data: [DONE]"
+        assert at[2][1] - at[0][1] >= 0.35
