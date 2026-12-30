@@ -47,6 +47,7 @@ Each line: the decision, why, and what changes if it is wrong. Tasks that rest o
 32. **A32 serve-check helpers the code does not fix.** S5 checks in this order and reports the first that fails: `no tool call delta`, `wrong tool <name>`, `bad arguments <arguments>`, `finish_reason <value>`. S8 adds `_filler(chars: int) -> str` (2.4) and S9 calls it, so S9 needs S8. If wrong: only details and S9's prompt builder change.
 33. **A33 pi tests make their own scratch dir and run by glob.** `tmp/` is gitignored in `PI_REPO`, so no checkout has it: a test that writes under it first runs `mkdirSync(join(PI_REPO, "tmp"), {recursive: true})`, with `PI_REPO = fileURLToPath(new URL("..", import.meta.url))` (`node:url`). Node 22 and later read `node --test` arguments as globs, so the whole suite is `node --test 'tests/*.test.ts'` (quoted; Node expands it). If wrong: P1 creates `tmp/` with a tracked `.keep` and un-ignores it.
 34. **A34 The mcm-engine checkout is `MCM_REPO`**, the directory `mcm-engine` beside `REPO` (`REPO/../mcm-engine`); P9 reads its `origin/main` with `git -C MCM_REPO show`. If wrong: P9 names the checkout the owner gives.
+35. **A35 Tasks land on the integration branch `runbook-harness-first`, not main.** Why: the queue is paused, so the local merge gate cannot run, and the owner forbade new compute beyond the harness work (decision #10662). The whole branch goes to main as one PR through one gate when the owner allows it, before D3. If wrong: tasks land on main one PR at a time, as 1.5 said before.
 
 ## 1.2 Places
 
@@ -55,14 +56,14 @@ Each line: the decision, why, and what changes if it is wrong. Tasks that rest o
 | SoHoT repository | the main checkout, called `REPO` |
 | pi repository | `pi_harness`, the directory beside `REPO`, called `PI_REPO` (A24) |
 | mcm-engine checkout | `mcm-engine`, the directory beside `REPO`, called `MCM_REPO` (A34); read only |
-| Worktrees | `REPO/tmp/wt/<ID>`, branch `task/<ID>`, from `origin/main` (SoHoT tasks only) |
+| Worktrees | `REPO/tmp/wt/<ID>`, branch `task/<ID>`, from `origin/runbook-harness-first` (SoHoT tasks only) |
 | br | run only from `REPO`, never from a worktree; P tasks too (A24) |
 | Scratch files | `REPO/tmp/<ID>/` or `PI_REPO/tmp/` (a test creates it, A33), never `/tmp` |
 | Scratch SoHoT home | `uv run soh --scratch-home tmp/<ID>/home ...` for every `soh` call (the flag comes before the verb) |
 
 ## 1.3 A worker's steps
 
-1. From `REPO`: find your task with `command br list --all --limit 0 --json` (its `external_ref` is your ID), then `command br update <issue> --claim --actor <your name>`. Every task in **Needs** is merged on `origin/main` before you start (the coordinator lands each first). SoHoT tasks: `git -C REPO fetch origin && git -C REPO worktree add REPO/tmp/wt/ID -b task/ID origin/main`; work only in the worktree. P tasks: work in `PI_REPO` on `main` (A24).
+1. From `REPO`: find your task with `command br list --all --limit 0 --json` (its `external_ref` is your ID), then `command br update <issue> --claim --actor <your name>`. Every task in **Needs** is merged on `origin/runbook-harness-first` before you start (the coordinator lands each first). SoHoT tasks: `git -C REPO fetch origin && git -C REPO worktree add REPO/tmp/wt/ID -b task/ID origin/runbook-harness-first`; work only in the worktree. P tasks: work in `PI_REPO` on `main` (A24).
 2. **Red.** Write every test named under **Red**, in the test file under **Files**, with the values given. In source files write only stubs: the signatures from Part 2 with `raise NotImplementedError` (Python) or `throw new Error("not yet")` (TypeScript), unless the task names another stub. Run **Test**. Each new test must fail, and the output must contain the text under **Fails with**. An import error is not a red. Commit: `red: ID what` with a `Task: <issue>` line.
 3. **Green.** The smallest change that passes. Do not touch any test file. Commit: `green: ID what` with a `Task: <issue>` line.
 4. **Break it.** For each test, damage the new code once, see that test fail, undo by editing. Commit nothing from this step.
@@ -91,8 +92,8 @@ A `check` task has no red and green: it ends in one commit `check: ID what` with
 1. `command br ready`. Take tasks whose **Needs** are closed. Three workers at most; `haiku` for pure functions with given values, `sonnet` for I/O or an outside library.
 2. Give the worker Parts 1 and 2 and its task, nothing else.
 3. When it reports, re-run **Test** yourself and read the diff. Would these tests catch a plausible wrong version? If not, send it back.
-4. Land: rebase on `origin/main`, push the branch, open a PR, run the local merge gate; on success arm auto-merge. Close the br task with the PR number. P tasks: read the two commits on `PI_REPO` main and close the br task with the green commit's sha.
-5. At the end of each stage, run `make test-changed PYTEST_N=6` on `origin/main`. A new failure blocks the next stage.
+4. Land (A35): in the task's worktree, rebase on `origin/runbook-harness-first`, re-run **Test**, `make precheck` and `make lint`, then `git push origin task/ID:runbook-harness-first` (a fast-forward; never force). No PR and no merge gate per task. Close the br task with the green commit's sha. P tasks: read the two commits on `PI_REPO` main and close the br task with the green commit's sha.
+5. At the end of each stage, run `make test-changed PYTEST_N=2` on `origin/runbook-harness-first`. A new failure blocks the next stage.
 6. Two returned attempts: do it yourself or rewrite the task. A defect found on the way becomes a new task here first.
 
 ## 1.6 Shared recipes
@@ -292,10 +293,10 @@ def separates(rates: dict[str, float]) -> bool        # rates.get("cloud-opus", 
 
 ## Stage G: gates
 
-### G0 SoHoT may resume
+### G0 Harness work may start
 - Kind: owner
 - Needs: none
-- Do: The owner says the other work is done and SoHoT may run again. Before resuming, the coordinator cancels the stale pending image probes except the newest (`soh-jkm`), then `soh jobs resume`. The benchmarks hold stays on (A1).
+- Do: The owner says harness work may start (2026-12-30: "can you start working on the runbook tasks now, without disrupting things?"). Decision #10662 holds: the queue stays paused, benchmarks stay held, every scheduled unit stays unloaded. Model servers come back only when the owner asks, for a coordinator task that needs one (S13, M8, P12, B8, B9). Until then, code tasks run unit tests only, at `-n 2`, on CPU.
 
 ## Stage R: ground
 
@@ -307,7 +308,7 @@ def separates(rates: dict[str, float]) -> bool        # rates.get("cloud-opus", 
 ### Z1 Baseline
 - Kind: coordinator
 - Needs: G0
-- Do: In a worktree of `origin/main`: `make precheck`, `make lint`, `make test-changed PYTEST_N=6 BASE=HEAD~1`, timed. Record each command, its exit code, its wall time and every failing test in the br note of Z1. A red or flaky test there becomes its own task before stage M.
+- Do: In a worktree of `origin/main`: `make precheck`, `make lint`, `make test-changed PYTEST_N=2 BASE=origin/main`, timed. Record each command, its exit code, its wall time and every failing test in the br note of Z1. A red or flaky test there becomes its own task before stage M.
 
 ## Stage D: deploys work again (`soh-9ar`)
 
