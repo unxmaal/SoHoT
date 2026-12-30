@@ -171,6 +171,11 @@ def served(config=None, defaults=None, nodes=None) -> dict:
     return {**routed, "model_list": [_capped(e, routed) for e in routed["model_list"]]}
 
 
+def agent_entry(m, params: dict) -> dict:
+    """One model_list entry for an agent model: its sampling at the top of litellm_params, its context in model_info."""
+    raise NotImplementedError
+
+
 def lane_routes(config=None) -> list[tuple[str, str]]:
     """(stem, server base) for each sohot-<lane> alias and each fallback of one in the served config the gateway reads; a model-id or nickname alias is not a lane route. #2595."""
     from harness import nodes, serving
