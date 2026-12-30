@@ -11,7 +11,7 @@ from tests.gauntlet import classes
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 # The agent lane's case repos are broken on purpose; they are inputs to a model, not code here.
-NOT_PRODUCTION = ("tests/", "evals/cases/")
+NOT_PRODUCTION = ("tests/", "evals/cases/", "evals/agent_battery/")
 # Unbound hits from before the detectors, one "<class id> <site>" per line; no row joins it after the merge base (#1846).
 BACKLOG_REL = "tests/gauntlet/backlog.txt"
 

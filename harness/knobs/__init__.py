@@ -402,16 +402,16 @@ def gateway_settings(text: str, rel: str) -> list[str]:
 
 
 def production(root) -> tuple[str, ...]:
-    """Pathspecs holding every name _production accepts; naming evals/ children keeps git from walking the case tree. #1590."""
+    """Pathspecs holding every name _production accepts; naming evals/ children keeps git from walking the case and battery trees. #1590."""
     try:
-        kids = sorted(e.name for e in os.scandir(Path(root) / "evals") if e.name != "cases")
+        kids = sorted(e.name for e in os.scandir(Path(root) / "evals") if e.name not in ("cases", "agent_battery"))
     except OSError:
         kids = []
     return ("harness/", *(f"evals/{k}" for k in kids))
 
 
 def _production(rel: str) -> bool:
-    return rel.endswith(".py") and rel.startswith(("harness/", "evals/")) and not rel.startswith("evals/cases/")
+    return rel.endswith(".py") and rel.startswith(("harness/", "evals/")) and not rel.startswith(("evals/cases/", "evals/agent_battery/"))
 
 
 def inventory(root) -> list[str]:
