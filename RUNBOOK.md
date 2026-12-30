@@ -98,6 +98,8 @@ A `check` task has no red and green: it ends in one commit `check: ID what` with
 
 ## 1.6 Shared recipes
 
+- **Gauntlet binding.** When `make precheck` says `<class>: <file>:<fn> trips a gauntlet trigger with no bound test`, mark the test that pins that function `@pytest.mark.gauntlet("<class>", site="<file>:<fn>")`. Never add a waiver or a backlog line yourself: report it.
+
 These are the real names on origin/main. A task that uses one says so.
 
 - **Set and lift the benchmarks hold in a test:** `from harness import hold; from harness import memory_store as ms`; `hold.hold(ms.connect(), "owner: test", now=NOW)` (the scratch home's store). `hold.held(conn=None, now=None, scope="benchmarks")` returns the hold's line, `""` when none; call it as `hold.held()` or `hold.held(now=now)`, never `hold.held("benchmarks")` (the first parameter is `conn`). Pattern: `tests/test_benchmark_hold_1564.py`.
@@ -396,6 +398,7 @@ def separates(rates: dict[str, float]) -> bool        # rates.get("cloud-opus", 
 - Assumes: A16
 - Files: what the three scaffold calls write (`harness/serve_check.py`, `harness/commands/serve_check.py`, `harness/cli.py`, `openspec/capabilities.yaml`, `harness/knobs/<area>.py`), plus the stubs in `harness/serve_check.py`
 - Do: with 1.6's scaffold recipe: `module harness/serve_check.py "serving contract checks for agent models" --capability gateway-serving --command`; then `timeout harness/serve_check.py REQUEST_S 120 --why "bounds one serve-check request; the check reports the failure and decides nothing else"` and `timeout harness/serve_check.py NEEDLE_S 600 --why "bounds the long-context needle request; the check reports the failure and decides nothing else"`. Then write in `harness/serve_check.py`: `Check`, `TOOLS` and `THRESHOLDS` exactly as 2.4 (real values), `verdict` as 2.4 (real), and as stubs raising `NotImplementedError`: `Client.__init__`, `chat`, `stream`, `ttft`, `_run`, every `check_*` and `run_all`, with the 2.4 signatures. Then register each table entry: `not-gating 'harness/serve_check.py:THRESHOLDS[json_tries]' "an acceptance bar the owner set (A12); serve-check reports against it and tunes nothing"`, and the same for `needle_fill`, `cache_ratio` and `after_cancel_s`. Leave `harness/commands/serve_check.py` as scaffold wrote it (S12 fills it). If `make precheck` names another site, register it the same way.
+- Gauntlet (found by the S2 worker, 2026-12-30): precheck's `a-guard-built-and-tested-that-nothing-invokes` detector rejects a `check_*` function that no marked test pins. So S2 writes NO `check_*` stubs and leaves `run_all` a stub. Each of S3-S11 adds its own `check_*` function at red (stub raising `NotImplementedError`) and marks its first test `@pytest.mark.gauntlet("a-guard-built-and-tested-that-nothing-invokes", site="harness/serve_check.py:<function>")`, with `tests/gauntlet/` untouched. S12 binds `run_all` the same way if precheck asks.
 - Test: `make precheck && make lint`
 
 ### S2b The serve-check HTTP client
