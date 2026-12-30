@@ -233,7 +233,7 @@ def test_choose_pins_each_lane_model_and_falls_back_to_the_typed_default_when_th
     typed = {"decide": DECIDE, "extract": "mlx-community/Qwen2.5-7B-Instruct-4bit",
              "code": "mlx-community/Qwen3-4B-Instruct-2507-4bit"}
     sizes = {DECIDE: 5.7, EXTRACT: 6.6, "Ornith-1.5-35B-Q4_K_M": 21.3, "Qwen3-4B-Instruct-2507-Q4_K_M": 7.3}
-    assert interactive.BUDGET_GB == 35.0
+    assert interactive.BUDGET_GB == 40.0
     ornith = interactive.choose(defaults, typed, REPO / "gateway" / "config.yaml", sized=_sized(sizes))
     assert ornith["lanes"]["code"]["stem"] == "Ornith-1.5-35B-Q4_K_M" and ornith["lanes"]["code"]["why"] == "the lane's model"
     got = interactive.choose(defaults, typed, REPO / "gateway" / "config.yaml", budget_gb=25, sized=_sized(sizes))
