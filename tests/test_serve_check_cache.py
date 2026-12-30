@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
 from harness import serve_check as sc
 from tests.fake_openai import FakeOpenAI
 
+SCOPE = "a-guard-built-and-tested-that-nothing-invokes"
 CHUNK = [{"choices": [{"index": 0, "delta": {"content": "9"}}]}]
 
 
@@ -16,6 +19,7 @@ def _run(delay):
     return check, fake.requests
 
 
+@pytest.mark.gauntlet(SCOPE, site="harness/serve_check.py:check_cache")
 def test_fast_second_turn_passes():
     check, _ = _run(lambda n, b: 1.0 if n == 1 else 0.2)
     assert check.ok is True
