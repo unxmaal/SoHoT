@@ -171,18 +171,20 @@ def demand(conn, lane: str, names, now: float | None = None) -> dict:
 
 
 def pool_cap(stem: str) -> int:
-    raise NotImplementedError
+    from harness import agent_models
+    row = agent_models.for_stem(stem)
+    return row.ctx if row else POOL_CTX
 
 
 def shape(got: dict | None, trained: int, cap: int = POOL_CTX) -> tuple[int, int, int]:
     """(slots, pool tokens, tokens the history asks for): its peak overlap, room for its largest request and p99 per slot."""
     from harness import context
     if not got or not got.get("n"):
-        return SLOTS, min(POOL_CTX, trained), 0
+        return SLOTS, min(cap, trained), 0
     slots = max(int(got["peak"]), 1)
     want = max(int(got["max"]), int(got["p99"]) * slots, context.FLOOR)
     stepped = -(-want // context.STEP) * context.STEP
-    return slots, min(stepped, POOL_CTX, trained), want
+    return slots, min(stepped, cap, trained), want
 
 
 def size(stem: str, models_dir, got: dict | None = None) -> dict | None:
@@ -196,7 +198,7 @@ def size(stem: str, models_dir, got: dict | None = None) -> dict | None:
     per, full = context.kv_bytes_per_token(meta), context.trained(meta)
     if not per or not full:
         return None
-    slots, ctx, want = shape(got, full)
+    slots, ctx, want = shape(got, full, cap=pool_cap(stem))
     kv = per * ctx + context.swa_bytes(meta) * slots
     return {"stem": stem, "path": str(path), "ctx": ctx, "trained": full, "want": want, "slots": slots,
             "demand": got or {}, "weights": weights, "kv": kv, "bytes": weights + kv + COMPUTE_BYTES}
