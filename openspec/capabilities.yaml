@@ -271,6 +271,8 @@ capabilities:
       - harness/node_park.py
       - harness/commands/node_park.py
       - harness/agent_models.py
+      - harness/serve_check.py
+      - harness/commands/serve_check.py
 
   - name: local-delegation
     summary: local_complete and local_decide over MCP or `soh local`, handed to a lane's adopted local model, and what became of each answer.
