@@ -23,3 +23,11 @@ def test_no_settled_line():
 def test_bad_lines_skipped():
     lines = FIXTURE[:3] + ["not json", "[1]"] + FIXTURE[3:]
     assert battery.parse_pi_stream(lines) == battery.parse_pi_stream(FIXTURE)
+
+
+def test_aborted_and_tool_order_kept():
+    lines = [l.replace('"aborted":false', '"aborted":true') for l in FIXTURE]
+    lines.insert(4, '{"type":"tool_execution_start","toolCallId":"c3","toolName":"bash","args":{"command":"pwd"}}')
+    pi = battery.parse_pi_stream(lines)
+    assert pi.aborted is True
+    assert pi.tools == ["bash", "edit", "bash"]
