@@ -1,0 +1,3010 @@
+# service catalog
+services:
+  - name: svc-mail-000
+    owner: team-7
+    port: 8000
+    replicas: 6
+    timeout_s: 82
+    retries: 0
+    region: east
+    tier: bronze
+  - name: svc-billing-001
+    owner: team-10
+    port: 8001
+    replicas: 1
+    timeout_s: 192
+    retries: 4
+    region: east
+    tier: gold
+  - name: svc-billing-002
+    owner: team-7
+    port: 8002
+    replicas: 1
+    timeout_s: 227
+    retries: 1
+    region: east
+    tier: bronze
+  - name: svc-media-003
+    owner: team-10
+    port: 8003
+    replicas: 1
+    timeout_s: 35
+    retries: 1
+    region: north
+    tier: bronze
+  - name: svc-auth-004
+    owner: team-1
+    port: 8004
+    replicas: 2
+    timeout_s: 208
+    retries: 0
+    region: north
+    tier: gold
+  - name: svc-search-005
+    owner: team-3
+    port: 8005
+    replicas: 5
+    timeout_s: 219
+    retries: 0
+    region: north
+    tier: silver
+  - name: svc-cache-006
+    owner: team-10
+    port: 8006
+    replicas: 5
+    timeout_s: 57
+    retries: 5
+    region: east
+    tier: silver
+  - name: svc-billing-007
+    owner: team-12
+    port: 8007
+    replicas: 1
+    timeout_s: 285
+    retries: 4
+    region: east
+    tier: bronze
+  - name: svc-queue-008
+    owner: team-11
+    port: 8008
+    replicas: 5
+    timeout_s: 259
+    retries: 3
+    region: west
+    tier: silver
+  - name: svc-report-009
+    owner: team-5
+    port: 8009
+    replicas: 2
+    timeout_s: 190
+    retries: 1
+    region: north
+    tier: gold
+  - name: svc-billing-010
+    owner: team-9
+    port: 8010
+    replicas: 4
+    timeout_s: 158
+    retries: 2
+    region: north
+    tier: silver
+  - name: svc-search-011
+    owner: team-2
+    port: 8011
+    replicas: 5
+    timeout_s: 42
+    retries: 3
+    region: east
+    tier: silver
+  - name: svc-cache-012
+    owner: team-7
+    port: 8012
+    replicas: 1
+    timeout_s: 255
+    retries: 5
+    region: east
+    tier: bronze
+  - name: svc-mail-013
+    owner: team-12
+    port: 8013
+    replicas: 3
+    timeout_s: 179
+    retries: 4
+    region: west
+    tier: bronze
+  - name: svc-report-014
+    owner: team-2
+    port: 8014
+    replicas: 3
+    timeout_s: 40
+    retries: 3
+    region: north
+    tier: bronze
+  - name: svc-billing-015
+    owner: team-12
+    port: 8015
+    replicas: 6
+    timeout_s: 36
+    retries: 2
+    region: north
+    tier: bronze
+  - name: svc-report-016
+    owner: team-12
+    port: 8016
+    replicas: 4
+    timeout_s: 150
+    retries: 5
+    region: west
+    tier: gold
+  - name: svc-report-017
+    owner: team-3
+    port: 8017
+    replicas: 5
+    timeout_s: 186
+    retries: 0
+    region: west
+    tier: gold
+  - name: svc-queue-018
+    owner: team-3
+    port: 8018
+    replicas: 6
+    timeout_s: 152
+    retries: 1
+    region: west
+    tier: silver
+  - name: svc-report-019
+    owner: team-3
+    port: 8019
+    replicas: 4
+    timeout_s: 46
+    retries: 3
+    region: north
+    tier: silver
+  - name: svc-cache-020
+    owner: team-9
+    port: 8020
+    replicas: 3
+    timeout_s: 225
+    retries: 5
+    region: west
+    tier: silver
+  - name: svc-media-021
+    owner: team-3
+    port: 8021
+    replicas: 1
+    timeout_s: 123
+    retries: 1
+    region: east
+    tier: gold
+  - name: svc-queue-022
+    owner: team-8
+    port: 8022
+    replicas: 5
+    timeout_s: 11
+    retries: 1
+    region: west
+    tier: silver
+  - name: svc-auth-023
+    owner: team-7
+    port: 8023
+    replicas: 5
+    timeout_s: 79
+    retries: 2
+    region: north
+    tier: bronze
+  - name: svc-mail-024
+    owner: team-12
+    port: 8024
+    replicas: 5
+    timeout_s: 69
+    retries: 4
+    region: north
+    tier: bronze
+  - name: svc-auth-025
+    owner: team-11
+    port: 8025
+    replicas: 5
+    timeout_s: 238
+    retries: 3
+    region: west
+    tier: silver
+  - name: svc-media-026
+    owner: team-8
+    port: 8026
+    replicas: 6
+    timeout_s: 58
+    retries: 3
+    region: east
+    tier: gold
+  - name: svc-billing-027
+    owner: team-8
+    port: 8027
+    replicas: 2
+    timeout_s: 111
+    retries: 0
+    region: west
+    tier: bronze
+  - name: svc-auth-028
+    owner: team-1
+    port: 8028
+    replicas: 5
+    timeout_s: 57
+    retries: 1
+    region: north
+    tier: gold
+  - name: svc-mail-029
+    owner: team-2
+    port: 8029
+    replicas: 2
+    timeout_s: 18
+    retries: 4
+    region: west
+    tier: gold
+  - name: svc-search-030
+    owner: team-10
+    port: 8030
+    replicas: 3
+    timeout_s: 182
+    retries: 3
+    region: east
+    tier: gold
+  - name: svc-report-031
+    owner: team-8
+    port: 8031
+    replicas: 4
+    timeout_s: 243
+    retries: 2
+    region: east
+    tier: gold
+  - name: svc-billing-032
+    owner: team-12
+    port: 8032
+    replicas: 3
+    timeout_s: 180
+    retries: 3
+    region: north
+    tier: gold
+  - name: svc-auth-033
+    owner: team-9
+    port: 8033
+    replicas: 3
+    timeout_s: 110
+    retries: 1
+    region: north
+    tier: bronze
+  - name: svc-auth-034
+    owner: team-5
+    port: 8034
+    replicas: 6
+    timeout_s: 275
+    retries: 0
+    region: north
+    tier: silver
+  - name: svc-mail-035
+    owner: team-6
+    port: 8035
+    replicas: 2
+    timeout_s: 90
+    retries: 4
+    region: north
+    tier: bronze
+  - name: svc-mail-036
+    owner: team-10
+    port: 8036
+    replicas: 2
+    timeout_s: 119
+    retries: 1
+    region: west
+    tier: bronze
+  - name: svc-queue-037
+    owner: team-9
+    port: 8037
+    replicas: 4
+    timeout_s: 107
+    retries: 2
+    region: north
+    tier: gold
+  - name: svc-auth-038
+    owner: team-8
+    port: 8038
+    replicas: 3
+    timeout_s: 148
+    retries: 1
+    region: north
+    tier: bronze
+  - name: svc-mail-039
+    owner: team-12
+    port: 8039
+    replicas: 3
+    timeout_s: 233
+    retries: 2
+    region: east
+    tier: gold
+  - name: svc-billing-040
+    owner: team-8
+    port: 8040
+    replicas: 2
+    timeout_s: 121
+    retries: 2
+    region: east
+    tier: silver
+  - name: svc-auth-041
+    owner: team-11
+    port: 8041
+    replicas: 3
+    timeout_s: 250
+    retries: 5
+    region: east
+    tier: bronze
+  - name: svc-billing-042
+    owner: team-12
+    port: 8042
+    replicas: 2
+    timeout_s: 203
+    retries: 3
+    region: east
+    tier: silver
+  - name: svc-mail-043
+    owner: team-12
+    port: 8043
+    replicas: 4
+    timeout_s: 49
+    retries: 3
+    region: west
+    tier: bronze
+  - name: svc-billing-044
+    owner: team-3
+    port: 8044
+    replicas: 2
+    timeout_s: 86
+    retries: 0
+    region: east
+    tier: bronze
+  - name: svc-report-045
+    owner: team-10
+    port: 8045
+    replicas: 5
+    timeout_s: 79
+    retries: 3
+    region: north
+    tier: silver
+  - name: svc-cache-046
+    owner: team-9
+    port: 8046
+    replicas: 2
+    timeout_s: 285
+    retries: 0
+    region: east
+    tier: bronze
+  - name: svc-billing-047
+    owner: team-12
+    port: 8047
+    replicas: 2
+    timeout_s: 274
+    retries: 3
+    region: east
+    tier: gold
+  - name: svc-auth-048
+    owner: team-4
+    port: 8048
+    replicas: 3
+    timeout_s: 133
+    retries: 4
+    region: east
+    tier: bronze
+  - name: svc-mail-049
+    owner: team-9
+    port: 8049
+    replicas: 4
+    timeout_s: 137
+    retries: 1
+    region: east
+    tier: bronze
+  - name: svc-mail-050
+    owner: team-11
+    port: 8050
+    replicas: 5
+    timeout_s: 239
+    retries: 4
+    region: west
+    tier: bronze
+  - name: svc-cache-051
+    owner: team-3
+    port: 8051
+    replicas: 5
+    timeout_s: 277
+    retries: 4
+    region: east
+    tier: silver
+  - name: svc-cache-052
+    owner: team-3
+    port: 8052
+    replicas: 2
+    timeout_s: 7
+    retries: 1
+    region: west
+    tier: bronze
+  - name: svc-billing-053
+    owner: team-1
+    port: 8053
+    replicas: 3
+    timeout_s: 289
+    retries: 5
+    region: north
+    tier: bronze
+  - name: svc-report-054
+    owner: team-9
+    port: 8054
+    replicas: 1
+    timeout_s: 59
+    retries: 1
+    region: east
+    tier: silver
+  - name: svc-auth-055
+    owner: team-9
+    port: 8055
+    replicas: 4
+    timeout_s: 55
+    retries: 4
+    region: east
+    tier: gold
+  - name: svc-report-056
+    owner: team-10
+    port: 8056
+    replicas: 5
+    timeout_s: 171
+    retries: 4
+    region: north
+    tier: gold
+  - name: svc-search-057
+    owner: team-9
+    port: 8057
+    replicas: 5
+    timeout_s: 236
+    retries: 3
+    region: north
+    tier: gold
+  - name: svc-search-058
+    owner: team-8
+    port: 8058
+    replicas: 2
+    timeout_s: 108
+    retries: 3
+    region: east
+    tier: silver
+  - name: svc-report-059
+    owner: team-2
+    port: 8059
+    replicas: 6
+    timeout_s: 166
+    retries: 1
+    region: west
+    tier: gold
+  - name: svc-queue-060
+    owner: team-2
+    port: 8060
+    replicas: 2
+    timeout_s: 160
+    retries: 5
+    region: north
+    tier: bronze
+  - name: svc-mail-061
+    owner: team-5
+    port: 8061
+    replicas: 2
+    timeout_s: 78
+    retries: 3
+    region: east
+    tier: bronze
+  - name: svc-billing-062
+    owner: team-8
+    port: 8062
+    replicas: 2
+    timeout_s: 208
+    retries: 5
+    region: east
+    tier: gold
+  - name: svc-media-063
+    owner: team-7
+    port: 8063
+    replicas: 3
+    timeout_s: 268
+    retries: 3
+    region: east
+    tier: silver
+  - name: svc-mail-064
+    owner: team-12
+    port: 8064
+    replicas: 3
+    timeout_s: 52
+    retries: 0
+    region: west
+    tier: bronze
+  - name: svc-report-065
+    owner: team-12
+    port: 8065
+    replicas: 1
+    timeout_s: 230
+    retries: 3
+    region: west
+    tier: bronze
+  - name: svc-search-066
+    owner: team-2
+    port: 8066
+    replicas: 1
+    timeout_s: 267
+    retries: 1
+    region: east
+    tier: gold
+  - name: svc-search-067
+    owner: team-1
+    port: 8067
+    replicas: 2
+    timeout_s: 144
+    retries: 2
+    region: east
+    tier: silver
+  - name: svc-search-068
+    owner: team-3
+    port: 8068
+    replicas: 5
+    timeout_s: 212
+    retries: 4
+    region: north
+    tier: silver
+  - name: svc-mail-069
+    owner: team-5
+    port: 8069
+    replicas: 1
+    timeout_s: 50
+    retries: 5
+    region: east
+    tier: silver
+  - name: svc-billing-070
+    owner: team-1
+    port: 8070
+    replicas: 6
+    timeout_s: 142
+    retries: 0
+    region: west
+    tier: gold
+  - name: svc-queue-071
+    owner: team-5
+    port: 8071
+    replicas: 1
+    timeout_s: 39
+    retries: 3
+    region: east
+    tier: silver
+  - name: svc-media-072
+    owner: team-10
+    port: 8072
+    replicas: 2
+    timeout_s: 142
+    retries: 0
+    region: north
+    tier: bronze
+  - name: svc-queue-073
+    owner: team-3
+    port: 8073
+    replicas: 3
+    timeout_s: 61
+    retries: 0
+    region: east
+    tier: gold
+  - name: svc-search-074
+    owner: team-9
+    port: 8074
+    replicas: 2
+    timeout_s: 161
+    retries: 2
+    region: west
+    tier: bronze
+  - name: svc-cache-075
+    owner: team-6
+    port: 8075
+    replicas: 1
+    timeout_s: 143
+    retries: 2
+    region: east
+    tier: gold
+  - name: svc-auth-076
+    owner: team-9
+    port: 8076
+    replicas: 2
+    timeout_s: 263
+    retries: 4
+    region: west
+    tier: gold
+  - name: svc-report-077
+    owner: team-11
+    port: 8077
+    replicas: 6
+    timeout_s: 59
+    retries: 3
+    region: north
+    tier: silver
+  - name: svc-media-078
+    owner: team-5
+    port: 8078
+    replicas: 6
+    timeout_s: 264
+    retries: 1
+    region: east
+    tier: silver
+  - name: svc-queue-079
+    owner: team-7
+    port: 8079
+    replicas: 3
+    timeout_s: 76
+    retries: 0
+    region: east
+    tier: gold
+  - name: svc-billing-080
+    owner: team-7
+    port: 8080
+    replicas: 2
+    timeout_s: 135
+    retries: 0
+    region: east
+    tier: bronze
+  - name: svc-media-081
+    owner: team-11
+    port: 8081
+    replicas: 3
+    timeout_s: 264
+    retries: 4
+    region: east
+    tier: bronze
+  - name: svc-search-082
+    owner: team-8
+    port: 8082
+    replicas: 2
+    timeout_s: 28
+    retries: 1
+    region: west
+    tier: silver
+  - name: svc-auth-083
+    owner: team-6
+    port: 8083
+    replicas: 3
+    timeout_s: 139
+    retries: 4
+    region: west
+    tier: gold
+  - name: svc-auth-084
+    owner: team-4
+    port: 8084
+    replicas: 3
+    timeout_s: 163
+    retries: 1
+    region: east
+    tier: silver
+  - name: svc-media-085
+    owner: team-8
+    port: 8085
+    replicas: 3
+    timeout_s: 47
+    retries: 4
+    region: north
+    tier: gold
+  - name: svc-queue-086
+    owner: team-1
+    port: 8086
+    replicas: 1
+    timeout_s: 263
+    retries: 2
+    region: east
+    tier: gold
+  - name: svc-media-087
+    owner: team-7
+    port: 8087
+    replicas: 1
+    timeout_s: 26
+    retries: 2
+    region: west
+    tier: bronze
+  - name: svc-queue-088
+    owner: team-10
+    port: 8088
+    replicas: 5
+    timeout_s: 48
+    retries: 1
+    region: north
+    tier: bronze
+  - name: svc-media-089
+    owner: team-12
+    port: 8089
+    replicas: 4
+    timeout_s: 171
+    retries: 1
+    region: west
+    tier: bronze
+  - name: svc-cache-090
+    owner: team-12
+    port: 8090
+    replicas: 5
+    timeout_s: 27
+    retries: 5
+    region: west
+    tier: bronze
+  - name: svc-cache-091
+    owner: team-9
+    port: 8091
+    replicas: 5
+    timeout_s: 273
+    retries: 0
+    region: north
+    tier: bronze
+  - name: svc-queue-092
+    owner: team-1
+    port: 8092
+    replicas: 1
+    timeout_s: 48
+    retries: 1
+    region: north
+    tier: silver
+  - name: svc-billing-093
+    owner: team-8
+    port: 8093
+    replicas: 5
+    timeout_s: 197
+    retries: 0
+    region: north
+    tier: gold
+  - name: svc-queue-094
+    owner: team-5
+    port: 8094
+    replicas: 1
+    timeout_s: 255
+    retries: 3
+    region: east
+    tier: bronze
+  - name: svc-billing-095
+    owner: team-2
+    port: 8095
+    replicas: 6
+    timeout_s: 274
+    retries: 5
+    region: west
+    tier: silver
+  - name: svc-billing-096
+    owner: team-4
+    port: 8096
+    replicas: 6
+    timeout_s: 140
+    retries: 1
+    region: east
+    tier: bronze
+  - name: svc-report-097
+    owner: team-7
+    port: 8097
+    replicas: 1
+    timeout_s: 257
+    retries: 3
+    region: north
+    tier: silver
+  - name: svc-auth-098
+    owner: team-2
+    port: 8098
+    replicas: 5
+    timeout_s: 106
+    retries: 1
+    region: west
+    tier: silver
+  - name: svc-search-099
+    owner: team-1
+    port: 8099
+    replicas: 4
+    timeout_s: 73
+    retries: 0
+    region: west
+    tier: silver
+  - name: svc-billing-100
+    owner: team-11
+    port: 8100
+    replicas: 4
+    timeout_s: 116
+    retries: 2
+    region: north
+    tier: bronze
+  - name: svc-search-101
+    owner: team-8
+    port: 8101
+    replicas: 4
+    timeout_s: 242
+    retries: 0
+    region: north
+    tier: gold
+  - name: svc-search-102
+    owner: team-8
+    port: 8102
+    replicas: 1
+    timeout_s: 48
+    retries: 2
+    region: west
+    tier: gold
+  - name: svc-report-103
+    owner: team-7
+    port: 8103
+    replicas: 2
+    timeout_s: 142
+    retries: 1
+    region: east
+    tier: bronze
+  - name: svc-billing-104
+    owner: team-12
+    port: 8104
+    replicas: 5
+    timeout_s: 77
+    retries: 2
+    region: west
+    tier: gold
+  - name: svc-search-105
+    owner: team-12
+    port: 8105
+    replicas: 3
+    timeout_s: 62
+    retries: 1
+    region: west
+    tier: silver
+  - name: svc-media-106
+    owner: team-3
+    port: 8106
+    replicas: 1
+    timeout_s: 17
+    retries: 3
+    region: north
+    tier: silver
+  - name: svc-media-107
+    owner: team-12
+    port: 8107
+    replicas: 2
+    timeout_s: 159
+    retries: 3
+    region: west
+    tier: silver
+  - name: svc-mail-108
+    owner: team-6
+    port: 8108
+    replicas: 1
+    timeout_s: 66
+    retries: 2
+    region: west
+    tier: silver
+  - name: svc-billing-109
+    owner: team-12
+    port: 8109
+    replicas: 1
+    timeout_s: 105
+    retries: 5
+    region: west
+    tier: silver
+  - name: svc-mail-110
+    owner: team-7
+    port: 8110
+    replicas: 4
+    timeout_s: 38
+    retries: 4
+    region: east
+    tier: silver
+  - name: svc-media-111
+    owner: team-1
+    port: 8111
+    replicas: 3
+    timeout_s: 145
+    retries: 0
+    region: east
+    tier: bronze
+  - name: svc-search-112
+    owner: team-4
+    port: 8112
+    replicas: 3
+    timeout_s: 81
+    retries: 3
+    region: north
+    tier: silver
+  - name: svc-queue-113
+    owner: team-7
+    port: 8113
+    replicas: 1
+    timeout_s: 196
+    retries: 5
+    region: west
+    tier: bronze
+  - name: svc-queue-114
+    owner: team-1
+    port: 8114
+    replicas: 6
+    timeout_s: 46
+    retries: 3
+    region: west
+    tier: bronze
+  - name: svc-cache-115
+    owner: team-8
+    port: 8115
+    replicas: 1
+    timeout_s: 151
+    retries: 4
+    region: east
+    tier: gold
+  - name: svc-report-116
+    owner: team-6
+    port: 8116
+    replicas: 3
+    timeout_s: 217
+    retries: 2
+    region: west
+    tier: bronze
+  - name: svc-search-117
+    owner: team-11
+    port: 8117
+    replicas: 2
+    timeout_s: 212
+    retries: 2
+    region: west
+    tier: bronze
+  - name: svc-media-118
+    owner: team-3
+    port: 8118
+    replicas: 6
+    timeout_s: 66
+    retries: 1
+    region: east
+    tier: gold
+  - name: svc-report-119
+    owner: team-4
+    port: 8119
+    replicas: 4
+    timeout_s: 286
+    retries: 2
+    region: west
+    tier: silver
+  - name: svc-cache-120
+    owner: team-4
+    port: 8120
+    replicas: 2
+    timeout_s: 285
+    retries: 0
+    region: east
+    tier: silver
+  - name: svc-billing-121
+    owner: team-4
+    port: 8121
+    replicas: 3
+    timeout_s: 168
+    retries: 2
+    region: north
+    tier: gold
+  - name: svc-auth-122
+    owner: team-7
+    port: 8122
+    replicas: 4
+    timeout_s: 216
+    retries: 5
+    region: north
+    tier: gold
+  - name: svc-media-123
+    owner: team-6
+    port: 8123
+    replicas: 1
+    timeout_s: 143
+    retries: 3
+    region: west
+    tier: bronze
+  - name: svc-mail-124
+    owner: team-11
+    port: 8124
+    replicas: 5
+    timeout_s: 69
+    retries: 4
+    region: north
+    tier: gold
+  - name: svc-billing-125
+    owner: team-4
+    port: 8125
+    replicas: 4
+    timeout_s: 143
+    retries: 3
+    region: north
+    tier: silver
+  - name: svc-media-126
+    owner: team-1
+    port: 8126
+    replicas: 2
+    timeout_s: 164
+    retries: 0
+    region: west
+    tier: bronze
+  - name: svc-report-127
+    owner: team-1
+    port: 8127
+    replicas: 1
+    timeout_s: 255
+    retries: 3
+    region: north
+    tier: silver
+  - name: svc-report-128
+    owner: team-2
+    port: 8128
+    replicas: 2
+    timeout_s: 132
+    retries: 1
+    region: east
+    tier: bronze
+  - name: svc-billing-129
+    owner: team-2
+    port: 8129
+    replicas: 5
+    timeout_s: 239
+    retries: 0
+    region: east
+    tier: gold
+  - name: svc-queue-130
+    owner: team-11
+    port: 8130
+    replicas: 6
+    timeout_s: 24
+    retries: 2
+    region: east
+    tier: bronze
+  - name: svc-search-131
+    owner: team-11
+    port: 8131
+    replicas: 4
+    timeout_s: 275
+    retries: 5
+    region: east
+    tier: gold
+  - name: svc-billing-132
+    owner: team-9
+    port: 8132
+    replicas: 5
+    timeout_s: 158
+    retries: 1
+    region: west
+    tier: silver
+  - name: svc-queue-133
+    owner: team-1
+    port: 8133
+    replicas: 5
+    timeout_s: 5
+    retries: 2
+    region: west
+    tier: silver
+  - name: svc-mail-134
+    owner: team-8
+    port: 8134
+    replicas: 5
+    timeout_s: 129
+    retries: 1
+    region: north
+    tier: gold
+  - name: svc-auth-135
+    owner: team-12
+    port: 8135
+    replicas: 6
+    timeout_s: 215
+    retries: 2
+    region: east
+    tier: gold
+  - name: svc-queue-136
+    owner: team-11
+    port: 8136
+    replicas: 6
+    timeout_s: 260
+    retries: 3
+    region: east
+    tier: silver
+  - name: svc-queue-137
+    owner: team-6
+    port: 8137
+    replicas: 2
+    timeout_s: 222
+    retries: 3
+    region: east
+    tier: bronze
+  - name: svc-mail-138
+    owner: team-6
+    port: 8138
+    replicas: 6
+    timeout_s: 220
+    retries: 3
+    region: east
+    tier: gold
+  - name: svc-search-139
+    owner: team-2
+    port: 8139
+    replicas: 2
+    timeout_s: 263
+    retries: 3
+    region: east
+    tier: silver
+  - name: svc-queue-140
+    owner: team-8
+    port: 8140
+    replicas: 2
+    timeout_s: 123
+    retries: 2
+    region: west
+    tier: gold
+  - name: svc-report-141
+    owner: team-4
+    port: 8141
+    replicas: 4
+    timeout_s: 100
+    retries: 3
+    region: north
+    tier: gold
+  - name: svc-cache-142
+    owner: team-1
+    port: 8142
+    replicas: 2
+    timeout_s: 206
+    retries: 0
+    region: north
+    tier: gold
+  - name: svc-media-143
+    owner: team-12
+    port: 8143
+    replicas: 1
+    timeout_s: 31
+    retries: 1
+    region: west
+    tier: silver
+  - name: svc-mail-144
+    owner: team-2
+    port: 8144
+    replicas: 2
+    timeout_s: 62
+    retries: 2
+    region: east
+    tier: gold
+  - name: svc-report-145
+    owner: team-5
+    port: 8145
+    replicas: 6
+    timeout_s: 21
+    retries: 5
+    region: west
+    tier: silver
+  - name: svc-mail-146
+    owner: team-3
+    port: 8146
+    replicas: 1
+    timeout_s: 231
+    retries: 0
+    region: east
+    tier: silver
+  - name: svc-billing-147
+    owner: team-7
+    port: 8147
+    replicas: 1
+    timeout_s: 184
+    retries: 4
+    region: east
+    tier: silver
+  - name: svc-mail-148
+    owner: team-7
+    port: 8148
+    replicas: 1
+    timeout_s: 163
+    retries: 0
+    region: north
+    tier: silver
+  - name: svc-queue-149
+    owner: team-9
+    port: 8149
+    replicas: 4
+    timeout_s: 195
+    retries: 1
+    region: west
+    tier: silver
+  - name: svc-report-150
+    owner: team-11
+    port: 8150
+    replicas: 4
+    timeout_s: 20
+    retries: 1
+    region: north
+    tier: silver
+  - name: svc-auth-151
+    owner: team-1
+    port: 8151
+    replicas: 4
+    timeout_s: 197
+    retries: 0
+    region: east
+    tier: silver
+  - name: svc-queue-152
+    owner: team-10
+    port: 8152
+    replicas: 3
+    timeout_s: 37
+    retries: 2
+    region: west
+    tier: silver
+  - name: svc-auth-153
+    owner: team-12
+    port: 8153
+    replicas: 6
+    timeout_s: 139
+    retries: 5
+    region: west
+    tier: silver
+  - name: svc-search-154
+    owner: team-12
+    port: 8154
+    replicas: 5
+    timeout_s: 6
+    retries: 5
+    region: east
+    tier: gold
+  - name: svc-queue-155
+    owner: team-8
+    port: 8155
+    replicas: 6
+    timeout_s: 59
+    retries: 3
+    region: west
+    tier: silver
+  - name: svc-media-156
+    owner: team-3
+    port: 8156
+    replicas: 4
+    timeout_s: 257
+    retries: 1
+    region: east
+    tier: bronze
+  - name: svc-search-157
+    owner: team-10
+    port: 8157
+    replicas: 2
+    timeout_s: 82
+    retries: 2
+    region: west
+    tier: silver
+  - name: svc-mail-158
+    owner: team-9
+    port: 8158
+    replicas: 2
+    timeout_s: 45
+    retries: 3
+    region: east
+    tier: gold
+  - name: svc-media-159
+    owner: team-11
+    port: 8159
+    replicas: 1
+    timeout_s: 38
+    retries: 3
+    region: north
+    tier: bronze
+  - name: svc-mail-160
+    owner: team-7
+    port: 8160
+    replicas: 1
+    timeout_s: 87
+    retries: 0
+    region: west
+    tier: bronze
+  - name: svc-billing-161
+    owner: team-2
+    port: 8161
+    replicas: 4
+    timeout_s: 111
+    retries: 3
+    region: north
+    tier: silver
+  - name: svc-cache-162
+    owner: team-3
+    port: 8162
+    replicas: 4
+    timeout_s: 124
+    retries: 3
+    region: north
+    tier: bronze
+  - name: svc-queue-163
+    owner: team-11
+    port: 8163
+    replicas: 1
+    timeout_s: 280
+    retries: 2
+    region: west
+    tier: silver
+  - name: svc-search-164
+    owner: team-5
+    port: 8164
+    replicas: 6
+    timeout_s: 195
+    retries: 2
+    region: east
+    tier: silver
+  - name: svc-queue-165
+    owner: team-4
+    port: 8165
+    replicas: 2
+    timeout_s: 100
+    retries: 1
+    region: west
+    tier: bronze
+  - name: svc-queue-166
+    owner: team-2
+    port: 8166
+    replicas: 4
+    timeout_s: 172
+    retries: 2
+    region: east
+    tier: bronze
+  - name: svc-queue-167
+    owner: team-11
+    port: 8167
+    replicas: 4
+    timeout_s: 56
+    retries: 0
+    region: east
+    tier: gold
+  - name: svc-report-168
+    owner: team-8
+    port: 8168
+    replicas: 3
+    timeout_s: 123
+    retries: 0
+    region: west
+    tier: gold
+  - name: svc-billing-169
+    owner: team-4
+    port: 8169
+    replicas: 5
+    timeout_s: 30
+    retries: 4
+    region: east
+    tier: gold
+  - name: svc-mail-170
+    owner: team-3
+    port: 8170
+    replicas: 4
+    timeout_s: 267
+    retries: 4
+    region: west
+    tier: bronze
+  - name: svc-auth-171
+    owner: team-11
+    port: 8171
+    replicas: 5
+    timeout_s: 59
+    retries: 5
+    region: north
+    tier: silver
+  - name: svc-queue-172
+    owner: team-6
+    port: 8172
+    replicas: 3
+    timeout_s: 24
+    retries: 1
+    region: east
+    tier: gold
+  - name: svc-search-173
+    owner: team-10
+    port: 8173
+    replicas: 6
+    timeout_s: 24
+    retries: 5
+    region: east
+    tier: gold
+  - name: svc-mail-174
+    owner: team-11
+    port: 8174
+    replicas: 3
+    timeout_s: 214
+    retries: 1
+    region: north
+    tier: silver
+  - name: svc-billing-175
+    owner: team-1
+    port: 8175
+    replicas: 4
+    timeout_s: 109
+    retries: 4
+    region: west
+    tier: gold
+  - name: svc-media-176
+    owner: team-7
+    port: 8176
+    replicas: 6
+    timeout_s: 56
+    retries: 4
+    region: east
+    tier: bronze
+  - name: svc-billing-177
+    owner: team-7
+    port: 8177
+    replicas: 6
+    timeout_s: 88
+    retries: 2
+    region: west
+    tier: silver
+  - name: svc-search-178
+    owner: team-1
+    port: 8178
+    replicas: 3
+    timeout_s: 218
+    retries: 5
+    region: north
+    tier: silver
+  - name: svc-media-179
+    owner: team-1
+    port: 8179
+    replicas: 3
+    timeout_s: 218
+    retries: 5
+    region: east
+    tier: silver
+  - name: svc-media-180
+    owner: team-1
+    port: 8180
+    replicas: 4
+    timeout_s: 109
+    retries: 1
+    region: west
+    tier: gold
+  - name: svc-billing-181
+    owner: team-10
+    port: 8181
+    replicas: 3
+    timeout_s: 212
+    retries: 3
+    region: east
+    tier: gold
+  - name: svc-auth-182
+    owner: team-9
+    port: 8182
+    replicas: 2
+    timeout_s: 31
+    retries: 5
+    region: west
+    tier: gold
+  - name: svc-mail-183
+    owner: team-3
+    port: 8183
+    replicas: 2
+    timeout_s: 263
+    retries: 2
+    region: west
+    tier: gold
+  - name: svc-cache-184
+    owner: team-2
+    port: 8184
+    replicas: 4
+    timeout_s: 39
+    retries: 3
+    region: east
+    tier: silver
+  - name: svc-cache-185
+    owner: team-8
+    port: 8185
+    replicas: 3
+    timeout_s: 27
+    retries: 0
+    region: north
+    tier: bronze
+  - name: svc-media-186
+    owner: team-12
+    port: 8186
+    replicas: 5
+    timeout_s: 49
+    retries: 5
+    region: east
+    tier: bronze
+  - name: svc-queue-187
+    owner: team-10
+    port: 8187
+    replicas: 2
+    timeout_s: 212
+    retries: 3
+    region: east
+    tier: bronze
+  - name: svc-queue-188
+    owner: team-7
+    port: 8188
+    replicas: 5
+    timeout_s: 26
+    retries: 1
+    region: west
+    tier: silver
+  - name: svc-billing-189
+    owner: team-4
+    port: 8189
+    replicas: 6
+    timeout_s: 81
+    retries: 1
+    region: east
+    tier: bronze
+  - name: svc-auth-190
+    owner: team-2
+    port: 8190
+    replicas: 4
+    timeout_s: 170
+    retries: 4
+    region: west
+    tier: bronze
+  - name: svc-search-191
+    owner: team-5
+    port: 8191
+    replicas: 5
+    timeout_s: 220
+    retries: 1
+    region: west
+    tier: silver
+  - name: svc-mail-192
+    owner: team-9
+    port: 8192
+    replicas: 4
+    timeout_s: 233
+    retries: 1
+    region: east
+    tier: gold
+  - name: svc-report-193
+    owner: team-4
+    port: 8193
+    replicas: 4
+    timeout_s: 243
+    retries: 4
+    region: west
+    tier: gold
+  - name: svc-report-194
+    owner: team-2
+    port: 8194
+    replicas: 1
+    timeout_s: 209
+    retries: 1
+    region: west
+    tier: silver
+  - name: svc-mail-195
+    owner: team-8
+    port: 8195
+    replicas: 5
+    timeout_s: 51
+    retries: 4
+    region: north
+    tier: gold
+  - name: svc-auth-196
+    owner: team-2
+    port: 8196
+    replicas: 6
+    timeout_s: 71
+    retries: 2
+    region: north
+    tier: bronze
+  - name: svc-billing-197
+    owner: team-9
+    port: 8197
+    replicas: 4
+    timeout_s: 32
+    retries: 5
+    region: east
+    tier: gold
+  - name: svc-billing-198
+    owner: team-4
+    port: 8198
+    replicas: 2
+    timeout_s: 61
+    retries: 3
+    region: west
+    tier: gold
+  - name: svc-queue-199
+    owner: team-6
+    port: 8199
+    replicas: 5
+    timeout_s: 38
+    retries: 2
+    region: east
+    tier: silver
+  - name: svc-search-200
+    owner: team-3
+    port: 8200
+    replicas: 3
+    timeout_s: 238
+    retries: 4
+    region: west
+    tier: gold
+  - name: svc-search-201
+    owner: team-4
+    port: 8201
+    replicas: 3
+    timeout_s: 264
+    retries: 2
+    region: east
+    tier: gold
+  - name: svc-cache-202
+    owner: team-3
+    port: 8202
+    replicas: 6
+    timeout_s: 211
+    retries: 2
+    region: north
+    tier: silver
+  - name: svc-media-203
+    owner: team-5
+    port: 8203
+    replicas: 1
+    timeout_s: 91
+    retries: 4
+    region: east
+    tier: bronze
+  - name: svc-mail-204
+    owner: team-9
+    port: 8204
+    replicas: 5
+    timeout_s: 236
+    retries: 4
+    region: north
+    tier: gold
+  - name: svc-search-205
+    owner: team-11
+    port: 8205
+    replicas: 4
+    timeout_s: 279
+    retries: 5
+    region: west
+    tier: silver
+  - name: svc-media-206
+    owner: team-10
+    port: 8206
+    replicas: 2
+    timeout_s: 193
+    retries: 2
+    region: west
+    tier: gold
+  - name: svc-report-207
+    owner: team-3
+    port: 8207
+    replicas: 5
+    timeout_s: 122
+    retries: 5
+    region: east
+    tier: silver
+  - name: svc-search-208
+    owner: team-11
+    port: 8208
+    replicas: 5
+    timeout_s: 163
+    retries: 5
+    region: west
+    tier: bronze
+  - name: svc-auth-209
+    owner: team-4
+    port: 8209
+    replicas: 2
+    timeout_s: 22
+    retries: 2
+    region: north
+    tier: bronze
+  - name: svc-media-210
+    owner: team-9
+    port: 8210
+    replicas: 3
+    timeout_s: 218
+    retries: 0
+    region: east
+    tier: silver
+  - name: svc-queue-211
+    owner: team-1
+    port: 8211
+    replicas: 1
+    timeout_s: 28
+    retries: 0
+    region: north
+    tier: silver
+  - name: svc-search-212
+    owner: team-9
+    port: 8212
+    replicas: 3
+    timeout_s: 59
+    retries: 4
+    region: east
+    tier: silver
+  - name: svc-search-213
+    owner: team-4
+    port: 8213
+    replicas: 3
+    timeout_s: 73
+    retries: 4
+    region: west
+    tier: gold
+  - name: svc-cache-214
+    owner: team-4
+    port: 8214
+    replicas: 6
+    timeout_s: 12
+    retries: 1
+    region: west
+    tier: gold
+  - name: svc-billing-215
+    owner: team-11
+    port: 8215
+    replicas: 3
+    timeout_s: 79
+    retries: 3
+    region: west
+    tier: gold
+  - name: svc-auth-216
+    owner: team-10
+    port: 8216
+    replicas: 6
+    timeout_s: 184
+    retries: 4
+    region: west
+    tier: bronze
+  - name: svc-report-217
+    owner: team-3
+    port: 8217
+    replicas: 1
+    timeout_s: 132
+    retries: 0
+    region: east
+    tier: bronze
+  - name: svc-auth-218
+    owner: team-3
+    port: 8218
+    replicas: 2
+    timeout_s: 212
+    retries: 1
+    region: east
+    tier: gold
+  - name: svc-auth-219
+    owner: team-11
+    port: 8219
+    replicas: 2
+    timeout_s: 287
+    retries: 1
+    region: west
+    tier: gold
+  - name: svc-media-220
+    owner: team-9
+    port: 8220
+    replicas: 3
+    timeout_s: 94
+    retries: 0
+    region: west
+    tier: bronze
+  - name: svc-auth-221
+    owner: team-12
+    port: 8221
+    replicas: 5
+    timeout_s: 249
+    retries: 0
+    region: west
+    tier: silver
+  - name: svc-report-222
+    owner: team-12
+    port: 8222
+    replicas: 6
+    timeout_s: 46
+    retries: 3
+    region: east
+    tier: gold
+  - name: svc-billing-223
+    owner: team-4
+    port: 8223
+    replicas: 6
+    timeout_s: 138
+    retries: 0
+    region: east
+    tier: silver
+  - name: svc-search-224
+    owner: team-5
+    port: 8224
+    replicas: 6
+    timeout_s: 31
+    retries: 4
+    region: north
+    tier: silver
+  - name: svc-search-225
+    owner: team-11
+    port: 8225
+    replicas: 2
+    timeout_s: 156
+    retries: 0
+    region: north
+    tier: gold
+  - name: svc-cache-226
+    owner: team-4
+    port: 8226
+    replicas: 6
+    timeout_s: 138
+    retries: 1
+    region: east
+    tier: bronze
+  - name: svc-mail-227
+    owner: team-7
+    port: 8227
+    replicas: 3
+    timeout_s: 103
+    retries: 4
+    region: east
+    tier: silver
+  - name: svc-report-228
+    owner: team-9
+    port: 8228
+    replicas: 6
+    timeout_s: 246
+    retries: 0
+    region: east
+    tier: silver
+  - name: svc-queue-229
+    owner: team-4
+    port: 8229
+    replicas: 4
+    timeout_s: 162
+    retries: 4
+    region: north
+    tier: gold
+  - name: svc-cache-230
+    owner: team-1
+    port: 8230
+    replicas: 1
+    timeout_s: 79
+    retries: 0
+    region: east
+    tier: bronze
+  - name: svc-cache-231
+    owner: team-3
+    port: 8231
+    replicas: 6
+    timeout_s: 181
+    retries: 0
+    region: east
+    tier: gold
+  - name: svc-cache-232
+    owner: team-12
+    port: 8232
+    replicas: 1
+    timeout_s: 26
+    retries: 5
+    region: east
+    tier: gold
+  - name: svc-mail-233
+    owner: team-9
+    port: 8233
+    replicas: 6
+    timeout_s: 107
+    retries: 0
+    region: north
+    tier: silver
+  - name: svc-billing-234
+    owner: team-4
+    port: 8234
+    replicas: 2
+    timeout_s: 131
+    retries: 0
+    region: east
+    tier: gold
+  - name: svc-billing-235
+    owner: team-8
+    port: 8235
+    replicas: 1
+    timeout_s: 152
+    retries: 1
+    region: east
+    tier: bronze
+  - name: svc-queue-236
+    owner: team-6
+    port: 8236
+    replicas: 3
+    timeout_s: 155
+    retries: 3
+    region: west
+    tier: gold
+  - name: svc-mail-237
+    owner: team-5
+    port: 8237
+    replicas: 1
+    timeout_s: 136
+    retries: 5
+    region: west
+    tier: silver
+  - name: svc-report-238
+    owner: team-10
+    port: 8238
+    replicas: 6
+    timeout_s: 152
+    retries: 0
+    region: west
+    tier: gold
+  - name: svc-media-239
+    owner: team-2
+    port: 8239
+    replicas: 3
+    timeout_s: 270
+    retries: 3
+    region: north
+    tier: gold
+  - name: svc-queue-240
+    owner: team-10
+    port: 8240
+    replicas: 3
+    timeout_s: 51
+    retries: 1
+    region: west
+    tier: gold
+  - name: svc-queue-241
+    owner: team-1
+    port: 8241
+    replicas: 1
+    timeout_s: 152
+    retries: 2
+    region: west
+    tier: gold
+  - name: svc-report-242
+    owner: team-8
+    port: 8242
+    replicas: 5
+    timeout_s: 99
+    retries: 2
+    region: north
+    tier: silver
+  - name: svc-cache-243
+    owner: team-4
+    port: 8243
+    replicas: 6
+    timeout_s: 150
+    retries: 1
+    region: west
+    tier: gold
+  - name: svc-billing-244
+    owner: team-8
+    port: 8244
+    replicas: 6
+    timeout_s: 46
+    retries: 4
+    region: east
+    tier: bronze
+  - name: svc-mail-245
+    owner: team-2
+    port: 8245
+    replicas: 4
+    timeout_s: 187
+    retries: 3
+    region: north
+    tier: gold
+  - name: svc-media-246
+    owner: team-6
+    port: 8246
+    replicas: 2
+    timeout_s: 17
+    retries: 2
+    region: west
+    tier: silver
+  - name: svc-cache-247
+    owner: team-11
+    port: 8247
+    replicas: 2
+    timeout_s: 199
+    retries: 3
+    region: east
+    tier: bronze
+  - name: svc-auth-248
+    owner: team-10
+    port: 8248
+    replicas: 3
+    timeout_s: 183
+    retries: 4
+    region: east
+    tier: silver
+  - name: svc-mail-249
+    owner: team-8
+    port: 8249
+    replicas: 4
+    timeout_s: 91
+    retries: 5
+    region: west
+    tier: bronze
+  - name: svc-queue-250
+    owner: team-6
+    port: 8250
+    replicas: 4
+    timeout_s: 69
+    retries: 5
+    region: north
+    tier: gold
+  - name: svc-queue-251
+    owner: team-5
+    port: 8251
+    replicas: 6
+    timeout_s: 141
+    retries: 4
+    region: east
+    tier: bronze
+  - name: svc-cache-252
+    owner: team-12
+    port: 8252
+    replicas: 3
+    timeout_s: 131
+    retries: 4
+    region: north
+    tier: silver
+  - name: svc-cache-253
+    owner: team-6
+    port: 8253
+    replicas: 2
+    timeout_s: 125
+    retries: 2
+    region: north
+    tier: gold
+  - name: svc-cache-254
+    owner: team-4
+    port: 8254
+    replicas: 4
+    timeout_s: 57
+    retries: 1
+    region: east
+    tier: silver
+  - name: svc-search-255
+    owner: team-5
+    port: 8255
+    replicas: 2
+    timeout_s: 227
+    retries: 0
+    region: north
+    tier: gold
+  - name: svc-search-256
+    owner: team-7
+    port: 8256
+    replicas: 4
+    timeout_s: 110
+    retries: 0
+    region: east
+    tier: silver
+  - name: svc-media-257
+    owner: team-9
+    port: 8257
+    replicas: 6
+    timeout_s: 118
+    retries: 2
+    region: west
+    tier: gold
+  - name: svc-cache-258
+    owner: team-10
+    port: 8258
+    replicas: 6
+    timeout_s: 136
+    retries: 3
+    region: east
+    tier: bronze
+  - name: svc-queue-259
+    owner: team-12
+    port: 8259
+    replicas: 5
+    timeout_s: 225
+    retries: 4
+    region: north
+    tier: bronze
+  - name: svc-media-260
+    owner: team-11
+    port: 8260
+    replicas: 6
+    timeout_s: 122
+    retries: 5
+    region: north
+    tier: bronze
+  - name: svc-queue-261
+    owner: team-11
+    port: 8261
+    replicas: 1
+    timeout_s: 97
+    retries: 3
+    region: west
+    tier: silver
+  - name: svc-search-262
+    owner: team-7
+    port: 8262
+    replicas: 2
+    timeout_s: 55
+    retries: 3
+    region: north
+    tier: bronze
+  - name: svc-cache-263
+    owner: team-7
+    port: 8263
+    replicas: 4
+    timeout_s: 133
+    retries: 3
+    region: east
+    tier: bronze
+  - name: svc-media-264
+    owner: team-11
+    port: 8264
+    replicas: 6
+    timeout_s: 270
+    retries: 1
+    region: north
+    tier: silver
+  - name: svc-auth-265
+    owner: team-8
+    port: 8265
+    replicas: 1
+    timeout_s: 204
+    retries: 0
+    region: west
+    tier: bronze
+  - name: svc-queue-266
+    owner: team-12
+    port: 8266
+    replicas: 2
+    timeout_s: 87
+    retries: 4
+    region: west
+    tier: gold
+  - name: svc-report-267
+    owner: team-4
+    port: 8267
+    replicas: 6
+    timeout_s: 282
+    retries: 3
+    region: north
+    tier: gold
+  - name: svc-mail-268
+    owner: team-6
+    port: 8268
+    replicas: 4
+    timeout_s: 272
+    retries: 5
+    region: west
+    tier: gold
+  - name: svc-cache-269
+    owner: team-9
+    port: 8269
+    replicas: 1
+    timeout_s: 205
+    retries: 5
+    region: north
+    tier: silver
+  - name: svc-auth-270
+    owner: team-5
+    port: 8270
+    replicas: 4
+    timeout_s: 134
+    retries: 3
+    region: east
+    tier: gold
+  - name: svc-billing-271
+    owner: team-7
+    port: 8271
+    replicas: 6
+    timeout_s: 219
+    retries: 5
+    region: north
+    tier: silver
+  - name: svc-search-272
+    owner: team-4
+    port: 8272
+    replicas: 3
+    timeout_s: 60
+    retries: 5
+    region: west
+    tier: bronze
+  - name: svc-queue-273
+    owner: team-8
+    port: 8273
+    replicas: 2
+    timeout_s: 205
+    retries: 1
+    region: east
+    tier: gold
+  - name: svc-queue-274
+    owner: team-11
+    port: 8274
+    replicas: 5
+    timeout_s: 245
+    retries: 5
+    region: east
+    tier: gold
+  - name: svc-mail-275
+    owner: team-8
+    port: 8275
+    replicas: 3
+    timeout_s: 216
+    retries: 4
+    region: north
+    tier: gold
+  - name: svc-report-276
+    owner: team-4
+    port: 8276
+    replicas: 3
+    timeout_s: 186
+    retries: 5
+    region: west
+    tier: bronze
+  - name: svc-search-277
+    owner: team-11
+    port: 8277
+    replicas: 2
+    timeout_s: 223
+    retries: 3
+    region: east
+    tier: bronze
+  - name: svc-search-278
+    owner: team-4
+    port: 8278
+    replicas: 6
+    timeout_s: 188
+    retries: 2
+    region: west
+    tier: silver
+  - name: svc-report-279
+    owner: team-10
+    port: 8279
+    replicas: 6
+    timeout_s: 224
+    retries: 0
+    region: north
+    tier: silver
+  - name: svc-cache-280
+    owner: team-7
+    port: 8280
+    replicas: 1
+    timeout_s: 160
+    retries: 0
+    region: north
+    tier: silver
+  - name: svc-cache-281
+    owner: team-6
+    port: 8281
+    replicas: 6
+    timeout_s: 276
+    retries: 4
+    region: east
+    tier: bronze
+  - name: svc-auth-282
+    owner: team-2
+    port: 8282
+    replicas: 6
+    timeout_s: 112
+    retries: 2
+    region: west
+    tier: bronze
+  - name: svc-billing-283
+    owner: team-4
+    port: 8283
+    replicas: 2
+    timeout_s: 78
+    retries: 3
+    region: west
+    tier: gold
+  - name: svc-queue-284
+    owner: team-9
+    port: 8284
+    replicas: 2
+    timeout_s: 211
+    retries: 4
+    region: north
+    tier: bronze
+  - name: svc-billing-285
+    owner: team-11
+    port: 8285
+    replicas: 3
+    timeout_s: 285
+    retries: 1
+    region: west
+    tier: bronze
+  - name: svc-queue-286
+    owner: team-2
+    port: 8286
+    replicas: 6
+    timeout_s: 276
+    retries: 3
+    region: north
+    tier: gold
+  - name: svc-billing-287
+    owner: team-7
+    port: 8287
+    replicas: 2
+    timeout_s: 140
+    retries: 1
+    region: west
+    tier: silver
+  - name: svc-auth-288
+    owner: team-8
+    port: 8288
+    replicas: 2
+    timeout_s: 252
+    retries: 5
+    region: west
+    tier: gold
+  - name: svc-report-289
+    owner: team-9
+    port: 8289
+    replicas: 5
+    timeout_s: 89
+    retries: 5
+    region: east
+    tier: gold
+  - name: svc-mail-290
+    owner: team-12
+    port: 8290
+    replicas: 5
+    timeout_s: 244
+    retries: 3
+    region: north
+    tier: silver
+  - name: svc-report-291
+    owner: team-7
+    port: 8291
+    replicas: 4
+    timeout_s: 196
+    retries: 5
+    region: east
+    tier: gold
+  - name: svc-mail-292
+    owner: team-1
+    port: 8292
+    replicas: 5
+    timeout_s: 19
+    retries: 0
+    region: north
+    tier: bronze
+  - name: svc-mail-293
+    owner: team-9
+    port: 8293
+    replicas: 4
+    timeout_s: 53
+    retries: 3
+    region: east
+    tier: gold
+  - name: svc-queue-294
+    owner: team-11
+    port: 8294
+    replicas: 2
+    timeout_s: 217
+    retries: 2
+    region: east
+    tier: bronze
+  - name: svc-mail-295
+    owner: team-8
+    port: 8295
+    replicas: 5
+    timeout_s: 179
+    retries: 4
+    region: east
+    tier: silver
+  - name: svc-media-296
+    owner: team-7
+    port: 8296
+    replicas: 3
+    timeout_s: 180
+    retries: 4
+    region: east
+    tier: silver
+  - name: svc-search-297
+    owner: team-8
+    port: 8297
+    replicas: 4
+    timeout_s: 186
+    retries: 2
+    region: north
+    tier: silver
+  - name: svc-mail-298
+    owner: team-11
+    port: 8298
+    replicas: 4
+    timeout_s: 109
+    retries: 0
+    region: west
+    tier: gold
+  - name: svc-mail-299
+    owner: team-3
+    port: 8299
+    replicas: 5
+    timeout_s: 158
+    retries: 5
+    region: east
+    tier: gold
+  - name: svc-media-300
+    owner: team-7
+    port: 8300
+    replicas: 5
+    timeout_s: 288
+    retries: 4
+    region: east
+    tier: silver
+  - name: svc-search-301
+    owner: team-1
+    port: 8301
+    replicas: 1
+    timeout_s: 60
+    retries: 1
+    region: west
+    tier: bronze
+  - name: svc-auth-302
+    owner: team-9
+    port: 8302
+    replicas: 5
+    timeout_s: 261
+    retries: 3
+    region: north
+    tier: gold
+  - name: svc-billing-303
+    owner: team-1
+    port: 8303
+    replicas: 6
+    timeout_s: 113
+    retries: 5
+    region: west
+    tier: bronze
+  - name: svc-cache-304
+    owner: team-11
+    port: 8304
+    replicas: 2
+    timeout_s: 56
+    retries: 0
+    region: west
+    tier: gold
+  - name: svc-auth-305
+    owner: team-3
+    port: 8305
+    replicas: 3
+    timeout_s: 193
+    retries: 4
+    region: north
+    tier: silver
+  - name: svc-search-306
+    owner: team-7
+    port: 8306
+    replicas: 1
+    timeout_s: 99
+    retries: 2
+    region: east
+    tier: silver
+  - name: svc-auth-307
+    owner: team-10
+    port: 8307
+    replicas: 5
+    timeout_s: 259
+    retries: 0
+    region: east
+    tier: silver
+  - name: svc-media-308
+    owner: team-2
+    port: 8308
+    replicas: 1
+    timeout_s: 233
+    retries: 5
+    region: west
+    tier: bronze
+  - name: svc-cache-309
+    owner: team-7
+    port: 8309
+    replicas: 5
+    timeout_s: 248
+    retries: 0
+    region: east
+    tier: bronze
+  - name: svc-report-310
+    owner: team-3
+    port: 8310
+    replicas: 6
+    timeout_s: 113
+    retries: 0
+    region: west
+    tier: gold
+  - name: svc-auth-311
+    owner: team-2
+    port: 8311
+    replicas: 2
+    timeout_s: 67
+    retries: 0
+    region: east
+    tier: silver
+  - name: svc-auth-312
+    owner: team-12
+    port: 8312
+    replicas: 5
+    timeout_s: 146
+    retries: 1
+    region: west
+    tier: bronze
+  - name: svc-cache-313
+    owner: team-6
+    port: 8313
+    replicas: 6
+    timeout_s: 30
+    retries: 5
+    region: north
+    tier: gold
+  - name: svc-billing-314
+    owner: team-11
+    port: 8314
+    replicas: 5
+    timeout_s: 155
+    retries: 5
+    region: west
+    tier: silver
+  - name: svc-search-315
+    owner: team-12
+    port: 8315
+    replicas: 1
+    timeout_s: 31
+    retries: 0
+    region: east
+    tier: gold
+  - name: svc-billing-316
+    owner: team-5
+    port: 8316
+    replicas: 3
+    timeout_s: 204
+    retries: 5
+    region: north
+    tier: gold
+  - name: svc-report-317
+    owner: team-6
+    port: 8317
+    replicas: 3
+    timeout_s: 35
+    retries: 4
+    region: north
+    tier: silver
+  - name: svc-report-318
+    owner: team-3
+    port: 8318
+    replicas: 1
+    timeout_s: 90
+    retries: 2
+    region: north
+    tier: gold
+  - name: svc-media-319
+    owner: team-7
+    port: 8319
+    replicas: 4
+    timeout_s: 249
+    retries: 2
+    region: north
+    tier: silver
+  - name: svc-search-320
+    owner: team-1
+    port: 8320
+    replicas: 5
+    timeout_s: 148
+    retries: 5
+    region: north
+    tier: bronze
+  - name: svc-mail-321
+    owner: team-3
+    port: 8321
+    replicas: 5
+    timeout_s: 12
+    retries: 2
+    region: north
+    tier: silver
+  - name: svc-queue-322
+    owner: team-7
+    port: 8322
+    replicas: 6
+    timeout_s: 197
+    retries: 3
+    region: north
+    tier: gold
+  - name: svc-report-323
+    owner: team-12
+    port: 8323
+    replicas: 1
+    timeout_s: 150
+    retries: 2
+    region: west
+    tier: silver
+  - name: svc-media-324
+    owner: team-10
+    port: 8324
+    replicas: 1
+    timeout_s: 85
+    retries: 2
+    region: east
+    tier: bronze
+  - name: svc-cache-325
+    owner: team-9
+    port: 8325
+    replicas: 6
+    timeout_s: 145
+    retries: 3
+    region: west
+    tier: bronze
+  - name: svc-billing-326
+    owner: team-9
+    port: 8326
+    replicas: 4
+    timeout_s: 281
+    retries: 3
+    region: east
+    tier: bronze
+  - name: svc-queue-327
+    owner: team-10
+    port: 8327
+    replicas: 1
+    timeout_s: 163
+    retries: 5
+    region: west
+    tier: silver
+  - name: svc-queue-328
+    owner: team-10
+    port: 8328
+    replicas: 1
+    timeout_s: 135
+    retries: 3
+    region: west
+    tier: bronze
+  - name: svc-billing-329
+    owner: team-6
+    port: 8329
+    replicas: 1
+    timeout_s: 279
+    retries: 1
+    region: west
+    tier: bronze
+  - name: svc-search-330
+    owner: team-6
+    port: 8330
+    replicas: 4
+    timeout_s: 272
+    retries: 4
+    region: north
+    tier: gold
+  - name: svc-queue-331
+    owner: team-4
+    port: 8331
+    replicas: 1
+    timeout_s: 113
+    retries: 1
+    region: north
+    tier: silver
+  - name: svc-mail-332
+    owner: team-7
+    port: 8332
+    replicas: 5
+    timeout_s: 188
+    retries: 1
+    region: east
+    tier: gold
+  - name: svc-report-333
+    owner: team-2
+    port: 8333
+    replicas: 3
+    timeout_s: 196
+    retries: 5
+    region: west
+    tier: gold
+  - name: svc-cache-334
+    owner: team-10
+    port: 8334
+    replicas: 1
+    timeout_s: 166
+    retries: 2
+    region: west
+    tier: bronze
+  - name: svc-auth-335
+    owner: team-1
+    port: 8335
+    replicas: 2
+    timeout_s: 53
+    retries: 4
+    region: west
+    tier: bronze
+  - name: svc-queue-336
+    owner: team-5
+    port: 8336
+    replicas: 4
+    timeout_s: 138
+    retries: 0
+    region: west
+    tier: bronze
+  - name: svc-cache-337
+    owner: team-1
+    port: 8337
+    replicas: 3
+    timeout_s: 135
+    retries: 1
+    region: east
+    tier: silver
+  - name: svc-billing-338
+    owner: team-1
+    port: 8338
+    replicas: 1
+    timeout_s: 19
+    retries: 4
+    region: west
+    tier: bronze
+  - name: svc-report-339
+    owner: team-2
+    port: 8339
+    replicas: 5
+    timeout_s: 254
+    retries: 5
+    region: west
+    tier: gold
+  - name: svc-billing-340
+    owner: team-6
+    port: 8340
+    replicas: 5
+    timeout_s: 136
+    retries: 1
+    region: north
+    tier: gold
+  - name: svc-media-341
+    owner: team-8
+    port: 8341
+    replicas: 2
+    timeout_s: 98
+    retries: 2
+    region: east
+    tier: bronze
+  - name: svc-queue-342
+    owner: team-1
+    port: 8342
+    replicas: 3
+    timeout_s: 93
+    retries: 2
+    region: east
+    tier: bronze
+  - name: svc-auth-343
+    owner: team-5
+    port: 8343
+    replicas: 5
+    timeout_s: 29
+    retries: 5
+    region: north
+    tier: bronze
+  - name: svc-report-344
+    owner: team-2
+    port: 8344
+    replicas: 2
+    timeout_s: 33
+    retries: 2
+    region: east
+    tier: gold
+  - name: svc-search-345
+    owner: team-11
+    port: 8345
+    replicas: 1
+    timeout_s: 230
+    retries: 3
+    region: west
+    tier: silver
+  - name: svc-search-346
+    owner: team-2
+    port: 8346
+    replicas: 3
+    timeout_s: 204
+    retries: 3
+    region: west
+    tier: gold
+  - name: svc-report-347
+    owner: team-3
+    port: 8347
+    replicas: 6
+    timeout_s: 127
+    retries: 0
+    region: west
+    tier: bronze
+  - name: svc-queue-348
+    owner: team-3
+    port: 8348
+    replicas: 2
+    timeout_s: 23
+    retries: 0
+    region: north
+    tier: silver
+  - name: svc-cache-349
+    owner: team-2
+    port: 8349
+    replicas: 4
+    timeout_s: 233
+    retries: 0
+    region: north
+    tier: gold
+  - name: svc-report-350
+    owner: team-6
+    port: 8350
+    replicas: 2
+    timeout_s: 178
+    retries: 3
+    region: east
+    tier: bronze
+  - name: svc-mail-351
+    owner: team-6
+    port: 8351
+    replicas: 2
+    timeout_s: 78
+    retries: 5
+    region: east
+    tier: gold
+  - name: svc-report-352
+    owner: team-3
+    port: 8352
+    replicas: 4
+    timeout_s: 288
+    retries: 1
+    region: west
+    tier: silver
+  - name: svc-media-353
+    owner: team-3
+    port: 8353
+    replicas: 1
+    timeout_s: 131
+    retries: 2
+    region: north
+    tier: silver
+  - name: svc-mail-354
+    owner: team-5
+    port: 8354
+    replicas: 4
+    timeout_s: 90
+    retries: 0
+    region: west
+    tier: silver
+  - name: svc-report-355
+    owner: team-3
+    port: 8355
+    replicas: 5
+    timeout_s: 63
+    retries: 0
+    region: north
+    tier: bronze
+  - name: svc-queue-356
+    owner: team-5
+    port: 8356
+    replicas: 1
+    timeout_s: 249
+    retries: 2
+    region: east
+    tier: silver
+  - name: svc-media-357
+    owner: team-4
+    port: 8357
+    replicas: 2
+    timeout_s: 138
+    retries: 0
+    region: west
+    tier: silver
+  - name: svc-media-358
+    owner: team-1
+    port: 8358
+    replicas: 6
+    timeout_s: 88
+    retries: 2
+    region: east
+    tier: bronze
+  - name: svc-auth-359
+    owner: team-9
+    port: 8359
+    replicas: 3
+    timeout_s: 231
+    retries: 4
+    region: east
+    tier: silver
+  - name: svc-auth-360
+    owner: team-5
+    port: 8360
+    replicas: 2
+    timeout_s: 274
+    retries: 2
+    region: west
+    tier: gold
+  - name: svc-media-361
+    owner: team-5
+    port: 8361
+    replicas: 5
+    timeout_s: 116
+    retries: 1
+    region: east
+    tier: gold
+  - name: svc-queue-362
+    owner: team-4
+    port: 8362
+    replicas: 5
+    timeout_s: 94
+    retries: 0
+    region: east
+    tier: bronze
+  - name: svc-report-363
+    owner: team-3
+    port: 8363
+    replicas: 2
+    timeout_s: 145
+    retries: 1
+    region: north
+    tier: bronze
+  - name: svc-queue-364
+    owner: team-4
+    port: 8364
+    replicas: 1
+    timeout_s: 162
+    retries: 0
+    region: north
+    tier: bronze
+  - name: svc-media-365
+    owner: team-9
+    port: 8365
+    replicas: 3
+    timeout_s: 33
+    retries: 2
+    region: west
+    tier: bronze
+  - name: svc-report-366
+    owner: team-1
+    port: 8366
+    replicas: 4
+    timeout_s: 51
+    retries: 3
+    region: east
+    tier: bronze
+  - name: svc-search-367
+    owner: team-3
+    port: 8367
+    replicas: 5
+    timeout_s: 132
+    retries: 2
+    region: east
+    tier: gold
+  - name: svc-mail-368
+    owner: team-6
+    port: 8368
+    replicas: 5
+    timeout_s: 7
+    retries: 3
+    region: north
+    tier: gold
+  - name: svc-billing-369
+    owner: team-12
+    port: 8369
+    replicas: 2
+    timeout_s: 187
+    retries: 2
+    region: north
+    tier: silver
+  - name: svc-auth-370
+    owner: team-2
+    port: 8370
+    replicas: 6
+    timeout_s: 154
+    retries: 3
+    region: west
+    tier: bronze
+  - name: svc-auth-371
+    owner: team-9
+    port: 8371
+    replicas: 2
+    timeout_s: 276
+    retries: 0
+    region: east
+    tier: gold
+  - name: svc-queue-372
+    owner: team-3
+    port: 8372
+    replicas: 1
+    timeout_s: 98
+    retries: 2
+    region: west
+    tier: bronze
+  - name: svc-auth-373
+    owner: team-2
+    port: 8373
+    replicas: 6
+    timeout_s: 14
+    retries: 5
+    region: east
+    tier: silver
+  - name: svc-ledger-sync
+    owner: team-3
+    port: 9000
+    replicas: 2
+    timeout_s: 731
+    retries: 1
+    region: east
+    tier: gold
+  - name: svc-export-batch
+    owner: team-3
+    port: 9001
+    replicas: 2
+    timeout_s: 697
+    retries: 1
+    region: east
+    tier: gold
