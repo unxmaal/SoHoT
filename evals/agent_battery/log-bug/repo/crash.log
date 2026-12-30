@@ -1,0 +1,13 @@
+2026-12-29 14:02:11 checkout worker 3 started
+2026-12-29 14:02:11 pricing cart 8841: 3 items
+Traceback (most recent call last):
+  File "checkout.py", line 41, in price_cart
+    amount = total(cart.prices)
+  File "prices.py", line 12, in total
+    return round(sum(parse_price(p) for p in prices), 2)
+  File "prices.py", line 12, in <genexpr>
+    return round(sum(parse_price(p) for p in prices), 2)
+  File "prices.py", line 8, in parse_price
+    return float(cleaned)
+ValueError: could not convert string to float: '1,299.00'
+2026-12-29 14:02:11 checkout worker 3 exited with status 1

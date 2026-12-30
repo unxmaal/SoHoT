@@ -1,0 +1,1 @@
+The checkout service crashed and left crash.log in this project. Read crash.log, find the bug it shows in the code, and fix it so the input in the log is handled correctly. Do not hide the failure by swallowing the exception. The tests in tests/ must still pass.
