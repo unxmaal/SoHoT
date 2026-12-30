@@ -52,3 +52,10 @@ def test_separates_needs_both_controls():
     assert battery.separates({"cloud-opus": 0.7, "local-small": 0.1}) is False
     assert battery.separates({"cloud-opus": 0.8, "local-small": 0.3}) is True
     assert battery.separates({}) is False
+
+
+def test_summarize_keeps_aborted_order_and_tokens_out():
+    rows = battery.summarize([r("t", False, model="z", aborted=True), r("t", True, model="a")])
+    assert [row["model"] for row in rows] == ["a", "z"]
+    assert rows[1]["failures"] == {"aborted": 1}
+    assert rows[0]["tokens_out"] == 5
