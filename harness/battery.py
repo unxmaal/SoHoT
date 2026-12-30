@@ -63,6 +63,10 @@ def prepare(task: Task, work: Path) -> Path:
     raise NotImplementedError
 
 
+def grade(task: Task, work: Path, run=None) -> tuple[bool, str]:
+    raise NotImplementedError
+
+
 def pi_argv(model: str, prompt: str, agent_dir: Path) -> list[str]:
     raise NotImplementedError
 
