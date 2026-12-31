@@ -195,14 +195,15 @@ def check_parallel_tools(c, model) -> Check:
 
     def fn():
         calls = c.chat(body, REQUEST_S)["choices"][0]["message"].get("tool_calls") or []
-        cities = set()
+        cities, unparsed = set(), 0
         for call in calls:
             try:
                 cities.add(json.loads(call["function"]["arguments"]).get("city"))
             except (KeyError, TypeError, ValueError, AttributeError):
-                pass
+                unparsed += 1
         cities.discard(None)
-        return len(calls) >= 2 and len(cities) >= 2, f"{len(calls)} tool calls"
+        note = f", {unparsed} unparsable" if unparsed else ""
+        return len(calls) >= 2 and len(cities) >= 2, f"{len(calls)} tool calls{note}"
 
     return _run("parallel_tools", False, fn)
 

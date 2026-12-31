@@ -57,16 +57,18 @@ def proxy(tmp_path):
             stdout=log, stderr=subprocess.STDOUT)
         base = f"http://127.0.0.1:{port}"
         deadline = time.time() + conftest.CHILD_RUN_S
+        last = None
         try:
             while True:
                 try:
                     if httpx.get(f"{base}/v1/models", headers={"Authorization": f"Bearer {KEY}"},
                                  timeout=2).status_code == 200:
                         break
-                except httpx.HTTPError:
-                    pass
+                except httpx.HTTPError as exc:
+                    last = exc
                 if time.time() > deadline:
-                    pytest.fail((tmp_path / "proxy.log").read_text(encoding="utf-8")[-4000:])
+                    pytest.fail(f"last error: {last!r}\n"
+                                + (tmp_path / "proxy.log").read_text(encoding="utf-8")[-4000:])
                 time.sleep(0.5)
             yield base, fake
         finally:

@@ -58,7 +58,7 @@ class FakeOpenAI:
                     else:
                         self._send(404, {"error": "not found"})
                 except (BrokenPipeError, ConnectionResetError):
-                    pass
+                    self.close_connection = True
 
             def do_POST(self):
                 try:
@@ -93,7 +93,7 @@ class FakeOpenAI:
                     else:
                         self._send(200, out)
                 except (BrokenPipeError, ConnectionResetError):
-                    pass
+                    self.close_connection = True
 
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self._server.daemon_threads = True
