@@ -58,11 +58,11 @@ NOT_OWNER = {
                      "specs", "votes", "gate status", "hold status", "jobs list", "deploy status",
                      "monitor render", "monitor status", "monitor replay", "volume status", "store pg-status",
                      "store pg-check", "store dry-run", "interactive", "ci-times", "burndown", "fetch",
-                     "kb-filter", "review stats", "blame", "gauntlet", "yield-stop", "climb", "lane-gate status", "lane-gate replay", "case-supply status", "lane-bottleneck", "owner-picks list", "prior-replay", "demand", "drill report"], READ),
+                     "kb-filter", "review stats", "blame", "gauntlet", "yield-stop", "climb", "lane-gate status", "lane-gate replay", "case-supply status", "lane-bottleneck", "owner-picks list", "prior-replay", "demand", "drill report", "battery report"], READ),
     **dict.fromkeys(["label-score", "label-select", "rubric", "vision", "craft", "judge", "repo-screen", "code-anchor",
                      "staging", "degenerate", "floors", "coherence", "load-log", "cases", "weedout-replay",
                      "reuse-replay", "residency-sim", "route-trial", "canary", "verify", "sensitivity",
-                     "headless env", "headless exec", "atomic", "chaos", "memtest", "drill hostile", "drill accept simulate", "drill accept baseline", "drill accept judge"], MEASURE),
+                     "headless env", "headless exec", "atomic", "chaos", "memtest", "drill hostile", "drill accept simulate", "drill accept baseline", "drill accept judge", "battery run", "serve-check"], MEASURE),
     **dict.fromkeys(["scaffold", "fix", "review run"], DEV),
     "watchdog": UNIT,
 }
