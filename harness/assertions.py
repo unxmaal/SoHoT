@@ -81,6 +81,9 @@ COMMAND = re.compile(r"\blh\s+(?:image|video|svg|web|code|extract|say|hear|"
 ARCHIVES = {"docs/validation-log.md", "PLAN.md", "assumptions.md",
             "ASSERTIONS.md"}
 
+#: Agent-battery fixtures are small projects an agent works on, not this repo's prose.
+FIXTURES = "evals/agent_battery/"
+
 TEXT_SUFFIXES = {".md", ".py", ".sh", ".yaml", ".yml"}
 
 
@@ -216,7 +219,7 @@ def collect(root: Path, include_archives: bool = False) -> list[Claim]:
     out: list[Claim] = []
     for p in tracked(root):
         rel = p.relative_to(root).as_posix()
-        if p.suffix not in TEXT_SUFFIXES:
+        if p.suffix not in TEXT_SUFFIXES or rel.startswith(FIXTURES):
             continue
         if not include_archives and rel in ARCHIVES:
             continue
